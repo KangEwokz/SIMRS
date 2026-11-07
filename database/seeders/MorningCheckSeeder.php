@@ -66,8 +66,12 @@ class MorningCheckSeeder extends Seeder
                         $jam = $sekarang->copy()->subMinute();
                     }
 
-                    // Simpan baris checklist selesai
-                    MorningCheck::create([
+                    // Simpan baris checklist selesai (created_at = jam centang)
+                    MorningCheck::unguarded(fn () => MorningCheck::create([
+                        // Waktu dibuat = jam centang
+                        'created_at' => $jam,
+                        // Waktu diubah = jam centang
+                        'updated_at' => $jam,
                         // Tanggal shift
                         'tanggal' => $tanggal->toDateString(),
                         // Jam centang
@@ -80,9 +84,55 @@ class MorningCheckSeeder extends Seeder
                         'checklist_item_id' => $itemId,
                         // Status selesai
                         'status' => 'selesai',
-                    ]);
+                    ]));
                 }
             }
+        }
+
+        // 8 temuan dummy pada checklist yang sudah ada: [kode unit, keterangan]
+        $daftarTemuan = [
+            ['FRJ', 'Ribbon printer etiket hampir habis, stok di logistik kosong.'],
+            ['RI2', 'Bed monitoring tidak update sejak 20.00, service di server di-restart.'],
+            ['FO', 'Display antrean loket 3 mati, kabel power longgar.'],
+            ['IGD', 'PC nurse station tidak bisa login domain.'],
+            ['POL', 'Display antrian poli menampilkan nomor lama.'],
+            ['LAB', 'Printer label LIS mencetak miring.'],
+            ['ICU', 'Bed monitoring ICU tertinggal 5 menit dari jam server.'],
+            ['KEU', 'Kabel LAN kasir 2 terkelupas.'],
+        ];
+        // Unit: kode => id
+        $idUnit = \App\Models\Unit::pluck('id', 'kode');
+        // Baris checklist selesai, urut dari yang terbaru, ambil tiap ke-9 supaya tersebar
+        $checks = MorningCheck::where('status', 'selesai')->orderByDesc('tanggal')->orderByDesc('jam')->get()->nth(9)->values();
+
+        // Buat temuan satu per satu
+        foreach ($daftarTemuan as $i => [$kodeUnit, $keterangan]) {
+            // Baris checklist tempat temuan menempel
+            $check = $checks[$i] ?? null;
+            // Lewati kalau data checklist kurang
+            if (! $check) {
+                // Selesai
+                break;
+            }
+
+            // Waktu temuan = jam centang
+            $waktu = \Illuminate\Support\Carbon::parse($check->tanggal->toDateString().' '.$check->jam);
+            // Dua temuan pertama ditautkan ke tiket unit yang sama setelah waktu temuan (kalau ada)
+            $tiketId = $i < 2 ? \App\Models\TiketMaintenance::where('unit_id', $idUnit[$kodeUnit])->where('panggil_at', '>=', $waktu)->orderBy('panggil_at')->value('id') : null;
+
+            // Simpan temuan dengan waktu sesuai checklist
+            \App\Models\MorningCheckTemuan::unguarded(fn () => $check->temuan()->create([
+                // Unit
+                'unit_id' => $idUnit[$kodeUnit],
+                // Keterangan
+                'keterangan' => $keterangan,
+                // Tiket terusan
+                'tiket_id' => $tiketId,
+                // Waktu dibuat
+                'created_at' => $waktu,
+                // Waktu diubah
+                'updated_at' => $waktu,
+            ]));
         }
     }
 }

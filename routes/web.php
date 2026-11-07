@@ -94,6 +94,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/rutin/centang', [RutinController::class, 'centang'])->name('rutin.centang');
     // Batalkan centang
     Route::patch('/rutin/batal', [RutinController::class, 'batal'])->name('rutin.batal');
+    // Simpan temuan (opsional langsung jadi tiket)
+    Route::post('/rutin/temuan', [RutinController::class, 'simpanTemuan'])->name('rutin.temuan.store');
 
     // Laporan bulanan maintenance
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');

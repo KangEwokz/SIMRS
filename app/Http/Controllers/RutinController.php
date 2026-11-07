@@ -7,8 +7,21 @@ namespace App\Http\Controllers;
 use App\Enums\Shift;
 // Model item checklist
 use App\Models\ChecklistItem;
+// Model-model untuk pilihan form temuan
+use App\Models\Asset;
+use App\Models\KategoriPerbaikan;
+use App\Models\Perangkat;
+use App\Models\Unit;
 // Model hasil checklist
 use App\Models\MorningCheck;
+// Model temuan
+use App\Models\MorningCheckTemuan;
+// Model tiket (temuan diteruskan jadi tiket)
+use App\Models\TiketMaintenance;
+// Pembantu simpan + kompres foto
+use App\Support\FotoKompres;
+// Facade database (transaksi)
+use Illuminate\Support\Facades\DB;
 // Tipe response "pindah halaman"
 use Illuminate\Http\RedirectResponse;
 // Objek request dari browser
@@ -58,6 +71,22 @@ class RutinController extends Controller
             'catatan' => $catatan,
             // Jumlah item selesai di shift terpilih
             'jumlahSelesai' => $catatan->where('status', 'selesai')->count(),
+            // Item yang sedang dicatat temuannya (?temuan=id), null kalau form tertutup
+            'itemTemuan' => $request->filled('temuan') ? $items->firstWhere('id', $request->integer('temuan')) : null,
+            // 6 temuan terbaru dengan relasinya
+            'temuanTerbaru' => MorningCheckTemuan::with(['unit:id,nama', 'tiket:id,no_reg', 'morningCheck.petugas:id,nama'])->latest()->limit(6)->get(),
+            // Pilihan form temuan
+            'pilihan' => [
+                // Unit aktif
+                'unit' => Unit::aktif()->orderBy('nama')->get(['id', 'nama']),
+                // Aset untuk disaring per unit di browser
+                'aset' => Asset::where('status', '!=', 'tidak_aktif')->orderBy('kode_asset')->get(['id', 'unit_id', 'kode_asset', 'jenis', 'merk'])
+                    ->map(fn ($a) => ['id' => $a->id, 'unit_id' => $a->unit_id, 'label' => $a->label]),
+                // Perangkat aktif
+                'perangkat' => Perangkat::aktif()->orderBy('nama')->get(['id', 'nama']),
+                // Kategori aktif
+                'kategori' => KategoriPerbaikan::aktif()->orderBy('nama')->get(['id', 'nama']),
+            ],
         ]);
     }
 
@@ -106,6 +135,111 @@ class RutinController extends Controller
 
         // Kembali dengan pesan sukses
         return back()->with('sukses', 'Centang dibatalkan.');
+    }
+
+    // Simpan temuan (opsional langsung dibuatkan tiket maintenance)
+    public function simpanTemuan(Request $request): RedirectResponse
+    {
+        // Validasi kunci checklist + isian temuan
+        $data = $request->validate([
+            // Tanggal wajib, tidak di masa depan
+            'tanggal' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            // Shift wajib
+            'shift' => ['required', Rule::enum(Shift::class)],
+            // Item checklist wajib
+            'checklist_item_id' => ['required', 'integer', Rule::exists('checklist_item', 'id')->whereNull('deleted_at')],
+            // Unit wajib dan aktif
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)->whereNull('deleted_at')],
+            // Aset boleh kosong, harus milik unit
+            'asset_id' => ['nullable', 'integer', Rule::exists('assets', 'id')->where('unit_id', $request->integer('unit_id'))->whereNull('deleted_at')],
+            // Keterangan wajib
+            'keterangan' => ['required', 'string', 'max:2000'],
+            // Foto boleh kosong, gambar maks 10 MB
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            // Centang "langsung buat tiket"
+            'buat_tiket' => ['nullable', 'boolean'],
+            // Perangkat wajib kalau buat tiket
+            'perangkat_id' => ['nullable', 'required_if:buat_tiket,1', 'integer', Rule::exists('perangkat', 'id')->where('is_active', true)],
+            // Kategori wajib kalau buat tiket
+            'kategori_perbaikan_id' => ['nullable', 'required_if:buat_tiket,1', 'integer', Rule::exists('kategori_perbaikan', 'id')->where('is_active', true)],
+        ], [
+            // Pesan perangkat wajib
+            'perangkat_id.required_if' => 'Perangkat wajib dipilih kalau langsung dibuatkan tiket.',
+            // Pesan kategori wajib
+            'kategori_perbaikan_id.required_if' => 'Kategori wajib dipilih kalau langsung dibuatkan tiket.',
+            // Pesan aset bukan milik unit
+            'asset_id.exists' => 'Aset yang dipilih bukan milik unit ini.',
+        ], ['asset_id' => 'aset', 'keterangan' => 'keterangan', 'foto' => 'foto', 'perangkat_id' => 'perangkat', 'kategori_perbaikan_id' => 'kategori']);
+
+        // Akun harus terhubung ke data petugas
+        $petugas = $request->user()->petugas;
+        // Belum terhubung: tolak
+        if (! $petugas) {
+            // Kembali dengan pesan gagal
+            return back()->with('gagal', 'Akun Anda belum terhubung ke data petugas.')->withInput();
+        }
+
+        // Simpan semua dalam satu transaksi
+        $temuan = DB::transaction(function () use ($request, $data, $petugas) {
+            // Baris checklist tempat temuan menempel (dibuat berstatus "belum" kalau item belum dicek)
+            $check = MorningCheck::firstOrCreate(
+                // Kunci unik
+                ['tanggal' => $data['tanggal'], 'shift' => $data['shift'], 'checklist_item_id' => $data['checklist_item_id']],
+                // Nilai bawaan kalau baru
+                ['status' => 'belum', 'petugas_id' => $petugas->id],
+            );
+
+            // Tiket hasil terusan (kalau dicentang)
+            $tiket = null;
+            // Buat tiket berstatus antri
+            if ($request->boolean('buat_tiket')) {
+                // Simpan tiket
+                $tiket = TiketMaintenance::create([
+                    // No. reg dari waktu sekarang
+                    'no_reg' => TiketMaintenance::buatNoReg(now()),
+                    // Dipanggil sekarang
+                    'panggil_at' => now(),
+                    // Unit temuan
+                    'unit_id' => $data['unit_id'],
+                    // Pemanggil = temuan rutin oleh petugas
+                    'nama_pemanggil' => 'Temuan rutin · '.$petugas->nama,
+                    // Perangkat
+                    'perangkat_id' => $data['perangkat_id'],
+                    // Kategori
+                    'kategori_perbaikan_id' => $data['kategori_perbaikan_id'],
+                    // Aset
+                    'asset_id' => $data['asset_id'] ?? null,
+                    // Masalah = keterangan temuan
+                    'problem' => $data['keterangan'],
+                    // Petugas pencatat
+                    'petugas_id' => $petugas->id,
+                    // Jenis proses bawaan
+                    'jenis_proses' => 'on_site',
+                    // Status awal
+                    'status' => 'antri',
+                    // Penginput
+                    'created_by' => $request->user()->id,
+                ]);
+            }
+
+            // Simpan temuan
+            return $check->temuan()->create([
+                // Unit
+                'unit_id' => $data['unit_id'],
+                // Aset
+                'asset_id' => $data['asset_id'] ?? null,
+                // Foto dikompres ke storage/app/public/morning_check/YYYY-MM/
+                'foto' => $request->hasFile('foto') ? FotoKompres::simpan($request->file('foto'), 'morning_check') : null,
+                // Keterangan
+                'keterangan' => $data['keterangan'],
+                // Tiket terusan
+                'tiket_id' => $tiket?->id,
+            ]);
+        });
+
+        // Kembali ke checklist (form ditutup) dengan pesan sukses
+        return redirect()->route('rutin.index', ['tanggal' => $data['tanggal'], 'shift' => $data['shift']])
+            ->with('sukses', $temuan->tiket_id ? 'Temuan dicatat dan diteruskan jadi tiket '.$temuan->tiket->no_reg.'.' : 'Temuan dicatat.');
     }
 
     // Validasi isian tanggal + shift + item checklist (dipakai centang dan batal)

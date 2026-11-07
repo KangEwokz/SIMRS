@@ -106,6 +106,89 @@ class RutinTest extends TestCase
             ->assertSessionHas('gagal');
     }
 
+    // Isian temuan dasar (langkah 5.2)
+    private function isianTemuan(array $ubah = []): array
+    {
+        // Gabungkan isian bawaan dengan perubahan
+        return array_merge([
+            // Tanggal
+            'tanggal' => '2026-11-08',
+            // Shift
+            'shift' => 'pagi',
+            // Item kedua (display)
+            'checklist_item_id' => ChecklistItem::orderBy('urutan')->skip(1)->value('id'),
+            // Unit Front Office
+            'unit_id' => \App\Models\Unit::where('kode', 'FO')->value('id'),
+            // Keterangan
+            'keterangan' => 'Display antrean loket 3 mati',
+        ], $ubah);
+    }
+
+    // Form temuan terbuka lewat ?temuan=id
+    public function test_form_temuan_terbuka(): void
+    {
+        // Item kedua
+        $item = ChecklistItem::orderBy('urutan')->skip(1)->first();
+        // Buka dengan parameter temuan
+        $this->actingAs($this->staf)->get("/rutin?temuan={$item->id}")->assertOk()->assertSee('Catat temuan')->assertSee('Langsung buat tiket maintenance');
+    }
+
+    // Simpan temuan tanpa tiket: baris checklist dibuat berstatus "belum"
+    public function test_simpan_temuan_tanpa_tiket(): void
+    {
+        // Kirim temuan
+        $this->actingAs($this->staf)->post('/rutin/temuan', $this->isianTemuan())->assertSessionHas('sukses', 'Temuan dicatat.');
+
+        // Temuan tersimpan tanpa tiket
+        $this->assertDatabaseHas('morning_check_temuan', ['keterangan' => 'Display antrean loket 3 mati', 'tiket_id' => null]);
+        // Baris checklist dibuat berstatus belum
+        $this->assertDatabaseHas('morning_check', ['shift' => 'pagi', 'status' => 'belum']);
+        // Muncul di daftar temuan terbaru
+        $this->actingAs($this->staf)->get('/rutin')->assertSee('Temuan terbaru')->assertSee('Display antrean loket 3 mati');
+    }
+
+    // Langsung buat tiket: perangkat dan kategori wajib; tiket antri dibuat dan ditautkan
+    public function test_temuan_jadi_tiket(): void
+    {
+        // Tanpa perangkat dan kategori: ditolak
+        $this->actingAs($this->staf)->post('/rutin/temuan', $this->isianTemuan(['buat_tiket' => 1]))
+            ->assertSessionHasErrors(['perangkat_id' => 'Perangkat wajib dipilih kalau langsung dibuatkan tiket.', 'kategori_perbaikan_id']);
+
+        // Lengkap: berhasil
+        $this->actingAs($this->staf)->post('/rutin/temuan', $this->isianTemuan([
+            // Centang buat tiket
+            'buat_tiket' => 1,
+            // Perangkat
+            'perangkat_id' => \App\Models\Perangkat::where('nama', 'Monitor')->value('id'),
+            // Kategori
+            'kategori_perbaikan_id' => \App\Models\KategoriPerbaikan::where('nama', 'Hardware')->value('id'),
+        ]))->assertSessionHas('sukses');
+
+        // Tiket antri dibuat dengan masalah = keterangan, petugas Dedi
+        $tiket = \App\Models\TiketMaintenance::firstOrFail();
+        // Status antri
+        $this->assertSame('antri', $tiket->status->value);
+        // Masalah sama dengan keterangan
+        $this->assertSame('Display antrean loket 3 mati', $tiket->problem);
+        // Temuan menaut ke tiket
+        $this->assertDatabaseHas('morning_check_temuan', ['tiket_id' => $tiket->id]);
+    }
+
+    // Foto temuan dikompres ke folder morning_check/YYYY-MM/
+    public function test_foto_temuan(): void
+    {
+        // Disk palsu
+        \Illuminate\Support\Facades\Storage::fake('public');
+        // Kirim temuan dengan foto 3000 px
+        $this->actingAs($this->staf)->post('/rutin/temuan', $this->isianTemuan(['foto' => \Illuminate\Http\UploadedFile::fake()->image('a.jpg', 3000, 2000)]));
+        // Path foto
+        $path = \App\Models\MorningCheckTemuan::value('foto');
+        // Di folder bulan ini
+        $this->assertStringStartsWith('morning_check/2026-11/', $path);
+        // Lebar 1280 px
+        $this->assertSame(1280, getimagesizefromstring(\Illuminate\Support\Facades\Storage::disk('public')->get($path))[0]);
+    }
+
     // Seeder 30 hari: ada data, dan tidak ada centang di shift masa depan
     public function test_seeder_checklist(): void
     {
@@ -118,5 +201,7 @@ class RutinTest extends TestCase
         $this->assertSame(0, MorningCheck::whereDate('tanggal', '2026-11-08')->whereIn('shift', ['siang', 'malam'])->count());
         // Shift pagi hari ini sedang berjalan: 2 item
         $this->assertSame(2, MorningCheck::whereDate('tanggal', '2026-11-08')->where('shift', 'pagi')->count());
+        // 8 temuan dummy
+        $this->assertSame(8, \App\Models\MorningCheckTemuan::count());
     }
 }
