@@ -12,6 +12,8 @@ use App\Http\Controllers\Master\PetugasController;
 use App\Http\Controllers\Master\TitikLokasiController;
 // Controller master unit
 use App\Http\Controllers\Master\UnitController;
+// Controller Asset IT
+use App\Http\Controllers\AssetController;
 // Controller laporan bulanan
 use App\Http\Controllers\LaporanController;
 // Controller kelola akun pengguna
@@ -65,6 +67,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/tiket/{tiket}/foto', [TiketMaintenanceController::class, 'unggahFoto'])->name('tiket.foto.store');
     // Hapus satu foto
     Route::delete('/tiket/{tiket}/foto/{foto}', [TiketMaintenanceController::class, 'hapusFoto'])->name('tiket.foto.destroy');
+
+    // Asset IT: daftar, tambah, detail, ubah (hapus dicek admin di controller)
+    Route::resource('asset', AssetController::class);
+    // Ubah status aset
+    Route::patch('/asset/{asset}/status', [AssetController::class, 'status'])->name('asset.status');
 
     // Laporan bulanan maintenance
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
