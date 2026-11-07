@@ -326,6 +326,8 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [x] **R1** Review login, menu, master data
 
 > **Catatan 8 Nov 2026:** atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung menjadi satu review di akhir. Kotak di bawah dicentang setelah review gabungan itu.
+>
+> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** (126 test lulus) dan **menunggu review gabungan**. Tahap 8 belum dikerjakan karena butuh dump database lama `acjbuild_worklog` dan akses hosting.
 
 ### Tahap 2 — Maintenance
 - [ ] 2.1 Daftar tiket + filter + pagination

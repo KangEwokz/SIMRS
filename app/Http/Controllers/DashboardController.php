@@ -1,0 +1,72 @@
+<?php
+
+// Lokasi controller di dalam aplikasi
+namespace App\Http\Controllers;
+
+// Enum shift
+use App\Enums\Shift;
+// Model-model yang ditampilkan
+use App\Models\Agenda;
+use App\Models\ChecklistItem;
+use App\Models\Kontrak;
+use App\Models\MorningCheck;
+use App\Models\ProgramKerja;
+use App\Models\TiketMaintenance;
+// Layanan rekap laporan (angka bulan ini)
+use App\Services\LaporanMaintenance;
+// Tipe response halaman view
+use Illuminate\View\View;
+
+// Controller dashboard ringkasan (CLAUDE.md bagian 6): tiket bulan ini, belum selesai, rata-rata respon,
+// checklist shift, tiket terbaru, kontrak segera berakhir, agenda terdekat, progres program kerja
+class DashboardController extends Controller
+{
+    // Halaman dashboard
+    public function index(): View
+    {
+        // Rekap tiket bulan ini (memakai service laporan supaya angkanya sama dengan Laporan Bulanan)
+        $laporan = new LaporanMaintenance(now()->year, now()->month);
+        // Ringkasan bulan ini
+        $ringkasan = $laporan->ringkasan();
+
+        // Tiket yang belum selesai (semua bulan), dihitung per status di database
+        $belumSelesai = TiketMaintenance::query()->toBase()->whereIn('status', ['antri', 'dikerjakan'])
+            // Jumlah per status
+            ->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status');
+
+        // Shift yang sedang berjalan dan tanggal shift-nya
+        $shift = Shift::padaWaktu();
+        // Tanggal shift (03.00 = shift malam kemarin)
+        $tanggalShift = Shift::tanggalUntuk();
+        // Item checklist aktif
+        $items = ChecklistItem::aktif()->orderBy('urutan')->get(['id', 'nama']);
+        // Catatan checklist shift ini, kunci = id item
+        $catatan = MorningCheck::with('petugas:id,nama')->whereDate('tanggal', $tanggalShift)->where('shift', $shift)->get()->keyBy('checklist_item_id');
+
+        // Tampilkan view
+        return view('dashboard', [
+            // Nama bulan ini dan bulan lalu
+            'namaBulan' => now()->translatedFormat('F'),
+            // Nama bulan lalu
+            'namaBulanLalu' => now()->subMonthNoOverflow()->translatedFormat('F'),
+            // Ringkasan tiket bulan ini
+            'ringkasan' => $ringkasan,
+            // Belum selesai: antri dan dikerjakan
+            'belumSelesai' => ['antri' => (int) ($belumSelesai['antri'] ?? 0), 'dikerjakan' => (int) ($belumSelesai['dikerjakan'] ?? 0)],
+            // 5 tiket terbaru (eager load)
+            'tiketTerbaru' => TiketMaintenance::with(['unit:id,nama', 'perangkat:id,nama', 'petugas:id,nama'])->latest('panggil_at')->limit(5)->get(),
+            // Shift berjalan
+            'shift' => $shift,
+            // Item checklist
+            'items' => $items,
+            // Catatan checklist
+            'catatan' => $catatan,
+            // 3 kontrak yang belum berakhir, paling cepat berakhir di atas
+            'kontrak' => Kontrak::whereDate('tgl_berakhir', '>=', today())->orderBy('tgl_berakhir')->limit(3)->get(),
+            // 3 agenda terjadwal terdekat
+            'agenda' => Agenda::where('status', 'terjadwal')->whereDate('tanggal', '>=', today())->orderBy('tanggal')->orderBy('jam')->limit(3)->get(),
+            // Program kerja tahun ini beserta kegiatan (untuk progres tertimbang) dan PIC
+            'program' => ProgramKerja::with(['pic:id,nama', 'kegiatan:id,program_kerja_id,bobot,progres'])->where('tahun', now()->year)->orderBy('tgl_mulai')->get(),
+        ]);
+    }
+}

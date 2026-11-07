@@ -22,6 +22,8 @@ use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetMutasiController;
 // Controller asset per unit
 use App\Http\Controllers\AssetUnitController;
+// Controller dashboard
+use App\Http\Controllers\DashboardController;
 // Controller service agreement
 use App\Http\Controllers\KontrakController;
 // Controller laporan bulanan
@@ -48,11 +50,8 @@ Route::redirect('/', '/dashboard');
 
 // Kelompok route untuk semua pengguna yang sudah login (admin dan staf IT)
 Route::middleware('auth')->group(function () {
-    // Dashboard
-    Route::get('/dashboard', function () {
-        // Tampilkan view resources/views/dashboard.blade.php
-        return view('dashboard');
-    })->name('dashboard');
+    // Dashboard ringkasan
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Form ubah profil sendiri (nama, email, password)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
