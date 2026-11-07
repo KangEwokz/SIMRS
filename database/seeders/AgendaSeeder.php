@@ -47,8 +47,8 @@ class AgendaSeeder extends Seeder
         $evaluasi->tindakLanjut()->createMany([
             // Sudah selesai
             ['uraian' => 'Ajukan pembelian stok ribbon printer label', 'pic_id' => $petugas['PTG-03'], 'tenggat' => now()->subDays(1)->toDateString(), 'status' => 'selesai'],
-            // Sedang diproses
-            ['uraian' => 'Susun jadwal peremajaan PC rawat jalan', 'pic_id' => $petugas['PTG-02'], 'tenggat' => now()->addDays(10)->toDateString(), 'status' => 'proses'],
+            // Sedang diproses, ditautkan ke kegiatan program kerja (kalau seeder program sudah jalan)
+            ['uraian' => 'Susun jadwal peremajaan PC rawat jalan', 'pic_id' => $petugas['PTG-02'], 'tenggat' => now()->addDays(10)->toDateString(), 'status' => 'proses', 'program_kegiatan_id' => \App\Models\ProgramKegiatan::where('nama', 'Instalasi bertahap per poli')->value('id')],
             // Belum dikerjakan
             ['uraian' => 'Buat SOP penanganan printer label macet', 'pic_id' => $petugas['PTG-01'], 'tenggat' => now()->addDays(20)->toDateString(), 'status' => 'belum'],
         ]);

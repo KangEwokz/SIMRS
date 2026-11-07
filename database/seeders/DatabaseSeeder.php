@@ -32,6 +32,8 @@ class DatabaseSeeder extends Seeder
             AssetCareSeeder::class,
             // 2 kontrak service agreement
             KontrakSeeder::class,
+            // 4 program kerja dengan 15 kegiatan (sebelum agenda, karena tindak lanjut menaut ke kegiatan)
+            ProgramKerjaSeeder::class,
             // 3 agenda rapat / kegiatan
             AgendaSeeder::class,
         ]);

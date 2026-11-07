@@ -32,6 +32,10 @@ use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PersetujuanController;
 // Controller halaman profil pengguna
 use App\Http\Controllers\ProfileController;
+// Controller kegiatan program kerja
+use App\Http\Controllers\ProgramKegiatanController;
+// Controller program kerja
+use App\Http\Controllers\ProgramKerjaController;
 // Controller pekerjaan rutin
 use App\Http\Controllers\RutinController;
 // Controller modul maintenance
@@ -108,6 +112,11 @@ Route::middleware('auth')->group(function () {
     // Simpan temuan (opsional langsung jadi tiket)
     Route::post('/rutin/temuan', [RutinController::class, 'simpanTemuan'])->name('rutin.temuan.store');
 
+    // Program kerja: halaman utama (ringkasan, timeline, panel kegiatan)
+    Route::get('/program-kerja', [ProgramKerjaController::class, 'index'])->name('program-kerja.index');
+    // Update progres kegiatan (admin dan staf IT)
+    Route::post('/program-kegiatan/{kegiatan}/progres', [ProgramKegiatanController::class, 'progres'])->name('program-kegiatan.progres');
+
     // Agenda rapat: daftar, tambah, detail, ubah, hapus (hapus dicek admin di controller)
     Route::resource('agenda', AgendaController::class)->parameters(['agenda' => 'agenda']);
     // Simpan notulen
@@ -168,6 +177,11 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
             Route::patch("{$alamat}/{{$parameter}}/status", [$controller, 'status'])->name("{$alamat}.status");
         }
     });
+
+    // Program kerja: tambah, ubah, hapus program (staf IT hanya update progres kegiatan)
+    Route::resource('program-kerja', ProgramKerjaController::class)->except(['index', 'show'])->parameters(['program-kerja' => 'program_kerja']);
+    // Kegiatan di dalam program: tambah (di program), ubah / hapus (langsung per kegiatan)
+    Route::resource('program-kerja.kegiatan', ProgramKegiatanController::class)->shallow()->except(['index', 'show'])->parameters(['program-kerja' => 'program_kerja', 'kegiatan' => 'kegiatan']);
 
     // Service agreement: tambah, ubah, hapus (staf IT hanya melihat)
     Route::resource('kontrak', KontrakController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
