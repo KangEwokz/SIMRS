@@ -45,8 +45,8 @@ class LayoutTest extends TestCase
         // Kunci waktu sekarang ke Sabtu, 7 Nov 2026 jam 08.30 (shift pagi)
         Carbon::setTestNow(Carbon::create(2026, 11, 7, 8, 30, 0, 'Asia/Jakarta'));
 
-        // Buat satu pengguna dummy
-        $pengguna = User::factory()->create(['name' => 'Andi Pratama']);
+        // Buat satu pengguna dummy berrole admin (supaya kelompok menu Pengaturan ikut tampil)
+        $pengguna = User::factory()->admin()->create(['name' => 'Andi Pratama']);
 
         // Login sebagai pengguna itu lalu buka dashboard
         $response = $this->actingAs($pengguna)->get('/dashboard');

@@ -5,6 +5,7 @@
 //   'label' = teks menu
 //   'route' = nama route tujuan. Kalau route belum dibuat, menu sementara mengarah ke "#"
 //   'aktif' = pola nama route yang membuat menu ini disorot (mis. 'tiket.*')
+// Kelompok dengan 'khusus_admin' => true disembunyikan dari staf IT.
 return [
 
     // Kelompok Utama
@@ -63,10 +64,12 @@ return [
         ],
     ],
 
-    // Kelompok Pengaturan (nanti di langkah 1.3 dibatasi hanya untuk admin)
+    // Kelompok Pengaturan: hanya untuk admin
     [
         // Judul kelompok
         'judul' => 'Pengaturan',
+        // Sembunyikan dari staf IT (route-nya juga dijaga middleware role:admin)
+        'khusus_admin' => true,
         // Isi kelompok
         'item' => [
             // Master data: unit, titik lokasi, petugas, dll. (langkah 1.4)

@@ -29,7 +29,7 @@ Modul:
 | Topik | Keputusan |
 | --- | --- |
 | Framework | **Laravel 13** (PHP 8.3+), Blade + Alpine.js + Tailwind. Tanpa SPA. Laravel 12 tidak dipakai karena dukungan keamanannya berakhir 24 Feb 2027 |
-| Auth | Laravel Breeze (Blade) + kolom `role` di `users` |
+| Auth | Laravel Breeze (Blade) + kolom `role` di `users` (enum `App\Enums\Role`). Middleware `role:admin` (`CekRole`) dan cek akun nonaktif (`CekAkunAktif`). Fitur Breeze yang **tidak** dipakai: daftar mandiri, lupa password via email, verifikasi email, hapus akun sendiri. Akun dibuat dan password di-reset oleh admin (1.5) |
 | Role | Hanya 2: `admin` (akses penuh + master data + pengguna) dan `staf_it` (input transaksi, lihat laporan) |
 | Unit pemanggil | **Tidak punya akun.** Dicatat di tiket sebagai `unit_id` + `nama_pemanggil` |
 | Tiket | Satu tabel `tiket_maintenance`. Laporan = query rekap, **tidak ada tabel salinan** |
@@ -319,7 +319,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 ### Tahap 1 — Fondasi & master data
 - [x] 1.1 Migration 22 tabel → `php artisan migrate` sukses
-- [ ] 1.2 Seeder data dummy master → tabel master terisi
+- [x] 1.2 Seeder data dummy master → tabel master terisi
 - [ ] 1.3 Login + role + middleware `role` → 2 akun, menu berbeda
 - [ ] 1.4 CRUD master data (unit, titik lokasi, petugas, perangkat, kategori, item checklist) → tambah/ubah/nonaktifkan
 - [ ] 1.5 Kelola pengguna + reset password

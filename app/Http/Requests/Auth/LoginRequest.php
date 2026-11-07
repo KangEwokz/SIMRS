@@ -1,86 +1,104 @@
 <?php
 
+// Lokasi form request di dalam aplikasi
 namespace App\Http\Requests\Auth;
 
+// Event "akun dikunci sementara" karena terlalu banyak percobaan login
 use Illuminate\Auth\Events\Lockout;
+// Tipe aturan validasi
 use Illuminate\Contracts\Validation\ValidationRule;
+// Class dasar Form Request
 use Illuminate\Foundation\Http\FormRequest;
+// Facade Auth untuk login / logout
 use Illuminate\Support\Facades\Auth;
+// Pembatas jumlah percobaan login
 use Illuminate\Support\Facades\RateLimiter;
+// Helper teks
 use Illuminate\Support\Str;
+// Exception untuk menampilkan pesan error di form
 use Illuminate\Validation\ValidationException;
 
+// Validasi dan proses form login
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    // Siapa yang boleh mengirim form ini? Semua tamu boleh
     public function authorize(): bool
     {
+        // Selalu diizinkan
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    // Aturan validasi isian form login
     public function rules(): array
     {
+        // Daftar aturan per kolom
         return [
+            // Email wajib diisi dan berformat email
             'email' => ['required', 'string', 'email'],
+            // Password wajib diisi
             'password' => ['required', 'string'],
         ];
     }
 
-    /**
-     * Attempt to authenticate the request's credentials.
-     *
-     * @throws ValidationException
-     */
+    // Coba login dengan email dan password yang diisi
     public function authenticate(): void
     {
+        // Tolak dulu kalau sudah terlalu banyak percobaan gagal
         $this->ensureIsNotRateLimited();
 
+        // Coba cocokkan email + password. "Ingat saya" dicentang = sesi tetap tersimpan
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+            // Gagal: catat satu percobaan gagal
             RateLimiter::hit($this->throttleKey());
 
-            throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
-            ]);
+            // Tampilkan pesan "email atau password salah" di bawah kolom email
+            throw ValidationException::withMessages(['email' => trans('auth.failed')]);
         }
 
+        // Password benar, tetapi akun dinonaktifkan admin: keluarkan lagi
+        if (! Auth::user()->is_active) {
+            // Batalkan login
+            Auth::guard('web')->logout();
+
+            // Tampilkan pesan "akun dinonaktifkan"
+            throw ValidationException::withMessages(['email' => trans('auth.nonaktif')]);
+        }
+
+        // Berhasil: hapus catatan percobaan gagal
         RateLimiter::clear($this->throttleKey());
     }
 
-    /**
-     * Ensure the login request is not rate limited.
-     *
-     * @throws ValidationException
-     */
+    // Pastikan percobaan login belum melewati batas (5 kali)
     public function ensureIsNotRateLimited(): void
     {
+        // Masih di bawah 5 kali gagal: boleh lanjut
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+            // Keluar dari fungsi tanpa error
             return;
         }
 
+        // Kirim event bahwa login dikunci sementara
         event(new Lockout($this));
 
+        // Hitung sisa detik sampai boleh mencoba lagi
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
+        // Tampilkan pesan "terlalu banyak percobaan, coba lagi dalam ... detik"
         throw ValidationException::withMessages([
+            // Pesan dari lang/id/auth.php
             'email' => trans('auth.throttle', [
+                // Sisa detik
                 'seconds' => $seconds,
+                // Sisa menit (dibulatkan ke atas)
                 'minutes' => ceil($seconds / 60),
             ]),
         ]);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
+    // Kunci pencatat percobaan login: gabungan email + alamat IP
     public function throttleKey(): string
     {
+        // Mis. "andi@rsbh.test|127.0.0.1"
         return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
     }
 }

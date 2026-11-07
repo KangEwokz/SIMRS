@@ -1,47 +1,50 @@
+{{-- Halaman login. Tidak ada pendaftaran mandiri: akun dibuat oleh admin --}}
 <x-guest-layout>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    {{-- Judul form --}}
+    <h1 class="text-xl font-bold">Masuk</h1>
+    {{-- Keterangan singkat --}}
+    <p class="mt-1 text-sm text-teks-sekunder">Gunakan akun tim IT Anda.</p>
 
-    <form method="POST" action="{{ route('login') }}">
+    {{-- Pesan status dari halaman sebelumnya (kalau ada) --}}
+    <x-auth-session-status class="mt-4" :status="session('status')" />
+
+    {{-- Form login dikirim ke route login (POST) --}}
+    <form method="POST" action="{{ route('login') }}" class="mt-6 space-y-4">
+        {{-- Token keamanan form --}}
         @csrf
 
-        <!-- Email Address -->
+        {{-- Kolom email --}}
         <div>
-            <x-input-label for="email" :value="__('Email')" />
+            {{-- Label kolom --}}
+            <x-input-label for="email" value="Email" />
+            {{-- Input email; isian lama dipertahankan kalau login gagal --}}
             <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
+            {{-- Pesan error (mis. email atau password salah, akun nonaktif) --}}
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
+        {{-- Kolom password --}}
+        <div>
+            {{-- Label kolom --}}
+            <x-input-label for="password" value="Password" />
+            {{-- Input password (karakter disamarkan) --}}
+            <x-text-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="current-password" />
+            {{-- Pesan error password --}}
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
-        <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-aksen shadow-sm focus:ring-aksen" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
-            </label>
-        </div>
+        {{-- Centang "Ingat saya" supaya tidak perlu login ulang --}}
+        <label for="remember_me" class="inline-flex items-center gap-2">
+            {{-- Kotak centang --}}
+            <input id="remember_me" type="checkbox" name="remember" class="rounded border-garis-input text-aksen focus:ring-aksen">
+            {{-- Teks di samping kotak --}}
+            <span class="text-sm text-teks-sekunder">Ingat saya</span>
+        </label>
 
-        <div class="flex items-center justify-end mt-4">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-aksen" href="{{ route('password.request') }}">
-                    {{ __('Forgot your password?') }}
-                </a>
-            @endif
+        {{-- Tombol masuk selebar form --}}
+        <x-primary-button class="w-full">Masuk</x-primary-button>
 
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
-        </div>
+        {{-- Petunjuk lupa password (reset dilakukan admin) --}}
+        <p class="text-center text-sm text-teks-sekunder">Lupa password? Hubungi admin IT.</p>
     </form>
 </x-guest-layout>

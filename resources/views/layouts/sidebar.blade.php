@@ -38,6 +38,9 @@
     <nav id="menu-utama" aria-label="Menu utama" class="hidden md:block px-4 pb-6" :class="{ 'block!': menuTerbuka }">
         {{-- Ulangi setiap kelompok menu (Utama, Pekerjaan, ...) --}}
         @foreach (config('menu') as $kelompok)
+            {{-- Lewati kelompok khusus admin kalau yang login bukan admin --}}
+            @continue(($kelompok['khusus_admin'] ?? false) && ! auth()->user()->isAdmin())
+
             {{-- Judul kelompok: huruf kecil kapital, abu --}}
             <p class="mt-4 mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-teks-sekunder">{{ $kelompok['judul'] }}</p>
 

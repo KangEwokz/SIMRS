@@ -1,99 +1,74 @@
 <?php
 
+// Lokasi class test fitur
 namespace Tests\Feature;
 
+// Model pengguna
 use App\Models\User;
+// Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;
+// Class dasar test Laravel
 use Tests\TestCase;
 
+// Test halaman profil
 class ProfileTest extends TestCase
 {
+    // Database test dikosongkan dan dimigrasi ulang setiap test
     use RefreshDatabase;
 
-    public function test_profile_page_is_displayed(): void
+    // Halaman profil tampil, tanpa bagian hapus akun
+    public function test_halaman_profil_tampil(): void
     {
-        $user = User::factory()->create();
+        // Buat akun
+        $pengguna = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->get('/profile');
+        // Login lalu buka profil
+        $response = $this->actingAs($pengguna)->get('/profile');
 
+        // Berhasil dibuka
         $response->assertOk();
+        // Ada form data profil dan ganti password
+        $response->assertSee('Data profil');
+        $response->assertSee('Ganti password');
+        // Tidak ada fitur hapus akun
+        $response->assertDontSee('Delete Account');
     }
 
-    public function test_profile_information_can_be_updated(): void
+    // Nama dan email bisa diubah
+    public function test_nama_dan_email_bisa_diubah(): void
     {
-        $user = User::factory()->create();
+        // Buat akun
+        $pengguna = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->patch('/profile', [
-                'name' => 'Test User',
-                'email' => 'test@example.com',
-            ]);
+        // Kirim form ubah profil
+        $response = $this->actingAs($pengguna)->patch('/profile', [
+            // Nama baru
+            'name' => 'Budi Santoso',
+            // Email baru
+            'email' => 'budi@rsbh.test',
+        ]);
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/profile');
+        // Tanpa error dan kembali ke profil
+        $response->assertSessionHasNoErrors()->assertRedirect('/profile');
 
-        $user->refresh();
-
-        $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        // Ambil ulang data dari database
+        $pengguna->refresh();
+        // Nama sudah berubah
+        $this->assertSame('Budi Santoso', $pengguna->name);
+        // Email sudah berubah
+        $this->assertSame('budi@rsbh.test', $pengguna->email);
     }
 
-    public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
+    // Hapus akun sendiri tidak tersedia
+    public function test_hapus_akun_sendiri_tidak_tersedia(): void
     {
-        $user = User::factory()->create();
+        // Buat akun
+        $pengguna = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->patch('/profile', [
-                'name' => 'Test User',
-                'email' => $user->email,
-            ]);
+        // Coba kirim DELETE ke /profile: method tidak diizinkan (405)
+        $this->actingAs($pengguna)->delete('/profile', ['password' => 'password'])->assertMethodNotAllowed();
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/profile');
-
-        $this->assertNotNull($user->refresh()->email_verified_at);
-    }
-
-    public function test_user_can_delete_their_account(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->delete('/profile', [
-                'password' => 'password',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
-
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
-    }
-
-    public function test_correct_password_must_be_provided_to_delete_account(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from('/profile')
-            ->delete('/profile', [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrorsIn('userDeletion', 'password')
-            ->assertRedirect('/profile');
-
-        $this->assertNotNull($user->fresh());
+        // Akun masih ada
+        $this->assertNotNull($pengguna->fresh());
     }
 }

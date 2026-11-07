@@ -8,15 +8,8 @@
         ->take(2)
         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
         ->implode('');
-    // Label role di bawah nama. Kolom role baru dibuat di langkah 1.1, jadi sementara bisa kosong
-    $labelRole = match ($pengguna->role ?? null) {
-        // Role admin
-        'admin' => 'Admin',
-        // Role staf IT
-        'staf_it' => 'Staf IT',
-        // Belum punya role
-        default => 'Pengguna',
-    };
+    // Label role di bawah nama, mis. "Admin" / "Staf IT" (dari enum App\Enums\Role)
+    $labelRole = $pengguna->role->label();
 @endphp
 
 <header class="flex flex-wrap items-center justify-between gap-4 px-4 py-5 md:px-8 bg-white border-b border-garis">

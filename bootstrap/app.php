@@ -1,21 +1,41 @@
 <?php
 
+// Middleware pengecek akun nonaktif
+use App\Http\Middleware\CekAkunAktif;
+// Middleware pengecek role
+use App\Http\Middleware\CekRole;
+// Class aplikasi Laravel
 use Illuminate\Foundation\Application;
+// Pengaturan penanganan error
 use Illuminate\Foundation\Configuration\Exceptions;
+// Pengaturan middleware
 use Illuminate\Foundation\Configuration\Middleware;
+// Objek request
 use Illuminate\Http\Request;
 
+// Susun dan kembalikan aplikasi Laravel
 return Application::configure(basePath: dirname(__DIR__))
+    // Daftar file route
     ->withRouting(
+        // Route halaman web
         web: __DIR__.'/../routes/web.php',
+        // Route perintah artisan buatan sendiri
         commands: __DIR__.'/../routes/console.php',
+        // Alamat cek kesehatan server: /up
         health: '/up',
     )
+    // Pengaturan middleware
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Daftarkan nama pendek "role", dipakai di route: ->middleware('role:admin')
+        $middleware->alias(['role' => CekRole::class]);
+        // Pasang pengecek akun nonaktif di semua halaman web
+        $middleware->web(append: [CekAkunAktif::class]);
     })
+    // Pengaturan penanganan error
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Balas error dalam format JSON untuk request API / AJAX
         $exceptions->shouldRenderJsonWhen(
+            // Kondisi: alamat diawali api/ atau request meminta JSON
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();

@@ -3,6 +3,8 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Enum role (admin / staf_it)
+use App\Enums\Role;
 // Factory untuk membuat data dummy pengguna
 use Database\Factories\UserFactory;
 // Trait supaya model bisa memakai factory
@@ -40,7 +42,16 @@ class User extends Authenticatable
             'password' => 'hashed',
             // is_active dibaca sebagai true / false
             'is_active' => 'boolean',
+            // role dibaca sebagai enum Role, mis. Role::Admin (punya ->label())
+            'role' => Role::class,
         ];
+    }
+
+    // Apakah pengguna ini admin? Pemakaian: auth()->user()->isAdmin()
+    public function isAdmin(): bool
+    {
+        // Bandingkan role dengan Role::Admin
+        return $this->role === Role::Admin;
     }
 
     // Relasi: data petugas milik akun ini (boleh tidak ada)

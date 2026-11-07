@@ -1,54 +1,100 @@
 <?php
 
+// Lokasi class test fitur autentikasi
 namespace Tests\Feature\Auth;
 
+// Model pengguna
 use App\Models\User;
+// Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;
+// Class dasar test Laravel
 use Tests\TestCase;
 
+// Test login dan logout
 class AuthenticationTest extends TestCase
 {
+    // Database test dikosongkan dan dimigrasi ulang setiap test
     use RefreshDatabase;
 
-    public function test_login_screen_can_be_rendered(): void
+    // Halaman login tampil dalam bahasa Indonesia, tanpa tautan daftar / lupa password
+    public function test_halaman_login_tampil(): void
     {
+        // Buka halaman login
         $response = $this->get('/login');
 
-        $response->assertStatus(200);
+        // Berhasil dibuka
+        $response->assertOk();
+        // Ada tombol "Masuk" dan petunjuk hubungi admin
+        $response->assertSee('Masuk');
+        $response->assertSee('Hubungi admin IT');
+        // Tidak ada tautan pendaftaran
+        $response->assertDontSee('Register');
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    // Halaman pendaftaran mandiri sudah tidak ada
+    public function test_halaman_daftar_tidak_ada(): void
     {
-        $user = User::factory()->create();
+        // Buka /register, harus 404 (tidak ditemukan)
+        $this->get('/register')->assertNotFound();
+    }
 
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
+    // Login dengan email dan password benar berhasil
+    public function test_login_berhasil(): void
+    {
+        // Buat akun aktif
+        $pengguna = User::factory()->create();
 
+        // Kirim form login
+        $response = $this->post('/login', ['email' => $pengguna->email, 'password' => 'password']);
+
+        // Sudah login
         $this->assertAuthenticated();
+        // Diarahkan ke dashboard
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
-    public function test_users_can_not_authenticate_with_invalid_password(): void
+    // Login dengan password salah gagal dengan pesan bahasa Indonesia
+    public function test_login_gagal_kalau_password_salah(): void
     {
-        $user = User::factory()->create();
+        // Buat akun
+        $pengguna = User::factory()->create();
 
-        $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+        // Kirim form login dengan password salah
+        $response = $this->post('/login', ['email' => $pengguna->email, 'password' => 'salah-password']);
 
+        // Tetap belum login
         $this->assertGuest();
+        // Ada pesan error di kolom email
+        $response->assertSessionHasErrors(['email' => 'Email atau password salah.']);
     }
 
-    public function test_users_can_logout(): void
+    // Akun nonaktif tidak bisa login walaupun password benar
+    public function test_akun_nonaktif_tidak_bisa_login(): void
     {
-        $user = User::factory()->create();
+        // Buat akun nonaktif
+        $pengguna = User::factory()->nonaktif()->create();
 
-        $response = $this->actingAs($user)->post('/logout');
+        // Kirim form login dengan password benar
+        $response = $this->post('/login', ['email' => $pengguna->email, 'password' => 'password']);
 
+        // Tetap belum login
         $this->assertGuest();
-        $response->assertRedirect('/');
+        // Ada pesan "akun dinonaktifkan"
+        $response->assertSessionHasErrors(['email' => 'Akun Anda sudah dinonaktifkan. Hubungi admin IT.']);
+    }
+
+    // Logout mengeluarkan pengguna dan kembali ke halaman login
+    public function test_logout(): void
+    {
+        // Buat akun
+        $pengguna = User::factory()->create();
+
+        // Login lalu kirim logout
+        $response = $this->actingAs($pengguna)->post('/logout');
+
+        // Sudah keluar
+        $this->assertGuest();
+        // Diarahkan ke halaman login
+        $response->assertRedirect(route('login'));
     }
 }
