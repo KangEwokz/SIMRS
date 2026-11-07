@@ -1,19 +1,21 @@
 <?php
 
+// Lokasi class test fitur
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+// Class dasar test Laravel
 use Tests\TestCase;
 
+// Test halaman awal aplikasi
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    // Halaman awal "/" harus mengarahkan ke dashboard
+    public function test_halaman_awal_diarahkan_ke_dashboard(): void
     {
+        // Buka halaman awal
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        // Pastikan diarahkan ke /dashboard
+        $response->assertRedirect('/dashboard');
     }
 }

@@ -311,7 +311,7 @@ Gunakan Factory + Faker locale `id_ID`.
 Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipantau di dokumen rancangan.
 
 ### Tahap 0 — Persiapan
-- [ ] 0.1 Project Laravel 13, repo Git, `.env`, koneksi database pengembangan → halaman awal terbuka di localhost
+- [x] 0.1 Project Laravel 13, repo Git, `.env`, koneksi database pengembangan → halaman awal terbuka di localhost
 - [ ] 0.2 Breeze (Blade) + Tailwind, layout sidebar + header sesuai mockup → layout kosong mirip mockup
 
 ### Tahap 1 — Fondasi & master data

@@ -1,9 +1,76 @@
+/* Muat Tailwind CSS versi 4 */
 @import 'tailwindcss';
 
+/* Plugin @tailwindcss/forms: gaya dasar yang rapi untuk input, select, checkbox */
+@plugin '@tailwindcss/forms';
+
+/* Pindai view pagination bawaan Laravel supaya class-nya ikut dibuat */
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+/* Pindai view Blade hasil kompilasi */
 @source '../../storage/framework/views/*.php';
 
+/* Token desain dari mockup. Setiap --color-xxx otomatis jadi class: bg-xxx, text-xxx, border-xxx */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Font utama Plus Jakarta Sans (dimuat dari Google Fonts), cadangan font sistem */
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+    /* Aksen utama tosca: tombol utama, menu aktif, tautan */
+    --color-aksen: #0F6E66;
+    /* Aksen saat kursor di atas tombol (hover) */
+    --color-aksen-hover: #0A4F49;
+    /* Aksen versi pudar: latar menu aktif, latar avatar */
+    --color-aksen-tint: #E3F1EF;
+
+    /* Teks utama (judul, isi) */
+    --color-teks: #16222B;
+    /* Teks sekunder (keterangan, breadcrumb, label kecil) */
+    --color-teks-sekunder: #5B6B76;
+    /* Teks menu samping yang tidak aktif */
+    --color-teks-menu: #3D4C56;
+
+    /* Garis kartu, sidebar, header */
+    --color-garis: #E3E8EC;
+    /* Garis kotak input */
+    --color-garis-input: #D5DDE2;
+    /* Garis pemisah baris tabel / daftar */
+    --color-garis-tipis: #EEF2F4;
+    /* Latar belakang area konten */
+    --color-latar: #F5F7F8;
+
+    /* Badge Selesai: teks hijau tua, latar hijau muda */
+    --color-selesai: #1A6B35;
+    /* Latar badge Selesai */
+    --color-selesai-latar: #E5F4EA;
+    /* Badge Dikerjakan: teks biru */
+    --color-dikerjakan: #1D5FA8;
+    /* Latar badge Dikerjakan */
+    --color-dikerjakan-latar: #E6EFFA;
+    /* Badge Antri / peringatan: teks oranye tua */
+    --color-antri: #9A4508;
+    /* Latar badge Antri / peringatan */
+    --color-antri-latar: #FDF0E4;
+    /* Badge Rusak / terlewat / error: teks merah */
+    --color-rusak: #B42318;
+    /* Latar badge Rusak / terlewat */
+    --color-rusak-latar: #FDECEA;
+}
+
+/* Aturan dasar yang berlaku ke semua halaman */
+@layer base {
+    /* Warna garis bawaan semua elemen = abu muda (bawaan Tailwind 4 adalah warna teks) */
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        /* Pakai warna garis dari token di atas */
+        border-color: var(--color-garis);
+    }
+
+    /* Tombol yang bisa diklik memakai kursor tangan (bawaan Tailwind 4 adalah panah) */
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        /* Kursor tangan */
+        cursor: pointer;
+    }
 }
