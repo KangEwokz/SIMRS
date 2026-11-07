@@ -12,6 +12,8 @@ use App\Http\Controllers\Master\PetugasController;
 use App\Http\Controllers\Master\TitikLokasiController;
 // Controller master unit
 use App\Http\Controllers\Master\UnitController;
+// Controller laporan bulanan
+use App\Http\Controllers\LaporanController;
 // Controller kelola akun pengguna
 use App\Http\Controllers\PenggunaController;
 // Controller persetujuan bersama
@@ -63,6 +65,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/tiket/{tiket}/foto', [TiketMaintenanceController::class, 'unggahFoto'])->name('tiket.foto.store');
     // Hapus satu foto
     Route::delete('/tiket/{tiket}/foto/{foto}', [TiketMaintenanceController::class, 'hapusFoto'])->name('tiket.foto.destroy');
+
+    // Laporan bulanan maintenance
+    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
 
     // Persetujuan bersama (tiket maintenance, asset care, program kerja)
     Route::post('/persetujuan/{jenis}/{id}', [PersetujuanController::class, 'store'])->name('persetujuan.store')->whereNumber('id');
