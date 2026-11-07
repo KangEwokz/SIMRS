@@ -113,6 +113,18 @@
                 <x-input-error :messages="$errors->get('problem')" class="mt-2" />
             </div>
 
+            {{-- Detail perbaikan: hanya saat ubah tiket yang sudah dikerjakan / selesai --}}
+            @if ($tiket->exists && $tiket->status->value !== 'antri')
+                <div>
+                    {{-- Label --}}
+                    <x-input-label for="detail_perbaikan" value="Detail perbaikan" />
+                    {{-- Kotak teks detail perbaikan --}}
+                    <x-textarea id="detail_perbaikan" name="detail_perbaikan" class="mt-1" rows="3" maxlength="2000">{{ old('detail_perbaikan', $tiket->detail_perbaikan) }}</x-textarea>
+                    {{-- Pesan error --}}
+                    <x-input-error :messages="$errors->get('detail_perbaikan')" class="mt-2" />
+                </div>
+            @endif
+
             {{-- Petugas dan jenis proses --}}
             <div class="grid gap-5 sm:grid-cols-2">
                 {{-- Petugas --}}

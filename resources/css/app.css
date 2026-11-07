@@ -69,6 +69,12 @@
         border-color: var(--color-garis);
     }
 
+    /* Elemen ber-atribut x-cloak disembunyikan sampai Alpine.js selesai dimuat (mencegah kedip) */
+    [x-cloak] {
+        /* Sembunyikan */
+        display: none !important;
+    }
+
     /* Tombol yang bisa diklik memakai kursor tangan (bawaan Tailwind 4 adalah panah) */
     button:not(:disabled),
     [role='button']:not(:disabled) {

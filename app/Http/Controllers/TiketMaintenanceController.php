@@ -12,8 +12,12 @@ use App\Models\Asset;
 use App\Models\KategoriPerbaikan;
 use App\Models\Perangkat;
 use App\Models\Petugas;
+// Model foto tiket
+use App\Models\TiketFoto;
 // Model tiket
 use App\Models\TiketMaintenance;
+// Pembantu simpan + kompres foto
+use App\Support\FotoKompres;
 // Model unit (pilihan filter)
 use App\Models\Unit;
 // Helper format (pilihan bulan)
@@ -24,8 +28,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 // Helper tanggal
 use Illuminate\Support\Carbon;
-// Facade route (cek route sudah ada)
-use Illuminate\Support\Facades\Route;
 // Tipe response halaman view
 use Illuminate\View\View;
 
@@ -135,9 +137,135 @@ class TiketMaintenanceController extends Controller
             'created_by' => $request->user()->id,
         ]);
 
-        // Ke halaman detail tiket (langkah 2.3), atau kembali ke daftar kalau belum ada
-        return redirect(Route::has('tiket.show') ? route('tiket.show', $tiket) : route('tiket.index'))
-            ->with('sukses', "Tiket {$tiket->no_reg} berhasil dibuat.");
+        // Ke halaman detail tiket
+        return redirect()->route('tiket.show', $tiket)->with('sukses', "Tiket {$tiket->no_reg} berhasil dibuat.");
+    }
+
+    // Halaman detail tiket: data, timeline, foto, persetujuan, tombol aksi
+    public function show(TiketMaintenance $tiket): View
+    {
+        // Ambil semua relasi yang ditampilkan sekaligus (eager load)
+        $tiket->load(['unit', 'perangkat', 'kategoriPerbaikan', 'asset.titikLokasi', 'petugas', 'pembuat', 'foto', 'persetujuan']);
+
+        // Tampilkan view detail
+        return view('tiket.show', ['tiket' => $tiket]);
+    }
+
+    // Halaman form ubah tiket
+    public function edit(TiketMaintenance $tiket): View
+    {
+        // Form yang sama dengan tiket baru, diisi data tiket
+        return view('tiket.form', ['tiket' => $tiket, ...$this->pilihanForm()]);
+    }
+
+    // Simpan perubahan tiket (waktu mulai / selesai dan status tidak diubah di sini)
+    public function update(TiketRequest $request, TiketMaintenance $tiket): RedirectResponse
+    {
+        // Perbarui dengan data valid
+        $tiket->update($request->dataTiket());
+
+        // Kembali ke detail dengan pesan sukses
+        return redirect()->route('tiket.show', $tiket)->with('sukses', 'Tiket berhasil diperbarui.');
+    }
+
+    // Tombol "Mulai kerjakan": isi mulai_at, status jadi dikerjakan
+    public function mulai(TiketMaintenance $tiket): RedirectResponse
+    {
+        // Hanya tiket yang masih antri
+        if ($tiket->status->value !== 'antri') {
+            // Tolak dengan pesan
+            return back()->with('gagal', 'Tiket ini sudah dimulai sebelumnya.');
+        }
+
+        // Catat waktu mulai dan ubah status
+        $tiket->update(['mulai_at' => now(), 'status' => 'dikerjakan']);
+
+        // Kembali dengan pesan sukses
+        return back()->with('sukses', 'Tiket mulai dikerjakan.');
+    }
+
+    // Tombol "Tandai selesai": isi selesai_at + detail perbaikan, status jadi selesai
+    public function selesai(Request $request, TiketMaintenance $tiket): RedirectResponse
+    {
+        // Detail perbaikan wajib diisi saat menandai selesai
+        $data = $request->validate(['detail_perbaikan' => ['required', 'string', 'max:2000']], [], ['detail_perbaikan' => 'detail perbaikan']);
+
+        // Tiket yang sudah selesai tidak diproses ulang
+        if ($tiket->status->value === 'selesai') {
+            // Tolak dengan pesan
+            return back()->with('gagal', 'Tiket ini sudah selesai.');
+        }
+
+        // Simpan waktu selesai (dan waktu mulai kalau langsung diselesaikan dari antri)
+        $tiket->update([
+            // Waktu mulai: pakai yang lama, atau sekarang kalau masih kosong
+            'mulai_at' => $tiket->mulai_at ?? now(),
+            // Waktu selesai sekarang
+            'selesai_at' => now(),
+            // Uraian perbaikan
+            'detail_perbaikan' => $data['detail_perbaikan'],
+            // Status selesai
+            'status' => 'selesai',
+        ]);
+
+        // Kembali dengan pesan sukses
+        return back()->with('sukses', 'Tiket ditandai selesai.');
+    }
+
+    // Unggah foto progres (bisa beberapa sekaligus), dikompres ke lebar maks 1280 px
+    public function unggahFoto(Request $request, TiketMaintenance $tiket): RedirectResponse
+    {
+        // Validasi: 1–6 file gambar, masing-masing maks 10 MB
+        $request->validate([
+            // Daftar file wajib, maksimal 6
+            'foto' => ['required', 'array', 'max:6'],
+            // Setiap file harus gambar jpg/png/webp, maksimal 10 MB
+            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            // Keterangan boleh kosong
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ], [], ['foto' => 'foto', 'foto.*' => 'foto']);
+
+        // Simpan setiap foto
+        foreach ($request->file('foto') as $file) {
+            // Kompres dan simpan ke storage/app/public/maintenance/YYYY-MM/
+            $tiket->foto()->create([
+                // Path file
+                'path' => FotoKompres::simpan($file, 'maintenance'),
+                // Keterangan yang sama untuk semua foto di unggahan ini
+                'keterangan' => $request->input('keterangan'),
+            ]);
+        }
+
+        // Kembali dengan pesan sukses
+        return back()->with('sukses', count($request->file('foto')).' foto berhasil diunggah.');
+    }
+
+    // Hapus satu foto
+    public function hapusFoto(TiketMaintenance $tiket, TiketFoto $foto): RedirectResponse
+    {
+        // Pastikan foto memang milik tiket ini
+        abort_unless($foto->tiket_maintenance_id === $tiket->id, 404);
+
+        // Hapus file dari disk
+        FotoKompres::hapus($foto->path);
+        // Hapus baris di database
+        $foto->delete();
+
+        // Kembali dengan pesan sukses
+        return back()->with('sukses', 'Foto dihapus.');
+    }
+
+    // Hapus tiket (khusus admin, soft delete: data masih bisa dipulihkan dari database)
+    public function destroy(Request $request, TiketMaintenance $tiket): RedirectResponse
+    {
+        // Hanya admin
+        abort_unless($request->user()->isAdmin(), 403, 'Hanya admin yang bisa menghapus tiket.');
+
+        // Soft delete
+        $tiket->delete();
+
+        // Kembali ke daftar dengan pesan sukses
+        return redirect()->route('tiket.index')->with('sukses', "Tiket {$tiket->no_reg} dihapus.");
     }
 
     // Pilihan-pilihan untuk form tiket (hanya data master yang aktif)

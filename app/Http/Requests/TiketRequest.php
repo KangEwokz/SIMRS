@@ -56,6 +56,8 @@ class TiketRequest extends FormRequest
             'petugas_id' => ['required', 'integer', Rule::exists('petugas', 'id')->where('is_active', true)->whereNull('deleted_at')],
             // Jenis proses wajib, salah satu pilihan form (tanpa "belum_diisi")
             'jenis_proses' => ['required', Rule::in(array_map(fn (JenisProses $j) => $j->value, JenisProses::pilihanForm()))],
+            // Detail perbaikan boleh kosong (diisi saat ubah tiket yang sudah dikerjakan)
+            'detail_perbaikan' => ['nullable', 'string', 'max:2000'],
         ];
     }
 

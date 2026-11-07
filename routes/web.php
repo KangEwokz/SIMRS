@@ -14,6 +14,8 @@ use App\Http\Controllers\Master\TitikLokasiController;
 use App\Http\Controllers\Master\UnitController;
 // Controller kelola akun pengguna
 use App\Http\Controllers\PenggunaController;
+// Controller persetujuan bersama
+use App\Http\Controllers\PersetujuanController;
 // Controller halaman profil pengguna
 use App\Http\Controllers\ProfileController;
 // Controller modul maintenance
@@ -43,6 +45,27 @@ Route::middleware('auth')->group(function () {
     Route::get('/tiket/create', [TiketMaintenanceController::class, 'create'])->name('tiket.create');
     // Simpan tiket baru
     Route::post('/tiket', [TiketMaintenanceController::class, 'store'])->name('tiket.store');
+    // Detail tiket
+    Route::get('/tiket/{tiket}', [TiketMaintenanceController::class, 'show'])->name('tiket.show');
+    // Form ubah tiket
+    Route::get('/tiket/{tiket}/edit', [TiketMaintenanceController::class, 'edit'])->name('tiket.edit');
+    // Simpan perubahan tiket
+    Route::put('/tiket/{tiket}', [TiketMaintenanceController::class, 'update'])->name('tiket.update');
+    // Hapus tiket (admin; dicek di controller)
+    Route::delete('/tiket/{tiket}', [TiketMaintenanceController::class, 'destroy'])->name('tiket.destroy');
+    // Tombol "Mulai kerjakan"
+    Route::patch('/tiket/{tiket}/mulai', [TiketMaintenanceController::class, 'mulai'])->name('tiket.mulai');
+    // Tombol "Tandai selesai"
+    Route::patch('/tiket/{tiket}/selesai', [TiketMaintenanceController::class, 'selesai'])->name('tiket.selesai');
+    // Unggah foto progres
+    Route::post('/tiket/{tiket}/foto', [TiketMaintenanceController::class, 'unggahFoto'])->name('tiket.foto.store');
+    // Hapus satu foto
+    Route::delete('/tiket/{tiket}/foto/{foto}', [TiketMaintenanceController::class, 'hapusFoto'])->name('tiket.foto.destroy');
+
+    // Persetujuan bersama (tiket maintenance, asset care, program kerja)
+    Route::post('/persetujuan/{jenis}/{id}', [PersetujuanController::class, 'store'])->name('persetujuan.store')->whereNumber('id');
+    // Hapus persetujuan
+    Route::delete('/persetujuan/{persetujuan}', [PersetujuanController::class, 'destroy'])->name('persetujuan.destroy');
 });
 
 // Kelompok route khusus admin. Staf IT yang membuka alamat ini mendapat halaman 403.

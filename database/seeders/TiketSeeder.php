@@ -148,8 +148,12 @@ class TiketSeeder extends Seeder
             // Petugas terpilih
             $p = $petugas[$t['kodePetugas']];
 
-            // Simpan tiket
-            TiketMaintenance::create([
+            // Simpan tiket (unguarded supaya created_at / updated_at bisa diisi sesuai waktu tiket)
+            TiketMaintenance::unguarded(fn () => TiketMaintenance::create([
+                // Dicatat 1–5 menit setelah dipanggil
+                'created_at' => $t['panggil']->copy()->addMinutes(mt_rand(1, 5)),
+                // Terakhir diubah: saat selesai / mulai / dicatat
+                'updated_at' => $selesai ?? $mulai ?? $t['panggil'],
                 // Nomor registrasi dari waktu panggil
                 'no_reg' => TiketMaintenance::buatNoReg($t['panggil']),
                 // Waktu panggil
@@ -180,7 +184,7 @@ class TiketSeeder extends Seeder
                 'status' => $status,
                 // Penginput: akun petugas itu sendiri
                 'created_by' => $p->user_id,
-            ]);
+            ]));
         }
     }
 }
