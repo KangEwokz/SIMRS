@@ -137,6 +137,25 @@ class LaporanTest extends TestCase
         $this->assertSame($total + 1, $buku->getSheetByName('Daftar tiket')->getHighestDataRow());
     }
 
+    // Cetak PDF laporan (langkah 3.4)
+    public function test_cetak_pdf(): void
+    {
+        // Akun admin
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        // Buka PDF Oktober 2026
+        $response = $this->actingAs($admin)->get('/laporan/pdf?bulan=10&tahun=2026');
+
+        // Berhasil, tipe PDF, nama file sesuai periode
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Isi diawali tanda file PDF
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        // Nama file
+        $this->assertStringContainsString('laporan-maintenance-2026-10.pdf', $response->headers->get('content-disposition'));
+        // Lebih dari 1 halaman (halaman ringkasan + lampiran)
+        $this->assertGreaterThan(1, preg_match_all('/\/Type\s*\/Page[^s]/', $response->getContent()));
+    }
+
     // Halaman laporan bisa dibuka staf IT dan menampilkan periode terpilih
     public function test_halaman_laporan(): void
     {

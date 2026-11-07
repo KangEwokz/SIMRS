@@ -7,6 +7,10 @@ namespace App\Http\Controllers;
 use App\Exports\LaporanMaintenanceExport;
 // Model tiket (untuk tahun data paling awal)
 use App\Models\TiketMaintenance;
+// Pembuat PDF (dompdf)
+use Barryvdh\DomPDF\Facade\Pdf;
+// Tipe response umum (PDF)
+use Illuminate\Http\Response;
 // Facade Laravel Excel
 use Maatwebsite\Excel\Facades\Excel;
 // Tipe response file unduhan
@@ -62,6 +66,34 @@ class LaporanController extends Controller
 
         // Unduh file, mis. laporan-maintenance-2026-10.xlsx
         return Excel::download(new LaporanMaintenanceExport($laporan), 'laporan-maintenance-'.$laporan->awal->format('Y-m').'.xlsx');
+    }
+
+    // Cetak laporan dalam format PDF (ringkasan + grafik + tanda tangan, lampiran daftar tiket)
+    public function pdf(Request $request): Response
+    {
+        // Layanan laporan untuk bulan + tahun terpilih
+        $laporan = $this->laporanDari($request);
+
+        // Buat PDF A4 dari view pdf/laporan-maintenance dengan semua rekap
+        return Pdf::loadView('pdf.laporan-maintenance', [
+            // Objek laporan
+            'laporan' => $laporan,
+            // Ringkasan angka
+            'ringkasan' => $laporan->ringkasan(),
+            // Rekap-rekap
+            'perUnit' => $laporan->perUnit(),
+            'perPerangkat' => $laporan->perPerangkat(),
+            'perKategori' => $laporan->perKategori(),
+            'perPetugas' => $laporan->perPetugas(),
+            'perStatus' => $laporan->perStatus(),
+            'perJenisProses' => $laporan->perJenisProses(),
+            'perBulan' => $laporan->perBulan(),
+            'topAset' => $laporan->topAset(),
+            // Daftar tiket untuk lampiran
+            'daftarTiket' => $laporan->daftarTiket(),
+            // Akun yang mencetak (kolom "Dibuat oleh")
+            'pembuat' => $request->user(),
+        ])->setPaper('a4')->stream('laporan-maintenance-'.$laporan->awal->format('Y-m').'.pdf');
     }
 
     // Buat objek laporan dari parameter ?bulan=10&tahun=2026 (bawaan: bulan dan tahun ini)

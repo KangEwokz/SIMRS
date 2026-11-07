@@ -13,6 +13,8 @@ return [
         'alamat' => env('RS_ALAMAT', ''),
         // Nomor telepon (isi di .env: RS_TELEPON="...")
         'telepon' => env('RS_TELEPON', ''),
+        // Jabatan di kolom tanda tangan "Diketahui oleh" pada laporan PDF
+        'jabatan_mengetahui' => env('RS_JABATAN_MENGETAHUI', 'Kepala Instalasi Teknologi Informasi'),
     ],
 
     // Jam kerja setiap shift, format 24 jam "HH:MM".
