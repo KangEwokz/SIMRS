@@ -12,6 +12,8 @@ use App\Http\Controllers\Master\PetugasController;
 use App\Http\Controllers\Master\TitikLokasiController;
 // Controller master unit
 use App\Http\Controllers\Master\UnitController;
+// Controller kelola akun pengguna
+use App\Http\Controllers\PenggunaController;
 // Controller halaman profil pengguna
 use App\Http\Controllers\ProfileController;
 // Facade untuk mendaftarkan route
@@ -66,7 +68,14 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         }
     });
 
-    // Route kelola pengguna (langkah 1.5) ditambahkan di sini
+    // Kelola akun pengguna: /pengguna (daftar, buat, ubah; tanpa hapus)
+    Route::resource('pengguna', PenggunaController::class)->except(['show', 'destroy'])->parameters(['pengguna' => 'pengguna']);
+    // Nonaktifkan / aktifkan kembali akun
+    Route::patch('pengguna/{pengguna}/status', [PenggunaController::class, 'status'])->name('pengguna.status');
+    // Form reset password
+    Route::get('pengguna/{pengguna}/reset-password', [PenggunaController::class, 'formReset'])->name('pengguna.reset-password');
+    // Simpan password baru
+    Route::put('pengguna/{pengguna}/reset-password', [PenggunaController::class, 'resetPassword'])->name('pengguna.reset-password.update');
 });
 
 // Route login, logout, ganti password

@@ -5,6 +5,10 @@ namespace App\Models;
 
 // Enum role (admin / staf_it)
 use App\Enums\Role;
+// Trait pencarian teks
+use App\Models\Concerns\BisaDicari;
+// Trait scope aktif() dan filterStatus() (kolom is_active)
+use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy pengguna
 use Database\Factories\UserFactory;
 // Trait supaya model bisa memakai factory
@@ -20,7 +24,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use BisaDicari, HasFactory, Notifiable, PunyaStatusAktif;
 
     // Nama tabel di database
     protected $table = 'users';

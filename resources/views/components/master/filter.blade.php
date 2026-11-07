@@ -36,7 +36,7 @@
     <x-secondary-button type="submit">Terapkan</x-secondary-button>
 
     {{-- Tautan hapus filter, hanya muncul kalau ada filter yang dipakai --}}
-    @if (request()->hasAny(['cari', 'status', 'unit_id']))
+    @if (request()->hasAny(['cari', 'status', 'unit_id', 'role']))
         {{-- Kembali ke alamat tanpa filter --}}
         <a href="{{ url()->current() }}" class="inline-flex h-11 items-center text-sm font-semibold text-aksen hover:underline">Reset</a>
     @endif
