@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder
             MorningCheckSeeder::class,
             // Asset care 8 minggu terakhir + persetujuan
             AssetCareSeeder::class,
+            // 2 kontrak service agreement
+            KontrakSeeder::class,
         ]);
     }
 }

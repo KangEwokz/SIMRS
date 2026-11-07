@@ -20,6 +20,8 @@ use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetMutasiController;
 // Controller asset per unit
 use App\Http\Controllers\AssetUnitController;
+// Controller service agreement
+use App\Http\Controllers\KontrakController;
 // Controller laporan bulanan
 use App\Http\Controllers\LaporanController;
 // Controller kelola akun pengguna
@@ -104,6 +106,9 @@ Route::middleware('auth')->group(function () {
     // Simpan temuan (opsional langsung jadi tiket)
     Route::post('/rutin/temuan', [RutinController::class, 'simpanTemuan'])->name('rutin.temuan.store');
 
+    // Service agreement: daftar dan detail untuk semua (tambah / ubah / hapus ada di grup admin)
+    Route::resource('kontrak', KontrakController::class)->only(['index', 'show'])->whereNumber('kontrak');
+
     // Laporan bulanan maintenance
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     // Ekspor Excel laporan bulanan
@@ -148,6 +153,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
             Route::patch("{$alamat}/{{$parameter}}/status", [$controller, 'status'])->name("{$alamat}.status");
         }
     });
+
+    // Service agreement: tambah, ubah, hapus (staf IT hanya melihat)
+    Route::resource('kontrak', KontrakController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
 
     // Kelola akun pengguna: /pengguna (daftar, buat, ubah; tanpa hapus)
     Route::resource('pengguna', PenggunaController::class)->except(['show', 'destroy'])->parameters(['pengguna' => 'pengguna']);
