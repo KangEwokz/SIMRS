@@ -18,6 +18,8 @@ use App\Models\MorningCheck;
 use App\Models\MorningCheckTemuan;
 // Model tiket (temuan diteruskan jadi tiket)
 use App\Models\TiketMaintenance;
+// Layanan rekap kepatuhan
+use App\Services\KepatuhanRutin;
 // Pembantu simpan + kompres foto
 use App\Support\FotoKompres;
 // Facade database (transaksi)
@@ -71,6 +73,15 @@ class RutinController extends Controller
             'catatan' => $catatan,
             // Jumlah item selesai di shift terpilih
             'jumlahSelesai' => $catatan->where('status', 'selesai')->count(),
+            // Rekap kepatuhan 7 hari terakhir sampai tanggal shift sekarang (langkah 5.3)
+            'rekap7' => (new KepatuhanRutin())->rentang($tanggalSekarang->copy()->subDays(6), $tanggalSekarang),
+            // Temuan 7 hari terakhir: jumlah dan yang diteruskan jadi tiket (dihitung di database)
+            'temuanMinggu' => [
+                // Jumlah temuan
+                'jumlah' => MorningCheckTemuan::where('created_at', '>=', now()->subDays(7))->count(),
+                // Jumlah yang punya tiket
+                'tiket' => MorningCheckTemuan::where('created_at', '>=', now()->subDays(7))->whereNotNull('tiket_id')->count(),
+            ],
             // Item yang sedang dicatat temuannya (?temuan=id), null kalau form tertutup
             'itemTemuan' => $request->filled('temuan') ? $items->firstWhere('id', $request->integer('temuan')) : null,
             // 6 temuan terbaru dengan relasinya
@@ -87,6 +98,25 @@ class RutinController extends Controller
                 // Kategori aktif
                 'kategori' => KategoriPerbaikan::aktif()->orderBy('nama')->get(['id', 'nama']),
             ],
+        ]);
+    }
+
+    // Halaman rekap kepatuhan bulanan: ?bulan=YYYY-MM (bawaan bulan ini)
+    public function rekap(Request $request): View
+    {
+        // Awal bulan terpilih (format salah = bulan ini)
+        $bulan = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('bulan')) ? Carbon::createFromFormat('Y-m-d', $request->query('bulan').'-01')->startOfDay() : now()->startOfMonth();
+        // Akhir rentang: akhir bulan, tetapi tidak melewati tanggal shift sekarang + 0 (hari ke depan tampil "belum waktunya")
+        $akhir = $bulan->copy()->endOfMonth()->startOfDay();
+
+        // Tampilkan view rekap
+        return view('rutin.rekap', [
+            // Rekap sebulan penuh
+            'rekap' => (new KepatuhanRutin())->rentang($bulan, $akhir),
+            // Bulan terpilih
+            'bulan' => $bulan,
+            // Pilihan 12 bulan terakhir
+            'pilihanBulan' => \App\Support\Format::pilihanBulan(),
         ]);
     }
 

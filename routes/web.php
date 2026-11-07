@@ -90,6 +90,8 @@ Route::middleware('auth')->group(function () {
 
     // Pekerjaan rutin: checklist per shift
     Route::get('/rutin', [RutinController::class, 'index'])->name('rutin.index');
+    // Rekap kepatuhan bulanan
+    Route::get('/rutin/rekap', [RutinController::class, 'rekap'])->name('rutin.rekap');
     // Tandai item checklist selesai
     Route::post('/rutin/centang', [RutinController::class, 'centang'])->name('rutin.centang');
     // Batalkan centang

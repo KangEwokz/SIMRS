@@ -189,6 +189,45 @@ class RutinTest extends TestCase
         $this->assertSame(1280, getimagesizefromstring(\Illuminate\Support\Facades\Storage::disk('public')->get($path))[0]);
     }
 
+    // Rekap kepatuhan: status sel dan persen dihitung benar (langkah 5.3)
+    public function test_rekap_kepatuhan(): void
+    {
+        // Id item checklist (3 item)
+        $items = ChecklistItem::orderBy('urutan')->pluck('id');
+        // Id petugas Dedi
+        $petugas = Petugas::where('kode', 'PTG-02')->value('id');
+        // Fungsi pencentang: tanggal, shift, jumlah item
+        $centang = fn (string $tgl, string $shift, int $n) => $items->take($n)->each(fn ($id) => MorningCheck::create(['tanggal' => $tgl, 'shift' => $shift, 'checklist_item_id' => $id, 'status' => 'selesai', 'petugas_id' => $petugas, 'jam' => '08:00:00']));
+
+        // 7 Nov: pagi lengkap, siang sebagian (1), malam terlewat (0)
+        $centang('2026-11-07', 'pagi', 3);
+        // Siang sebagian
+        $centang('2026-11-07', 'siang', 1);
+        // 8 Nov: pagi sedang berjalan (1 item)
+        $centang('2026-11-08', 'pagi', 1);
+
+        // Rekap 7–8 Nov
+        $rekap = (new \App\Services\KepatuhanRutin())->rentang(Carbon::parse('2026-11-07'), Carbon::parse('2026-11-08'));
+
+        // Status sel 7 Nov
+        $this->assertSame('lengkap', $rekap['baris']['pagi'][0]['status']);
+        // Sebagian
+        $this->assertSame('sebagian', $rekap['baris']['siang'][0]['status']);
+        // Terlewat
+        $this->assertSame('terlewat', $rekap['baris']['malam'][0]['status']);
+        // 8 Nov pagi sedang berjalan, siang belum waktunya
+        $this->assertSame('berjalan', $rekap['baris']['pagi'][1]['status']);
+        // Belum waktunya
+        $this->assertSame('belum', $rekap['baris']['siang'][1]['status']);
+        // Ringkasan: 3 shift lewat, 4 dari 9 item = 44%, 1 terlewat
+        $this->assertSame(['itemSelesai' => 4, 'itemSeharusnya' => 9, 'terlewat' => 1, 'lengkap' => 1, 'shiftSelesai' => 3, 'persen' => 44], $rekap['ringkasan']);
+
+        // Halaman checklist menampilkan grid dan ringkasan
+        $this->actingAs($this->staf)->get('/rutin')->assertSee('Kepatuhan per shift')->assertSee('Shift terlewat');
+        // Halaman rekap bulanan terbuka
+        $this->actingAs($this->staf)->get('/rutin/rekap?bulan=2026-11')->assertOk()->assertSee('Rekap kepatuhan November 2026');
+    }
+
     // Seeder 30 hari: ada data, dan tidak ada centang di shift masa depan
     public function test_seeder_checklist(): void
     {
