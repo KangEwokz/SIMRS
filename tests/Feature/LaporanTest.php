@@ -123,6 +123,8 @@ class LaporanTest extends TestCase
             ->assertOk()->assertSee('Laporan Oktober 2026')->assertSee('Per unit pemanggil')->assertSee('Top 10 aset')->assertSeeText("Total sama dengan rekap lain: {$total}");
 
         // Tanpa parameter: bulan ini (November 2026)
-        $this->actingAs($staf)->get('/laporan')->assertSee('Laporan November 2026');
+        $this->actingAs($staf)->get('/laporan')->assertSee('Laporan November 2026')
+            // Dua grafik Chart.js (komponen Alpine "grafik") ada di halaman (langkah 3.2)
+            ->assertSee('x-data="grafik(', false)->assertSee('labelNilai', false);
     }
 }

@@ -11,6 +11,77 @@
     $warnaKategori = ['#0F6E66', '#C25E0F', '#5B8FD9', '#8A9AA5', '#7A5BB5', '#2F8F4E', '#B8860B'];
     // Nama bulan pendek untuk grafik per bulan
     $namaBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    // Konfigurasi Chart.js: grafik batang total per bulan (bulan terpilih tosca tua, lainnya tosca muda)
+    $grafikBulanan = [
+        // Jenis grafik batang
+        'type' => 'bar',
+        // Data grafik
+        'data' => [
+            // Label sumbu X: nama bulan
+            'labels' => $namaBulan,
+            // Satu kumpulan data
+            'datasets' => [[
+                // Nama data (tampil di tooltip)
+                'label' => 'Jumlah tiket',
+                // Nilai Jan–Des
+                'data' => $perBulan->values()->all(),
+                // Warna per batang
+                'backgroundColor' => $perBulan->keys()->map(fn ($b) => $b === $laporan->bulan ? '#0F6E66' : '#A9CFC9')->all(),
+                // Sudut atas batang membulat
+                'borderRadius' => 6,
+                // Lebar batang maksimal 48px
+                'maxBarThickness' => 48,
+            ]],
+        ],
+        // Pengaturan tampilan
+        'options' => [
+            // Tinggi mengikuti wadah
+            'maintainAspectRatio' => false,
+            // Ruang di atas untuk angka
+            'layout' => ['padding' => ['top' => 22]],
+            // Plugin: tanpa legenda, angka di atas batang
+            'plugins' => ['legend' => ['display' => false], 'labelNilai' => ['tampil' => true]],
+            // Sumbu
+            'scales' => [
+                // Sumbu Y mulai dari 0, angka bulat, garis tipis
+                'y' => ['beginAtZero' => true, 'ticks' => ['precision' => 0], 'grid' => ['color' => '#EEF2F4']],
+                // Sumbu X tanpa garis
+                'x' => ['grid' => ['display' => false]],
+            ],
+        ],
+    ];
+
+    // Konfigurasi Chart.js: batang bertumpuk horizontal per kategori (seperti mockup)
+    $grafikKategori = [
+        // Jenis grafik batang
+        'type' => 'bar',
+        // Data: satu kumpulan data per kategori, semuanya di satu baris
+        'data' => [
+            // Satu baris tanpa label
+            'labels' => [''],
+            // Satu dataset per kategori
+            'datasets' => $perKategori->values()->map(fn ($k, $i) => [
+                // Nama kategori
+                'label' => $k->nama,
+                // Jumlah tiket
+                'data' => [$k->jumlah],
+                // Warna kategori
+                'backgroundColor' => $warnaKategori[$i % 7],
+            ])->all(),
+        ],
+        // Pengaturan tampilan
+        'options' => [
+            // Batang horizontal
+            'indexAxis' => 'y',
+            // Tinggi mengikuti wadah
+            'maintainAspectRatio' => false,
+            // Legenda dibuat sendiri dengan HTML di bawah grafik
+            'plugins' => ['legend' => ['display' => false]],
+            // Sumbu disembunyikan, ditumpuk
+            'scales' => ['x' => ['stacked' => true, 'display' => false, 'max' => max(1, $total)], 'y' => ['stacked' => true, 'display' => false]],
+        ],
+    ];
 @endphp
 <x-app-layout>
     {{-- Judul: "Laporan Oktober 2026" --}}
@@ -72,22 +143,13 @@
         <x-kartu>
             {{-- Judul --}}
             <h2 class="mb-4 text-base font-bold">Total perbaikan per bulan, {{ $laporan->tahun }}</h2>
-            {{-- Isi grafik (langkah 3.2 memakai Chart.js) --}}
-            <div id="grafik-bulanan">
-                {{-- Sementara: angka per bulan --}}
-                <div class="grid grid-cols-6 gap-2 text-center text-sm sm:grid-cols-12">
-                    {{-- Ulangi 12 bulan --}}
-                    @foreach ($perBulan as $b => $jumlah)
-                        {{-- Satu bulan; bulan terpilih ditebalkan --}}
-                        <div class="rounded-lg py-2 {{ $b === $laporan->bulan ? 'bg-aksen-tint font-bold text-aksen' : 'bg-latar' }}">
-                            {{-- Nama bulan --}}
-                            <p class="text-xs text-teks-sekunder">{{ $namaBulan[$b - 1] }}</p>
-                            {{-- Jumlah --}}
-                            <p class="tabular-nums">{{ $jumlah }}</p>
-                        </div>
-                    @endforeach
-                </div>
+            {{-- Grafik batang Chart.js (dibuat oleh komponen Alpine "grafik" di resources/js/app.js) --}}
+            <div x-data="grafik(@js($grafikBulanan))" class="relative h-64">
+                {{-- Kanvas grafik; aria-label berisi angka untuk pembaca layar --}}
+                <canvas x-ref="kanvas" role="img" aria-label="Total per bulan: {{ $perBulan->map(fn ($j, $b) => $namaBulan[$b - 1].' '.$j)->implode(', ') }}"></canvas>
             </div>
+            {{-- Catatan grafik --}}
+            <p class="mt-3 text-xs text-teks-sekunder">{{ $laporan->awal->translatedFormat('F') }} = bulan terpilih (warna tua).</p>
         </x-kartu>
 
         {{-- Empat kartu rekap dalam grid 2 kolom --}}
@@ -124,13 +186,10 @@
                         Tidak ada data.
                     @endif
                 </p>
-                {{-- Batang bertumpuk per kategori (grafik Chart.js di langkah 3.2) --}}
-                <div id="grafik-kategori" class="flex h-7 gap-0.5 overflow-hidden rounded-md" role="img" aria-label="{{ $perKategori->map(fn ($k) => $k->nama.' '.$k->jumlah)->implode(', ') }}">
-                    {{-- Satu potongan per kategori --}}
-                    @foreach ($perKategori as $i => $k)
-                        {{-- Lebar sesuai persen --}}
-                        <div style="width: {{ $k->jumlah / max(1, $total) * 100 }}%; background: {{ $warnaKategori[$i % 7] }}"></div>
-                    @endforeach
+                {{-- Batang bertumpuk per kategori (Chart.js) --}}
+                <div x-data="grafik(@js($grafikKategori))" class="relative h-9">
+                    {{-- Kanvas grafik; aria-label berisi angka untuk pembaca layar --}}
+                    <canvas x-ref="kanvas" role="img" aria-label="{{ $perKategori->map(fn ($k) => $k->nama.' '.$k->jumlah)->implode(', ') }}"></canvas>
                 </div>
                 {{-- Keterangan warna --}}
                 <div class="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
