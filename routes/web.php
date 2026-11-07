@@ -57,6 +57,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/tiket/{tiket}/mulai', [TiketMaintenanceController::class, 'mulai'])->name('tiket.mulai');
     // Tombol "Tandai selesai"
     Route::patch('/tiket/{tiket}/selesai', [TiketMaintenanceController::class, 'selesai'])->name('tiket.selesai');
+    // Cetak bukti pekerjaan (PDF)
+    Route::get('/tiket/{tiket}/cetak', [TiketMaintenanceController::class, 'cetak'])->name('tiket.cetak');
     // Unggah foto progres
     Route::post('/tiket/{tiket}/foto', [TiketMaintenanceController::class, 'unggahFoto'])->name('tiket.foto.store');
     // Hapus satu foto

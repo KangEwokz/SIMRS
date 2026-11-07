@@ -22,8 +22,12 @@ use App\Support\FotoKompres;
 use App\Models\Unit;
 // Helper format (pilihan bulan)
 use App\Support\Format;
+// Pembuat PDF (dompdf)
+use Barryvdh\DomPDF\Facade\Pdf;
 // Tipe response "pindah halaman"
 use Illuminate\Http\RedirectResponse;
+// Tipe response umum (PDF)
+use Illuminate\Http\Response;
 // Objek request dari browser
 use Illuminate\Http\Request;
 // Helper tanggal
@@ -253,6 +257,16 @@ class TiketMaintenanceController extends Controller
 
         // Kembali dengan pesan sukses
         return back()->with('sukses', 'Foto dihapus.');
+    }
+
+    // Cetak bukti pekerjaan dalam bentuk PDF (dibuka di tab browser, bisa dicetak / diunduh)
+    public function cetak(TiketMaintenance $tiket): Response
+    {
+        // Ambil semua relasi yang dicetak sekaligus
+        $tiket->load(['unit', 'perangkat', 'kategoriPerbaikan', 'asset.titikLokasi', 'petugas', 'foto', 'persetujuan']);
+
+        // Buat PDF A4 tegak dari view pdf/bukti-tiket, tampilkan langsung di browser
+        return Pdf::loadView('pdf.bukti-tiket', ['tiket' => $tiket])->setPaper('a4')->stream("bukti-{$tiket->no_reg}.pdf");
     }
 
     // Hapus tiket (khusus admin, soft delete: data masih bisa dipulihkan dari database)

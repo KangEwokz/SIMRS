@@ -120,8 +120,10 @@ class TiketSeeder extends Seeder
                 $asetId = null;
                 // Hanya untuk Printer / CPU / Monitor
                 if (isset($jenisAset[$namaPerangkat])) {
+                    // Jenis aset yang cocok: printer label / struk lebih spesifik dari printer biasa
+                    $jenisCocok = str_contains($masalah, 'label') ? ['Printer Label'] : (str_contains($masalah, 'struk') ? ['Printer Thermal'] : $jenisAset[$namaPerangkat]);
                     // Aset di unit itu yang jenisnya cocok
-                    $cocok = ($asetPerUnit[$unitId] ?? collect())->whereIn('jenis', $jenisAset[$namaPerangkat])->values();
+                    $cocok = ($asetPerUnit[$unitId] ?? collect())->whereIn('jenis', $jenisCocok)->values();
                     // Pilih acak kalau ada
                     $asetId = $cocok->isNotEmpty() ? $cocok[mt_rand(0, $cocok->count() - 1)]->id : null;
                 }

@@ -3,6 +3,18 @@
 // Pengaturan khusus aplikasi Worklog IT RSBH
 return [
 
+    // Identitas rumah sakit untuk kop surat PDF (bukti pekerjaan, laporan, notulen)
+    'rs' => [
+        // Nama rumah sakit
+        'nama' => env('RS_NAMA', 'RS Bhakti Husada'),
+        // Nama unit kerja tim IT
+        'unit' => env('RS_UNIT_IT', 'Instalasi Teknologi Informasi'),
+        // Alamat lengkap (isi di .env: RS_ALAMAT="Jl. ...")
+        'alamat' => env('RS_ALAMAT', ''),
+        // Nomor telepon (isi di .env: RS_TELEPON="...")
+        'telepon' => env('RS_TELEPON', ''),
+    ],
+
     // Jam kerja setiap shift, format 24 jam "HH:MM".
     // Kunci (pagi/siang/malam) sama dengan nilai enum App\Enums\Shift.
     'shift' => [

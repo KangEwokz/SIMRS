@@ -198,7 +198,7 @@
                     {{-- Ke form ubah --}}
                     <x-secondary-button :href="route('tiket.edit', $tiket)">Ubah</x-secondary-button>
                     {{-- Cetak bukti pekerjaan (PDF, langkah 2.4) --}}
-                    <x-secondary-button :href="Route::has('tiket.cetak') ? route('tiket.cetak', $tiket) : '#'" target="_blank">Cetak bukti</x-secondary-button>
+                    <x-secondary-button :href="route('tiket.cetak', $tiket)" target="_blank">Cetak bukti</x-secondary-button>
                 </div>
 
                 {{-- Hapus tiket: khusus admin --}}

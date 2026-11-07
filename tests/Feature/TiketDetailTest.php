@@ -238,6 +238,23 @@ class TiketDetailTest extends TestCase
         $this->assertSame($this->tiket->no_reg, $tiket->no_reg);
     }
 
+    // Cetak bukti pekerjaan menghasilkan file PDF (langkah 2.4)
+    public function test_cetak_bukti_pdf(): void
+    {
+        // Selesaikan tiket dulu supaya semua bagian terisi
+        $this->actingAs($this->staf)->patch("/tiket/{$this->tiket->id}/selesai", ['detail_perbaikan' => 'Roller dibersihkan']);
+
+        // Buka alamat cetak
+        $response = $this->actingAs($this->staf)->get("/tiket/{$this->tiket->id}/cetak");
+
+        // Berhasil dengan tipe PDF
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Isi diawali tanda file PDF
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        // Nama file berisi no. reg
+        $this->assertStringContainsString($this->tiket->no_reg, $response->headers->get('content-disposition'));
+    }
+
     // Hapus tiket: staf IT ditolak, admin boleh (soft delete)
     public function test_hapus_tiket(): void
     {
