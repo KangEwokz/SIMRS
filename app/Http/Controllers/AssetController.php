@@ -13,8 +13,14 @@ use App\Models\Asset;
 use App\Models\TitikLokasi;
 // Model unit (pilihan filter / form)
 use App\Models\Unit;
+// Pembuat PDF (dompdf)
+use Barryvdh\DomPDF\Facade\Pdf;
+// Query builder Eloquent
+use Illuminate\Database\Eloquent\Builder;
 // Tipe response "pindah halaman"
 use Illuminate\Http\RedirectResponse;
+// Tipe response umum (PDF)
+use Illuminate\Http\Response;
 // Objek request dari browser
 use Illuminate\Http\Request;
 // Pembuat aturan validasi lanjutan
@@ -25,11 +31,11 @@ use Illuminate\View\View;
 // Controller modul Asset IT: daftar + filter, detail, tambah, ubah, ubah status, hapus (khusus admin)
 class AssetController extends Controller
 {
-    // Halaman daftar aset (filter unit, kategori, status, cari; 25 per halaman)
-    public function index(Request $request): View
+    // Query aset sesuai filter di alamat (?cari, unit_id, kategori, status). Dipakai daftar dan cetak label
+    private function queryFilter(Request $request): Builder
     {
-        // Ambil data aset sesuai filter
-        $daftar = Asset::query()
+        // Susun query
+        return Asset::query()
             // Ambil unit dan titik lokasi sekaligus (eager load)
             ->with(['unit:id,nama', 'titikLokasi:id,kode,nama_lokasi'])
             // Cari di kode, merk, jenis, spesifikasi
@@ -41,7 +47,26 @@ class AssetController extends Controller
             // Saring status (hanya nilai enum yang valid)
             ->when(StatusAsset::tryFrom((string) $request->query('status')), fn ($q, $status) => $q->where('status', $status))
             // Urut kode aset
-            ->orderBy('kode_asset')
+            ->orderBy('kode_asset');
+    }
+
+    // Cetak label kode aset (PDF A4, 3 kolom) untuk hasil filter, atau satu aset lewat ?id=
+    public function label(Request $request): Response
+    {
+        // Satu aset tertentu, atau semua aset hasil filter (maksimal 300 label sekali cetak)
+        $daftar = $request->filled('id')
+            ? Asset::with(['unit:id,nama', 'titikLokasi:id,kode,nama_lokasi'])->whereKey($request->integer('id'))->get()
+            : $this->queryFilter($request)->limit(300)->get();
+
+        // Buat PDF label
+        return Pdf::loadView('pdf.label-aset', ['daftar' => $daftar])->setPaper('a4')->stream('label-aset.pdf');
+    }
+
+    // Halaman daftar aset (filter unit, kategori, status, cari; 25 per halaman)
+    public function index(Request $request): View
+    {
+        // Ambil data aset sesuai filter
+        $daftar = $this->queryFilter($request)
             // 25 per halaman
             ->paginate(25)
             // Pertahankan filter saat pindah halaman

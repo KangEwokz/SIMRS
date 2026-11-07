@@ -108,6 +108,22 @@ class AssetTest extends TestCase
         $this->actingAs($this->staf)->get("/asset/{$asset->id}")->assertOk()->assertSee($asset->kode_asset)->assertSee($tiket->no_reg);
     }
 
+    // Cetak label: semua hasil filter dan satu aset (langkah 4.4)
+    public function test_cetak_label(): void
+    {
+        // Label aset rusak (hasil filter)
+        $response = $this->actingAs($this->staf)->get('/asset/label?status=rusak');
+        // PDF berhasil dibuat
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Diawali tanda PDF
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+
+        // Label satu aset
+        $asset = Asset::first();
+        // PDF berhasil dibuat
+        $this->actingAs($this->staf)->get("/asset/label?id={$asset->id}")->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
     // Hapus aset: staf IT ditolak, admin boleh (soft delete)
     public function test_hapus_aset(): void
     {

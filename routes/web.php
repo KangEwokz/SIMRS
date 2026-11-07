@@ -75,6 +75,8 @@ Route::middleware('auth')->group(function () {
     // Asset per unit (titik lokasi + aset per unit)
     Route::get('/asset-unit', [AssetUnitController::class, 'index'])->name('asset-unit.index');
 
+    // Cetak label kode aset (PDF). Ditulis sebelum resource supaya "label" tidak dianggap id aset
+    Route::get('/asset/label', [AssetController::class, 'label'])->name('asset.label');
     // Asset IT: daftar, tambah, detail, ubah (hapus dicek admin di controller)
     Route::resource('asset', AssetController::class);
     // Ubah status aset

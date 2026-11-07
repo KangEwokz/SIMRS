@@ -7,7 +7,7 @@
     {{-- Tombol aksi di header --}}
     <x-slot name="aksi">
         {{-- Cetak label kode aset untuk hasil filter (langkah 4.4) --}}
-        <x-secondary-button :href="Route::has('asset.label') ? route('asset.label', request()->query()) : '#'" target="_blank">Cetak label</x-secondary-button>
+        <x-secondary-button :href="route('asset.label', request()->except('page'))" target="_blank">Cetak label</x-secondary-button>
         {{-- Tambah aset --}}
         <x-primary-button :href="route('asset.create')">+ Tambah aset</x-primary-button>
     </x-slot>

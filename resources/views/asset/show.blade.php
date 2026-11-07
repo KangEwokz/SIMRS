@@ -21,6 +21,8 @@
     <x-slot name="breadcrumb">Aset › Asset IT</x-slot>
     {{-- Tombol aksi --}}
     <x-slot name="aksi">
+        {{-- Cetak label satu aset ini --}}
+        <x-secondary-button :href="route('asset.label', ['id' => $asset->id])" target="_blank">Cetak label</x-secondary-button>
         {{-- Pindahkan aset --}}
         <x-secondary-button :href="route('asset.mutasi.create', $asset)">Pindahkan</x-secondary-button>
         {{-- Ubah --}}
