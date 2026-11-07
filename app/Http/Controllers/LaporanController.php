@@ -3,8 +3,14 @@
 // Lokasi controller di dalam aplikasi
 namespace App\Http\Controllers;
 
+// Class ekspor Excel laporan
+use App\Exports\LaporanMaintenanceExport;
 // Model tiket (untuk tahun data paling awal)
 use App\Models\TiketMaintenance;
+// Facade Laravel Excel
+use Maatwebsite\Excel\Facades\Excel;
+// Tipe response file unduhan
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 // Layanan penghitung rekap laporan
 use App\Services\LaporanMaintenance;
 // Objek request dari browser
@@ -46,6 +52,16 @@ class LaporanController extends Controller
             // Pilihan tahun: dari tahun data paling awal sampai tahun ini
             'pilihanTahun' => range((int) (TiketMaintenance::min('panggil_at') ? substr(TiketMaintenance::min('panggil_at'), 0, 4) : now()->year), now()->year),
         ]);
+    }
+
+    // Unduh laporan dalam format Excel (satu sheet per rekap + daftar tiket)
+    public function excel(Request $request): BinaryFileResponse
+    {
+        // Layanan laporan untuk bulan + tahun terpilih
+        $laporan = $this->laporanDari($request);
+
+        // Unduh file, mis. laporan-maintenance-2026-10.xlsx
+        return Excel::download(new LaporanMaintenanceExport($laporan), 'laporan-maintenance-'.$laporan->awal->format('Y-m').'.xlsx');
     }
 
     // Buat objek laporan dari parameter ?bulan=10&tahun=2026 (bawaan: bulan dan tahun ini)

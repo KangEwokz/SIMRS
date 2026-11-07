@@ -68,6 +68,8 @@ Route::middleware('auth')->group(function () {
 
     // Laporan bulanan maintenance
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+    // Ekspor Excel laporan bulanan
+    Route::get('/laporan/excel', [LaporanController::class, 'excel'])->name('laporan.excel');
 
     // Persetujuan bersama (tiket maintenance, asset care, program kerja)
     Route::post('/persetujuan/{jenis}/{id}', [PersetujuanController::class, 'store'])->name('persetujuan.store')->whereNumber('id');

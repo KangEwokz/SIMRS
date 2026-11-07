@@ -109,6 +109,34 @@ class LaporanTest extends TestCase
         $this->assertSame($sebelum - 1, (new LaporanMaintenance(2026, 10))->perUnit()->sum('jumlah'));
     }
 
+    // Ekspor Excel: 10 sheet, total di sheet rekap sama dengan jumlah tiket (langkah 3.3)
+    public function test_ekspor_excel(): void
+    {
+        // Akun staf IT
+        $staf = User::where('role', 'staf_it')->firstOrFail();
+        // Total Oktober
+        $total = TiketMaintenance::bulan('2026-10')->count();
+
+        // Unduh Excel Oktober 2026
+        $response = $this->actingAs($staf)->get('/laporan/excel?bulan=10&tahun=2026');
+        // Berhasil, nama file sesuai periode
+        $response->assertOk()->assertDownload('laporan-maintenance-2026-10.xlsx');
+
+        // Buka file Excel hasil unduhan dengan PhpSpreadsheet
+        $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
+        // Nama-nama sheet sesuai urutan
+        $this->assertSame(
+            ['Ringkasan', 'Per unit', 'Per perangkat', 'Per kategori', 'Per status', 'Per petugas', 'Per jenis proses', 'Per bulan 2026', 'Top 10 aset', 'Daftar tiket'],
+            $buku->getSheetNames()
+        );
+        // Total di sheet ringkasan (baris 3 kolom B)
+        $this->assertSame($total, (int) $buku->getSheetByName('Ringkasan')->getCell('B3')->getValue());
+        // Jumlah di sheet per unit = total (lewati baris 1 = judul kolom)
+        $this->assertSame($total, (int) array_sum(array_column(array_slice($buku->getSheetByName('Per unit')->toArray(), 1), 1)));
+        // Sheet daftar tiket: 1 baris judul + total baris tiket
+        $this->assertSame($total + 1, $buku->getSheetByName('Daftar tiket')->getHighestDataRow());
+    }
+
     // Halaman laporan bisa dibuka staf IT dan menampilkan periode terpilih
     public function test_halaman_laporan(): void
     {
