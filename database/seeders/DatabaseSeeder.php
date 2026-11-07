@@ -28,6 +28,8 @@ class DatabaseSeeder extends Seeder
             TiketSeeder::class,
             // Checklist pekerjaan rutin 30 hari terakhir
             MorningCheckSeeder::class,
+            // Asset care 8 minggu terakhir + persetujuan
+            AssetCareSeeder::class,
         ]);
     }
 }

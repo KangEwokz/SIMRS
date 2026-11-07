@@ -12,6 +12,8 @@ use App\Http\Controllers\Master\PetugasController;
 use App\Http\Controllers\Master\TitikLokasiController;
 // Controller master unit
 use App\Http\Controllers\Master\UnitController;
+// Controller asset care
+use App\Http\Controllers\AssetCareController;
 // Controller Asset IT
 use App\Http\Controllers\AssetController;
 // Controller mutasi aset
@@ -87,6 +89,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/asset/{asset}/pindahkan', [AssetMutasiController::class, 'create'])->name('asset.mutasi.create');
     // Simpan pindahan aset
     Route::post('/asset/{asset}/pindahkan', [AssetMutasiController::class, 'store'])->name('asset.mutasi.store');
+
+    // Asset care (perawatan berkala): daftar, catat, detail, ubah, hapus (admin dicek di controller)
+    Route::resource('asset-care', AssetCareController::class)->parameters(['asset-care' => 'asset_care']);
 
     // Pekerjaan rutin: checklist per shift
     Route::get('/rutin', [RutinController::class, 'index'])->name('rutin.index');
