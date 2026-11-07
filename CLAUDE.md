@@ -73,6 +73,8 @@ Modul:
 
 Tabel bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `jobs`) tetap ada dan tidak dihitung.
 
+Kolom wajib **tidak** dibuat nullable demi data lama. Data lama yang kosong diisi baris master khusus **"Belum diisi"** (petugas dan kategori perbaikan, `is_active = false` supaya tidak muncul di pilihan form) dan nilai enum `belum_diisi` untuk `jenis_proses`. Keputusan langkah 1.1.
+
 ### Akun & master data
 
 **users**
@@ -109,7 +111,7 @@ Tabel bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `jobs`) teta
 - problem text
 - mulai_at datetime null, selesai_at datetime null
 - petugas_id FK, detail_perbaikan text null
-- jenis_proses enum(`on_site`, `remote`, `on_call`, `eksternal`)
+- jenis_proses enum(`on_site`, `remote`, `on_call`, `eksternal`, `belum_diisi`). `belum_diisi` khusus data lama, tidak bisa dipilih di form
 - status enum(`antri`, `dikerjakan`, `selesai`) default `antri`
 - created_by FK users
 - index: panggil_at, status, unit_id, petugas_id
@@ -140,6 +142,7 @@ Tabel bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `jobs`) teta
 **titik_lokasi**
 - kode string(30) unique (mis. `FO-LKT-01`)
 - unit_id FK, nama_lokasi
+- is_active bool default true (ditambahkan di langkah 1.1 supaya titik bisa dinonaktifkan di 1.4)
 
 **assets**
 - kode_asset string(30) unique
@@ -312,7 +315,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 ### Tahap 0 — Persiapan
 - [x] 0.1 Project Laravel 13, repo Git, `.env`, koneksi database pengembangan → halaman awal terbuka di localhost
-- [ ] 0.2 Breeze (Blade) + Tailwind, layout sidebar + header sesuai mockup → layout kosong mirip mockup
+- [x] 0.2 Breeze (Blade) + Tailwind, layout sidebar + header sesuai mockup → layout kosong mirip mockup
 
 ### Tahap 1 — Fondasi & master data
 - [ ] 1.1 Migration 22 tabel → `php artisan migrate` sukses
@@ -392,9 +395,10 @@ Data bermasalah yang sudah diketahui:
 
 | Masalah | Jumlah | Penanganan |
 | --- | --- | --- |
-| Tiket tanpa petugas | 19 | Tandai, tampilkan di daftar khusus untuk dilengkapi |
+| Tiket tanpa petugas | 19 | `petugas_id` = petugas "Belum diisi", tampilkan di daftar khusus untuk dilengkapi |
 | Tiket tanpa tanggal panggil (`MAINT20260827172618`) | 1 | Isi dari `TglMulai` |
-| Kategori/jenis proses kosong | 8 | Tandai "Belum diisi" |
+| Kategori/jenis proses kosong | 8 | `kategori_perbaikan_id` = kategori "Belum diisi", `jenis_proses` = `belum_diisi` |
+| Morning check tanpa petugas (status `tidak_tercatat`) | ? | `petugas_id` = petugas "Belum diisi" |
 | Aset tanpa titik lokasi | 40 | `titik_lokasi_id` = null |
 | Aset di 2 titik lokasi | 1 | Pilih satu titik, sisanya dicatat di `asset_mutasi` |
 | Perbedaan jam/tanggal `maintenance` vs `lapmaintenance` | ±10 | Pakai `maintenance`, cetak perbedaannya ke log |
