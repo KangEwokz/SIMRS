@@ -1,0 +1,95 @@
+{{-- Halaman Asset per Unit (sesuai mockup): daftar unit di kiri, ringkasan + titik lokasi + aset di kanan --}}
+@use('App\Support\Format')
+<x-app-layout>
+    {{-- Judul --}}
+    <x-slot name="judul">Asset per Unit</x-slot>
+    {{-- Breadcrumb --}}
+    <x-slot name="breadcrumb">Aset › Asset per Unit</x-slot>
+    {{-- Tombol aksi --}}
+    <x-slot name="aksi">
+        {{-- Tambah titik lokasi: hanya admin (master data) --}}
+        @if (auth()->user()->isAdmin())
+            <x-secondary-button :href="route('master.titik-lokasi.create')">+ Titik lokasi</x-secondary-button>
+        @endif
+        {{-- Tambah aset ke unit terpilih --}}
+        @if ($unit)
+            <x-primary-button :href="route('asset.create', ['unit_id' => $unit->id])">+ Aset ke unit ini</x-primary-button>
+        @endif
+    </x-slot>
+
+    {{-- Dua kolom: unit (kiri) dan isi unit (kanan); di HP bertumpuk --}}
+    <div class="flex flex-wrap items-start gap-6">
+        {{-- Kolom kiri: daftar unit dengan pencarian (Alpine, tanpa memuat ulang halaman) --}}
+        <section aria-label="Daftar unit" class="min-w-0 flex-[1_1_260px] rounded-xl border border-garis bg-white p-3" x-data="{ cari: '' }">
+            {{-- Kotak cari unit --}}
+            <label class="mb-2 flex h-[42px] items-center gap-2 rounded-lg border border-garis-input bg-[#F9FBFB] px-3">
+                {{-- Ikon kaca pembesar --}}
+                <svg class="size-4 shrink-0 text-teks-sekunder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                {{-- Label pembaca layar --}}
+                <span class="sr-only">Cari unit</span>
+                {{-- Input cari --}}
+                <input type="search" x-model="cari" placeholder="Cari dari {{ $daftarUnit->count() }} unit…" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm focus:ring-0">
+            </label>
+            {{-- Daftar unit --}}
+            <nav class="flex flex-col">
+                {{-- Ulangi setiap unit --}}
+                @foreach ($daftarUnit as $u)
+                    @php
+                        // Unit ini sedang dipilih?
+                        $dipilih = $unit && $u->id === $unit->id;
+                    @endphp
+                    {{-- Tautan unit; disembunyikan kalau tidak cocok dengan pencarian --}}
+                    <a href="{{ route('asset-unit.index', ['unit' => $u->id]) }}"
+                       x-show="@js(mb_strtolower($u->nama)).includes(cari.toLowerCase())"
+                       @if ($dipilih) aria-current="page" @endif
+                       class="flex items-center justify-between gap-2 rounded-lg p-3 text-sm {{ $dipilih ? 'bg-aksen-tint font-semibold text-aksen' : 'font-medium hover:bg-latar' }}">
+                        {{-- Nama unit --}}
+                        <span>{{ $u->nama }}</span>
+                        {{-- Jumlah aset --}}
+                        <span class="text-xs tabular-nums {{ $dipilih ? '' : 'text-teks-sekunder' }}">{{ $u->assets_count }} aset</span>
+                    </a>
+                @endforeach
+            </nav>
+        </section>
+
+        {{-- Kolom kanan: isi unit terpilih --}}
+        <div class="flex min-w-0 flex-[999_1_600px] flex-col gap-5">
+            {{-- Tidak ada unit --}}
+            @if (! $unit)
+                <x-kartu><p class="text-sm text-teks-sekunder">Belum ada unit aktif.</p></x-kartu>
+            @else
+                {{-- Empat kartu ringkasan unit --}}
+                <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {{-- Nama unit --}}
+                    <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Unit</p><p class="mt-1.5 text-xl font-bold">{{ $unit->nama }}</p></div>
+                    {{-- Jumlah titik --}}
+                    <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Titik lokasi</p><p class="mt-1.5 text-xl font-bold tabular-nums">{{ $ringkasan['titik'] }}</p></div>
+                    {{-- Total aset · rusak --}}
+                    <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Total aset · rusak</p><p class="mt-1.5 text-xl font-bold tabular-nums">{{ $ringkasan['aset'] }} · <span class="text-rusak">{{ $ringkasan['rusak'] }}</span></p></div>
+                    {{-- Asset care terakhir --}}
+                    <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Asset care terakhir</p><p class="mt-1.5 text-xl font-bold">{{ $ringkasan['care'] ? Format::tanggal($ringkasan['care']) : 'Belum pernah' }}</p></div>
+                </section>
+
+                {{-- Satu kartu per titik lokasi --}}
+                @foreach ($titik as $t)
+                    @include('asset-unit._kartu-titik', [
+                        'kode' => $t->kode,
+                        'nama' => $t->nama_lokasi.($t->is_active ? '' : ' (nonaktif)'),
+                        'keterangan' => isset($careTerakhir[$t->id]) ? 'Dirawat '.Format::tanggal($careTerakhir[$t->id]) : 'Belum pernah dirawat',
+                        'aset' => $t->assets,
+                    ])
+                @endforeach
+
+                {{-- Kartu aset yang belum ditempatkan di titik --}}
+                @if ($tanpaTitik->isNotEmpty())
+                    @include('asset-unit._kartu-titik', ['kode' => '—', 'nama' => 'Belum ditempatkan di titik lokasi', 'keterangan' => $tanpaTitik->count().' aset', 'aset' => $tanpaTitik])
+                @endif
+
+                {{-- Unit tanpa titik dan tanpa aset --}}
+                @if ($titik->isEmpty() && $tanpaTitik->isEmpty())
+                    <x-kartu><p class="text-sm text-teks-sekunder">Unit ini belum punya titik lokasi dan aset.</p></x-kartu>
+                @endif
+            @endif
+        </div>
+    </div>
+</x-app-layout>

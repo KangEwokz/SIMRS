@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 // Tipe relasi "milik satu"
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+// Tipe relasi "punya banyak"
+use Illuminate\Database\Eloquent\Relations\HasMany;
 // Trait soft delete
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -42,5 +44,12 @@ class TitikLokasi extends Model
     {
         // Titik milik satu unit, lewat titik_lokasi.unit_id
         return $this->belongsTo(Unit::class, 'unit_id');
+    }
+
+    // Relasi: aset yang ditempatkan di titik ini
+    public function assets(): HasMany
+    {
+        // Satu titik punya banyak aset, lewat assets.titik_lokasi_id
+        return $this->hasMany(Asset::class, 'titik_lokasi_id');
     }
 }

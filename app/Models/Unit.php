@@ -43,4 +43,11 @@ class Unit extends Model
         // Satu unit punya banyak titik lokasi, lewat titik_lokasi.unit_id
         return $this->hasMany(TitikLokasi::class, 'unit_id');
     }
+
+    // Relasi: aset milik unit ini
+    public function assets(): HasMany
+    {
+        // Satu unit punya banyak aset, lewat assets.unit_id
+        return $this->hasMany(Asset::class, 'unit_id');
+    }
 }
