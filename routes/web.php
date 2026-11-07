@@ -39,6 +39,10 @@ Route::middleware('auth')->group(function () {
 
     // Modul maintenance: daftar tiket (/tiket)
     Route::get('/tiket', [TiketMaintenanceController::class, 'index'])->name('tiket.index');
+    // Form tiket baru
+    Route::get('/tiket/create', [TiketMaintenanceController::class, 'create'])->name('tiket.create');
+    // Simpan tiket baru
+    Route::post('/tiket', [TiketMaintenanceController::class, 'store'])->name('tiket.store');
 });
 
 // Kelompok route khusus admin. Staf IT yang membuka alamat ini mendapat halaman 403.
