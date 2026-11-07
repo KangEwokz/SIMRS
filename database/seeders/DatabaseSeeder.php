@@ -26,6 +26,8 @@ class DatabaseSeeder extends Seeder
             AssetSeeder::class,
             // 150 tiket maintenance Feb–Nov 2026 (butuh master, akun, aset)
             TiketSeeder::class,
+            // Checklist pekerjaan rutin 30 hari terakhir
+            MorningCheckSeeder::class,
         ]);
     }
 }

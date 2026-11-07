@@ -26,6 +26,8 @@ use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PersetujuanController;
 // Controller halaman profil pengguna
 use App\Http\Controllers\ProfileController;
+// Controller pekerjaan rutin
+use App\Http\Controllers\RutinController;
 // Controller modul maintenance
 use App\Http\Controllers\TiketMaintenanceController;
 // Facade untuk mendaftarkan route
@@ -85,6 +87,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/asset/{asset}/pindahkan', [AssetMutasiController::class, 'create'])->name('asset.mutasi.create');
     // Simpan pindahan aset
     Route::post('/asset/{asset}/pindahkan', [AssetMutasiController::class, 'store'])->name('asset.mutasi.store');
+
+    // Pekerjaan rutin: checklist per shift
+    Route::get('/rutin', [RutinController::class, 'index'])->name('rutin.index');
+    // Tandai item checklist selesai
+    Route::post('/rutin/centang', [RutinController::class, 'centang'])->name('rutin.centang');
+    // Batalkan centang
+    Route::patch('/rutin/batal', [RutinController::class, 'batal'])->name('rutin.batal');
 
     // Laporan bulanan maintenance
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
