@@ -318,7 +318,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [x] 0.2 Breeze (Blade) + Tailwind, layout sidebar + header sesuai mockup → layout kosong mirip mockup
 
 ### Tahap 1 — Fondasi & master data
-- [ ] 1.1 Migration 22 tabel → `php artisan migrate` sukses
+- [x] 1.1 Migration 22 tabel → `php artisan migrate` sukses
 - [ ] 1.2 Seeder data dummy master → tabel master terisi
 - [ ] 1.3 Login + role + middleware `role` → 2 akun, menu berbeda
 - [ ] 1.4 CRUD master data (unit, titik lokasi, petugas, perangkat, kategori, item checklist) → tambah/ubah/nonaktifkan

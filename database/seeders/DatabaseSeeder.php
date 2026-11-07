@@ -1,25 +1,37 @@
 <?php
 
+// Lokasi seeder di dalam aplikasi
 namespace Database\Seeders;
 
-use App\Models\User;
+// Matikan event model selama seeding (lebih cepat, tanpa efek samping)
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+// Class dasar seeder
 use Illuminate\Database\Seeder;
 
+// Seeder utama: memanggil seeder lain secara berurutan.
+// Jalankan dengan "php artisan migrate:fresh --seed" (database dibangun ulang, lalu diisi data dummy).
 class DatabaseSeeder extends Seeder
 {
+    // Matikan event model selama seeding
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
+    // Dijalankan saat "php artisan db:seed"
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // Urutan penting: unit dulu, baru titik lokasi (titik butuh id unit)
+        $this->call([
+            // 14 unit
+            UnitSeeder::class,
+            // 21 titik lokasi
+            TitikLokasiSeeder::class,
+            // 3 akun + petugas, dan petugas "Belum diisi"
+            PenggunaSeeder::class,
+            // 10 perangkat
+            PerangkatSeeder::class,
+            // 6 kategori + "Belum diisi"
+            KategoriPerbaikanSeeder::class,
+            // 3 item checklist
+            ChecklistItemSeeder::class,
         ]);
     }
 }

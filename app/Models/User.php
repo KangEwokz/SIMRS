@@ -1,32 +1,52 @@
 <?php
 
+// Lokasi model di dalam aplikasi
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+// Factory untuk membuat data dummy pengguna
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
+// Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+// Tipe relasi "punya satu"
+use Illuminate\Database\Eloquent\Relations\HasOne;
+// Class dasar model yang bisa dipakai untuk login
 use Illuminate\Foundation\Auth\User as Authenticatable;
+// Trait untuk mengirim notifikasi (mis. email reset password)
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+// Model akun pengguna aplikasi (tabel users). Hanya tim IT yang punya akun.
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    // Nama tabel di database
+    protected $table = 'users';
+
+    // Kolom yang boleh diisi lewat create() / update()
+    protected $fillable = ['name', 'email', 'password', 'role', 'is_active'];
+
+    // Kolom yang disembunyikan saat model diubah ke array / JSON
+    protected $hidden = ['password', 'remember_token'];
+
+    // Ubah tipe data kolom secara otomatis saat dibaca / disimpan
     protected function casts(): array
     {
+        // Daftar kolom dan tipenya
         return [
+            // Waktu verifikasi email dibaca sebagai objek tanggal
             'email_verified_at' => 'datetime',
+            // Password otomatis di-hash saat disimpan
             'password' => 'hashed',
+            // is_active dibaca sebagai true / false
+            'is_active' => 'boolean',
         ];
+    }
+
+    // Relasi: data petugas milik akun ini (boleh tidak ada)
+    public function petugas(): HasOne
+    {
+        // Satu akun punya satu petugas, dihubungkan lewat petugas.user_id
+        return $this->hasOne(Petugas::class, 'user_id');
     }
 }
