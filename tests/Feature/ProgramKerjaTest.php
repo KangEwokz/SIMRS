@@ -77,6 +77,22 @@ class ProgramKerjaTest extends TestCase
             ->assertDontSee('+ Program');
     }
 
+    // Timeline Gantt: posisi batang sesuai tanggal dan garis hari ini (langkah 7.2)
+    public function test_timeline_gantt(): void
+    {
+        // Buka halaman
+        $response = $this->actingAs($this->staf)->get('/program-kerja');
+
+        // Kepala timeline: keterangan dan nama bulan
+        $response->assertSee('Timeline')->assertSee('Hari ini (8 Nov)')->assertSee('Des');
+        // Kegiatan "Analisa database lama" (1–30 Sep 2026): kiri = 243/365 = 66,58%, lebar = 30/365 = 8,22%
+        $response->assertSee('left: 66.58%; width: 8.22%', false);
+        // Garis hari ini 8 Nov = hari ke-312: (312 - 0,5) / 365 = 85,34%
+        $response->assertSee('left: 85.34%', false);
+        // Tahun tanpa data: pesan kosong, tanpa garis hari ini
+        $this->actingAs($this->staf)->get('/program-kerja?tahun=2027')->assertSee('Belum ada program kerja di tahun 2027')->assertDontSee('Hari ini (');
+    }
+
     // Staf IT update progres + bukti; status otomatis dan riwayat tercatat
     public function test_update_progres(): void
     {
