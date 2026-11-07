@@ -52,7 +52,7 @@
                     {{-- Ke detail aset (riwayat tiket + mutasi) --}}
                     <a href="{{ route('asset.show', $a) }}" class="inline-flex h-9 items-center rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold hover:bg-latar">Riwayat</a>
                     {{-- Ke form pindahkan aset (langkah 4.3) --}}
-                    <a href="{{ Route::has('asset.mutasi.create') ? route('asset.mutasi.create', $a) : '#' }}" class="ml-1.5 inline-flex h-9 items-center rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold hover:bg-latar">Pindahkan</a>
+                    <a href="{{ route('asset.mutasi.create', $a) }}" class="ml-1.5 inline-flex h-9 items-center rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold hover:bg-latar">Pindahkan</a>
                 </td>
             </tr>
         @empty

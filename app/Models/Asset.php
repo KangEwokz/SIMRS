@@ -73,6 +73,13 @@ class Asset extends Model
         return $this->hasMany(TiketMaintenance::class, 'asset_id');
     }
 
+    // Relasi: riwayat perpindahan aset ini
+    public function mutasi(): HasMany
+    {
+        // Lewat asset_mutasi.asset_id
+        return $this->hasMany(AssetMutasi::class, 'asset_id');
+    }
+
     // Teks singkat untuk pilihan di form, mis. "AST20230012 · CPU HP"
     public function getLabelAttribute(): string
     {

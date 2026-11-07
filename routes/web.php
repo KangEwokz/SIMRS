@@ -14,6 +14,8 @@ use App\Http\Controllers\Master\TitikLokasiController;
 use App\Http\Controllers\Master\UnitController;
 // Controller Asset IT
 use App\Http\Controllers\AssetController;
+// Controller mutasi aset
+use App\Http\Controllers\AssetMutasiController;
 // Controller asset per unit
 use App\Http\Controllers\AssetUnitController;
 // Controller laporan bulanan
@@ -77,6 +79,10 @@ Route::middleware('auth')->group(function () {
     Route::resource('asset', AssetController::class);
     // Ubah status aset
     Route::patch('/asset/{asset}/status', [AssetController::class, 'status'])->name('asset.status');
+    // Form pindahkan aset (mutasi)
+    Route::get('/asset/{asset}/pindahkan', [AssetMutasiController::class, 'create'])->name('asset.mutasi.create');
+    // Simpan pindahan aset
+    Route::post('/asset/{asset}/pindahkan', [AssetMutasiController::class, 'store'])->name('asset.mutasi.store');
 
     // Laporan bulanan maintenance
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');

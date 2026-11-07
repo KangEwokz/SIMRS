@@ -21,10 +21,8 @@
     <x-slot name="breadcrumb">Aset › Asset IT</x-slot>
     {{-- Tombol aksi --}}
     <x-slot name="aksi">
-        {{-- Pindahkan aset (langkah 4.3) --}}
-        @if (Route::has('asset.mutasi.create'))
-            <x-secondary-button :href="route('asset.mutasi.create', $asset)">Pindahkan</x-secondary-button>
-        @endif
+        {{-- Pindahkan aset --}}
+        <x-secondary-button :href="route('asset.mutasi.create', $asset)">Pindahkan</x-secondary-button>
         {{-- Ubah --}}
         <x-primary-button :href="route('asset.edit', $asset)">Ubah</x-primary-button>
     </x-slot>
@@ -62,10 +60,8 @@
                 @endif
             </x-kartu>
 
-            {{-- Riwayat mutasi (diisi langkah 4.3) --}}
-            @isset($riwayatMutasi)
-                @include('asset._riwayat-mutasi')
-            @endisset
+            {{-- Riwayat perpindahan aset --}}
+            @include('asset._riwayat-mutasi')
 
             {{-- Riwayat tiket perbaikan --}}
             <x-kartu :padding="false">

@@ -95,6 +95,8 @@ class AssetController extends Controller
             'asset' => $asset,
             // 50 tiket terakhir aset ini (riwayat perbaikan)
             'riwayatTiket' => $asset->tiket()->with(['petugas:id,nama', 'unit:id,nama'])->latest('panggil_at')->limit(50)->get(),
+            // Riwayat perpindahan, terbaru di atas (langkah 4.3)
+            'riwayatMutasi' => $asset->mutasi()->with(['dariTitik', 'keTitik', 'petugas:id,nama'])->latest('tanggal')->latest('id')->get(),
             // Daftar status untuk form ubah status
             'daftarStatus' => StatusAsset::cases(),
         ]);

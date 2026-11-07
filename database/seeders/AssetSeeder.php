@@ -134,6 +134,27 @@ class AssetSeeder extends Seeder
         // Monitor lama yang sudah tidak dipakai di IGD
         $buat('Monitor', $idUnit['IGD'], null, 'tidak_aktif');
 
+        // Riwayat mutasi dummy: 3 aset pernah dipindah dari titik lain di unit yang sama ke titiknya sekarang
+        $petugasId = \App\Models\Petugas::where('kode', 'PTG-02')->value('id');
+        // Pasangan [kode titik asal, kode titik sekarang, alasan]
+        foreach ([['FO-LKT-03', 'FO-LKT-01', 'Rotasi PC antar loket'], ['POL-DKT-02', 'POL-DKT-01', 'Monitor ruang dokter 1 rusak, diganti dari ruang 2'], ['KEU-KSR-02', 'KEU-KSR-01', 'Penataan ulang meja kasir']] as $i => [$asal, $sekarang, $alasan]) {
+            // Ambil aset pertama di titik sekarang
+            $aset = Asset::where('titik_lokasi_id', $titik[$sekarang]->id)->orderBy('id')->first();
+            // Catat mutasi beberapa bulan lalu
+            $aset->mutasi()->create([
+                // Titik asal
+                'dari_titik_id' => $titik[$asal]->id,
+                // Titik tujuan = titik sekarang
+                'ke_titik_id' => $titik[$sekarang]->id,
+                // Tanggal 2–4 bulan lalu
+                'tanggal' => now()->subMonths(2 + $i)->toDateString(),
+                // Petugas
+                'petugas_id' => $petugasId,
+                // Alasan
+                'alasan' => $alasan,
+            ]);
+        }
+
         // Tandai 4 aset sebagai rusak (urutan ke-7, 22, 38, 49) dengan tanggal rusak bulan ini / lalu
         foreach ([7, 22, 38, 49] as $i => $ke) {
             // Ambil aset ke-n (urut id)
