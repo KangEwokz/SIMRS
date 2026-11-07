@@ -32,6 +32,8 @@ class DatabaseSeeder extends Seeder
             AssetCareSeeder::class,
             // 2 kontrak service agreement
             KontrakSeeder::class,
+            // 3 agenda rapat / kegiatan
+            AgendaSeeder::class,
         ]);
     }
 }

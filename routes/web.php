@@ -12,6 +12,8 @@ use App\Http\Controllers\Master\PetugasController;
 use App\Http\Controllers\Master\TitikLokasiController;
 // Controller master unit
 use App\Http\Controllers\Master\UnitController;
+// Controller agenda rapat
+use App\Http\Controllers\AgendaController;
 // Controller asset care
 use App\Http\Controllers\AssetCareController;
 // Controller Asset IT
@@ -105,6 +107,19 @@ Route::middleware('auth')->group(function () {
     Route::patch('/rutin/batal', [RutinController::class, 'batal'])->name('rutin.batal');
     // Simpan temuan (opsional langsung jadi tiket)
     Route::post('/rutin/temuan', [RutinController::class, 'simpanTemuan'])->name('rutin.temuan.store');
+
+    // Agenda rapat: daftar, tambah, detail, ubah, hapus (hapus dicek admin di controller)
+    Route::resource('agenda', AgendaController::class)->parameters(['agenda' => 'agenda']);
+    // Simpan notulen
+    Route::patch('/agenda/{agenda}/notulen', [AgendaController::class, 'notulen'])->name('agenda.notulen');
+    // Cetak notulen PDF
+    Route::get('/agenda/{agenda}/cetak', [AgendaController::class, 'cetak'])->name('agenda.cetak');
+    // Tambah tindak lanjut
+    Route::post('/agenda/{agenda}/tindak-lanjut', [AgendaController::class, 'tambahTindakLanjut'])->name('agenda.tindak-lanjut.store');
+    // Ubah tindak lanjut
+    Route::put('/tindak-lanjut/{tindakLanjut}', [AgendaController::class, 'ubahTindakLanjut'])->name('agenda.tindak-lanjut.update');
+    // Hapus tindak lanjut
+    Route::delete('/tindak-lanjut/{tindakLanjut}', [AgendaController::class, 'hapusTindakLanjut'])->name('agenda.tindak-lanjut.destroy');
 
     // Service agreement: daftar dan detail untuk semua (tambah / ubah / hapus ada di grup admin)
     Route::resource('kontrak', KontrakController::class)->only(['index', 'show'])->whereNumber('kontrak');
