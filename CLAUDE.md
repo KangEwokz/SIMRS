@@ -322,8 +322,10 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [x] 1.2 Seeder data dummy master → tabel master terisi
 - [x] 1.3 Login + role + middleware `role` → 2 akun, menu berbeda
 - [x] 1.4 CRUD master data (unit, titik lokasi, petugas, perangkat, kategori, item checklist) → tambah/ubah/nonaktifkan
-- [ ] 1.5 Kelola pengguna + reset password
-- [ ] **R1** Review login, menu, master data
+- [x] 1.5 Kelola pengguna + reset password
+- [x] **R1** Review login, menu, master data
+
+> **Catatan 8 Nov 2026:** atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung menjadi satu review di akhir. Kotak di bawah dicentang setelah review gabungan itu.
 
 ### Tahap 2 — Maintenance
 - [ ] 2.1 Daftar tiket + filter + pagination

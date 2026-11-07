@@ -33,7 +33,7 @@ class MasterDataTest extends TestCase
         // Persiapan bawaan Laravel
         parent::setUp();
         // Isi data dummy master (14 unit, 21 titik, dst.)
-        $this->seed();
+        $this->seed(\Database\Seeders\MasterDataSeeder::class);
         // Ambil akun admin dari seeder
         $this->admin = User::where('role', 'admin')->firstOrFail();
     }

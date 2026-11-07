@@ -32,7 +32,7 @@ class PenggunaTest extends TestCase
         // Persiapan bawaan Laravel
         parent::setUp();
         // Isi data dummy (3 akun + petugas)
-        $this->seed();
+        $this->seed(\Database\Seeders\MasterDataSeeder::class);
         // Ambil akun admin
         $this->admin = User::where('email', 'andi@rsbh.test')->firstOrFail();
         // Ambil akun staf IT

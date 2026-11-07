@@ -28,7 +28,7 @@ class MasterSeederTest extends TestCase
         // Persiapan bawaan Laravel (termasuk mengosongkan database test)
         parent::setUp();
         // Jalankan DatabaseSeeder. Data dibatalkan lagi otomatis setelah test selesai
-        $this->seed();
+        $this->seed(\Database\Seeders\MasterDataSeeder::class);
     }
 
     // Akun: 1 admin + 2 staf IT, masing-masing terhubung ke petugas

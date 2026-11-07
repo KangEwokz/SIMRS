@@ -18,20 +18,14 @@ class DatabaseSeeder extends Seeder
     // Dijalankan saat "php artisan db:seed"
     public function run(): void
     {
-        // Urutan penting: unit dulu, baru titik lokasi (titik butuh id unit)
+        // Urutan penting: master dulu, lalu data yang merujuk master
         $this->call([
-            // 14 unit
-            UnitSeeder::class,
-            // 21 titik lokasi
-            TitikLokasiSeeder::class,
-            // 3 akun + petugas, dan petugas "Belum diisi"
-            PenggunaSeeder::class,
-            // 10 perangkat
-            PerangkatSeeder::class,
-            // 6 kategori + "Belum diisi"
-            KategoriPerbaikanSeeder::class,
-            // 3 item checklist
-            ChecklistItemSeeder::class,
+            // Data master + 3 akun
+            MasterDataSeeder::class,
+            // 60 aset (butuh unit dan titik lokasi)
+            AssetSeeder::class,
+            // 150 tiket maintenance Feb–Nov 2026 (butuh master, akun, aset)
+            TiketSeeder::class,
         ]);
     }
 }

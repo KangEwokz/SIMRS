@@ -16,6 +16,8 @@ use App\Http\Controllers\Master\UnitController;
 use App\Http\Controllers\PenggunaController;
 // Controller halaman profil pengguna
 use App\Http\Controllers\ProfileController;
+// Controller modul maintenance
+use App\Http\Controllers\TiketMaintenanceController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +36,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // Simpan perubahan nama dan email
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    // Modul maintenance: daftar tiket (/tiket)
+    Route::get('/tiket', [TiketMaintenanceController::class, 'index'])->name('tiket.index');
 });
 
 // Kelompok route khusus admin. Staf IT yang membuka alamat ini mendapat halaman 403.
