@@ -3,10 +3,12 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Trait pencarian teks
+use App\Models\Concerns\BisaDicari;
+// Trait scope aktif() dan filterStatus()
+use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy kategori
 use Database\Factories\KategoriPerbaikanFactory;
-// Query builder, dipakai di scope
-use Illuminate\Database\Eloquent\Builder;
 // Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // Class dasar model Eloquent
@@ -18,7 +20,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class KategoriPerbaikan extends Model
 {
     /** @use HasFactory<KategoriPerbaikanFactory> */
-    use HasFactory, SoftDeletes;
+    use BisaDicari, HasFactory, PunyaStatusAktif, SoftDeletes;
+
+    // Nama baris khusus "Belum diisi" (dipakai data lama tanpa kategori, tidak boleh diubah)
+    public const NAMA_BELUM_DIISI = 'Belum diisi';
 
     // Nama tabel di database
     protected $table = 'kategori_perbaikan';
@@ -33,10 +38,10 @@ class KategoriPerbaikan extends Model
         return ['is_active' => 'boolean'];
     }
 
-    // Scope: hanya kategori aktif (kategori "Belum diisi" otomatis tersaring)
-    public function scopeAktif(Builder $query): void
+    // Apakah ini baris khusus "Belum diisi"?
+    public function isBelumDiisi(): bool
     {
-        // Saring yang is_active = true
-        $query->where('is_active', true);
+        // Bandingkan nama dengan nama khusus
+        return $this->nama === self::NAMA_BELUM_DIISI;
     }
 }

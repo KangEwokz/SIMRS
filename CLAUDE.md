@@ -320,7 +320,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 ### Tahap 1 — Fondasi & master data
 - [x] 1.1 Migration 22 tabel → `php artisan migrate` sukses
 - [x] 1.2 Seeder data dummy master → tabel master terisi
-- [ ] 1.3 Login + role + middleware `role` → 2 akun, menu berbeda
+- [x] 1.3 Login + role + middleware `role` → 2 akun, menu berbeda
 - [ ] 1.4 CRUD master data (unit, titik lokasi, petugas, perangkat, kategori, item checklist) → tambah/ubah/nonaktifkan
 - [ ] 1.5 Kelola pengguna + reset password
 - [ ] **R1** Review login, menu, master data

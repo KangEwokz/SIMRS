@@ -3,10 +3,12 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Trait pencarian teks
+use App\Models\Concerns\BisaDicari;
+// Trait scope aktif() dan filterStatus()
+use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy unit
 use Database\Factories\UnitFactory;
-// Query builder, dipakai di scope
-use Illuminate\Database\Eloquent\Builder;
 // Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // Class dasar model Eloquent
@@ -20,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */
-    use HasFactory, SoftDeletes;
+    use BisaDicari, HasFactory, PunyaStatusAktif, SoftDeletes;
 
     // Nama tabel di database
     protected $table = 'units';
@@ -40,12 +42,5 @@ class Unit extends Model
     {
         // Satu unit punya banyak titik lokasi, lewat titik_lokasi.unit_id
         return $this->hasMany(TitikLokasi::class, 'unit_id');
-    }
-
-    // Scope: hanya unit aktif. Pemakaian: Unit::aktif()->get()
-    public function scopeAktif(Builder $query): void
-    {
-        // Saring yang is_active = true
-        $query->where('is_active', true);
     }
 }

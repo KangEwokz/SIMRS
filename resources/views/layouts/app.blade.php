@@ -29,6 +29,9 @@
 
                 {{-- Konten halaman, lebar maksimal 1400px --}}
                 <main class="w-full max-w-[1400px] px-4 pt-6 pb-12 md:px-8">
+                    {{-- Pesan sukses / gagal setelah simpan, ubah, dsb. --}}
+                    <x-pesan-flash />
+
                     {{-- Isi dari halaman yang memakai layout ini --}}
                     {{ $slot }}
                 </main>

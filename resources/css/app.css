@@ -36,6 +36,8 @@
     --color-garis-tipis: #EEF2F4;
     /* Latar belakang area konten */
     --color-latar: #F5F7F8;
+    /* Latar wadah tab (kelompok tombol tab) */
+    --color-latar-tab: #F1F4F6;
 
     /* Badge Selesai: teks hijau tua, latar hijau muda */
     --color-selesai: #1A6B35;

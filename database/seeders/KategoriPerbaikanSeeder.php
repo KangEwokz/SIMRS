@@ -21,6 +21,6 @@ class KategoriPerbaikanSeeder extends Seeder
         KategoriPerbaikan::factory()->createMany(array_map(fn (string $nama) => ['nama' => $nama], $daftar));
 
         // Kategori khusus "Belum diisi" untuk data lama yang kosong. Nonaktif supaya tidak muncul di form
-        KategoriPerbaikan::factory()->create(['nama' => 'Belum diisi', 'is_active' => false]);
+        KategoriPerbaikan::factory()->create(['nama' => KategoriPerbaikan::NAMA_BELUM_DIISI, 'is_active' => false]);
     }
 }

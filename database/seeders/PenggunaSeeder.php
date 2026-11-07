@@ -55,8 +55,8 @@ class PenggunaSeeder extends Seeder
         // Petugas khusus "Belum diisi": dipakai data lama yang tidak punya petugas (lihat CLAUDE.md bagian 5 & 11).
         // Nonaktif supaya tidak muncul di pilihan form.
         Petugas::factory()->nonaktif()->create([
-            // Kode khusus
-            'kode' => 'BELUM-DIISI',
+            // Kode khusus (konstanta di model Petugas)
+            'kode' => Petugas::KODE_BELUM_DIISI,
             // Nama yang tampil di daftar
             'nama' => 'Belum diisi',
             // Tidak punya NIK

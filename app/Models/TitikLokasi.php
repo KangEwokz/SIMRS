@@ -3,10 +3,12 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Trait pencarian teks
+use App\Models\Concerns\BisaDicari;
+// Trait scope aktif() dan filterStatus()
+use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy titik lokasi
 use Database\Factories\TitikLokasiFactory;
-// Query builder, dipakai di scope
-use Illuminate\Database\Eloquent\Builder;
 // Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // Class dasar model Eloquent
@@ -20,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class TitikLokasi extends Model
 {
     /** @use HasFactory<TitikLokasiFactory> */
-    use HasFactory, SoftDeletes;
+    use BisaDicari, HasFactory, PunyaStatusAktif, SoftDeletes;
 
     // Nama tabel di database
     protected $table = 'titik_lokasi';
@@ -40,12 +42,5 @@ class TitikLokasi extends Model
     {
         // Titik milik satu unit, lewat titik_lokasi.unit_id
         return $this->belongsTo(Unit::class, 'unit_id');
-    }
-
-    // Scope: hanya titik aktif
-    public function scopeAktif(Builder $query): void
-    {
-        // Saring yang is_active = true
-        $query->where('is_active', true);
     }
 }

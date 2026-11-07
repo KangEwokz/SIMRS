@@ -3,10 +3,12 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Trait pencarian teks
+use App\Models\Concerns\BisaDicari;
+// Trait scope aktif() dan filterStatus()
+use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy petugas
 use Database\Factories\PetugasFactory;
-// Query builder, dipakai di scope
-use Illuminate\Database\Eloquent\Builder;
 // Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // Class dasar model Eloquent
@@ -20,7 +22,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Petugas extends Model
 {
     /** @use HasFactory<PetugasFactory> */
-    use HasFactory, SoftDeletes;
+    use BisaDicari, HasFactory, PunyaStatusAktif, SoftDeletes;
+
+    // Kode baris khusus "Belum diisi" (dipakai data lama tanpa petugas, tidak boleh diubah)
+    public const KODE_BELUM_DIISI = 'BELUM-DIISI';
 
     // Nama tabel di database (bukan "petugases")
     protected $table = 'petugas';
@@ -47,10 +52,10 @@ class Petugas extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    // Scope: hanya petugas aktif (petugas "Belum diisi" otomatis tersaring karena nonaktif)
-    public function scopeAktif(Builder $query): void
+    // Apakah ini baris khusus "Belum diisi"?
+    public function isBelumDiisi(): bool
     {
-        // Saring yang is_active = true
-        $query->where('is_active', true);
+        // Bandingkan kode dengan kode khusus
+        return $this->kode === self::KODE_BELUM_DIISI;
     }
 }

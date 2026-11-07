@@ -3,10 +3,12 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Trait pencarian teks
+use App\Models\Concerns\BisaDicari;
+// Trait scope aktif() dan filterStatus()
+use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy perangkat
 use Database\Factories\PerangkatFactory;
-// Query builder, dipakai di scope
-use Illuminate\Database\Eloquent\Builder;
 // Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // Class dasar model Eloquent
@@ -18,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Perangkat extends Model
 {
     /** @use HasFactory<PerangkatFactory> */
-    use HasFactory, SoftDeletes;
+    use BisaDicari, HasFactory, PunyaStatusAktif, SoftDeletes;
 
     // Nama tabel di database
     protected $table = 'perangkat';
@@ -31,12 +33,5 @@ class Perangkat extends Model
     {
         // is_active dibaca sebagai true / false
         return ['is_active' => 'boolean'];
-    }
-
-    // Scope: hanya perangkat aktif
-    public function scopeAktif(Builder $query): void
-    {
-        // Saring yang is_active = true
-        $query->where('is_active', true);
     }
 }

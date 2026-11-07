@@ -1,0 +1,54 @@
+<?php
+
+// Lokasi form request master data
+namespace App\Http\Requests\Master;
+
+// Class dasar Form Request
+use Illuminate\Foundation\Http\FormRequest;
+// Pembuat aturan validasi lanjutan (unique, exists)
+use Illuminate\Validation\Rule;
+
+// Validasi form tambah / ubah petugas
+class PetugasRequest extends FormRequest
+{
+    // Rapikan isian sebelum divalidasi
+    protected function prepareForValidation(): void
+    {
+        // Kode petugas: hapus spasi di awal/akhir dan jadikan huruf kapital
+        $this->merge(['kode' => strtoupper(trim((string) $this->input('kode')))]);
+    }
+
+    // Aturan validasi
+    public function rules(): array
+    {
+        // Petugas yang sedang diubah (null saat tambah baru)
+        $petugas = $this->route('petugas');
+
+        // Daftar aturan per kolom
+        return [
+            // Kode wajib, maksimal 20 karakter, tidak boleh sama dengan petugas lain
+            'kode' => ['required', 'string', 'max:20', Rule::unique('petugas', 'kode')->ignore($petugas?->id)],
+            // Nama wajib, maksimal 100 karakter
+            'nama' => ['required', 'string', 'max:100'],
+            // NIK boleh kosong, maksimal 30 karakter
+            'nik' => ['nullable', 'string', 'max:30'],
+            // No HP boleh kosong, maksimal 20 karakter
+            'no_hp' => ['nullable', 'string', 'max:20'],
+            // Email boleh kosong, harus format email
+            'email' => ['nullable', 'email', 'max:255'],
+            // Tanggal masuk boleh kosong, harus tanggal
+            'tgl_masuk' => ['nullable', 'date'],
+            // Akun login boleh kosong; kalau diisi harus ada dan belum dipakai petugas lain
+            'user_id' => [
+                // Boleh kosong
+                'nullable',
+                // Berupa angka id
+                'integer',
+                // Akun harus ada
+                Rule::exists('users', 'id'),
+                // Satu akun hanya untuk satu petugas
+                Rule::unique('petugas', 'user_id')->ignore($petugas?->id),
+            ],
+        ];
+    }
+}

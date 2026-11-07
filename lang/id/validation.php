@@ -173,6 +173,12 @@ return [
         'no_hp' => 'nomor HP',
         // Tanggal masuk petugas
         'tgl_masuk' => 'tanggal masuk',
+        // NIK petugas
+        'nik' => 'NIK',
+        // Akun login petugas
+        'user_id' => 'akun login',
+        // Urutan item checklist
+        'urutan' => 'urutan',
         // Kolom tiket
         'panggil_at' => 'waktu panggil',
         // Unit pemanggil
