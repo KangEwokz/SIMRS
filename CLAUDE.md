@@ -327,7 +327,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 > **Catatan 8 Nov 2026:** atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung menjadi satu review di akhir. Kotak di bawah dicentang setelah review gabungan itu.
 >
-> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** (126 test lulus) dan **menunggu review gabungan**. Tahap 8 belum dikerjakan karena butuh dump database lama `acjbuild_worklog` dan akses hosting.
+> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Perbandingan dengan Excel lama (8.2) butuh file Excel-nya, deploy (8.3) butuh akses hosting.
 
 ### Tahap 2 — Maintenance
 - [ ] 2.1 Daftar tiket + filter + pagination
@@ -383,10 +383,10 @@ Sumber: database `acjbuild_worklog`, dibaca lewat koneksi kedua (`DB_LEGACY_*` d
 | --- | --- | --- |
 | `unit` (62) | `units` | |
 | `petugas` (6) | `petugas` | |
-| `users` (4) | `users` | role `user` / `petugas` → `staf_it`. Tabel `akun` **tidak** dipindah (password tanpa enkripsi) |
+| `users` (4) | `users` | role `user` / `petugas` → `staf_it`, hash password lama tetap berlaku. Tabel `akun` **tidak** dipindah (password tanpa enkripsi), hanya dipakai untuk menghubungkan akun ke petugas (`RegAkun` = `RegPtg`, `NmAkun` = awal nama/email akun) |
 | isi unik `JnsPerangkat` | `perangkat` | |
 | isi unik `JnsPerbaikan` | `kategori_perbaikan` | |
-| `maintenance` (475) | `tiket_maintenance` | `TglPgl`+`WktPgl` → `panggil_at`, dst. `NmUnit` → `unit_id`, `Petugas` → `petugas_id`. **Abaikan `lapmaintenance`** (salinan) |
+| `maintenance` (475) | `tiket_maintenance` | `TglPgl`+`WktPgl` → `panggil_at`, dst. `NmUnit` → `unit_id`, `Petugas` → `petugas_id`. `created_by` = akun petugasnya, kalau tidak ada akun admin. **Abaikan `lapmaintenance`** (salinan) |
 | `HslFoto` | `tiket_foto` | salin folder `foto_progres/` |
 | `unit_asset` (84) | `titik_lokasi` | |
 | `asset_it` (419) + `unit_asset_detail` (380) | `assets` | `id_Lks_Asset` → `unit_id`. Titik + `Ket_DtlAsset` → `titik_lokasi_id` + `peran` |
@@ -402,10 +402,19 @@ Data bermasalah yang sudah diketahui:
 | Tiket tanpa petugas | 19 | `petugas_id` = petugas "Belum diisi", tampilkan di daftar khusus untuk dilengkapi |
 | Tiket tanpa tanggal panggil (`MAINT20260827172618`) | 1 | Isi dari `TglMulai` |
 | Kategori/jenis proses kosong | 8 | `kategori_perbaikan_id` = kategori "Belum diisi", `jenis_proses` = `belum_diisi` |
-| Morning check tanpa petugas (status `tidak_tercatat`) | ? | `petugas_id` = petugas "Belum diisi" |
+| Morning check tanpa petugas | 0 | Tidak ada di dump 7 Nov 2026 (kolomnya wajib). Kalau muncul: `petugas_id` = petugas "Belum diisi" |
+| Morning check status kosong | 46 | `status` = `tidak_tercatat` (2 baris lain ikut tergabung di baris dobel) |
+| Morning check dobel di slot yang sama (tanggal + shift + item) | 11 | Melanggar unique tabel baru. Digabung: dipertahankan yang sudah selesai, lalu yang paling awal. Temuannya ikut pindah, rinciannya dicatat di log |
 | Aset tanpa titik lokasi | 40 | `titik_lokasi_id` = null |
-| Aset di 2 titik lokasi | 1 | Pilih satu titik, sisanya dicatat di `asset_mutasi` |
-| Perbedaan jam/tanggal `maintenance` vs `lapmaintenance` | ±10 | Pakai `maintenance`, cetak perbedaannya ke log |
+| Aset di 2 titik lokasi (#297) | 1 | Pilih titik yang namanya sama dengan keterangan aset, sisanya dicatat di `asset_mutasi` |
+| Aset tanpa merk | 4 | `merk` = "Belum diisi" |
+| Aset yang unitnya beda dengan unit titiknya (#290, #291, #293) | 3 | Dipindah apa adanya, dicatat di log untuk dicek |
+| Tiket selesai sebelum mulai (`MAINT20260908101356`) | 1 | Dipindah apa adanya, dicatat di log |
+| `approve` yang tidak dipakai asset care | 7 | Tidak dipindah (tidak punya induk), dicatat di log |
+| Agenda tanpa jenis dan status | 1 | `jenis` = `kegiatan`, tanggal sudah lewat = `selesai` |
+| Perbedaan isi `maintenance` vs `lapmaintenance` | 9 | Pakai `maintenance`, cetak perbedaannya ke log |
+
+Cara menjalankan: impor dump ke MySQL sebagai database `acjbuild_worklog`, isi `DB_LEGACY_*` di `.env`, lalu `php artisan migrasi:worklog --fresh`. Tambahkan `--foto=<folder public aplikasi lama>` untuk menyalin foto. Hasil verifikasi tampil di layar, rincian penyesuaian ada di `storage/logs/migrasi-worklog-*.log`. Dump berisi data pribadi dan password, jangan dimasukkan ke repo.
 
 Verifikasi: jumlah baris per tabel cocok, dan rekap bulanan Feb–Okt 2026 sama dengan laporan Excel lama.
 
@@ -418,4 +427,5 @@ npm run dev                            # jalankan Vite saat pengembangan
 php artisan serve                      # jalankan server lokal
 npm run build                          # build asset untuk hosting
 php artisan optimize                   # cache config/route/view saat deploy
+php artisan migrasi:worklog --fresh    # kosongkan database lalu isi dengan data asli dari acjbuild_worklog
 ```

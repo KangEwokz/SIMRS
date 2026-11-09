@@ -64,6 +64,32 @@ return [
             ]) : [],
         ],
 
+        // Koneksi kedua ke database aplikasi lama (acjbuild_worklog). Hanya DIBACA oleh perintah migrasi:worklog (Tahap 8)
+        'legacy' => [
+            // Database lama juga MySQL
+            'driver' => 'mysql',
+            // Alamat server database lama (bawaan: sama dengan database utama)
+            'host' => env('DB_LEGACY_HOST', env('DB_HOST', '127.0.0.1')),
+            // Port server database lama
+            'port' => env('DB_LEGACY_PORT', env('DB_PORT', '3306')),
+            // Nama database lama
+            'database' => env('DB_LEGACY_DATABASE', 'acjbuild_worklog'),
+            // User database lama (cukup punya hak SELECT)
+            'username' => env('DB_LEGACY_USERNAME', env('DB_USERNAME', 'root')),
+            // Password database lama
+            'password' => env('DB_LEGACY_PASSWORD', env('DB_PASSWORD', '')),
+            // Karakter set sama dengan dump lama
+            'charset' => 'utf8mb4',
+            // Collation tabel lama
+            'collation' => 'utf8mb4_general_ci',
+            // Tanpa awalan nama tabel
+            'prefix' => '',
+            // Tidak strict, karena hanya dibaca
+            'strict' => false,
+            // Kolom TIMESTAMP lama dibaca apa adanya (UTC), lalu diubah ke Asia/Jakarta oleh perintah migrasi
+            'timezone' => '+00:00',
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
