@@ -327,7 +327,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 > **Catatan 8 Nov 2026:** atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung menjadi satu review di akhir. Kotak di bawah dicentang setelah review gabungan itu.
 >
-> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Perbandingan dengan Excel lama (8.2) butuh file Excel-nya, deploy (8.3) butuh akses hosting.
+> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Di 8.2, daftar tiket "perlu dilengkapi" sudah dibuat dan semua rekap Feb–Okt 2026 cocok dengan tabel lama; yang tersisa: membandingkan dengan file Excel lama dan melengkapi 19 tiket. Deploy (8.3) butuh akses hosting.
 
 ### Tahap 2 — Maintenance
 - [ ] 2.1 Daftar tiket + filter + pagination

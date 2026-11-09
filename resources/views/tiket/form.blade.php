@@ -139,6 +139,11 @@
                 </x-isian-pilihan>
                 {{-- Jenis proses --}}
                 <x-isian-pilihan label="Jenis proses" name="jenis_proses" required>
+                    {{-- Tiket data lama yang jenis prosesnya belum diisi: harus dipilih sendiri, tidak otomatis ke pilihan pertama --}}
+                    @if ($tiket->jenis_proses === \App\Enums\JenisProses::BelumDiisi)
+                        {{-- Pilihan kosong --}}
+                        <option value="">— Pilih jenis proses —</option>
+                    @endif
                     {{-- Pilihan tanpa "Belum diisi" --}}
                     @foreach ($daftarJenis as $j)
                         {{-- Satu jenis --}}

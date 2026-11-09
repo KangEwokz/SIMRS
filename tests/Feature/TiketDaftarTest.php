@@ -3,6 +3,10 @@
 // Lokasi class test fitur
 namespace Tests\Feature;
 
+// Model kategori perbaikan
+use App\Models\KategoriPerbaikan;
+// Model petugas
+use App\Models\Petugas;
 // Model tiket
 use App\Models\TiketMaintenance;
 // Model unit
@@ -38,6 +42,86 @@ class TiketDaftarTest extends TestCase
         $this->seed();
         // Ambil akun staf IT
         $this->staf = User::where('role', 'staf_it')->firstOrFail();
+    }
+
+    // Tiket data lama yang belum lengkap punya daftar khusus lintas bulan (langkah 8.2)
+    public function test_daftar_tiket_perlu_dilengkapi(): void
+    {
+        // Tanpa tiket bermasalah, peringatan tidak tampil
+        $this->actingAs($this->staf)->get('/tiket')->assertOk()->assertDontSeeText('tiket data lama belum lengkap');
+
+        // Satu tiket Maret tanpa petugas
+        $tanpaPetugas = TiketMaintenance::bulan('2026-03')->orderBy('id')->firstOrFail();
+        // Simpan petugas "Belum diisi"
+        $tanpaPetugas->update(['petugas_id' => Petugas::where('kode', Petugas::KODE_BELUM_DIISI)->value('id')]);
+        // Satu tiket Maret tanpa kategori dan jenis proses
+        $tanpaKategori = TiketMaintenance::bulan('2026-03')->orderByDesc('id')->firstOrFail();
+        // Simpan kategori "Belum diisi" dan jenis proses belum_diisi
+        $tanpaKategori->update(['kategori_perbaikan_id' => KategoriPerbaikan::where('nama', KategoriPerbaikan::NAMA_BELUM_DIISI)->value('id'), 'jenis_proses' => 'belum_diisi']);
+
+        // Daftar biasa (bulan ini) menampilkan jumlahnya
+        $this->get('/tiket')->assertOk()->assertSeeText('2 tiket data lama belum lengkap');
+
+        // Daftar khusus memuat kedua tiket walaupun bukan bulan ini
+        $respon = $this->get('/tiket?lengkapi=1');
+        // Dua tiket Maret tampil
+        $respon->assertOk()->assertSee($tanpaPetugas->no_reg)->assertSee($tanpaKategori->no_reg);
+        // Hanya dua tiket itu
+        $this->assertSame(2, $respon->viewData('daftar')->total());
+    }
+
+    // Tiket data lama dilengkapi lewat form ubah; "Belum diisi" tidak bisa dipilih lagi (langkah 8.2)
+    public function test_melengkapi_tiket_data_lama(): void
+    {
+        // Id baris khusus "Belum diisi"
+        $petugasKosong = Petugas::where('kode', Petugas::KODE_BELUM_DIISI)->value('id');
+        // Id kategori "Belum diisi"
+        $kategoriKosong = KategoriPerbaikan::where('nama', KategoriPerbaikan::NAMA_BELUM_DIISI)->value('id');
+        // Satu tiket yang semua isiannya belum lengkap
+        $tiket = TiketMaintenance::bulan('2026-03')->firstOrFail();
+        // Simpan nilai "Belum diisi"
+        $tiket->update(['petugas_id' => $petugasKosong, 'kategori_perbaikan_id' => $kategoriKosong, 'jenis_proses' => 'belum_diisi']);
+
+        // Form ubah meminta jenis proses dipilih sendiri
+        $this->actingAs($this->staf)->get(route('tiket.edit', $tiket))->assertOk()->assertSee('— Pilih jenis proses —');
+
+        // Isian form dengan nilai "Belum diisi"
+        $isian = [
+            // Tanggal panggil
+            'tanggal_panggil' => $tiket->panggil_at->format('Y-m-d'),
+            // Jam panggil
+            'jam_panggil' => $tiket->panggil_at->format('H:i'),
+            // Unit
+            'unit_id' => $tiket->unit_id,
+            // Pemanggil
+            'nama_pemanggil' => $tiket->nama_pemanggil,
+            // Perangkat
+            'perangkat_id' => $tiket->perangkat_id,
+            // Masalah
+            'problem' => $tiket->problem,
+            // Petugas "Belum diisi"
+            'petugas_id' => $petugasKosong,
+            // Kategori "Belum diisi"
+            'kategori_perbaikan_id' => $kategoriKosong,
+            // Jenis proses belum_diisi
+            'jenis_proses' => 'belum_diisi',
+        ];
+        // Menyimpan tanpa melengkapi ditolak
+        $this->put(route('tiket.update', $tiket), $isian)->assertSessionHasErrors(['petugas_id', 'kategori_perbaikan_id', 'jenis_proses']);
+        // Masih terhitung belum lengkap
+        $this->assertSame(1, TiketMaintenance::perluDilengkapi()->count());
+
+        // Isi dengan nilai yang benar
+        $this->put(route('tiket.update', $tiket), array_merge($isian, [
+            // Petugas aktif
+            'petugas_id' => Petugas::where('is_active', true)->value('id'),
+            // Kategori aktif
+            'kategori_perbaikan_id' => KategoriPerbaikan::where('is_active', true)->value('id'),
+            // Jenis proses asli
+            'jenis_proses' => 'on_site',
+        ]))->assertSessionHasNoErrors();
+        // Tidak ada lagi tiket yang belum lengkap
+        $this->assertSame(0, TiketMaintenance::perluDilengkapi()->count());
     }
 
     // Seeder membuat 150 tiket Feb–Nov 2026, dua tiket terakhir belum selesai

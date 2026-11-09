@@ -41,8 +41,10 @@ class TiketMaintenanceController extends Controller
     // Halaman daftar tiket: filter bulan, unit, cari; tab status; 25 per halaman
     public function index(Request $request): View
     {
-        // Bulan terpilih (YYYY-MM). Kalau parameter tidak ada: bulan ini. Parameter kosong ("bulan=") = semua bulan
-        $bulan = $request->has('bulan') ? (string) $request->query('bulan') : now()->format('Y-m');
+        // Daftar khusus tiket data lama yang belum lengkap?
+        $lengkapi = $request->boolean('lengkapi');
+        // Bulan terpilih (YYYY-MM). Kalau parameter tidak ada: bulan ini (daftar khusus: semua bulan). Parameter kosong ("bulan=") = semua bulan
+        $bulan = $request->has('bulan') ? (string) $request->query('bulan') : ($lengkapi ? '' : now()->format('Y-m'));
         // Status terpilih dari tab (null = semua)
         $status = in_array($request->query('status'), ['antri', 'dikerjakan', 'selesai'], true) ? $request->query('status') : null;
         // Kata kunci pencarian
@@ -52,6 +54,8 @@ class TiketMaintenanceController extends Controller
         $dasar = TiketMaintenance::query()
             // Saring bulan panggil
             ->bulan($bulan)
+            // Daftar khusus: hanya tiket yang belum lengkap
+            ->when($lengkapi, fn ($q) => $q->perluDilengkapi())
             // Saring unit kalau dipilih
             ->when($request->filled('unit_id'), fn ($q) => $q->where('unit_id', $request->integer('unit_id')))
             // Cari di no. reg, masalah, dan nama pemanggil
@@ -93,6 +97,10 @@ class TiketMaintenanceController extends Controller
             'jumlahStatus' => $jumlahStatus,
             // Status aktif
             'status' => $status,
+            // Sedang di daftar khusus "perlu dilengkapi"?
+            'lengkapi' => $lengkapi,
+            // Jumlah semua tiket yang belum lengkap (untuk peringatan di atas daftar)
+            'jumlahLengkapi' => TiketMaintenance::perluDilengkapi()->count(),
             // Bulan aktif
             'bulan' => $bulan,
             // Pilihan bulan (12 bulan terakhir)

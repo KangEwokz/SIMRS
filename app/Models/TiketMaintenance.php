@@ -135,6 +135,19 @@ class TiketMaintenance extends Model
         $query->where('panggil_at', '>=', $awal)->where('panggil_at', '<', $awal->copy()->addMonth());
     }
 
+    // Scope: tiket data lama yang isiannya masih "Belum diisi" (petugas, kategori perbaikan, atau jenis proses)
+    public function scopePerluDilengkapi(Builder $query): void
+    {
+        // Dikelompokkan dalam kurung supaya tidak mengganggu filter lain
+        $query->where(fn (Builder $q) => $q
+            // Petugasnya baris khusus "Belum diisi"
+            ->whereIn('petugas_id', Petugas::query()->select('id')->where('kode', Petugas::KODE_BELUM_DIISI))
+            // atau kategorinya baris khusus "Belum diisi"
+            ->orWhereIn('kategori_perbaikan_id', KategoriPerbaikan::query()->select('id')->where('nama', KategoriPerbaikan::NAMA_BELUM_DIISI))
+            // atau jenis prosesnya belum diisi
+            ->orWhere('jenis_proses', JenisProses::BelumDiisi->value));
+    }
+
     // Buat nomor registrasi unik format MAINTYYYYMMDDHHmmss dari waktu tertentu
     public static function buatNoReg(CarbonInterface $waktu): string
     {

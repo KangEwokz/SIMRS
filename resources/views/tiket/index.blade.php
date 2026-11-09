@@ -15,6 +15,25 @@
         <x-primary-button :href="Route::has('tiket.create') ? route('tiket.create') : '#'">+ Tiket baru</x-primary-button>
     </x-slot>
 
+    {{-- Peringatan tiket data lama yang belum lengkap (langkah 8.2) --}}
+    @if ($jumlahLengkapi > 0)
+        {{-- Kotak peringatan --}}
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-antri-latar px-5 py-3 text-[13px] text-antri">
+            {{-- Isi tergantung sedang di daftar khusus atau tidak --}}
+            @if ($lengkapi)
+                {{-- Petunjuk cara melengkapi --}}
+                <p>Daftar tiket data lama yang belum lengkap (petugas, kategori, atau jenis proses). Buka tiketnya, lalu pilih <strong>Ubah</strong>.</p>
+                {{-- Kembali ke daftar biasa --}}
+                <a href="{{ route('tiket.index') }}" class="font-semibold underline underline-offset-[3px]">Semua tiket</a>
+            @else
+                {{-- Jumlah tiket yang belum lengkap --}}
+                <p><strong class="tabular-nums">{{ $jumlahLengkapi }}</strong> tiket data lama belum lengkap (petugas, kategori, atau jenis proses).</p>
+                {{-- Ke daftar khusus --}}
+                <a href="{{ route('tiket.index', ['lengkapi' => 1]) }}" class="font-semibold underline underline-offset-[3px]">Lihat dan lengkapi</a>
+            @endif
+        </div>
+    @endif
+
     {{-- Kartu berisi tab, filter, tabel, dan pagination --}}
     <x-kartu :padding="false">
         {{-- Baris atas: tab status di kiri, filter di kanan --}}
@@ -43,6 +62,8 @@
             <form method="GET" class="flex flex-wrap items-center gap-2">
                 {{-- Pertahankan tab status yang dipilih --}}
                 @if ($status)<input type="hidden" name="status" value="{{ $status }}">@endif
+                {{-- Pertahankan daftar khusus "perlu dilengkapi" --}}
+                @if ($lengkapi)<input type="hidden" name="lengkapi" value="1">@endif
 
                 {{-- Pilihan bulan --}}
                 <label class="flex items-center gap-2 text-[13px] text-teks-sekunder">
