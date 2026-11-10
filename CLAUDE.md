@@ -28,7 +28,7 @@ Modul:
 
 | Topik | Keputusan |
 | --- | --- |
-| Framework | **Laravel 13** (PHP 8.3+), Blade + Alpine.js + Tailwind. Tanpa SPA. Laravel 12 tidak dipakai karena dukungan keamanannya berakhir 24 Feb 2027 |
+| Framework | **Laravel 12** (PHP 8.2+), Blade + Alpine.js + Tailwind. Tanpa SPA. Laravel 13 tidak dipakai karena butuh PHP 8.3, sedangkan server RS memakai PHP 8.2 (keputusan 10 Nov 2026) |
 | Auth | Laravel Breeze (Blade) + kolom `role` di `users` (enum `App\Enums\Role`). Middleware `role:admin` (`CekRole`) dan cek akun nonaktif (`CekAkunAktif`). Fitur Breeze yang **tidak** dipakai: daftar mandiri, lupa password via email, verifikasi email, hapus akun sendiri. Akun dibuat dan password di-reset oleh admin (1.5) |
 | Role | Hanya 2: `admin` (akses penuh + master data + pengguna) dan `staf_it` (input transaksi, lihat laporan) |
 | Unit pemanggil | **Tidak punya akun.** Dicatat di tiket sebagai `unit_id` + `nama_pemanggil` |
@@ -36,8 +36,9 @@ Modul:
 | Shift | **Enum** `pagi` / `siang` / `malam`. Jam shift ditulis di `config/worklog.php` (Pagi 07–14, Siang 14–21, Malam 21–07) |
 | Hapus data | Soft delete di tabel transaksi + master. Foreign key ke master memakai `restrictOnDelete()`, **bukan** cascade |
 | Data | Selama pengembangan **pakai data dummy (seeder)**. Data asli dimigrasi di Tahap 8 |
-| PHP | Minimal **8.3** (syarat Laravel 13). Lokal: PHP 8.3 (Laragon). PHP 8.2 tidak bisa dipakai |
-| Hosting | Shared hosting cPanel (MySQL 8, PHP 8.4, minimal 8.3). Asset di-build lokal (`npm run build`), lalu `public/build` di-upload |
+| PHP | **8.2**, disamakan dengan server RS dan sistem lain. `config.platform.php` di `composer.json` mengunci paket supaya cocok dengan 8.2. Lokal boleh 8.2 atau 8.3 |
+| Masa dukungan | Perbaikan keamanan PHP 8.2 berakhir 31 Des 2026, Laravel 12 berakhir 24 Feb 2027. Kenaikan versi direncanakan bersama sistem lain di RS |
+| Server | Server RS, bersama sistem lain (PHP 8.2). Versi MySQL dan cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
 
 ## 3. Aturan wajib untuk Claude Code
 
@@ -314,7 +315,7 @@ Gunakan Factory + Faker locale `id_ID`.
 Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipantau di dokumen rancangan.
 
 ### Tahap 0 — Persiapan
-- [x] 0.1 Project Laravel 13, repo Git, `.env`, koneksi database pengembangan → halaman awal terbuka di localhost
+- [x] 0.1 Project Laravel, repo Git, `.env`, koneksi database pengembangan → halaman awal terbuka di localhost
 - [x] 0.2 Breeze (Blade) + Tailwind, layout sidebar + header sesuai mockup → layout kosong mirip mockup
 
 ### Tahap 1 — Fondasi & master data
@@ -327,7 +328,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 > **Catatan 8 Nov 2026:** atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung menjadi satu review di akhir. Kotak di bawah dicentang setelah review gabungan itu.
 >
-> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Di 8.2, daftar tiket "perlu dilengkapi" sudah dibuat dan semua rekap Feb–Okt 2026 cocok dengan tabel lama; yang tersisa: membandingkan dengan file Excel lama dan melengkapi 19 tiket. Deploy (8.3) butuh akses hosting.
+> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Di 8.2, daftar tiket "perlu dilengkapi" sudah dibuat dan semua rekap Feb–Okt 2026 cocok dengan tabel lama; yang tersisa: membandingkan dengan file Excel lama dan melengkapi 19 tiket. Deploy (8.3) butuh akses server RS.
 
 ### Tahap 2 — Maintenance
 - [ ] 2.1 Daftar tiket + filter + pagination
@@ -371,7 +372,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 ### Tahap 8 — Migrasi data asli & go-live
 - [ ] 8.1 Command `php artisan migrasi:worklog` (lihat bagian 11) → jumlah baris cocok
 - [ ] 8.2 Verifikasi rekap Feb–Okt 2026 vs Excel lama + lengkapi data bermasalah
-- [ ] 8.3 Deploy ke hosting, `APP_DEBUG=false`, `php artisan optimize`, backup
+- [ ] 8.3 Deploy ke server RS, `APP_DEBUG=false`, `php artisan optimize`, backup
 - [ ] 8.4 Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
 - [ ] **R8** Persetujuan go-live
 
@@ -425,7 +426,7 @@ composer install && npm install        # pasang dependensi PHP dan JS
 php artisan migrate:fresh --seed       # bangun ulang database + data dummy
 npm run dev                            # jalankan Vite saat pengembangan
 php artisan serve                      # jalankan server lokal
-npm run build                          # build asset untuk hosting
+npm run build                          # build asset untuk server
 php artisan optimize                   # cache config/route/view saat deploy
 php artisan migrasi:worklog --fresh    # kosongkan database lalu isi dengan data asli dari acjbuild_worklog
 ```

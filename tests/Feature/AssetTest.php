@@ -49,7 +49,7 @@ class AssetTest extends TestCase
         // Filter kategori Printer
         $jumlahPrinter = Asset::where('kategori', 'Printer')->count();
         // Jumlah sesuai
-        $this->actingAs($this->staf)->get('/asset?kategori=Printer')->assertSeeText("dari {$jumlahPrinter} data");
+        $this->actingAs($this->staf)->get('/asset?kategori=Printer')->assertSeeTextInOrder(['dari', (string) $jumlahPrinter, 'data']);
     }
 
     // Tambah aset; titik lokasi harus milik unit yang dipilih

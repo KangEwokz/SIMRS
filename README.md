@@ -28,7 +28,7 @@ Ada dua peran. **Admin** punya akses penuh, sedangkan **Staf IT** mengisi pekerj
 
 ## Teknologi
 
-- Laravel 13, PHP 8.3, MySQL 8
+- Laravel 12, PHP 8.2, MySQL 8
 - Blade, Alpine.js, Tailwind CSS 4, Vite (tanpa SPA)
 - Laravel Breeze untuk login, middleware untuk peran dan akun nonaktif
 - Chart.js untuk grafik
@@ -52,7 +52,7 @@ Rancangan lengkapnya, termasuk skema 22 tabel dan hak akses, ada di [CLAUDE.md](
 
 Yang dibutuhkan:
 
-- PHP 8.3 atau lebih baru, dengan ekstensi `pdo_mysql`, `gd`, `zip`, `mbstring`, `xml`, dan `fileinfo`
+- PHP 8.2 atau lebih baru, dengan ekstensi `pdo_mysql`, `gd`, `zip`, `mbstring`, `xml`, `fileinfo`, dan `exif`
 - Composer
 - Node.js 20.19+ atau 22.12+
 - MySQL 8

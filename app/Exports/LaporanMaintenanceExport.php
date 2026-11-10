@@ -7,13 +7,11 @@ namespace App\Exports;
 use App\Exports\Sheets\TabelSheet;
 // Layanan penghitung rekap
 use App\Services\LaporanMaintenance;
-// Penanda class ekspor (wajib di Laravel Excel 4)
-use Maatwebsite\Excel\Concerns\Export;
 // Ekspor berisi beberapa sheet
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 // File Excel laporan bulanan maintenance: satu sheet per rekap + sheet daftar tiket mentah (CLAUDE.md bagian 7)
-class LaporanMaintenanceExport implements Export, WithMultipleSheets
+class LaporanMaintenanceExport implements WithMultipleSheets
 {
     // Simpan objek laporan bulan terpilih
     public function __construct(private readonly LaporanMaintenance $laporan)
