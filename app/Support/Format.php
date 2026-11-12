@@ -69,6 +69,44 @@ class Format
         return $jam ? "{$hari} hari {$jam} jam" : "{$hari} hari";
     }
 
+    // Durasi tiket: menit/jam sebelum 24 jam, lalu komponen tahun sampai menit.
+    public static function durasiTotal(?CarbonInterface $mulai, ?CarbonInterface $selesai = null): string
+    {
+        // Tanpa waktu panggil, durasi tidak dapat dihitung.
+        if (! $mulai) {
+            return '—';
+        }
+
+        // Tiket yang belum selesai dihitung sampai waktu sekarang.
+        $selesai ??= now();
+        // Durasi total dalam menit untuk menentukan format di bawah 24 jam.
+        $totalMenit = (int) abs($mulai->diffInMinutes($selesai));
+
+        // Sebelum satu hari, tampilkan jumlah jam dan menit.
+        if ($totalMenit < 1440) {
+            return static::durasi($totalMenit);
+        }
+
+        // Selama satu hari atau lebih, gunakan komponen kalender tahun hingga menit.
+        $selang = $mulai->diff($selesai, true);
+        // Pasangkan nilai interval dengan label yang akan ditampilkan.
+        $komponen = [
+            [$selang->y, 'tahun'],
+            [$selang->m, 'bulan'],
+            [$selang->d, 'hari'],
+            [$selang->h, 'jam'],
+            [$selang->i, 'menit'],
+        ];
+        // Ambil komponen yang nilainya lebih dari nol.
+        $bagian = array_map(
+            static fn (array $item): string => "{$item[0]} {$item[1]}",
+            array_filter($komponen, static fn (array $item): bool => $item[0] > 0),
+        );
+
+        // Gabungkan durasi, dengan nilai cadangan untuk interval kosong.
+        return $bagian ? implode(' ', $bagian) : '0 menit';
+    }
+
     // Daftar 12 bulan terakhir untuk pilihan filter: ['2026-11' => 'November 2026', ...]
     public static function pilihanBulan(int $jumlah = 12): array
     {

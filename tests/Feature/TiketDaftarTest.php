@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Models\KategoriPerbaikan;
 // Model petugas
 use App\Models\Petugas;
+// Model foto bukti tiket
+use App\Models\TiketFoto;
 // Model tiket
 use App\Models\TiketMaintenance;
 // Model unit
@@ -19,6 +21,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 // Facade database (hitung query)
 use Illuminate\Support\Facades\DB;
+// Disk foto tiruan untuk pengujian
+use Illuminate\Support\Facades\Storage;
 // Class dasar test Laravel
 use Tests\TestCase;
 
@@ -176,6 +180,85 @@ class TiketDaftarTest extends TestCase
         $this->actingAs($this->staf)->get('/tiket?bulan=')->assertSeeText('Semua · 150')->assertSeeText('1–25');
         // Halaman 6: tiket 126–150
         $this->actingAs($this->staf)->get('/tiket?bulan=&page=6')->assertSeeText('126–150');
+    }
+
+    // Daftar menampilkan kolom tiket lengkap dan durasi total lintas bulan.
+    public function test_daftar_menampilkan_kolom_lengkap_dan_durasi_total(): void
+    {
+        // Ambil tiket selesai yang tetap berada di bulan filter.
+        $tiket = TiketMaintenance::bulan('2026-11')->whereNotNull('selesai_at')->firstOrFail();
+        // Atur rentang durasi dua bulan, dua hari, satu jam, dan 45 menit.
+        $tiket->update([
+            'panggil_at' => '2026-11-02 08:00:00',
+            'mulai_at' => '2026-11-02 08:30:00',
+            'selesai_at' => '2027-01-04 09:45:00',
+            'problem' => 'Masalah lengkap untuk pengujian daftar',
+            'detail_perbaikan' => 'Detail perbaikan untuk pengujian daftar',
+        ]);
+        // Gunakan nama dan waktu selesai yang tersedia untuk memeriksa tampilan setiap field.
+        $unit = Unit::findOrFail($tiket->unit_id);
+        $petugas = Petugas::findOrFail($tiket->petugas_id);
+
+        // Daftar harus menampilkan semua kolom dan durasi kalender total.
+        $this->actingAs($this->staf)->get('/tiket?bulan=2026-11')
+            ->assertOk()
+            ->assertSeeText('No')
+            ->assertSeeText('No. Reg')
+            ->assertSeeText('Pelapor & Unit')
+            ->assertSeeText('Perangkat & Aset')
+            ->assertSeeText('Masalah & Perbaikan')
+            ->assertSeeText('Waktu & Durasi')
+            ->assertSeeText('Petugas & Proses')
+            ->assertSeeText('Status')
+            ->assertSeeText('Foto')
+            ->assertSeeText($tiket->no_reg)
+            ->assertSeeText("[{$tiket->unit_id}]")
+            ->assertSeeText($unit->nama)
+            ->assertSeeText("[{$tiket->petugas_id}]")
+            ->assertSeeText($petugas->nama)
+            ->assertSeeText('Masalah lengkap untuk pengujian daftar')
+            ->assertSeeText('Detail perbaikan untuk pengujian daftar')
+            ->assertSeeText('2 bulan 2 hari 1 jam 45 menit');
+    }
+
+    // Foto hasil perbaikan tampil sebagai gambar di kolom paling kanan daftar.
+    public function test_daftar_menampilkan_foto_hasil_perbaikan(): void
+    {
+        // Pakai disk tiruan agar pengujian tidak menyentuh file sungguhan.
+        Storage::fake('public');
+        // Ambil tiket dari bulan bawaan.
+        $tiket = TiketMaintenance::bulan('2026-11')->firstOrFail();
+        // Simpan file foto tiruan pada disk public.
+        $path = 'maintenance/2026-11/hasil-perbaikan.jpg';
+        Storage::disk('public')->put($path, 'foto-tiruan');
+        // Hubungkan foto ke tiket.
+        TiketFoto::create([
+            'tiket_maintenance_id' => $tiket->id,
+            'path' => $path,
+            'keterangan' => 'Teks ini tidak ditampilkan pada daftar',
+        ]);
+
+        // Pastikan foto tampil sebagai gambar clickable dan bukan keterangannya.
+        $this->actingAs($this->staf)->get('/tiket?bulan=2026-11')
+            ->assertOk()
+            ->assertSee('src="'.Storage::disk('public')->url($path).'"', false)
+            ->assertSee('alt="Foto bukti '.$tiket->no_reg.'"', false)
+            ->assertSee('Klik untuk memperbesar foto')
+            ->assertSee('x-show="fotoPreview"', false)
+            ->assertDontSeeText('Teks ini tidak ditampilkan pada daftar');
+    }
+
+    // Durasi lebih dari sehari menampilkan komponen tahun kalender.
+    public function test_durasi_total_menampilkan_tahun(): void
+    {
+        // Selisih tepat enam tahun menggunakan hitungan kalender.
+        $durasi = \App\Support\Format::durasiTotal(
+            Carbon::parse('2020-01-01 08:00:00'),
+            Carbon::parse('2026-01-01 08:00:00'),
+        );
+
+        // Durasi yang sudah lebih dari 24 jam menampilkan komponen tahun.
+        $this->assertSame('6 tahun', $durasi);
     }
 
     // Daftar memakai eager load: jumlah query tetap kecil walaupun 25 baris

@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 // Helper tanggal Laravel
 use Illuminate\Support\Carbon;
+// Helper pemformat durasi dan tanggal
+use App\Support\Format;
 
 // Model tiket maintenance (tabel tiket_maintenance). Satu-satunya sumber data laporan bulanan.
 class TiketMaintenance extends Model
@@ -178,5 +180,12 @@ class TiketMaintenance extends Model
     {
         // Hitung selisih menit kalau keduanya terisi
         return ($this->mulai_at && $this->selesai_at) ? (int) $this->mulai_at->diffInMinutes($this->selesai_at) : null;
+    }
+
+    // Durasi total dari waktu dipanggil sampai selesai atau sampai sekarang jika masih terbuka.
+    public function getDurasiTotalAttribute(): string
+    {
+        // Hitung durasi langsung dari waktu, tanpa menyimpan kolom tambahan di database.
+        return Format::durasiTotal($this->panggil_at, $this->selesai_at);
     }
 }

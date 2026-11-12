@@ -79,7 +79,7 @@ class TiketMaintenanceController extends Controller
         // Daftar tiket untuk tabel
         $daftar = (clone $dasar)
             // Ambil relasi sekaligus (hindari query berulang per baris)
-            ->with(['unit:id,nama', 'perangkat:id,nama', 'kategoriPerbaikan:id,nama', 'petugas:id,nama'])
+            ->with(['unit:id,nama', 'perangkat:id,nama', 'kategoriPerbaikan:id,nama', 'asset:id,kode_asset', 'petugas:id,nama', 'foto:id,tiket_maintenance_id,path'])
             // Saring status kalau tab dipilih
             ->when($status, fn ($q) => $q->where('status', $status))
             // Tiket terbaru di atas
