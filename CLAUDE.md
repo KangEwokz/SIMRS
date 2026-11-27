@@ -29,13 +29,15 @@ Modul:
 | Topik | Keputusan |
 | --- | --- |
 | Framework | **Laravel 12** (PHP 8.2+), Blade + Alpine.js + Tailwind. Tanpa SPA. Laravel 13 tidak dipakai karena butuh PHP 8.3, sedangkan server RS memakai PHP 8.2 (keputusan 10 Nov 2026) |
-| Auth | Laravel Breeze (Blade) + kolom `role` di `users` (enum `App\Enums\Role`). Middleware `role:admin` (`CekRole`) dan cek akun nonaktif (`CekAkunAktif`). Fitur Breeze yang **tidak** dipakai: daftar mandiri, lupa password via email, verifikasi email, hapus akun sendiri. Akun dibuat dan password di-reset oleh admin (1.5) |
-| Role | Hanya 2: `admin` (akses penuh + master data + pengguna) dan `staf_it` (input transaksi, lihat laporan) |
+| Auth | Laravel Breeze (Blade) + hak akses **RBAC** (lihat baris Hak akses). Middleware `akses:<modul>,<fungsi>` (`CekAkses`) dan cek akun nonaktif (`CekAkunAktif`). Fitur Breeze yang **tidak** dipakai: daftar mandiri, lupa password via email, verifikasi email, hapus akun sendiri. Akun dibuat dan password di-reset oleh admin (1.5). **Login memakai nama pengguna (`users.name`), bukan email** (keputusan 27 Nov 2026). Nama wajib unik (dicek di Form Request, tidak lewat index database supaya struktur tetap sama dengan `simrs_data_asli.sql`). Huruf besar/kecil nama tidak dibedakan. Email tetap disimpan |
+| Password | Standar `Password::defaults()` di `AppServiceProvider`: minimal 8 karakter, wajib kombinasi huruf dan angka. Berlaku untuk buat akun, reset password, dan ganti password sendiri (keputusan 27 Nov 2026) |
+| Hak akses | **RBAC 3 lapis** (keputusan 28 Nov 2026, menggantikan role `admin`/`staf_it`): **Privilege** (centang modul × fungsi Lihat/Tambah/Ubah/Hapus/Cetak/Export Excel per grup) → **Grup** → **Pengguna** (1 akun = 1 grup). Daftar modul & fungsi di `config/akses.php` (bukan tabel). Master data per tabel (6 baris). Pembatasan data (mis. hanya tiket sendiri) **tidak** termasuk. Detail di bagian 6 |
 | Unit pemanggil | **Tidak punya akun.** Dicatat di tiket sebagai `unit_id` + `nama_pemanggil` |
 | Tiket | Satu tabel `tiket_maintenance`. Laporan = query rekap, **tidak ada tabel salinan** |
-| Shift | **Enum** `pagi` / `siang` / `malam`. Jam shift ditulis di `config/worklog.php` (Pagi 07–14, Siang 14–21, Malam 21–07) |
+| Shift | **Enum** `pagi` / `siang` saja, **tidak ada shift malam** (keputusan 27 Nov 2026). Jam shift ditulis di `config/worklog.php` (Pagi 07–14, Siang 14–21). Di luar jam kerja (21.00–07.00) aplikasi menampilkan shift siang terakhir (jam 03.00 = siang kemarin). Kolom `morning_check.shift` di database tetap enum 3 nilai supaya struktur sama dengan `simrs_data_asli.sql`, tapi nilai `malam` tidak dipakai lagi |
 | Hapus data | Soft delete di tabel transaksi + master. Foreign key ke master memakai `restrictOnDelete()`, **bukan** cascade |
-| Data | Selama pengembangan **pakai data dummy (seeder)**. Data asli dimigrasi di Tahap 8 |
+| Data | Selama pengembangan **pakai data dummy (seeder)**. Data asli masuk lewat file SQL siap import `simrs_data_asli.sql` (struktur aplikasi ini + data asli `acjbuild_worklog`), bukan lewat command. Lihat bagian 11 (keputusan 27 Nov 2026) |
+| Zona waktu DB | Koneksi `mysql` di `config/database.php` diberi `'timezone' => env('DB_TIMEZONE', '+07:00')` supaya kolom TIMESTAMP (`created_at` dll.) selalu dibaca dalam WIB, apa pun zona waktu server. Dikerjakan di langkah 8.3 (keputusan 27 Nov 2026) |
 | PHP | **8.2**, disamakan dengan server RS dan sistem lain. `config.platform.php` di `composer.json` mengunci paket supaya cocok dengan 8.2. Lokal boleh 8.2 atau 8.3 |
 | Masa dukungan | Perbaikan keamanan PHP 8.2 berakhir 31 Des 2026, Laravel 12 berakhir 24 Feb 2027. Kenaikan versi direncanakan bersama sistem lain di RS |
 | Server | Server RS, bersama sistem lain (PHP 8.2). Versi MySQL dan cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
@@ -55,7 +57,7 @@ Modul:
 6. Kalau ada kebutuhan yang mengubah rancangan (tabel/kolom/menu baru), **tanyakan dulu**, lalu perbarui file ini.
 7. Performa (aplikasi lama lambat karena hal-hal ini):
    - Semua daftar wajib `paginate(25)`.
-   - Selalu eager load relasi (`with([...])`), hindari N+1.
+   - Selalu eager load relasi (`with([...])`), hindari N+1. Dijaga `Model::preventLazyLoading()` di `AppServiceProvider`: saat test N+1 = error, saat lokal dicatat di log, mati di production.
    - Rekap dihitung dengan `GROUP BY` di database, bukan di PHP.
    - Tambahkan index pada kolom yang sering difilter.
 8. Validasi pakai Form Request. Field wajib di tiket: `panggil_at`, `unit_id`, `nama_pemanggil`, `perangkat_id`, `kategori_perbaikan_id`, `problem`, `petugas_id`, `jenis_proses`.
@@ -67,10 +69,10 @@ Modul:
 - Tabel dan kolom memakai `snake_case` bahasa Indonesia. Primary key selalu `id`, foreign key `<tabel>_id`.
 - Semua tabel punya `timestamps()`. Tabel transaksi dan master punya `softDeletes()`.
 - Enum disimpan sebagai string lowercase dengan underscore, label tampilannya diatur di model atau helper.
-- Controller per modul: `TiketMaintenanceController`, `AssetController`, dst. Route resource dikelompokkan dengan middleware `auth` + `role:admin` untuk master data dan pengguna.
+- Controller per modul: `TiketMaintenanceController`, `AssetController`, dst. Setiap route diberi middleware `akses:<modul>,<fungsi>` (resource memakai `->middlewareFor()`). Di Blade, tombol disembunyikan dengan `@akses('<modul>', '<fungsi>') ... @endakses`. Di kode: `$user->boleh('<modul>', '<fungsi>')`. Modul baru wajib didaftarkan di `config/akses.php`.
 - Format tanggal tampilan: `7 Nov 2026`. Timezone `Asia/Jakarta`, locale `id`.
 
-## 5. Skema database (22 tabel)
+## 5. Skema database (24 tabel: 22 awal + `grup`, `grup_privilege`)
 
 Tabel bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `jobs`) tetap ada dan tidak dihitung.
 
@@ -80,7 +82,7 @@ Kolom wajib **tidak** dibuat nullable demi data lama. Data lama yang kosong diis
 
 **users**
 - name, email (unique), password
-- role enum(`admin`, `staf_it`)
+- grup_id FK grup, restrictOnDelete (menggantikan kolom `role`, migration ke-26 `2026_11_28_000002_create_grup_dan_privilege_table`)
 - is_active bool default true
 - remember_token
 
@@ -95,7 +97,7 @@ Kolom wajib **tidak** dibuat nullable demi data lama. Data lama yang kosong diis
 
 **perangkat**
 - nama string(100) unique, is_active
-- contoh: Printer, CPU, Monitor, SIMRS, EMR, Aplikasi Penunjang, WebSite, Jaringan Internet, Desain Grafis, CCTV
+- contoh: Printer, CPU, Monitor, SIMRS, EMR, Aplikasi Penunjang, WebSite, Jaringan Internet, Desain Grafis, CCTV, Server
 
 **kategori_perbaikan**
 - nama unique, is_active
@@ -113,6 +115,7 @@ Kolom wajib **tidak** dibuat nullable demi data lama. Data lama yang kosong diis
 - mulai_at datetime null, selesai_at datetime null
 - petugas_id FK, detail_perbaikan text null
 - jenis_proses enum(`on_site`, `remote`, `on_call`, `eksternal`, `belum_diisi`). `belum_diisi` khusus data lama, tidak bisa dipilih di form
+- dampak_layanan enum(`perbaikan_biasa`, `downtime`) default `perbaikan_biasa`, index. Radio button "Dampak Layanan" di form, wajib. Tiket lama otomatis `perbaikan_biasa`. Ditambahkan lewat migration ke-25 `2026_11_28_000001_add_dampak_layanan_to_tiket_maintenance_table` (keputusan 27 Nov 2026)
 - status enum(`antri`, `dikerjakan`, `selesai`) default `antri`
 - created_by FK users
 - index: panggil_at, status, unit_id, petugas_id
@@ -128,7 +131,7 @@ Kolom wajib **tidak** dibuat nullable demi data lama. Data lama yang kosong diis
 
 **morning_check**
 - tanggal date, jam time null
-- shift enum(`pagi`, `siang`, `malam`)
+- shift enum(`pagi`, `siang`, `malam`). Aplikasi hanya memakai `pagi` dan `siang` (bagian 2)
 - petugas_id FK, checklist_item_id FK
 - status enum(`selesai`, `belum`, `tidak_tercatat`)
 - unique(tanggal, shift, checklist_item_id)
@@ -224,27 +227,44 @@ Progres program = rata-rata tertimbang progres kegiatan berdasarkan bobot.
 - Tindak lanjut rapat bisa dihubungkan ke kegiatan program kerja.
 - Kontrak berdiri sendiri, tidak terhubung ke tabel lain.
 
-## 6. Menu & hak akses
+## 6. Menu & hak akses (RBAC)
 
-| Menu | Admin | Staf IT |
-| --- | --- | --- |
-| Dashboard | ✓ | ✓ |
-| Maintenance | ✓ | ✓ |
-| Pekerjaan rutin | ✓ | ✓ |
-| Program kerja | ✓ | ✓ (update progres kegiatan) |
-| Agenda rapat | ✓ | ✓ |
-| Asset IT | ✓ | ✓ (tanpa hapus) |
-| Asset per unit | ✓ | ✓ |
-| Asset care | ✓ | ✓ |
-| Service agreement | ✓ | lihat saja |
-| Laporan | ✓ | ✓ |
-| Master data | ✓ | — |
-| Pengguna | ✓ | — |
+Alur: **Grup** (menu Pengaturan › Grup) → **Privilege** (menu Pengaturan › Privilege: pilih grup, centang modul × fungsi) → **Pengguna** (pilih 1 grup). Menu sidebar dan tombol mengikuti izin "Lihat" / fungsi masing-masing; server menolak dengan 403.
+
+Tabel:
+- **grup**: nama (unik), keterangan, `is_sistem` (grup Administrator), is_active, softDeletes
+- **grup_privilege**: grup_id (cascade), modul, kolom bool lihat/tambah/ubah/hapus/cetak/ekspor, unique(grup_id, modul)
+
+Modul (kunci di `config/akses.php`): dashboard, tiket, tiket_waktu (sub: isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (sub: update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, pengguna, grup.
+
+Fungsi khusus ikut fungsi utama: mulai/selesai tiket, foto, persetujuan, status & mutasi aset, notulen, tindak lanjut, kegiatan program, reset password = **Ubah**; nonaktifkan master/akun/grup = **Hapus**; centang checklist & catat temuan = **Tambah**, batal centang = **Ubah**. Temuan yang langsung dibuatkan tiket butuh juga Tambah tiket.
+
+Aturan pengaman:
+- Grup **Administrator** (`is_sistem`) selalu akses penuh, tidak bisa diubah / dinonaktifkan / diatur privilege-nya.
+- Akun tidak bisa mengganti grupnya sendiri atau menonaktifkan dirinya sendiri. Administrator aktif terakhir tidak bisa dinonaktifkan / dipindah grup.
+- Grup yang masih dipakai akun aktif tidak bisa dinonaktifkan. Grup nonaktif tidak bisa dipilih dan tidak punya akses.
+- Grup tanpa izin Dashboard melihat halaman sambutan (bukan 403).
+
+Grup awal (dibuat migration): **Administrator** dan **Staf IT**. Privilege Staf IT sama dengan hak `staf_it` lama:
+
+| Modul | Staf IT |
+| --- | --- |
+| Dashboard | Lihat |
+| Maintenance | Lihat, Tambah, Ubah, Cetak (tanpa Hapus, tanpa ubah waktu panggil) |
+| Pekerjaan rutin | Lihat, Tambah, Ubah |
+| Program kerja | Lihat + Progres kegiatan (Ubah) |
+| Agenda rapat | Lihat, Tambah, Ubah, Cetak |
+| Asset IT | Lihat, Tambah, Ubah, Cetak |
+| Asset per unit | Lihat |
+| Asset care | Lihat, Tambah, Ubah |
+| Service agreement | Lihat |
+| Laporan | Lihat, Cetak, Export Excel |
+| Master data, Pengguna, Grup & Privilege | — |
 
 Fitur penting per modul:
 
-- **Dashboard:** tiket bulan ini, tiket belum selesai, rata-rata waktu respon, checklist shift hari ini, kontrak ≤30 hari, agenda terdekat, progres program kerja.
-- **Maintenance:** daftar + filter (bulan, unit, status) + tab status. Form tiket baru dengan no. reg otomatis. Detail tiket dengan timeline Dipanggil → Mulai → Selesai. Tombol **Mulai kerjakan** (isi `mulai_at`, status jadi `dikerjakan`) dan **Tandai selesai** (isi `selesai_at`, status jadi `selesai`). Upload foto, cetak bukti.
+- **Dashboard:** tiket bulan ini, tiket belum selesai, rata-rata waktu respon, checklist shift hari ini, kontrak ≤30 hari, agenda terdekat, progres program kerja. **Inventory Assets Overview** (27 Nov 2026): jumlah aset per kategori Komputer, Printer, Scanner, Tablet, Server, Mini PC, Handphone (dari tabel `assets`, semua unit; hanya status `aktif` + `cadangan`, rusak & tidak aktif tidak dihitung; `GROUP BY` di database). Kotak bisa diklik ke Asset IT dengan filter kategori. Monitor/keyboard/mouse (kategori "Komponen") dan Laptop tidak ikut.
+- **Maintenance:** daftar + filter (bulan, unit, status) + tab status. Form tiket baru dengan no. reg otomatis. Tanggal + jam panggil di tiket baru mengikuti jam server secara real time. **Staf IT: tanggal + jam panggil hanya dibaca** (tiket baru = waktu saat disimpan, ubah tiket = waktu lama tetap; dikunci juga di server). Admin boleh mengubah manual. Dampak Layanan **Downtime**: unit pemanggil tidak wajib; kalau kosong, tiket memakai baris khusus unit kode `DOWNTIME` "Semua unit (Downtime)" (nonaktif, terkunci di Master data, dibuat otomatis oleh `Unit::downtime()`), mengikuti pola baris "Belum diisi". Nama pemanggil tetap wajib. Petugas di tiket baru otomatis dari akun yang login (hanya dibaca, server yang mengisi); di Ubah tiket petugas bisa diganti kalau pekerjaan dialihkan. Akun tanpa data petugas tidak bisa membuat tiket. Hapus tiket (admin, soft delete) kembali ke Dashboard (keputusan 27 Nov 2026). Detail tiket dengan timeline Dipanggil → Mulai → Selesai. Tombol **Mulai kerjakan** (isi `mulai_at`, status jadi `dikerjakan`) dan **Tandai selesai** (isi `selesai_at`, status jadi `selesai`). Upload foto, cetak bukti.
 - **Pekerjaan rutin:** tab shift, centang item (jam terisi otomatis), batalkan. Catat temuan (unit, aset, keterangan, foto) + opsi "langsung buat tiket maintenance". Rekap kepatuhan 7 hari (grid shift × hari: lengkap / sebagian / terlewat / belum waktunya).
 - **Asset per unit:** daftar unit di kiri. Ringkasan unit (titik, total aset, aset rusak, asset care terakhir). Tabel aset per titik lokasi dengan tombol Riwayat dan Pindahkan.
 - **Program kerja:** filter tahun, KPI, timeline Gantt 12 bulan dengan garis hari ini, program bisa dibuka/tutup. Panel kegiatan berisi slider progres + catatan + bukti + riwayat.
@@ -328,7 +348,19 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 > **Catatan 8 Nov 2026:** atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung menjadi satu review di akhir. Kotak di bawah dicentang setelah review gabungan itu.
 >
-> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Di 8.2, daftar tiket "perlu dilengkapi" sudah dibuat dan semua rekap Feb–Okt 2026 cocok dengan tabel lama; yang tersisa: membandingkan dengan file Excel lama dan melengkapi 19 tiket. Deploy (8.3) butuh akses server RS.
+> **Status:** langkah 2.1 s.d. 7.3 **sudah selesai dibuat** dan **menunggu review gabungan**. Langkah 8.1 sudah dibuat dan diuji pada dump asli `acjbuild_worklog` (database `simrs_migrasi`). Di 8.2, daftar tiket "perlu dilengkapi" sudah dibuat dan semua rekap Feb–Okt 2026 cocok dengan tabel lama; yang tersisa: membandingkan dengan file Excel lama dan melengkapi 18 tiket. Deploy (8.3) butuh akses server RS.
+>
+> **Catatan 27 Nov 2026:** cara memasukkan data asli **diganti**. Command `migrasi:worklog` tidak dipakai lagi untuk go-live. Data asli sekarang masuk lewat file `simrs_data_asli.sql` (dibuat dari dump `acjbuild_worklog` 27 Nov 2026) yang cukup di-import ke database kosong. Rinciannya di bagian 11. Command dan koneksi `DB_LEGACY_*` **jangan dihapus dulu** sampai go-live selesai (masih berguna sebagai pembanding).
+
+> **Catatan 27–28 Nov 2026 (progres sesi ini, semua sudah diuji: 141 test lulus, belum di-commit):**
+> 1. Dashboard: Inventory Assets Overview (bagian 6).
+> 2. Pekerjaan rutin: shift malam dihapus, hanya pagi & siang (bagian 2).
+> 3. Login pakai nama pengguna + standar password min. 8 huruf+angka (bagian 2).
+> 4. Maintenance: Dampak Layanan (Perbaikan Biasa/Downtime, migration ke-25), perangkat Server, petugas otomatis dari akun (bisa diganti di Ubah), tanggal/jam panggil real time & terkunci untuk yang tidak punya privilege "Ubah waktu panggil", Downtime boleh tanpa unit (unit khusus `DOWNTIME`), tombol Hapus tiket → kembali ke Dashboard (bagian 5 & 6).
+> 5. RBAC Privilege → Grup → Pengguna menggantikan role admin/staf_it (migration ke-26, bagian 6).
+> 6. Audit performa sebelum hosting: semua halaman 2–19 query & < 160 ms, tidak ada N+1, penjaga `preventLazyLoading`, Excel laporan tidak query ulang, `timezone +07:00` di koneksi mysql, `npm run build` ulang, perintah `php artisan foto:cek`.
+> 7. Database lokal `simrs_new` (data asli): sudah di-migrate sampai migration ke-26; 18 tiket "perlu dilengkapi" di-soft delete; perangkat Server ditambahkan; password semua akun di-reset (Agung & Bayu diganti sesuai permintaan, Helmiii & user masih password sementara — **wajib diganti sebelum go-live**). Karena itu, untuk hosting lebih baik unggah dump `simrs_new` daripada `simrs_data_asli.sql` lama.
+> 8. Berikutnya: commit per fitur → upload ke hosting (checklist di bagian 11 & langkah 8.3) → salin 3 folder foto lama → `php artisan foto:cek`.
 
 ### Tahap 2 — Maintenance
 - [ ] 2.1 Daftar tiket + filter + pagination
@@ -370,52 +402,73 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] **R7** Review keseluruhan dengan data dummy
 
 ### Tahap 8 — Migrasi data asli & go-live
-- [ ] 8.1 Command `php artisan migrasi:worklog` (lihat bagian 11) → jumlah baris cocok
-- [ ] 8.2 Verifikasi rekap Feb–Okt 2026 vs Excel lama + lengkapi data bermasalah
-- [ ] 8.3 Deploy ke server RS, `APP_DEBUG=false`, `php artisan optimize`, backup
+- [ ] 8.1 Data asli siap import: `simrs_data_asli.sql` (lihat bagian 11) → import ke database kosong di XAMPP, aplikasi jalan dengan data asli. (Command `migrasi:worklog` sudah dibuat sebelumnya, sekarang hanya cadangan/pembanding.)
+- [ ] 8.2 Verifikasi rekap Feb–Okt 2026 vs Excel lama + lengkapi data bermasalah (lewat aplikasi, daftar "perlu dilengkapi")
+- [ ] 8.3 Deploy ke server RS: ~~tambah `'timezone' => env('DB_TIMEZONE', '+07:00')` di koneksi `mysql`~~ (sudah ditambahkan 28 Nov 2026), salin folder foto lama, `php artisan storage:link`, `APP_DEBUG=false`, `php artisan optimize`, backup
 - [ ] 8.4 Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
 - [ ] **R8** Persetujuan go-live
 
 ## 11. Migrasi data lama (Tahap 8)
 
-Sumber: database `acjbuild_worklog`, dibaca lewat koneksi kedua (`DB_LEGACY_*` di `.env`) secara **read-only**. Database lama tidak diubah, jadi migrasi bisa diulang.
+### Cara utama: file SQL siap import (keputusan 27 Nov 2026)
+
+File **`simrs_data_asli.sql`** berisi struktur database aplikasi ini (persis sama dengan hasil 24 migration) **ditambah data asli** `acjbuild_worklog` yang sudah dikonversi dengan aturan di tabel bawah. Data dummy seeder tidak ikut. ID data lama dipakai lagi, jadi relasi tetap nyambung. Isi tabel `migrations` sudah lengkap (24 baris), jadi `php artisan migrate` tidak membuat ulang tabel.
+
+- Dibuat dari dump `acjbuild_worklog` **27 Nov 2026**. Kalau aplikasi lama masih dipakai sampai hari pindah, file ini harus **dibuat ulang dari dump terbaru** (minta ke Claude di claude.ai, project "Laporan Maintenance SIMRS").
+- File berisi data pribadi dan hash password. **Jangan dimasukkan ke repo.**
+- Sudah diuji di luar MySQL: struktur identik dengan dump `simrs.sql`, tidak ada pelanggaran NOT NULL / enum / unique / foreign key, isi setiap tiket sama dengan tabel lama. Import ke MySQL sungguhan dilakukan di 8.1.
+
+Cara pakai:
+
+1. Buat database **kosong** (mis. `simrs_baru`), lalu phpMyAdmin → Import → `simrs_data_asli.sql`. Tanpa seeder. Setelah import jalankan `php artisan migrate` **sekali** untuk menambah migration yang dibuat setelah file SQL: kolom `dampak_layanan` (27 Nov 2026) dan tabel `grup` + `grup_privilege` (28 Nov 2026; kolom `users.role` diubah jadi `grup_id`: admin → Administrator, staf_it → Staf IT). Aman: data tiket dan akun tidak hilang. Tambahkan juga perangkat "Server" lewat Master data kalau belum ada.
+2. `.env`: `DB_DATABASE=simrs_baru`.
+3. Login dengan **nama** akun lama. Administrator: `Agung` (password sama dengan aplikasi lama). Staf IT: `Bayu`, `Helmiii`. Password yang lupa di-reset admin lewat menu Pengguna atau `php artisan tinker`.
+4. Salin **3 folder** foto lama dari `storage/app/public/` aplikasi lama — `foto_progres/`, `morning_check/`, `asset_care/` — ke `storage/app/public/` aplikasi ini **apa adanya** (nama folder & file jangan diubah; path di database sama persis dengan aplikasi lama). Lalu `php artisan storage:link`, dan cek dengan `php artisan foto:cek` (harus "Semua file ada"; `--daftar` untuk melihat yang hilang). Foto baru dari aplikasi ini masuk ke folder `maintenance/`, `morning_check/YYYY-MM`, dll. sesuai FotoKompres, jadi tidak bentrok.
+
+**Jangan** menjalankan `php artisan migrate:fresh` atau `db:seed` di database ini, karena data asli akan terhapus.
+
+Isi file (dump 27 Nov 2026): users 4, petugas 7 (6 + "Belum diisi"; Agung, Bayu, Helmi sudah terhubung ke akunnya), units 62, perangkat 15, kategori_perbaikan 7, checklist_item 3, titik_lokasi 78, assets 417, asset_mutasi 2, tiket_maintenance 489, tiket_foto 361, morning_check 1.193, morning_check_temuan 23, asset_care 181, persetujuan 101, kontrak 2, agenda 1, migrations 24.
+
+Cara lain yang **tidak dipakai**:
+- Command `php artisan migrasi:worklog` (langkah 8.1 lama): masih ada di kode sebagai cadangan/pembanding. Aturannya sama dengan file SQL di atas.
+- Skrip upgrade di tempat (`upgrade_acjbuild_worklog.sql`, mengubah database lama langsung): sempat dibuat 27 Nov 2026 lalu dibatalkan, diganti file siap import.
+
+### Aturan konversi (berlaku untuk file SQL maupun command)
 
 | Lama | Baru | Catatan |
 | --- | --- | --- |
 | `unit` (62) | `units` | |
-| `petugas` (6) | `petugas` | |
+| `petugas` (6) | `petugas` | + 1 petugas khusus kode `BELUM-DIISI` (nonaktif) |
 | `users` (4) | `users` | role `user` / `petugas` → `staf_it`, hash password lama tetap berlaku. Tabel `akun` **tidak** dipindah (password tanpa enkripsi), hanya dipakai untuk menghubungkan akun ke petugas (`RegAkun` = `RegPtg`, `NmAkun` = awal nama/email akun) |
-| isi unik `JnsPerangkat` | `perangkat` | |
-| isi unik `JnsPerbaikan` | `kategori_perbaikan` | |
-| `maintenance` (475) | `tiket_maintenance` | `TglPgl`+`WktPgl` → `panggil_at`, dst. `NmUnit` → `unit_id`, `Petugas` → `petugas_id`. `created_by` = akun petugasnya, kalau tidak ada akun admin. **Abaikan `lapmaintenance`** (salinan) |
+| isi unik `JnsPerangkat` | `perangkat` | urut abjad |
+| isi unik `JnsPerbaikan` | `kategori_perbaikan` | urut abjad + "Belum diisi" (nonaktif) |
+| `maintenance` (489) | `tiket_maintenance` | `TglPgl`+`WktPgl` → `panggil_at`, dst. `NmUnit` → `unit_id`, `Petugas` → `petugas_id`. `created_by` = akun petugasnya, kalau tidak ada akun admin. **Abaikan `lapmaintenance`** (salinan) |
 | `HslFoto` | `tiket_foto` | salin folder `foto_progres/` |
-| `unit_asset` (84) | `titik_lokasi` | |
-| `asset_it` (419) + `unit_asset_detail` (380) | `assets` | `id_Lks_Asset` → `unit_id`. Titik + `Ket_DtlAsset` → `titik_lokasi_id` + `peran` |
-| `item_mc` unik | `checklist_item` | |
-| `morning_check` (1.144) + `detail_mc` (23) | `morning_check` + `morning_check_temuan` | `sts_mc` NULL → `tidak_tercatat`. Salin folder `morning_check/` |
-| `asset_care` (192) + `approve` (111) | `asset_care` + `persetujuan` | `Weekly` → `mingguan` |
+| `unit_asset` (78) | `titik_lokasi` | |
+| `asset_it` (417) + `unit_asset_detail` (354) | `assets` | `id_Lks_Asset` → `unit_id`. Titik + `Ket_DtlAsset` → `titik_lokasi_id` + `peran` |
+| `item_mc` unik | `checklist_item` | urut sesuai pertama kali dipakai |
+| `morning_check` (1.205) + `detail_mc` (23) | `morning_check` + `morning_check_temuan` | `sts_mc` NULL → `tidak_tercatat`. Salin folder `morning_check/` |
+| `asset_care` (181) + `approve` (111) | `asset_care` + `persetujuan` | `Weekly` → `mingguan`, `approvable_type` = `asset_care` |
 | `kontrak` (2), `agenda` (1) | `kontrak`, `agenda` | `Tgl_Agenda` varchar → date |
 
-Data bermasalah yang sudah diketahui:
+Kolom TIMESTAMP lama (`created_at` dll.) disimpan dalam UTC di dump dan disalin apa adanya. `created_at` yang dibentuk dari tanggal+jam lama (WIB) diubah ke UTC. Karena itu koneksi `mysql` perlu `'timezone' => '+07:00'` (bagian 2) supaya tampil dalam WIB.
+
+Data bermasalah (dump 27 Nov 2026):
 
 | Masalah | Jumlah | Penanganan |
 | --- | --- | --- |
-| Tiket tanpa petugas | 19 | `petugas_id` = petugas "Belum diisi", tampilkan di daftar khusus untuk dilengkapi |
-| Tiket tanpa tanggal panggil (`MAINT20260827172618`) | 1 | Isi dari `TglMulai` |
-| Kategori/jenis proses kosong | 8 | `kategori_perbaikan_id` = kategori "Belum diisi", `jenis_proses` = `belum_diisi` |
-| Morning check tanpa petugas | 0 | Tidak ada di dump 7 Nov 2026 (kolomnya wajib). Kalau muncul: `petugas_id` = petugas "Belum diisi" |
-| Morning check status kosong | 46 | `status` = `tidak_tercatat` (2 baris lain ikut tergabung di baris dobel) |
-| Morning check dobel di slot yang sama (tanggal + shift + item) | 11 | Melanggar unique tabel baru. Digabung: dipertahankan yang sudah selesai, lalu yang paling awal. Temuannya ikut pindah, rinciannya dicatat di log |
-| Aset tanpa titik lokasi | 40 | `titik_lokasi_id` = null |
-| Aset di 2 titik lokasi (#297) | 1 | Pilih titik yang namanya sama dengan keterangan aset, sisanya dicatat di `asset_mutasi` |
+| Tiket tanpa petugas | 18 | `petugas_id` = petugas "Belum diisi", tampil di daftar "perlu dilengkapi". **27 Nov 2026: atas permintaan Mas Rahman, 18 tiket "perlu dilengkapi" di-soft delete di database `simrs_new`** (pulihkan: `TiketMaintenance::onlyTrashed()->restore()`). Rekap Feb–Okt jadi 18 lebih sedikit dari Excel lama. Kalau `simrs_data_asli.sql` dibuat ulang, 18 tiket ini muncul lagi |
+| Tiket tanpa tanggal panggil (`MAINT20260827172618`) | 1 | Isi dari `TglMulai` (rekap Agustus jadi +1 dibanding tabel lama) |
+| Kategori kosong / jenis proses kosong | 7 / 7 | `kategori_perbaikan_id` = kategori "Belum diisi", `jenis_proses` = `belum_diisi` |
+| Morning check tanpa petugas | 0 | Kolomnya wajib di data lama. Kalau muncul: petugas "Belum diisi" |
+| Morning check status kosong | 61 | `status` = `tidak_tercatat` (jadi 59 setelah baris dobel digabung) |
+| Morning check dobel di slot yang sama (tanggal + shift + item) | 12 | Melanggar unique tabel baru. Digabung: dipertahankan yang sudah selesai, lalu yang paling awal. Temuannya ikut pindah |
+| Aset tanpa titik lokasi | 65 | `titik_lokasi_id` = null |
+| Aset di 2 titik lokasi (#217, #297) | 2 | Pilih titik yang namanya sama dengan keterangan aset (kalau tidak ada: yang terakhir dicatat), sisanya dicatat di `asset_mutasi` |
 | Aset tanpa merk | 4 | `merk` = "Belum diisi" |
-| Aset yang unitnya beda dengan unit titiknya (#290, #291, #293) | 3 | Dipindah apa adanya, dicatat di log untuk dicek |
-| Tiket selesai sebelum mulai (`MAINT20260908101356`) | 1 | Dipindah apa adanya, dicatat di log |
-| `approve` yang tidak dipakai asset care | 7 | Tidak dipindah (tidak punya induk), dicatat di log |
+| `approve` yang tidak dipakai asset care | 10 | Tidak dipindah (tidak punya induk) |
 | Agenda tanpa jenis dan status | 1 | `jenis` = `kegiatan`, tanggal sudah lewat = `selesai` |
-| Perbedaan isi `maintenance` vs `lapmaintenance` | 9 | Pakai `maintenance`, cetak perbedaannya ke log |
-
-Cara menjalankan: impor dump ke MySQL sebagai database `acjbuild_worklog`, isi `DB_LEGACY_*` di `.env`, lalu `php artisan migrasi:worklog --fresh`. Tambahkan `--foto=<folder public aplikasi lama>` untuk menyalin foto. Hasil verifikasi tampil di layar, rincian penyesuaian ada di `storage/logs/migrasi-worklog-*.log`. Dump berisi data pribadi dan password, jangan dimasukkan ke repo.
+| Aset beda unit dengan titiknya, tiket selesai sebelum mulai, beda `maintenance` vs `lapmaintenance` | lihat log command | Dipindah apa adanya (temuan dump 7 Nov 2026; cek ulang dengan `migrasi:worklog` kalau perlu) |
 
 Verifikasi: jumlah baris per tabel cocok, dan rekap bulanan Feb–Okt 2026 sama dengan laporan Excel lama.
 
@@ -428,5 +481,38 @@ npm run dev                            # jalankan Vite saat pengembangan
 php artisan serve                      # jalankan server lokal
 npm run build                          # build asset untuk server
 php artisan optimize                   # cache config/route/view saat deploy
-php artisan migrasi:worklog --fresh    # kosongkan database lalu isi dengan data asli dari acjbuild_worklog
+# Data asli: import simrs_data_asli.sql ke database kosong (bagian 11). JANGAN migrate:fresh / db:seed di database itu
+php artisan migrasi:worklog --fresh    # cadangan/pembanding saja: kosongkan database lalu isi dari acjbuild_worklog (DB_LEGACY_*)
 ```
+<!-- cloude-code-toolbox:mcp-skills-awareness-begin -->
+
+### MCP & Skills awareness (Claude Code ToolBox)
+
+_Last synced: 2026-11-27T15:13:59.666Z._
+
+- **Full report:** `.claude/cloude-code-toolbox-mcp-skills-awareness.md` in this workspace (auto-overwritten on each scan). Use it as ground truth for configured servers and skill folders.
+- **MCP:** For **live tools** in Claude Code, enable the matching server via `/mcp`. Servers are configured in `~/.claude.json` (user) and `.mcp.json` (project).
+- **When the user’s task matches a server** (e.g. Confluence work and a **Confluence** / **Atlassian** MCP is listed), **prefer that server id** and plan on tool use—not only file search.
+- **Skills:** Folders below contain `SKILL.md`; attach or cite paths in chat when relevant.
+
+#### Workspace MCP
+
+- `g:\01. AINK\applications\SIMRS\.mcp.json` _(workspace: SIMRS)_ — _file missing_
+
+_No active workspace servers in mcp.json._
+
+#### User MCP
+
+- `C:\Users\IT_1\.claude.json` — _no servers defined_
+
+_No active user-scoped servers in mcp.json._
+
+#### Project skills
+
+_None found (or no workspace open)._
+
+#### User skills
+
+_None found._
+
+<!-- cloude-code-toolbox:mcp-skills-awareness-end -->
