@@ -14,11 +14,8 @@ enum Shift: string
     // Shift pagi (jam diatur di config/worklog.php)
     case Pagi = 'pagi';
 
-    // Shift siang
+    // Shift siang (shift terakhir; tidak ada shift malam sejak 27 Nov 2026)
     case Siang = 'siang';
-
-    // Shift malam (melewati tengah malam)
-    case Malam = 'malam';
 
     // Label yang ditampilkan ke pengguna, mis. "Pagi"
     public function label(): string
@@ -29,8 +26,6 @@ enum Shift: string
             self::Pagi => 'Pagi',
             // Nilai 'siang' tampil sebagai "Siang"
             self::Siang => 'Siang',
-            // Nilai 'malam' tampil sebagai "Malam"
-            self::Malam => 'Malam',
         };
     }
 
@@ -94,11 +89,12 @@ enum Shift: string
             }
         }
 
-        // Cadangan kalau pengaturan jam tidak menutup 24 jam: anggap shift malam
-        return self::Malam;
+        // Di luar jam kerja (21.00–07.00) tidak ada shift: pakai shift terakhir, yaitu siang
+        // (jam 22.00 = siang hari ini, jam 03.00 = siang kemarin, lihat tanggalUntuk())
+        return self::Siang;
     }
 
-    // Tanggal shift untuk waktu tertentu: jam 03.00 dini hari termasuk shift malam TANGGAL KEMARIN
+    // Tanggal shift untuk waktu tertentu: jam 03.00 dini hari masih menampilkan shift siang TANGGAL KEMARIN
     public static function tanggalUntuk(?CarbonInterface $waktu = null): Carbon
     {
         // Waktu acuan

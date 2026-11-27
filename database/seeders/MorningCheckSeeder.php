@@ -24,8 +24,8 @@ class MorningCheckSeeder extends Seeder
 
         // Item checklist aktif
         $items = ChecklistItem::aktif()->orderBy('urutan')->pluck('id');
-        // Petugas per shift: pagi Dedi, siang Siti, malam Andi
-        $petugas = ['pagi' => 'PTG-02', 'siang' => 'PTG-03', 'malam' => 'PTG-01'];
+        // Petugas per shift: pagi Dedi, siang Siti
+        $petugas = ['pagi' => 'PTG-02', 'siang' => 'PTG-03'];
         // Ubah kode petugas menjadi id
         $idPetugas = Petugas::pluck('id', 'kode');
         // Waktu sekarang

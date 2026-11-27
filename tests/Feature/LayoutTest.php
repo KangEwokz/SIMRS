@@ -77,9 +77,11 @@ class LayoutTest extends TestCase
         $this->assertSame(Shift::Pagi, Shift::padaWaktu(Carbon::parse('2026-11-07 13:59')));
         // 14.00 masuk shift siang
         $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-07 14:00')));
-        // 21.00 masuk shift malam
-        $this->assertSame(Shift::Malam, Shift::padaWaktu(Carbon::parse('2026-11-07 21:00')));
-        // 03.00 dini hari masih shift malam (lewat tengah malam)
-        $this->assertSame(Shift::Malam, Shift::padaWaktu(Carbon::parse('2026-11-08 03:00')));
+        // 21.00 di luar jam kerja (tidak ada shift malam): tetap shift siang
+        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-07 21:00')));
+        // 03.00 dini hari: shift siang (kemarin), bukan shift malam
+        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-08 03:00')));
+        // 06.59 masih shift siang kemarin, 07.00 baru pagi
+        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-08 06:59')));
     }
 }

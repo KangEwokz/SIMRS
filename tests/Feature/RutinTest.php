@@ -39,17 +39,19 @@ class RutinTest extends TestCase
         $this->staf = User::where('email', 'dedi@rsbh.test')->firstOrFail();
     }
 
-    // Perhitungan shift dan tanggal shift (malam melewati tengah malam)
+    // Perhitungan tanggal shift (tidak ada shift malam: di luar jam kerja memakai shift siang terakhir)
     public function test_tanggal_shift(): void
     {
-        // Jam 03.00 tanggal 8: shift malam tanggal 7
+        // Jam 03.00 tanggal 8: shift siang tanggal 7 (shift terakhir sebelum jam itu)
         $this->assertSame('2026-11-07', Shift::tanggalUntuk(Carbon::parse('2026-11-08 03:00'))->toDateString());
-        // Jam 22.00 tanggal 8: shift malam tanggal 8
+        // Jam 22.00 tanggal 8: shift siang tanggal 8
         $this->assertSame('2026-11-08', Shift::tanggalUntuk(Carbon::parse('2026-11-08 22:00'))->toDateString());
-        // Shift malam 7 Nov selesai 8 Nov 07:00
-        $this->assertSame('2026-11-08 07:00', Shift::Malam->selesaiPada(Carbon::parse('2026-11-07'))->format('Y-m-d H:i'));
+        // Shift siang 7 Nov selesai 7 Nov 21:00
+        $this->assertSame('2026-11-07 21:00', Shift::Siang->selesaiPada(Carbon::parse('2026-11-07'))->format('Y-m-d H:i'));
         // Label jam
-        $this->assertSame('21–07', Shift::Malam->labelJam());
+        $this->assertSame('14–21', Shift::Siang->labelJam());
+        // Hanya 2 shift
+        $this->assertSame(['pagi', 'siang'], array_column(Shift::cases(), 'value'));
     }
 
     // Halaman bawaan: shift yang sedang berjalan (pagi) dengan 3 item
@@ -199,28 +201,34 @@ class RutinTest extends TestCase
         // Fungsi pencentang: tanggal, shift, jumlah item
         $centang = fn (string $tgl, string $shift, int $n) => $items->take($n)->each(fn ($id) => MorningCheck::create(['tanggal' => $tgl, 'shift' => $shift, 'checklist_item_id' => $id, 'status' => 'selesai', 'petugas_id' => $petugas, 'jam' => '08:00:00']));
 
-        // 7 Nov: pagi lengkap, siang sebagian (1), malam terlewat (0)
+        // 6 Nov: pagi terlewat (0), siang lengkap
+        $centang('2026-11-06', 'siang', 3);
+        // 7 Nov: pagi lengkap, siang sebagian (1)
         $centang('2026-11-07', 'pagi', 3);
         // Siang sebagian
         $centang('2026-11-07', 'siang', 1);
         // 8 Nov: pagi sedang berjalan (1 item)
         $centang('2026-11-08', 'pagi', 1);
 
-        // Rekap 7–8 Nov
-        $rekap = (new \App\Services\KepatuhanRutin())->rentang(Carbon::parse('2026-11-07'), Carbon::parse('2026-11-08'));
+        // Rekap 6–8 Nov
+        $rekap = (new \App\Services\KepatuhanRutin())->rentang(Carbon::parse('2026-11-06'), Carbon::parse('2026-11-08'));
 
-        // Status sel 7 Nov
-        $this->assertSame('lengkap', $rekap['baris']['pagi'][0]['status']);
-        // Sebagian
-        $this->assertSame('sebagian', $rekap['baris']['siang'][0]['status']);
-        // Terlewat
-        $this->assertSame('terlewat', $rekap['baris']['malam'][0]['status']);
-        // 8 Nov pagi sedang berjalan, siang belum waktunya
-        $this->assertSame('berjalan', $rekap['baris']['pagi'][1]['status']);
-        // Belum waktunya
-        $this->assertSame('belum', $rekap['baris']['siang'][1]['status']);
-        // Ringkasan: 3 shift lewat, 4 dari 9 item = 44%, 1 terlewat
-        $this->assertSame(['itemSelesai' => 4, 'itemSeharusnya' => 9, 'terlewat' => 1, 'lengkap' => 1, 'shiftSelesai' => 3, 'persen' => 44], $rekap['ringkasan']);
+        // Hanya ada baris pagi dan siang (tidak ada shift malam)
+        $this->assertSame(['pagi', 'siang'], array_keys($rekap['baris']));
+        // 6 Nov pagi terlewat
+        $this->assertSame('terlewat', $rekap['baris']['pagi'][0]['status']);
+        // 6 Nov siang lengkap
+        $this->assertSame('lengkap', $rekap['baris']['siang'][0]['status']);
+        // 7 Nov pagi lengkap
+        $this->assertSame('lengkap', $rekap['baris']['pagi'][1]['status']);
+        // 7 Nov siang sebagian
+        $this->assertSame('sebagian', $rekap['baris']['siang'][1]['status']);
+        // 8 Nov pagi sedang berjalan
+        $this->assertSame('berjalan', $rekap['baris']['pagi'][2]['status']);
+        // 8 Nov siang belum waktunya
+        $this->assertSame('belum', $rekap['baris']['siang'][2]['status']);
+        // Ringkasan: 4 shift lewat, 7 dari 12 item = 58%, 1 terlewat, 2 lengkap
+        $this->assertSame(['itemSelesai' => 7, 'itemSeharusnya' => 12, 'terlewat' => 1, 'lengkap' => 2, 'shiftSelesai' => 4, 'persen' => 58], $rekap['ringkasan']);
 
         // Halaman checklist menampilkan grid dan ringkasan
         $this->actingAs($this->staf)->get('/rutin')->assertSee('Kepatuhan per shift')->assertSee('Shift terlewat');
@@ -234,10 +242,12 @@ class RutinTest extends TestCase
         // Jalankan seeder checklist
         $this->seed(\Database\Seeders\MorningCheckSeeder::class);
 
-        // Ada banyak baris (30 hari x 3 shift x hingga 3 item)
-        $this->assertGreaterThan(200, MorningCheck::count());
-        // Hari ini shift siang dan malam belum ada (belum dimulai)
-        $this->assertSame(0, MorningCheck::whereDate('tanggal', '2026-11-08')->whereIn('shift', ['siang', 'malam'])->count());
+        // Ada banyak baris (30 hari x 2 shift x hingga 3 item)
+        $this->assertGreaterThan(150, MorningCheck::count());
+        // Tidak ada baris shift malam sama sekali
+        $this->assertSame(0, MorningCheck::where('shift', 'malam')->count());
+        // Hari ini shift siang belum ada (belum dimulai)
+        $this->assertSame(0, MorningCheck::whereDate('tanggal', '2026-11-08')->where('shift', 'siang')->count());
         // Shift pagi hari ini sedang berjalan: 2 item
         $this->assertSame(2, MorningCheck::whereDate('tanggal', '2026-11-08')->where('shift', 'pagi')->count());
         // 8 temuan dummy
