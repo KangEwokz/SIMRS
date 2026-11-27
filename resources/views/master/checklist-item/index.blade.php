@@ -7,7 +7,10 @@
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
         {{-- Ke form tambah item --}}
-        <x-primary-button :href="route('master.checklist-item.create')">+ Tambah item</x-primary-button>
+        {{-- Tombol tambah hanya untuk grup yang boleh menambah --}}
+        @akses('master_checklist', 'tambah')
+            <x-primary-button :href="route('master.checklist-item.create')">+ Tambah item</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Tab jenis master data --}}
@@ -43,7 +46,7 @@
                     <td><x-badge-status :aktif="$item->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan --}}
                     <td class="text-right">
-                        <x-master.aksi :ubah="route('master.checklist-item.edit', $item)" :status="route('master.checklist-item.status', $item)" :aktif="$item->is_active" nama="item checklist ini" />
+                        <x-master.aksi modul="master_checklist" :ubah="route('master.checklist-item.edit', $item)" :status="route('master.checklist-item.status', $item)" :aktif="$item->is_active" nama="item checklist ini" />
                     </td>
                 </tr>
             @empty

@@ -127,8 +127,7 @@ class AgendaController extends Controller
     // Hapus agenda (khusus admin, soft delete)
     public function destroy(Request $request, Agenda $agenda): RedirectResponse
     {
-        // Hanya admin
-        abort_unless($request->user()->isAdmin(), 403, 'Hanya admin yang bisa menghapus agenda.');
+        // Izin hapus sudah dijaga middleware akses:agenda,hapus di route
 
         // Soft delete
         $agenda->delete();

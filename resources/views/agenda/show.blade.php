@@ -8,9 +8,13 @@
     {{-- Aksi --}}
     <x-slot name="aksi">
         {{-- Cetak notulen PDF --}}
-        <x-secondary-button :href="route('agenda.cetak', $agenda)" target="_blank">Cetak notulen</x-secondary-button>
+        @akses('agenda', 'cetak')
+            <x-secondary-button :href="route('agenda.cetak', $agenda)" target="_blank">Cetak notulen</x-secondary-button>
+        @endakses
         {{-- Ubah agenda --}}
-        <x-primary-button :href="route('agenda.edit', $agenda)">Ubah</x-primary-button>
+        @akses('agenda', 'ubah')
+            <x-primary-button :href="route('agenda.edit', $agenda)">Ubah</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Dua kolom: notulen + tindak lanjut (kiri), info + peserta (kanan) --}}
@@ -54,6 +58,8 @@
                         {{-- Ubah status cepat + hapus --}}
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                             {{-- Form ubah status --}}
+                            {{-- Hanya untuk grup yang punya izin ubah agenda --}}
+                            @akses('agenda', 'ubah')
                             <form method="POST" action="{{ route('agenda.tindak-lanjut.update', $tl) }}" class="flex items-center gap-2">
                                 {{-- Token keamanan --}}
                                 @csrf
@@ -75,7 +81,10 @@
                                     @endforeach
                                 </x-select>
                             </form>
+                            @endakses
                             {{-- Form hapus --}}
+                            {{-- Hanya untuk grup yang punya izin ubah agenda --}}
+                            @akses('agenda', 'ubah')
                             <form method="POST" action="{{ route('agenda.tindak-lanjut.destroy', $tl) }}" onsubmit="return confirm('Hapus tindak lanjut ini?')">
                                 {{-- Token keamanan --}}
                                 @csrf
@@ -84,6 +93,7 @@
                                 {{-- Tombol teks merah --}}
                                 <button type="submit" class="text-xs font-semibold text-rusak hover:underline">Hapus</button>
                             </form>
+                            @endakses
                         </div>
                     </div>
                 @empty
@@ -92,6 +102,8 @@
                 @endforelse
 
                 {{-- Form tambah tindak lanjut --}}
+                {{-- Hanya untuk grup yang punya izin ubah agenda --}}
+                @akses('agenda', 'ubah')
                 <form method="POST" action="{{ route('agenda.tindak-lanjut.store', $agenda) }}" class="mt-5 space-y-3 rounded-[10px] bg-latar p-4">
                     {{-- Token keamanan --}}
                     @csrf
@@ -130,6 +142,7 @@
                     {{-- Tombol tambah --}}
                     <x-secondary-button type="submit">Tambah tindak lanjut</x-secondary-button>
                 </form>
+                @endakses
             </x-kartu>
         </div>
 
@@ -169,8 +182,8 @@
                 <p class="mt-2 text-sm text-teks-sekunder">Belum ada peserta.</p>
             @endforelse
 
-            {{-- Hapus agenda: khusus admin --}}
-            @if (auth()->user()->isAdmin())
+            {{-- Hapus agenda: grup dengan izin hapus agenda --}}
+            @akses('agenda', 'hapus')
                 <form method="POST" action="{{ route('agenda.destroy', $agenda) }}" class="mt-6 text-center" onsubmit="return confirm('Hapus agenda ini?')">
                     {{-- Token keamanan --}}
                     @csrf
@@ -179,7 +192,7 @@
                     {{-- Tombol teks merah --}}
                     <button type="submit" class="text-sm font-semibold text-rusak hover:underline">Hapus agenda</button>
                 </form>
-            @endif
+            @endakses
         </x-kartu>
     </div>
 </x-app-layout>

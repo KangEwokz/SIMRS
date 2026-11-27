@@ -7,7 +7,10 @@
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
         {{-- Ke form tambah titik --}}
-        <x-primary-button :href="route('master.titik-lokasi.create')">+ Tambah titik</x-primary-button>
+        {{-- Tombol tambah hanya untuk grup yang boleh menambah --}}
+        @akses('master_titik_lokasi', 'tambah')
+            <x-primary-button :href="route('master.titik-lokasi.create')">+ Tambah titik</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Tab jenis master data --}}
@@ -63,7 +66,7 @@
                     <td><x-badge-status :aktif="$titik->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan --}}
                     <td class="text-right">
-                        <x-master.aksi :ubah="route('master.titik-lokasi.edit', $titik)" :status="route('master.titik-lokasi.status', $titik)" :aktif="$titik->is_active" :nama="'titik '.$titik->kode" />
+                        <x-master.aksi modul="master_titik_lokasi" :ubah="route('master.titik-lokasi.edit', $titik)" :status="route('master.titik-lokasi.status', $titik)" :aktif="$titik->is_active" :nama="'titik '.$titik->kode" />
                     </td>
                 </tr>
             @empty

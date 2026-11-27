@@ -139,7 +139,7 @@ class ProgramKerjaTest extends TestCase
         $this->actingAs($this->staf)->get('/program-kerja/create')->assertForbidden();
 
         // Admin menambah program
-        $admin = User::where('role', 'admin')->firstOrFail();
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
         // Kirim form program
         $this->actingAs($admin)->post('/program-kerja', ['tahun' => 2027, 'nama' => 'Implementasi EMR rawat inap', 'pic_id' => Petugas::where('kode', 'PTG-01')->value('id'), 'tgl_mulai' => '2027-01-01', 'tgl_selesai' => '2027-12-31'])->assertSessionHasNoErrors();
         // Program tersimpan

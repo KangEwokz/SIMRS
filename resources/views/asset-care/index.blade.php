@@ -8,7 +8,9 @@
     {{-- Aksi --}}
     <x-slot name="aksi">
         {{-- Catat perawatan baru --}}
-        <x-primary-button :href="route('asset-care.create')">+ Catat perawatan</x-primary-button>
+        @akses('asset_care', 'tambah')
+            <x-primary-button :href="route('asset-care.create')">+ Catat perawatan</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Ringkasan sesuai filter --}}

@@ -19,6 +19,22 @@ use Illuminate\View\View;
 // Controller master unit: daftar, tambah, ubah, nonaktifkan / aktifkan
 class UnitController extends Controller
 {
+    // Alamat /master: buka tab master pertama yang boleh dilihat grup akun ini (403 kalau tidak ada sama sekali)
+    public function awal(Request $request): RedirectResponse
+    {
+        // Ulangi tab sesuai urutan di config/akses.php
+        foreach (config('akses.master') as $route => [, $modul]) {
+            // Tab pertama yang boleh dilihat
+            if ($request->user()->boleh($modul, 'lihat')) {
+                // Pindah ke daftar tab itu
+                return redirect()->route($route.'.index');
+            }
+        }
+
+        // Tidak ada tab master yang boleh dilihat
+        abort(403, 'Anda tidak punya akses ke master data.');
+    }
+
     // Halaman daftar unit (dengan pencarian, filter status, 25 per halaman)
     public function index(Request $request): View
     {
@@ -61,6 +77,8 @@ class UnitController extends Controller
     // Halaman form ubah unit
     public function edit(Unit $unit): View
     {
+        // Baris khusus downtime tidak bisa diubah
+        $this->tolakKhusus($unit);
         // Form diisi data unit yang dipilih
         return view('master.unit.form', ['unit' => $unit]);
     }
@@ -68,6 +86,8 @@ class UnitController extends Controller
     // Simpan perubahan unit
     public function update(UnitRequest $request, Unit $unit): RedirectResponse
     {
+        // Baris khusus downtime tidak bisa diubah
+        $this->tolakKhusus($unit);
         // Perbarui unit dengan data yang lolos validasi
         $unit->update($request->validated());
 
@@ -78,6 +98,8 @@ class UnitController extends Controller
     // Nonaktifkan / aktifkan kembali unit
     public function status(Unit $unit): RedirectResponse
     {
+        // Baris khusus downtime harus tetap nonaktif
+        $this->tolakKhusus($unit);
         // Balik status: aktif jadi nonaktif, nonaktif jadi aktif
         $unit->update(['is_active' => ! $unit->is_active]);
 
@@ -86,5 +108,12 @@ class UnitController extends Controller
 
         // Kembali ke halaman sebelumnya (filter dan halaman tetap) dengan pesan sukses
         return back()->with('sukses', "Unit {$unit->nama} {$hasil}.");
+    }
+
+    // Tolak perubahan pada baris khusus "Semua unit (Downtime)"
+    private function tolakKhusus(Unit $unit): void
+    {
+        // abort_if: tampilkan 403 kalau kondisinya benar
+        abort_if($unit->isDowntime(), 403, 'Unit "'.Unit::NAMA_DOWNTIME.'" dipakai sistem untuk tiket downtime dan tidak bisa diubah.');
     }
 }

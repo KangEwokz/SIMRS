@@ -113,7 +113,7 @@ class LaporanTest extends TestCase
     public function test_ekspor_excel(): void
     {
         // Akun staf IT
-        $staf = User::where('role', 'staf_it')->firstOrFail();
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
         // Total Oktober
         $total = TiketMaintenance::bulan('2026-10')->count();
 
@@ -141,7 +141,7 @@ class LaporanTest extends TestCase
     public function test_cetak_pdf(): void
     {
         // Akun admin
-        $admin = User::where('role', 'admin')->firstOrFail();
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
 
         // Buka PDF Oktober 2026
         $response = $this->actingAs($admin)->get('/laporan/pdf?bulan=10&tahun=2026');
@@ -160,7 +160,7 @@ class LaporanTest extends TestCase
     public function test_halaman_laporan(): void
     {
         // Akun staf IT
-        $staf = User::where('role', 'staf_it')->firstOrFail();
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
         // Total Oktober
         $total = TiketMaintenance::bulan('2026-10')->count();
 

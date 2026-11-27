@@ -20,10 +20,10 @@
                 </x-select>
             </label>
         </form>
-        {{-- Tambah program: khusus admin --}}
-        @if (auth()->user()->isAdmin())
+        {{-- Tambah program: grup dengan izin tambah program kerja --}}
+        @akses('program_kerja', 'tambah')
             <x-primary-button :href="route('program-kerja.create', ['tahun' => $tahun])">+ Program</x-primary-button>
-        @endif
+        @endakses
     </x-slot>
 
     {{-- Isi halaman ke bawah --}}
@@ -71,6 +71,8 @@
                     {{-- Batang progres --}}
                     <div class="mb-5 h-2.5 overflow-hidden rounded-full bg-garis-tipis"><div class="h-full rounded-full bg-aksen" style="width: {{ $terpilih->progres }}%"></div></div>
 
+                    {{-- Hanya untuk grup yang punya izin ubah progres_kegiatan --}}
+                    @akses('progres_kegiatan', 'ubah')
                     {{-- Form update progres (slider + catatan + bukti) --}}
                     <h3 class="mb-2.5 text-sm font-bold">Update progres</h3>
                     <form method="POST" action="{{ route('program-kegiatan.progres', $terpilih) }}" enctype="multipart/form-data" class="mb-5 flex flex-col gap-3 rounded-[10px] border border-garis bg-[#F9FBFB] p-3.5" x-data="{ progres: {{ old('progres', $terpilih->progres) }} }">
@@ -102,6 +104,7 @@
                         {{-- Tombol simpan --}}
                         <x-primary-button class="w-full">Simpan progres</x-primary-button>
                     </form>
+                    @endakses
 
                     {{-- Riwayat progres --}}
                     <h3 class="mb-1.5 text-sm font-bold">Riwayat progres</h3>

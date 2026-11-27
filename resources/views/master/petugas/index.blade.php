@@ -7,7 +7,10 @@
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
         {{-- Ke form tambah petugas --}}
-        <x-primary-button :href="route('master.petugas.create')">+ Tambah petugas</x-primary-button>
+        {{-- Tombol tambah hanya untuk grup yang boleh menambah --}}
+        @akses('master_petugas', 'tambah')
+            <x-primary-button :href="route('master.petugas.create')">+ Tambah petugas</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Tab jenis master data --}}
@@ -51,7 +54,7 @@
                     <td><x-badge-status :aktif="$petugas->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan (terkunci untuk baris "Belum diisi") --}}
                     <td class="text-right">
-                        <x-master.aksi :ubah="route('master.petugas.edit', $petugas)" :status="route('master.petugas.status', $petugas)" :aktif="$petugas->is_active" :nama="'petugas '.$petugas->nama" :terkunci="$petugas->isBelumDiisi()" />
+                        <x-master.aksi modul="master_petugas" :ubah="route('master.petugas.edit', $petugas)" :status="route('master.petugas.status', $petugas)" :aktif="$petugas->is_active" :nama="'petugas '.$petugas->nama" :terkunci="$petugas->isBelumDiisi()" />
                     </td>
                 </tr>
             @empty

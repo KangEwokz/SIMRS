@@ -3,8 +3,8 @@
 // Lokasi controller di dalam aplikasi
 namespace App\Http\Controllers;
 
-// Enum role, untuk nilai bawaan akun baru
-use App\Enums\Role;
+// Model grup hak akses (pilihan grup akun)
+use App\Models\Grup;
 // Validasi form buat / ubah akun
 use App\Http\Requests\PenggunaRequest;
 // Validasi form reset password
@@ -22,21 +22,22 @@ use Illuminate\Support\Str;
 // Tipe response halaman view
 use Illuminate\View\View;
 
-// Controller kelola akun pengguna (khusus admin): daftar, buat, ubah, reset password, nonaktifkan / aktifkan.
+// Controller kelola akun pengguna: daftar, buat, ubah, reset password, nonaktifkan / aktifkan.
+// Hak akses akun diatur lewat grup (menu Grup & Privilege); di sini akun cukup memilih satu grup.
 // Akun tidak dihapus (cukup dinonaktifkan) karena dipakai sebagai pencatat data (created_by).
 class PenggunaController extends Controller
 {
-    // Halaman daftar akun (pencarian, filter role dan status, 25 per halaman)
+    // Halaman daftar akun (pencarian, filter grup dan status, 25 per halaman)
     public function index(Request $request): View
     {
         // Ambil data akun sesuai filter
         $daftar = User::query()
-            // Ambil data petugas yang terhubung sekaligus (eager load)
-            ->with('petugas')
+            // Ambil data petugas dan grup sekaligus (eager load)
+            ->with(['petugas', 'grup'])
             // Cari di kolom nama dan email
             ->cari($request->query('cari'), ['name', 'email'])
-            // Saring role kalau dipilih (admin / staf_it)
-            ->when(in_array($request->query('role'), ['admin', 'staf_it'], true), fn ($q) => $q->where('role', $request->query('role')))
+            // Saring grup kalau dipilih
+            ->when($request->filled('grup_id'), fn ($q) => $q->where('grup_id', $request->integer('grup_id')))
             // Saring status aktif / nonaktif
             ->filterStatus($request->query('status'))
             // Urutkan berdasarkan nama
@@ -47,14 +48,14 @@ class PenggunaController extends Controller
             ->withQueryString();
 
         // Tampilkan view daftar akun
-        return view('pengguna.index', ['daftar' => $daftar]);
+        return view('pengguna.index', ['daftar' => $daftar, 'daftarGrup' => Grup::orderBy('nama')->get(['id', 'nama'])]);
     }
 
     // Halaman form buat akun baru
     public function create(): View
     {
-        // Akun baru bawaannya staf IT
-        return view('pengguna.form', ['pengguna' => new User(['role' => Role::StafIt])]);
+        // Akun baru bawaannya grup aktif non-sistem pertama (mis. Staf IT)
+        return view('pengguna.form', ['pengguna' => new User(['grup_id' => Grup::bawaan()?->id]), 'daftarGrup' => $this->pilihanGrup()]);
     }
 
     // Simpan akun baru
@@ -65,17 +66,17 @@ class PenggunaController extends Controller
 
         // Kembali ke daftar dengan pesan sukses
         return redirect()->route('pengguna.index')
-            ->with('sukses', "Akun {$pengguna->name} berhasil dibuat. Beritahukan email dan password-nya kepada yang bersangkutan.");
+            ->with('sukses', "Akun {$pengguna->name} berhasil dibuat. Beritahukan nama pengguna dan password-nya kepada yang bersangkutan.");
     }
 
     // Halaman form ubah akun
     public function edit(User $pengguna): View
     {
         // Form diisi data akun yang dipilih
-        return view('pengguna.form', ['pengguna' => $pengguna]);
+        return view('pengguna.form', ['pengguna' => $pengguna, 'daftarGrup' => $this->pilihanGrup($pengguna->grup_id)]);
     }
 
-    // Simpan perubahan akun (nama, email, role)
+    // Simpan perubahan akun (nama, email, grup)
     public function update(PenggunaRequest $request, User $pengguna): RedirectResponse
     {
         // Perbarui akun dengan data yang lolos validasi
@@ -117,8 +118,13 @@ class PenggunaController extends Controller
     // Nonaktifkan / aktifkan kembali akun
     public function status(Request $request, User $pengguna): RedirectResponse
     {
-        // Admin tidak boleh menonaktifkan akunnya sendiri (supaya tidak terkunci)
+        // Tidak boleh menonaktifkan akun sendiri (supaya tidak terkunci)
         abort_if($pengguna->is($request->user()), 403, 'Anda tidak bisa menonaktifkan akun Anda sendiri.');
+        // Administrator aktif terakhir tidak boleh dinonaktifkan (supaya selalu ada yang bisa mengatur aplikasi)
+        if ($pengguna->is_active && $pengguna->isAdmin() && Grup::jumlahAdminAktif() <= 1) {
+            // Tolak dengan pesan
+            return back()->with('gagal', 'Akun ini satu-satunya Administrator aktif dan tidak bisa dinonaktifkan.');
+        }
 
         // Balik status aktif / nonaktif
         $pengguna->update(['is_active' => ! $pengguna->is_active]);
@@ -128,5 +134,12 @@ class PenggunaController extends Controller
 
         // Kembali ke halaman sebelumnya dengan pesan sukses
         return back()->with('sukses', "Akun {$pengguna->name} {$hasil}.");
+    }
+
+    // Pilihan grup di form: grup aktif, ditambah grup akun ini sendiri walaupun sudah nonaktif
+    private function pilihanGrup(?int $grupSekarang = null)
+    {
+        // Grup aktif atau grup akun yang sedang diubah, urut nama
+        return Grup::where(fn ($q) => $q->where('is_active', true)->orWhere('id', $grupSekarang))->orderByDesc('is_sistem')->orderBy('nama')->get(['id', 'nama', 'keterangan', 'is_sistem', 'is_active']);
     }
 }

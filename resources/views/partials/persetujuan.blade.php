@@ -3,6 +3,12 @@
     Variabel: $model (data yang disetujui, sudah load relasi persetujuan), $jenis (alias, mis. 'tiket_maintenance')
 --}}
 @use('App\Support\Format')
+@php
+    // Modul + fungsi yang dibutuhkan untuk mencatat / menghapus persetujuan jenis ini (aturan sama dengan controller)
+    [$modulInduk, $aksiInduk] = \App\Http\Controllers\PersetujuanController::MODUL_INDUK[$jenis];
+    // Boleh mencatat / menghapus?
+    $bolehSetuju = auth()->user()->boleh($modulInduk, $aksiInduk);
+@endphp
 <x-kartu>
     {{-- Judul kartu --}}
     <h2 class="text-base font-bold">Persetujuan</h2>
@@ -20,22 +26,25 @@
                 {{-- Catatan (kalau ada) --}}
                 @if ($p->catatan)<p class="mt-1 text-sm text-teks-menu">{{ $p->catatan }}</p>@endif
             </div>
-            {{-- Tombol hapus persetujuan (salah input) --}}
-            <form method="POST" action="{{ route('persetujuan.destroy', $p) }}" onsubmit="return confirm('Hapus persetujuan ini?')">
-                {{-- Token keamanan --}}
-                @csrf
-                {{-- Method DELETE --}}
-                @method('DELETE')
-                {{-- Tombol kecil --}}
-                <button type="submit" class="text-xs font-semibold text-rusak hover:underline">Hapus</button>
-            </form>
+            {{-- Tombol hapus persetujuan (salah input), hanya kalau punya izin --}}
+            @if ($bolehSetuju)
+                <form method="POST" action="{{ route('persetujuan.destroy', $p) }}" onsubmit="return confirm('Hapus persetujuan ini?')">
+                    {{-- Token keamanan --}}
+                    @csrf
+                    {{-- Method DELETE --}}
+                    @method('DELETE')
+                    {{-- Tombol kecil --}}
+                    <button type="submit" class="text-xs font-semibold text-rusak hover:underline">Hapus</button>
+                </form>
+            @endif
         </div>
     @empty
         {{-- Belum ada persetujuan --}}
         <p class="mt-2 text-sm text-teks-sekunder">Belum ada persetujuan.</p>
     @endforelse
 
-    {{-- Form tambah persetujuan, dibuka dengan tombol (Alpine). Terbuka otomatis kalau ada error --}}
+    {{-- Form tambah persetujuan (hanya kalau punya izin), dibuka dengan tombol (Alpine). Terbuka otomatis kalau ada error --}}
+    @if ($bolehSetuju)
     <div x-data="{ buka: @js($errors->hasAny(['tanggal', 'nama_penyetuju', 'jabatan', 'catatan'])) }" class="mt-4">
         {{-- Tombol pembuka --}}
         <x-secondary-button x-show="! buka" x-on:click="buka = true" class="w-full">+ Catat persetujuan</x-secondary-button>
@@ -66,4 +75,5 @@
             </div>
         </form>
     </div>
+    @endif
 </x-kartu>

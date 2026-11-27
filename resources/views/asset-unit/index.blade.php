@@ -7,13 +7,15 @@
     <x-slot name="breadcrumb">Aset › Asset per Unit</x-slot>
     {{-- Tombol aksi --}}
     <x-slot name="aksi">
-        {{-- Tambah titik lokasi: hanya admin (master data) --}}
-        @if (auth()->user()->isAdmin())
+        {{-- Tambah titik lokasi: grup dengan izin tambah master titik lokasi --}}
+        @akses('master_titik_lokasi', 'tambah')
             <x-secondary-button :href="route('master.titik-lokasi.create')">+ Titik lokasi</x-secondary-button>
-        @endif
+        @endakses
         {{-- Tambah aset ke unit terpilih --}}
         @if ($unit)
-            <x-primary-button :href="route('asset.create', ['unit_id' => $unit->id])">+ Aset ke unit ini</x-primary-button>
+            @akses('asset', 'tambah')
+                <x-primary-button :href="route('asset.create', ['unit_id' => $unit->id])">+ Aset ke unit ini</x-primary-button>
+            @endakses
         @endif
     </x-slot>
 

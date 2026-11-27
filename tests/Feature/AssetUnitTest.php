@@ -35,7 +35,7 @@ class AssetUnitTest extends TestCase
     public function test_isi_unit(): void
     {
         // Akun staf IT
-        $staf = User::where('role', 'staf_it')->firstOrFail();
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
         // Unit Front Office
         $fo = Unit::where('kode', 'FO')->firstOrFail();
 
@@ -56,7 +56,7 @@ class AssetUnitTest extends TestCase
     public function test_bawaan_dan_tanpa_n_plus_1(): void
     {
         // Akun admin
-        $admin = User::where('role', 'admin')->firstOrFail();
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
 
         // Catat query
         DB::enableQueryLog();

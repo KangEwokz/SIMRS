@@ -8,8 +8,8 @@
         ->take(2)
         ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
         ->implode('');
-    // Label role di bawah nama, mis. "Admin" / "Staf IT" (dari enum App\Enums\Role)
-    $labelRole = $pengguna->role->label();
+    // Label grup hak akses di bawah nama, mis. "Administrator" / "Staf IT"
+    $labelRole = $pengguna->nama_grup;
 @endphp
 
 <header class="flex flex-wrap items-center justify-between gap-4 px-4 py-5 md:px-8 bg-white border-b border-garis">
@@ -45,7 +45,7 @@
                     <span>
                         {{-- Nama pengguna --}}
                         <span class="block text-sm font-semibold text-teks">{{ $pengguna->name }}</span>
-                        {{-- Role pengguna --}}
+                        {{-- Grup pengguna --}}
                         <span class="block text-xs text-teks-sekunder">{{ $labelRole }}</span>
                     </span>
                     {{-- Ikon panah ke bawah --}}

@@ -100,11 +100,11 @@ class MigrasiWorklogTest extends TestCase
         $belumKategori = DB::table('kategori_perbaikan')->where('nama', KategoriPerbaikan::NAMA_BELUM_DIISI)->value('id');
 
         // Akun: peran dipetakan, hash password lama tetap berlaku
-        $this->assertDatabaseHas('users', ['id' => 1, 'role' => 'admin', 'is_active' => true]);
+        $this->assertDatabaseHas('users', ['id' => 1, 'grup_id' => DB::table('grup')->where('is_sistem', true)->value('id'), 'is_active' => true]);
         // Petugas dan user jadi staf_it
-        $this->assertDatabaseHas('users', ['id' => 2, 'role' => 'staf_it']);
+        $this->assertDatabaseHas('users', ['id' => 2, 'grup_id' => DB::table('grup')->where('nama', 'Staf IT')->value('id')]);
         // User biasa jadi staf_it
-        $this->assertDatabaseHas('users', ['id' => 3, 'role' => 'staf_it']);
+        $this->assertDatabaseHas('users', ['id' => 3, 'grup_id' => DB::table('grup')->where('nama', 'Staf IT')->value('id')]);
         // Password lama tetap bisa dipakai login
         $this->assertTrue(Hash::check('rahasia', DB::table('users')->where('id', 1)->value('password')));
 

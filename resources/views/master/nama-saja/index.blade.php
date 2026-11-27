@@ -10,7 +10,10 @@
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
         {{-- Ke form tambah --}}
-        <x-primary-button :href="route($rute.'.create')">+ Tambah {{ $label }}</x-primary-button>
+        {{-- Tombol tambah hanya untuk grup yang boleh menambah (modul dari peta tab di config/akses.php) --}}
+        @akses(config('akses.master')[$rute][1], 'tambah')
+            <x-primary-button :href="route($rute.'.create')">+ Tambah {{ $label }}</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Tab jenis master data --}}
@@ -42,7 +45,7 @@
                     <td><x-badge-status :aktif="$item->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan (terkunci kalau baris "Belum diisi") --}}
                     <td class="text-right">
-                        <x-master.aksi :ubah="route($rute.'.edit', $item)" :status="route($rute.'.status', $item)" :aktif="$item->is_active" :nama="$label.' '.$item->nama" :terkunci="method_exists($item, 'isBelumDiisi') && $item->isBelumDiisi()" />
+                        <x-master.aksi :modul="config('akses.master')[$rute][1]" :ubah="route($rute.'.edit', $item)" :status="route($rute.'.status', $item)" :aktif="$item->is_active" :nama="$label.' '.$item->nama" :terkunci="method_exists($item, 'isBelumDiisi') && $item->isBelumDiisi()" />
                     </td>
                 </tr>
             @empty

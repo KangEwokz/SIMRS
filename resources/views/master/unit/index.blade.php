@@ -7,7 +7,10 @@
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
         {{-- Ke form tambah unit --}}
-        <x-primary-button :href="route('master.unit.create')">+ Tambah unit</x-primary-button>
+        {{-- Tombol tambah hanya untuk grup yang boleh menambah --}}
+        @akses('master_unit', 'tambah')
+            <x-primary-button :href="route('master.unit.create')">+ Tambah unit</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Tab jenis master data --}}
@@ -47,7 +50,7 @@
                     <td><x-badge-status :aktif="$unit->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan --}}
                     <td class="text-right">
-                        <x-master.aksi :ubah="route('master.unit.edit', $unit)" :status="route('master.unit.status', $unit)" :aktif="$unit->is_active" :nama="'unit '.$unit->nama" />
+                        <x-master.aksi modul="master_unit" :ubah="route('master.unit.edit', $unit)" :status="route('master.unit.status', $unit)" :aktif="$unit->is_active" :nama="'unit '.$unit->nama" :terkunci="$unit->isDowntime()" />
                     </td>
                 </tr>
             @empty

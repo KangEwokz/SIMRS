@@ -120,9 +120,13 @@
             </label>
         </form>
         {{-- Ekspor Excel (langkah 3.3) --}}
-        <x-secondary-button :href="Route::has('laporan.excel') ? route('laporan.excel', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'">Ekspor Excel</x-secondary-button>
+        @akses('laporan', 'ekspor')
+            <x-secondary-button :href="Route::has('laporan.excel') ? route('laporan.excel', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'">Ekspor Excel</x-secondary-button>
+        @endakses
         {{-- Cetak PDF (langkah 3.4) --}}
-        <x-primary-button :href="Route::has('laporan.pdf') ? route('laporan.pdf', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'" target="_blank">Cetak PDF</x-primary-button>
+        @akses('laporan', 'cetak')
+            <x-primary-button :href="Route::has('laporan.pdf') ? route('laporan.pdf', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'" target="_blank">Cetak PDF</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Isi halaman disusun ke bawah --}}

@@ -17,10 +17,10 @@
             {{-- Input tanggal, langsung dikirim saat berubah --}}
             <x-text-input id="tanggal" name="tanggal" type="date" :value="$tanggal->format('Y-m-d')" :max="Shift::tanggalUntuk()->format('Y-m-d')" onchange="this.form.submit()" />
         </form>
-        {{-- Atur item checklist: khusus admin (Master Data) --}}
-        @if (auth()->user()->isAdmin())
+        {{-- Atur item checklist: grup yang boleh melihat master item checklist --}}
+        @akses('master_checklist', 'lihat')
             <x-secondary-button :href="route('master.checklist-item.index')">Atur item checklist</x-secondary-button>
-        @endif
+        @endakses
     </x-slot>
 
     {{-- Isi halaman ke bawah --}}
@@ -87,11 +87,13 @@
                         {{-- Tombol aksi --}}
                         <div class="flex gap-2">
                             {{-- Catat temuan (langkah 5.2) --}}
-                            @if (Route::has('rutin.temuan.store'))
+                            @if (auth()->user()->boleh('rutin', 'tambah'))
                                 <a href="{{ route('rutin.index', [...request()->only(['tanggal', 'shift']), 'temuan' => $item->id]) }}#form-temuan" class="inline-flex h-10 items-center rounded-lg border border-garis-input bg-white px-3.5 text-[13px] font-semibold hover:bg-latar">Catat temuan</a>
                             @endif
                             {{-- Belum selesai: tombol tandai selesai --}}
                             @if (! $selesai)
+                                {{-- Hanya untuk grup yang punya izin tambah rutin --}}
+                                @akses('rutin', 'tambah')
                                 <form method="POST" action="{{ route('rutin.centang') }}">
                                     {{-- Token keamanan --}}
                                     @csrf
@@ -100,8 +102,11 @@
                                     {{-- Tombol tosca (mati kalau shift belum mulai) --}}
                                     <button type="submit" @disabled(! $sudahMulai) class="inline-flex h-10 items-center rounded-lg bg-aksen px-3.5 text-[13px] font-semibold text-white hover:bg-aksen-hover disabled:cursor-not-allowed disabled:opacity-50">Tandai selesai</button>
                                 </form>
+                                @endakses
                             @else
                                 {{-- Sudah selesai: tombol batalkan --}}
+                                {{-- Hanya untuk grup yang punya izin ubah rutin --}}
+                                @akses('rutin', 'ubah')
                                 <form method="POST" action="{{ route('rutin.batal') }}">
                                     {{-- Token keamanan --}}
                                     @csrf
@@ -112,6 +117,7 @@
                                     {{-- Tombol putih --}}
                                     <button type="submit" class="inline-flex h-10 items-center rounded-lg border border-garis-input bg-white px-3.5 text-[13px] font-medium text-teks-menu hover:bg-latar">Batalkan</button>
                                 </form>
+                                @endakses
                             @endif
                         </div>
                     </div>

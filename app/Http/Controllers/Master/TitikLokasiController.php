@@ -46,7 +46,7 @@ class TitikLokasiController extends Controller
             // Data titik
             'daftar' => $daftar,
             // Semua unit (termasuk nonaktif) untuk pilihan filter
-            'daftarUnit' => Unit::orderBy('nama')->get(['id', 'nama']),
+            'daftarUnit' => Unit::tanpaKhusus()->orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 

@@ -267,13 +267,18 @@ class MigrasiWorklog extends Command
 
     // ===== Langkah pemindahan =====
 
-    // users (4): peran user / petugas → staf_it, hash password lama tetap dipakai. Tabel akun TIDAK dipindah.
+    // users (4): peran admin → grup Administrator, user / petugas → grup Staf IT (grup dibuat oleh migration grup).
+    // Hash password lama tetap dipakai. Tabel akun TIDAK dipindah.
     private function pindahPengguna(): void
     {
         // Peta peran lama → peran baru
         $peran = ['admin' => 'admin', 'user' => 'staf_it', 'petugas' => 'staf_it'];
+        // Id grup tujuan: admin → grup sistem, staf_it → grup "Staf IT"
+        $idGrup = ['admin' => DB::table('grup')->where('is_sistem', true)->value('id'), 'staf_it' => DB::table('grup')->where('nama', 'Staf IT')->value('id')];
         // Baris yang akan disimpan
         $baris = [];
+        // Id akun admin pertama
+        $adminId = null;
         // Ulangi setiap akun lama
         foreach ($this->lama->table('users')->orderBy('id')->get() as $u) {
             // Peran baru (null kalau tidak dikenal)
@@ -297,8 +302,8 @@ class MigrasiWorklog extends Command
                 'email_verified_at' => $this->dariUtc($u->email_verified_at),
                 // Hash bcrypt lama tetap berlaku, jadi password lama tetap bisa dipakai
                 'password' => $u->password,
-                // Peran baru
-                'role' => $role,
+                // Grup hak akses sesuai peran baru
+                'grup_id' => $idGrup[$role],
                 // Semua akun aktif
                 'is_active' => true,
                 // Token "ingat saya" dikosongkan
@@ -308,19 +313,22 @@ class MigrasiWorklog extends Command
                 // Waktu diubah
                 'updated_at' => $this->dariUtc($u->updated_at) ?? now(),
             ];
+            // Catat admin pertama
+            if ($role === 'admin' && $adminId === null) {
+                // Id akun ini
+                $adminId = (int) $u->id;
+            }
         }
         // Simpan semua akun
         $this->simpan('users', $baris);
 
-        // Cari akun admin pertama
-        $admin = collect($baris)->firstWhere('role', 'admin');
         // Tanpa admin, tidak ada yang bisa mengelola aplikasi
-        if (! $admin) {
+        if ($adminId === null) {
             // Hentikan migrasi
             throw new RuntimeException('Database lama tidak punya akun admin.');
         }
         // Simpan id admin
-        $this->adminId = $admin['id'];
+        $this->adminId = $adminId;
     }
 
     // petugas (6) + petugas khusus "Belum diisi". Akun dihubungkan lewat tabel akun lama:
@@ -351,8 +359,12 @@ class MigrasiWorklog extends Command
             }
         }
 
+        // Id grup tujuan: admin → grup sistem, staf_it → grup "Staf IT"
+        $idGrup = ['admin' => DB::table('grup')->where('is_sistem', true)->value('id'), 'staf_it' => DB::table('grup')->where('nama', 'Staf IT')->value('id')];
         // Baris yang akan disimpan
         $baris = [];
+        // Id akun admin pertama
+        $adminId = null;
         // Ulangi setiap petugas lama
         foreach ($this->lama->table('petugas')->orderBy('id_petugas')->get() as $p) {
             // Satu baris petugas
@@ -404,8 +416,12 @@ class MigrasiWorklog extends Command
     // unit (62) → units
     private function pindahUnit(): void
     {
+        // Id grup tujuan: admin → grup sistem, staf_it → grup "Staf IT"
+        $idGrup = ['admin' => DB::table('grup')->where('is_sistem', true)->value('id'), 'staf_it' => DB::table('grup')->where('nama', 'Staf IT')->value('id')];
         // Baris yang akan disimpan
         $baris = [];
+        // Id akun admin pertama
+        $adminId = null;
         // Ulangi setiap unit lama
         foreach ($this->lama->table('unit')->orderBy('id_unit')->get() as $u) {
             // Satu baris unit
@@ -478,8 +494,12 @@ class MigrasiWorklog extends Command
     // unit_asset (84) → titik_lokasi
     private function pindahTitikLokasi(): void
     {
+        // Id grup tujuan: admin → grup sistem, staf_it → grup "Staf IT"
+        $idGrup = ['admin' => DB::table('grup')->where('is_sistem', true)->value('id'), 'staf_it' => DB::table('grup')->where('nama', 'Staf IT')->value('id')];
         // Baris yang akan disimpan
         $baris = [];
+        // Id akun admin pertama
+        $adminId = null;
         // Ulangi setiap titik lama
         foreach ($this->lama->table('unit_asset')->orderBy('id_UntAsset')->get() as $t) {
             // Kolom unit wajib di tabel baru
@@ -787,8 +807,12 @@ class MigrasiWorklog extends Command
         $semua = $this->lama->table('morning_check')->orderBy('id_mc')->get();
         // Kelompokkan per slot tanggal + shift + item
         $slot = $semua->groupBy(fn ($r) => $r->tgl_mc.'|'.mb_strtolower(trim($r->shift)).'|'.mb_strtolower(trim($r->item_mc)));
+        // Id grup tujuan: admin → grup sistem, staf_it → grup "Staf IT"
+        $idGrup = ['admin' => DB::table('grup')->where('is_sistem', true)->value('id'), 'staf_it' => DB::table('grup')->where('nama', 'Staf IT')->value('id')];
         // Baris yang akan disimpan
         $baris = [];
+        // Id akun admin pertama
+        $adminId = null;
 
         // Ulangi setiap slot
         foreach ($slot as $kelompok) {

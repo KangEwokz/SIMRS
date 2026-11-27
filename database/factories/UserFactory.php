@@ -3,6 +3,8 @@
 // Lokasi factory di dalam aplikasi
 namespace Database\Factories;
 
+// Model grup hak akses
+use App\Models\Grup;
 // Model yang dibuat oleh factory ini
 use App\Models\User;
 // Class dasar factory
@@ -35,8 +37,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             // Password semua akun dummy: "password"
             'password' => static::$password ??= Hash::make('password'),
-            // Bawaan: role staf IT
-            'role' => 'staf_it',
+            // Bawaan: grup non-sistem pertama (Staf IT, dibuat oleh migration grup)
+            'grup_id' => fn () => Grup::where('is_sistem', false)->orderBy('id')->value('id'),
             // Bawaan: akun aktif
             'is_active' => true,
             // Token "ingat saya" acak
@@ -44,11 +46,18 @@ class UserFactory extends Factory
         ];
     }
 
-    // Variasi: akun admin. Pemakaian: User::factory()->admin()->create()
+    // Variasi: akun Administrator (grup sistem). Pemakaian: User::factory()->admin()->create()
     public function admin(): static
     {
-        // Ganti role menjadi admin
-        return $this->state(fn (array $attributes) => ['role' => 'admin']);
+        // Ganti grup menjadi grup sistem
+        return $this->state(fn (array $attributes) => ['grup_id' => Grup::where('is_sistem', true)->value('id')]);
+    }
+
+    // Variasi: akun di grup tertentu. Pemakaian: User::factory()->grup($grup)->create()
+    public function grup(Grup $grup): static
+    {
+        // Ganti grup
+        return $this->state(fn (array $attributes) => ['grup_id' => $grup->id]);
     }
 
     // Variasi: akun nonaktif (tidak bisa login)

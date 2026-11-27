@@ -128,7 +128,7 @@ class AssetCareTest extends TestCase
         // Staf IT: 403
         $this->actingAs($this->staf)->delete("/asset-care/{$care->id}")->assertForbidden();
         // Admin: berhasil
-        $this->actingAs(User::where('role', 'admin')->first())->delete("/asset-care/{$care->id}")->assertRedirect('/asset-care');
+        $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->delete("/asset-care/{$care->id}")->assertRedirect('/asset-care');
         // Terhapus lunak
         $this->assertSoftDeleted('asset_care', ['id' => $care->id]);
     }

@@ -1,0 +1,86 @@
+<?php
+
+// Daftar modul dan fungsi untuk hak akses (RBAC): Privilege → Grup → Pengguna.
+// Modul ditulis di kode (bukan tabel) karena modul baru pasti butuh kode baru juga.
+//
+// Setiap modul:
+//   'label'    = nama di layar Privilege
+//   'kelompok' = judul kelompok di layar Privilege
+//   'aksi'     = fungsi yang memang ada di modul ini (yang tidak ada tampil "–", tidak bisa dicentang)
+//   'catatan'  = (opsional) keterangan per fungsi, mis. cetak = "bukti PDF"
+//
+// Fungsi khusus ikut salah satu dari 6 fungsi:
+//   mulai/selesai tiket, foto, persetujuan, ubah status & mutasi aset, notulen, tindak lanjut, reset password = Ubah
+//   nonaktifkan master data / akun / grup = Hapus
+return [
+
+    // Nama 6 fungsi (urutan kolom di layar Privilege) => label kolom
+    'aksi' => [
+        // Membuka daftar / detail
+        'lihat' => 'Lihat',
+        // Membuat data baru
+        'tambah' => 'Tambah',
+        // Mengubah data
+        'ubah' => 'Ubah',
+        // Menghapus / menonaktifkan
+        'hapus' => 'Hapus',
+        // Cetak / PDF
+        'cetak' => 'Cetak',
+        // Export Excel
+        'ekspor' => 'Export Excel',
+    ],
+
+    // Daftar modul (kunci = nama modul yang dipakai di kode, mis. middleware akses:tiket,hapus)
+    'modul' => [
+        // ===== Utama =====
+        'dashboard' => ['label' => 'Dashboard', 'kelompok' => 'Utama', 'aksi' => ['lihat']],
+
+        // ===== Pekerjaan =====
+        'tiket' => ['label' => 'Maintenance (tiket)', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'bukti PDF', 'ubah' => 'termasuk mulai/selesai, foto, persetujuan']],
+        // Sub-fungsi: mengisi tanggal + jam panggil manual (tanpa ini: otomatis real time & terkunci)
+        'tiket_waktu' => ['label' => '└ Ubah waktu panggil', 'kelompok' => 'Pekerjaan', 'aksi' => ['ubah'], 'catatan' => ['ubah' => 'isi tanggal/jam panggil manual']],
+        'rutin' => ['label' => 'Pekerjaan rutin', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah'], 'catatan' => ['tambah' => 'centang & catat temuan', 'ubah' => 'batalkan centang']],
+        'program_kerja' => ['label' => 'Program kerja', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk kegiatan']],
+        // Sub-fungsi: update progres kegiatan + persetujuan program
+        'progres_kegiatan' => ['label' => '└ Progres kegiatan', 'kelompok' => 'Pekerjaan', 'aksi' => ['ubah'], 'catatan' => ['ubah' => 'update progres & persetujuan']],
+        'agenda' => ['label' => 'Agenda rapat', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'notulen PDF', 'ubah' => 'termasuk notulen & tindak lanjut']],
+
+        // ===== Aset =====
+        'asset' => ['label' => 'Asset IT', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'label kode', 'ubah' => 'termasuk status & mutasi']],
+        'asset_unit' => ['label' => 'Asset per unit', 'kelompok' => 'Aset', 'aksi' => ['lihat']],
+        'asset_care' => ['label' => 'Asset care', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk persetujuan']],
+        'kontrak' => ['label' => 'Service agreement', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
+
+        // ===== Laporan =====
+        'laporan' => ['label' => 'Laporan maintenance', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+
+        // ===== Master data (6 tabel terpisah) =====
+        'master_unit' => ['label' => 'Unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        'master_titik_lokasi' => ['label' => 'Titik lokasi', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        'master_petugas' => ['label' => 'Petugas', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        'master_perangkat' => ['label' => 'Perangkat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        'master_kategori' => ['label' => 'Kategori perbaikan', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        'master_checklist' => ['label' => 'Item checklist', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+
+        // ===== Pengaturan =====
+        'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
+        'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan']],
+    ],
+
+    // Tab Master Data (urutan tab): awalan nama route => [label tab, modul hak akses]
+    'master' => [
+        // Tab unit
+        'master.unit' => ['Unit', 'master_unit'],
+        // Tab titik lokasi
+        'master.titik-lokasi' => ['Titik lokasi', 'master_titik_lokasi'],
+        // Tab petugas
+        'master.petugas' => ['Petugas', 'master_petugas'],
+        // Tab perangkat
+        'master.perangkat' => ['Perangkat', 'master_perangkat'],
+        // Tab kategori perbaikan
+        'master.kategori-perbaikan' => ['Kategori perbaikan', 'master_kategori'],
+        // Tab item checklist
+        'master.checklist-item' => ['Item checklist', 'master_checklist'],
+    ],
+
+];

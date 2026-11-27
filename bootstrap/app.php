@@ -2,8 +2,8 @@
 
 // Middleware pengecek akun nonaktif
 use App\Http\Middleware\CekAkunAktif;
-// Middleware pengecek role
-use App\Http\Middleware\CekRole;
+// Middleware pengecek hak akses (RBAC)
+use App\Http\Middleware\CekAkses;
 // Class aplikasi Laravel
 use Illuminate\Foundation\Application;
 // Pengaturan penanganan error
@@ -26,8 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     // Pengaturan middleware
     ->withMiddleware(function (Middleware $middleware): void {
-        // Daftarkan nama pendek "role", dipakai di route: ->middleware('role:admin')
-        $middleware->alias(['role' => CekRole::class]);
+        // Daftarkan nama pendek "akses", dipakai di route: ->middleware('akses:tiket,hapus')
+        $middleware->alias(['akses' => CekAkses::class]);
         // Pasang pengecek akun nonaktif di semua halaman web
         $middleware->web(append: [CekAkunAktif::class]);
     })

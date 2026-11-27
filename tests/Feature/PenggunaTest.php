@@ -3,8 +3,8 @@
 // Lokasi class test fitur
 namespace Tests\Feature;
 
-// Enum role
-use App\Enums\Role;
+// Model grup hak akses
+use App\Models\Grup;
 // Model akun pengguna
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
@@ -48,7 +48,7 @@ class PenggunaTest extends TestCase
         $this->actingAs($this->staf)->get("/pengguna/{$this->admin->id}/reset-password")->assertForbidden();
     }
 
-    // Daftar menampilkan akun, role, petugas terhubung, dan penanda akun sendiri
+    // Daftar menampilkan akun, grup, petugas terhubung, dan penanda akun sendiri
     public function test_daftar_pengguna(): void
     {
         // Buka daftar sebagai admin
@@ -59,8 +59,8 @@ class PenggunaTest extends TestCase
         // Penanda akun sendiri dan petugas terhubung tampil
         $response->assertSee('(Anda)')->assertSee('PTG-02 · Dedi Kurnia');
 
-        // Filter role admin: hanya Andi
-        $this->actingAs($this->admin)->get('/pengguna?role=admin')->assertSee('Andi Pratama')->assertDontSee('Siti Rahma');
+        // Filter grup Administrator: hanya Andi
+        $this->actingAs($this->admin)->get('/pengguna?grup_id='.Grup::where('is_sistem', true)->value('id'))->assertSee('Andi Pratama')->assertDontSee('Siti Rahma');
     }
 
     // Buat akun staf IT baru, lalu akun itu bisa login
@@ -72,18 +72,18 @@ class PenggunaTest extends TestCase
             'name' => 'Rina Wulandari',
             // Email
             'email' => ' Rina@RSBH.test ',
-            // Role
-            'role' => 'staf_it',
+            // Grup
+            'grup_id' => Grup::where('nama', 'Staf IT')->value('id'),
             // Password awal
             'password' => 'rahasia123',
             // Konfirmasi password
             'password_confirmation' => 'rahasia123',
         ])->assertRedirect('/pengguna')->assertSessionHas('sukses');
 
-        // Tersimpan dengan email huruf kecil, role staf IT, aktif
+        // Tersimpan dengan email huruf kecil, grup Staf IT, aktif
         $akun = User::where('email', 'rina@rsbh.test')->firstOrFail();
-        // Role staf IT
-        $this->assertSame(Role::StafIt, $akun->role);
+        // Grup Staf IT
+        $this->assertSame('Staf IT', $akun->nama_grup);
         // Aktif
         $this->assertTrue($akun->is_active);
         // Password tersimpan dalam bentuk hash
@@ -91,8 +91,8 @@ class PenggunaTest extends TestCase
 
         // Keluar dari akun admin lalu login sebagai akun baru
         $this->post('/logout');
-        // Login dengan password awal
-        $this->post('/login', ['email' => 'rina@rsbh.test', 'password' => 'rahasia123'])->assertRedirect('/dashboard');
+        // Login dengan nama (huruf kecil pun bisa) dan password awal
+        $this->post('/login', ['name' => 'rina wulandari', 'password' => 'rahasia123'])->assertRedirect('/dashboard');
         // Sudah login sebagai Rina
         $this->assertAuthenticatedAs($akun);
     }
@@ -106,8 +106,8 @@ class PenggunaTest extends TestCase
             'name' => 'Coba',
             // Email milik Dedi
             'email' => 'dedi@rsbh.test',
-            // Role
-            'role' => 'staf_it',
+            // Grup
+            'grup_id' => Grup::where('nama', 'Staf IT')->value('id'),
             // Password
             'password' => 'rahasia123',
             // Konfirmasi berbeda
@@ -115,27 +115,27 @@ class PenggunaTest extends TestCase
         ])->assertSessionHasErrors(['email' => 'Email sudah dipakai.', 'password' => 'Konfirmasi password tidak sama.']);
     }
 
-    // Ubah role akun lain
-    public function test_ubah_role_akun_lain(): void
+    // Ubah grup akun lain
+    public function test_ubah_grup_akun_lain(): void
     {
-        // Jadikan Dedi admin
-        $this->actingAs($this->admin)->put("/pengguna/{$this->staf->id}", ['name' => 'Dedi Kurnia', 'email' => 'dedi@rsbh.test', 'role' => 'admin'])
+        // Pindahkan Dedi ke grup Administrator
+        $this->actingAs($this->admin)->put("/pengguna/{$this->staf->id}", ['name' => 'Dedi Kurnia', 'email' => 'dedi@rsbh.test', 'grup_id' => Grup::where('is_sistem', true)->value('id')])
             // Kembali ke daftar tanpa error
             ->assertRedirect('/pengguna')->assertSessionHasNoErrors();
 
-        // Role Dedi sekarang admin
+        // Dedi sekarang Administrator
         $this->assertTrue($this->staf->fresh()->isAdmin());
     }
 
-    // Admin tidak bisa menurunkan role akunnya sendiri
-    public function test_tidak_bisa_ubah_role_sendiri(): void
+    // Admin tidak bisa mengganti grup akunnya sendiri
+    public function test_tidak_bisa_ubah_grup_sendiri(): void
     {
-        // Coba ubah role sendiri menjadi staf IT
-        $this->actingAs($this->admin)->put("/pengguna/{$this->admin->id}", ['name' => 'Andi Pratama', 'email' => 'andi@rsbh.test', 'role' => 'staf_it'])
+        // Coba pindahkan diri sendiri ke Staf IT
+        $this->actingAs($this->admin)->put("/pengguna/{$this->admin->id}", ['name' => 'Andi Pratama', 'email' => 'andi@rsbh.test', 'grup_id' => Grup::where('nama', 'Staf IT')->value('id')])
             // Ditolak dengan pesan khusus
-            ->assertSessionHasErrors(['role' => 'Role akun Anda sendiri tidak bisa diubah.']);
+            ->assertSessionHasErrors(['grup_id' => 'Grup akun Anda sendiri tidak bisa diubah.']);
 
-        // Role tetap admin
+        // Tetap Administrator
         $this->assertTrue($this->admin->fresh()->isAdmin());
     }
 
@@ -155,8 +155,8 @@ class PenggunaTest extends TestCase
         // Keluar, lalu Dedi coba login: ditolak dengan pesan akun nonaktif
         $this->post('/logout');
         // Login sebagai Dedi
-        $this->post('/login', ['email' => 'dedi@rsbh.test', 'password' => 'password'])
-            ->assertSessionHasErrors(['email' => 'Akun Anda sudah dinonaktifkan. Hubungi admin IT.']);
+        $this->post('/login', ['name' => 'Dedi Kurnia', 'password' => 'password'])
+            ->assertSessionHasErrors(['name' => 'Akun Anda sudah dinonaktifkan. Hubungi admin IT.']);
     }
 
     // Reset password: password baru berlaku, password lama tidak, token "ingat saya" berganti
@@ -193,5 +193,40 @@ class PenggunaTest extends TestCase
         $this->actingAs($this->admin)->put("/pengguna/{$this->staf->id}/reset-password", ['password' => 'abc', 'password_confirmation' => 'abc'])
             // Ditolak dengan pesan bahasa Indonesia
             ->assertSessionHasErrors(['password' => 'Password minimal 8 karakter.']);
+    }
+
+    // Standar password: wajib kombinasi huruf dan angka
+    public function test_password_wajib_huruf_dan_angka(): void
+    {
+        // Hanya angka: ditolak karena tidak ada huruf
+        $this->actingAs($this->admin)->put("/pengguna/{$this->staf->id}/reset-password", ['password' => '12345678', 'password_confirmation' => '12345678'])
+            // Pesan wajib ada huruf
+            ->assertSessionHasErrors(['password' => 'Password harus mengandung minimal satu huruf.']);
+        // Hanya huruf: ditolak karena tidak ada angka
+        $this->actingAs($this->admin)->put("/pengguna/{$this->staf->id}/reset-password", ['password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh'])
+            // Pesan wajib ada angka
+            ->assertSessionHasErrors(['password' => 'Password harus mengandung minimal satu angka.']);
+        // Huruf + angka + simbol: diterima
+        $this->actingAs($this->admin)->put("/pengguna/{$this->staf->id}/reset-password", ['password' => 'bayu1234@', 'password_confirmation' => 'bayu1234@'])
+            // Berhasil
+            ->assertSessionHasNoErrors();
+    }
+
+    // Nama dipakai untuk login, jadi tidak boleh sama dengan akun lain
+    public function test_nama_tidak_boleh_kembar(): void
+    {
+        // Buat akun dengan nama milik Dedi (beda huruf besar/kecil tetap dianggap sama oleh MySQL)
+        $this->actingAs($this->admin)->post('/pengguna', [
+            // Nama sama dengan Dedi
+            'name' => 'dedi kurnia',
+            // Email baru
+            'email' => 'baru@rsbh.test',
+            // Grup
+            'grup_id' => Grup::where('nama', 'Staf IT')->value('id'),
+            // Password
+            'password' => 'rahasia123',
+            // Konfirmasi
+            'password_confirmation' => 'rahasia123',
+        ])->assertSessionHasErrors(['name' => 'Nama sudah dipakai akun lain. Nama dipakai untuk login, jadi harus berbeda.']);
     }
 }

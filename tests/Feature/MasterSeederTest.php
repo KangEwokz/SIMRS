@@ -37,11 +37,11 @@ class MasterSeederTest extends TestCase
         // Total 3 akun
         $this->assertSame(3, User::count());
         // 1 admin
-        $this->assertSame(1, User::where('role', 'admin')->count());
+        $this->assertSame(1, User::whereRelation('grup', 'is_sistem', true)->count());
         // 2 staf IT
-        $this->assertSame(2, User::where('role', 'staf_it')->count());
+        $this->assertSame(2, User::whereRelation('grup', 'nama', 'Staf IT')->count());
         // Akun admin adalah Andi Pratama
-        $this->assertSame('Andi Pratama', User::where('role', 'admin')->value('name'));
+        $this->assertSame('Andi Pratama', User::whereRelation('grup', 'is_sistem', true)->value('name'));
         // Setiap akun punya data petugas
         $this->assertSame(3, User::has('petugas')->count());
 
@@ -73,8 +73,8 @@ class MasterSeederTest extends TestCase
     // Perangkat, kategori, dan item checklist terisi
     public function test_perangkat_kategori_checklist_terisi(): void
     {
-        // 10 perangkat
-        $this->assertSame(10, Perangkat::count());
+        // 11 perangkat (termasuk Server)
+        $this->assertSame(11, Perangkat::count());
         // Kategori: 7 total, 6 aktif ("Belum diisi" nonaktif)
         $this->assertSame(7, KategoriPerbaikan::count());
         // 6 kategori aktif

@@ -1,6 +1,6 @@
 {{-- Form buat / ubah akun pengguna. $pengguna->exists = true berarti mode ubah --}}
 @php
-    // Apakah admin sedang mengubah akunnya sendiri? (role tidak boleh diubah)
+    // Apakah sedang mengubah akunnya sendiri? (grup tidak boleh diubah)
     $akunSendiri = $pengguna->exists && $pengguna->is(auth()->user());
 @endphp
 <x-app-layout>
@@ -18,32 +18,37 @@
             {{-- Mode ubah memakai method PUT --}}
             @if ($pengguna->exists) @method('PUT') @endif
 
-            {{-- Kolom nama --}}
-            <x-isian label="Nama lengkap" name="name" :value="old('name', $pengguna->name)" required maxlength="255" autofocus autocomplete="off" />
+            {{-- Kolom nama (dipakai untuk login) --}}
+            <x-isian label="Nama pengguna" name="name" :value="old('name', $pengguna->name)" required maxlength="255" autofocus autocomplete="off" petunjuk="Dipakai untuk login, tidak boleh sama dengan akun lain." />
 
-            {{-- Kolom email (dipakai untuk login) --}}
-            <x-isian label="Email" name="email" type="email" :value="old('email', $pengguna->email)" required maxlength="255" autocomplete="off" petunjuk="Dipakai untuk login." />
+            {{-- Kolom email --}}
+            <x-isian label="Email" name="email" type="email" :value="old('email', $pengguna->email)" required maxlength="255" autocomplete="off" />
 
-            {{-- Kolom role --}}
+            {{-- Kolom grup hak akses: izin modul & fungsi ikut grup (diatur di menu Privilege) --}}
             <div>
                 {{-- Label + tanda wajib --}}
-                <x-input-label for="role">Role <span class="text-rusak" aria-hidden="true">*</span></x-input-label>
-                {{-- Dropdown role; dikunci kalau mengubah akun sendiri --}}
-                <x-select id="role" name="role" class="mt-1 block w-full" :disabled="$akunSendiri" required>
-                    {{-- Pilihan admin --}}
-                    <option value="admin" @selected(old('role', $pengguna->role?->value) === 'admin')>Admin — akses penuh, master data, pengguna</option>
-                    {{-- Pilihan staf IT --}}
-                    <option value="staf_it" @selected(old('role', $pengguna->role?->value) === 'staf_it')>Staf IT — input transaksi, lihat laporan</option>
+                <x-input-label for="grup_id">Grup <span class="text-rusak" aria-hidden="true">*</span></x-input-label>
+                {{-- Dropdown grup; dikunci kalau mengubah akun sendiri --}}
+                <x-select id="grup_id" name="grup_id" class="mt-1 block w-full" :disabled="$akunSendiri" required>
+                    {{-- Pilihan kosong --}}
+                    <option value="">— Pilih grup —</option>
+                    {{-- Satu pilihan per grup (nama — keterangan) --}}
+                    @foreach ($daftarGrup as $g)
+                        <option value="{{ $g->id }}" @selected(old('grup_id', $pengguna->grup_id) == $g->id)>{{ $g->nama }}{{ $g->keterangan ? ' — '.$g->keterangan : '' }}{{ $g->is_active ? '' : ' (nonaktif)' }}</option>
+                    @endforeach
                 </x-select>
-                {{-- Akun sendiri: select dikunci, jadi nilai role dikirim lewat field tersembunyi --}}
+                {{-- Akun sendiri: select dikunci, jadi nilai grup dikirim lewat field tersembunyi --}}
                 @if ($akunSendiri)
-                    {{-- Role tetap admin --}}
-                    <input type="hidden" name="role" value="admin">
+                    {{-- Grup tetap --}}
+                    <input type="hidden" name="grup_id" value="{{ $pengguna->grup_id }}">
                     {{-- Keterangan kenapa dikunci --}}
-                    <p class="mt-1 text-xs text-teks-sekunder">Role akun Anda sendiri tidak bisa diubah.</p>
+                    <p class="mt-1 text-xs text-teks-sekunder">Grup akun Anda sendiri tidak bisa diubah.</p>
+                @else
+                    {{-- Petunjuk --}}
+                    <p class="mt-1 text-xs text-teks-sekunder">Hak akses akun mengikuti privilege grup yang dipilih.</p>
                 @endif
-                {{-- Pesan error role --}}
-                <x-input-error :messages="$errors->get('role')" class="mt-2" />
+                {{-- Pesan error grup --}}
+                <x-input-error :messages="$errors->get('grup_id')" class="mt-2" />
             </div>
 
             {{-- Password hanya diisi saat buat akun baru --}}
@@ -51,7 +56,7 @@
                 {{-- Dua kolom di layar lebar --}}
                 <div class="grid gap-5 sm:grid-cols-2">
                     {{-- Password awal --}}
-                    <x-isian label="Password" name="password" type="password" required autocomplete="new-password" petunjuk="Minimal 8 karakter." />
+                    <x-isian label="Password" name="password" type="password" required autocomplete="new-password" petunjuk="Minimal 8 karakter, kombinasi huruf dan angka." />
                     {{-- Ulangi password --}}
                     <x-isian label="Ulangi password" name="password_confirmation" type="password" required autocomplete="new-password" />
                 </div>

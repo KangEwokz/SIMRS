@@ -36,7 +36,7 @@ class AgendaTest extends TestCase
         // 3 agenda
         $this->seed(\Database\Seeders\AgendaSeeder::class);
         // Akun staf IT
-        $this->staf = User::where('role', 'staf_it')->firstOrFail();
+        $this->staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
     }
 
     // Daftar: agenda terdekat (terjadwal mulai hari ini) dan semua agenda
@@ -144,6 +144,6 @@ class AgendaTest extends TestCase
         // Staf IT: 403
         $this->actingAs($this->staf)->delete("/agenda/{$agenda->id}")->assertForbidden();
         // Admin: berhasil
-        $this->actingAs(User::where('role', 'admin')->first())->delete("/agenda/{$agenda->id}")->assertRedirect('/agenda');
+        $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->delete("/agenda/{$agenda->id}")->assertRedirect('/agenda');
     }
 }

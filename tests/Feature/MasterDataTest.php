@@ -35,14 +35,14 @@ class MasterDataTest extends TestCase
         // Isi data dummy master (14 unit, 21 titik, dst.)
         $this->seed(\Database\Seeders\MasterDataSeeder::class);
         // Ambil akun admin dari seeder
-        $this->admin = User::where('role', 'admin')->firstOrFail();
+        $this->admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
     }
 
     // Staf IT tidak boleh membuka master data (403)
     public function test_staf_it_ditolak(): void
     {
         // Ambil akun staf IT dari seeder
-        $staf = User::where('role', 'staf_it')->firstOrFail();
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
 
         // Buka daftar unit sebagai staf IT: 403 dengan halaman "Akses ditolak"
         $this->actingAs($staf)->get('/master/unit')->assertForbidden()->assertSee('Akses ditolak');

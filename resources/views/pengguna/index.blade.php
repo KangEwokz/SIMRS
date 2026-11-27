@@ -6,26 +6,28 @@
     <x-slot name="breadcrumb">Pengaturan › Pengguna</x-slot>
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
-        {{-- Ke form buat akun --}}
-        <x-primary-button :href="route('pengguna.create')">+ Buat akun</x-primary-button>
+        {{-- Ke form buat akun (grup dengan izin tambah pengguna) --}}
+        @akses('pengguna', 'tambah')
+            <x-primary-button :href="route('pengguna.create')">+ Buat akun</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Kartu berisi filter, tabel, dan pagination --}}
     <x-kartu :padding="false">
-        {{-- Kotak cari + filter status, ditambah filter role --}}
+        {{-- Kotak cari + filter status, ditambah filter grup --}}
         <x-master.filter placeholder="Cari nama atau email…">
-            {{-- Filter role --}}
+            {{-- Filter grup --}}
             <div>
                 {{-- Label untuk pembaca layar --}}
-                <label for="role" class="sr-only">Role</label>
-                {{-- Dropdown role --}}
-                <x-select id="role" name="role">
-                    {{-- Tanpa saringan role --}}
-                    <option value="">Semua role</option>
-                    {{-- Hanya admin --}}
-                    <option value="admin" @selected(request('role') === 'admin')>Admin</option>
-                    {{-- Hanya staf IT --}}
-                    <option value="staf_it" @selected(request('role') === 'staf_it')>Staf IT</option>
+                <label for="grup_id" class="sr-only">Grup</label>
+                {{-- Dropdown grup --}}
+                <x-select id="grup_id" name="grup_id">
+                    {{-- Tanpa saringan grup --}}
+                    <option value="">Semua grup</option>
+                    {{-- Satu pilihan per grup --}}
+                    @foreach ($daftarGrup as $g)
+                        <option value="{{ $g->id }}" @selected(request('grup_id') == $g->id)>{{ $g->nama }}</option>
+                    @endforeach
                 </x-select>
             </div>
         </x-master.filter>
@@ -36,8 +38,8 @@
             <x-slot name="kepala">
                 {{-- Kolom nama + email --}}
                 <th>Nama</th>
-                {{-- Kolom role --}}
-                <th>Role</th>
+                {{-- Kolom grup --}}
+                <th>Grup</th>
                 {{-- Kolom petugas yang terhubung --}}
                 <th>Petugas</th>
                 {{-- Kolom status --}}
@@ -64,9 +66,9 @@
                         {{-- Email di bawah nama --}}
                         <p class="mt-0.5 text-xs text-teks-sekunder">{{ $pengguna->email }}</p>
                     </td>
-                    {{-- Badge role: tosca untuk admin, abu untuk staf IT --}}
+                    {{-- Badge grup: tosca untuk grup sistem (Administrator), abu untuk grup lain --}}
                     <td>
-                        <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $pengguna->isAdmin() ? 'bg-aksen-tint text-aksen' : 'bg-garis-tipis text-teks-menu' }}">{{ $pengguna->role->label() }}</span>
+                        <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $pengguna->grup?->is_sistem ? 'bg-aksen-tint text-aksen' : 'bg-garis-tipis text-teks-menu' }}">{{ $pengguna->nama_grup }}</span>
                     </td>
                     {{-- Petugas yang terhubung (dari relasi yang sudah di-eager load) --}}
                     <td class="text-teks-sekunder">{{ $pengguna->petugas ? $pengguna->petugas->kode.' · '.$pengguna->petugas->nama : '—' }}</td>
@@ -74,9 +76,11 @@
                     <td><x-badge-status :aktif="$pengguna->is_active" /></td>
                     {{-- Tombol aksi; akun sendiri tidak punya tombol nonaktifkan --}}
                     <td class="text-right">
-                        <x-master.aksi :ubah="route('pengguna.edit', $pengguna)" :status="$akunSendiri ? null : route('pengguna.status', $pengguna)" :aktif="$pengguna->is_active" :nama="'akun '.$pengguna->name">
-                            {{-- Aksi tambahan: ke form reset password --}}
-                            <a href="{{ route('pengguna.reset-password', $pengguna) }}" class="text-sm font-semibold text-aksen hover:underline whitespace-nowrap">Reset password</a>
+                        <x-master.aksi modul="pengguna" :ubah="route('pengguna.edit', $pengguna)" :status="$akunSendiri ? null : route('pengguna.status', $pengguna)" :aktif="$pengguna->is_active" :nama="'akun '.$pengguna->name">
+                            {{-- Aksi tambahan: ke form reset password (= ubah pengguna) --}}
+                            @akses('pengguna', 'ubah')
+                                <a href="{{ route('pengguna.reset-password', $pengguna) }}" class="text-sm font-semibold text-aksen hover:underline whitespace-nowrap">Reset password</a>
+                            @endakses
                         </x-master.aksi>
                     </td>
                 </tr>

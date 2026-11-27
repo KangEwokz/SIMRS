@@ -157,7 +157,7 @@
         <tr><td class="ruang"></td><td class="ruang"></td></tr>
         <tr>
             {{-- Nama pembuat (akun yang mencetak) --}}
-            <td><strong>{{ $pembuat->name }}</strong><br><span class="kecil">{{ $pembuat->role->label() }}</span></td>
+            <td><strong>{{ $pembuat->name }}</strong><br><span class="kecil">{{ $pembuat->nama_grup }}</span></td>
             {{-- Nama yang mengetahui (diisi tangan) --}}
             <td><strong>(.................................)</strong></td>
         </tr>

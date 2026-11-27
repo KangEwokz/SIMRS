@@ -5,13 +5,13 @@
     <x-slot name="judul">Service Agreement</x-slot>
     {{-- Breadcrumb --}}
     <x-slot name="breadcrumb">Aset › Service Agreement</x-slot>
-    {{-- Tambah kontrak: khusus admin --}}
-    @if (auth()->user()->isAdmin())
+    {{-- Tambah kontrak: grup dengan izin tambah kontrak --}}
+    @akses('kontrak', 'tambah')
         <x-slot name="aksi">
             {{-- Tombol tambah --}}
             <x-primary-button :href="route('kontrak.create')">+ Tambah kontrak</x-primary-button>
         </x-slot>
-    @endif
+    @endakses
 
     {{-- Pengingat H-30: kontrak dalam masa pengingat --}}
     @if ($segeraHabis->isNotEmpty())

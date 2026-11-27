@@ -75,7 +75,7 @@ class AssetCareController extends Controller
             // Pilihan bulan
             'pilihanBulan' => Format::pilihanBulan(),
             // Pilihan unit
-            'daftarUnit' => Unit::orderBy('nama')->get(['id', 'nama']),
+            'daftarUnit' => Unit::tanpaKhusus()->orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 
@@ -154,8 +154,7 @@ class AssetCareController extends Controller
     // Hapus perawatan (khusus admin, soft delete)
     public function destroy(Request $request, AssetCare $assetCare): RedirectResponse
     {
-        // Hanya admin
-        abort_unless($request->user()->isAdmin(), 403, 'Hanya admin yang bisa menghapus data perawatan.');
+        // Izin hapus sudah dijaga middleware akses:asset_care,hapus di route
 
         // Soft delete
         $assetCare->delete();

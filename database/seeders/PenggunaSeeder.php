@@ -5,6 +5,8 @@ namespace Database\Seeders;
 
 // Model petugas
 use App\Models\Petugas;
+// Model grup hak akses
+use App\Models\Grup;
 // Model akun pengguna
 use App\Models\User;
 // Class dasar seeder
@@ -17,26 +19,28 @@ class PenggunaSeeder extends Seeder
     // Dijalankan saat "php artisan db:seed" (dipanggil dari DatabaseSeeder)
     public function run(): void
     {
-        // Daftar akun: [kode petugas, nama, email, role]
+        // Grup dibuat oleh migration grup: nama grup => id
+        $idGrup = Grup::pluck('id', 'nama');
+        // Daftar akun: [kode petugas, nama, email, grup]
         $daftar = [
             // Admin: akses penuh, master data, pengguna
-            ['PTG-01', 'Andi Pratama', 'andi@rsbh.test', 'admin'],
+            ['PTG-01', 'Andi Pratama', 'andi@rsbh.test', 'Administrator'],
             // Staf IT pertama
-            ['PTG-02', 'Dedi Kurnia', 'dedi@rsbh.test', 'staf_it'],
+            ['PTG-02', 'Dedi Kurnia', 'dedi@rsbh.test', 'Staf IT'],
             // Staf IT kedua
-            ['PTG-03', 'Siti Rahma', 'siti@rsbh.test', 'staf_it'],
+            ['PTG-03', 'Siti Rahma', 'siti@rsbh.test', 'Staf IT'],
         ];
 
         // Buat akun dan petugas satu per satu
-        foreach ($daftar as [$kode, $nama, $email, $role]) {
+        foreach ($daftar as [$kode, $nama, $email, $grup]) {
             // Buat akun login lewat factory
             $akun = User::factory()->create([
                 // Nama akun
                 'name' => $nama,
                 // Email untuk login
                 'email' => $email,
-                // Role akun
-                'role' => $role,
+                // Grup hak akses akun
+                'grup_id' => $idGrup[$grup],
             ]);
 
             // Buat data petugas yang terhubung ke akun tadi (NIK, no HP, tgl masuk diacak Faker)

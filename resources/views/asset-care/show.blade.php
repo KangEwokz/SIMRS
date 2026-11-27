@@ -8,9 +8,11 @@
     {{-- Aksi --}}
     <x-slot name="aksi">
         {{-- Ubah --}}
-        <x-secondary-button :href="route('asset-care.edit', $care)">Ubah</x-secondary-button>
-        {{-- Hapus: khusus admin --}}
-        @if (auth()->user()->isAdmin())
+        @akses('asset_care', 'ubah')
+            <x-secondary-button :href="route('asset-care.edit', $care)">Ubah</x-secondary-button>
+        @endakses
+        {{-- Hapus: grup dengan izin hapus asset care --}}
+        @akses('asset_care', 'hapus')
             <form method="POST" action="{{ route('asset-care.destroy', $care) }}" onsubmit="return confirm('Hapus data perawatan ini?')">
                 {{-- Token keamanan --}}
                 @csrf
@@ -19,7 +21,7 @@
                 {{-- Tombol merah --}}
                 <x-danger-button>Hapus</x-danger-button>
             </form>
-        @endif
+        @endakses
     </x-slot>
 
     {{-- Dua kolom: isi (kiri), persetujuan (kanan) --}}

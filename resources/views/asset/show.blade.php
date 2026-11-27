@@ -22,11 +22,17 @@
     {{-- Tombol aksi --}}
     <x-slot name="aksi">
         {{-- Cetak label satu aset ini --}}
-        <x-secondary-button :href="route('asset.label', ['id' => $asset->id])" target="_blank">Cetak label</x-secondary-button>
+        @akses('asset', 'cetak')
+            <x-secondary-button :href="route('asset.label', ['id' => $asset->id])" target="_blank">Cetak label</x-secondary-button>
+        @endakses
         {{-- Pindahkan aset --}}
-        <x-secondary-button :href="route('asset.mutasi.create', $asset)">Pindahkan</x-secondary-button>
+        @akses('asset', 'ubah')
+            <x-secondary-button :href="route('asset.mutasi.create', $asset)">Pindahkan</x-secondary-button>
+        @endakses
         {{-- Ubah --}}
-        <x-primary-button :href="route('asset.edit', $asset)">Ubah</x-primary-button>
+        @akses('asset', 'ubah')
+            <x-primary-button :href="route('asset.edit', $asset)">Ubah</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Dua kolom: data aset (kiri), status (kanan) --}}
@@ -122,6 +128,8 @@
             {{-- Judul --}}
             <h2 class="text-base font-bold">Ubah status</h2>
             {{-- Form ubah status; tanggal rusak muncul kalau memilih Rusak --}}
+            {{-- Hanya untuk grup yang punya izin ubah asset --}}
+            @akses('asset', 'ubah')
             <form method="POST" action="{{ route('asset.status', $asset) }}" class="mt-4 space-y-4" x-data="{ status: @js(old('status', $asset->status->value)) }">
                 {{-- Token keamanan --}}
                 @csrf
@@ -148,9 +156,10 @@
                 {{-- Tombol simpan --}}
                 <x-primary-button class="w-full">Simpan status</x-primary-button>
             </form>
+            @endakses
 
-            {{-- Hapus aset: khusus admin --}}
-            @if (auth()->user()->isAdmin())
+            {{-- Hapus aset: grup dengan izin hapus aset --}}
+            @akses('asset', 'hapus')
                 <form method="POST" action="{{ route('asset.destroy', $asset) }}" class="mt-4 text-center" onsubmit="return confirm('Hapus aset {{ $asset->kode_asset }}?')">
                     {{-- Token keamanan --}}
                     @csrf
@@ -159,7 +168,7 @@
                     {{-- Tombol teks merah --}}
                     <button type="submit" class="text-sm font-semibold text-rusak hover:underline">Hapus aset</button>
                 </form>
-            @endif
+            @endakses
         </x-kartu>
     </div>
 </x-app-layout>

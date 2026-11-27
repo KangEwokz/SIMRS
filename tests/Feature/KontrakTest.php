@@ -66,7 +66,7 @@ class KontrakTest extends TestCase
     public function test_staf_hanya_melihat(): void
     {
         // Akun staf IT
-        $staf = User::where('role', 'staf_it')->firstOrFail();
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
 
         // Daftar tampil dengan pengingat H-30, tanpa tombol tambah
         $this->actingAs($staf)->get('/kontrak')->assertOk()->assertSee('1 kontrak segera berakhir')->assertSee('24 hari lagi')->assertDontSee('+ Tambah kontrak');
@@ -84,7 +84,7 @@ class KontrakTest extends TestCase
         // Disk palsu
         Storage::fake('public');
         // Akun admin
-        $admin = User::where('role', 'admin')->firstOrFail();
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
 
         // Kirim form
         $this->actingAs($admin)->post('/kontrak', [
@@ -118,7 +118,7 @@ class KontrakTest extends TestCase
     public function test_validasi_tanggal(): void
     {
         // Akun admin
-        $admin = User::where('role', 'admin')->firstOrFail();
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
         // Kirim tanggal terbalik
         $this->actingAs($admin)->post('/kontrak', ['nama' => 'X', 'layanan' => 'Y', 'tgl_mulai' => '2026-12-01', 'tgl_berakhir' => '2026-11-01', 'ingatkan_hari' => 30])
             // Error di tanggal berakhir

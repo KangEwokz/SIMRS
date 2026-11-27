@@ -36,7 +36,7 @@ class AssetTest extends TestCase
         // Data dummy lengkap (60 aset, 150 tiket)
         $this->seed();
         // Akun staf IT
-        $this->staf = User::where('role', 'staf_it')->firstOrFail();
+        $this->staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
     }
 
     // Daftar aset: ringkasan status dan filter
@@ -136,7 +136,7 @@ class AssetTest extends TestCase
         $this->actingAs($this->staf)->get("/asset/{$asset->id}")->assertDontSee('Hapus aset');
 
         // Admin: berhasil, soft delete
-        $this->actingAs(User::where('role', 'admin')->first())->delete("/asset/{$asset->id}")->assertRedirect('/asset');
+        $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->delete("/asset/{$asset->id}")->assertRedirect('/asset');
         // Terhapus lunak
         $this->assertSoftDeleted('assets', ['id' => $asset->id]);
     }

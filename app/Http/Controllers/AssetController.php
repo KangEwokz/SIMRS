@@ -82,7 +82,7 @@ class AssetController extends Controller
             // Jumlah per status
             'jumlahStatus' => $jumlahStatus,
             // Pilihan unit
-            'daftarUnit' => Unit::orderBy('nama')->get(['id', 'nama']),
+            'daftarUnit' => Unit::tanpaKhusus()->orderBy('nama')->get(['id', 'nama']),
             // Pilihan kategori (isi unik dari data aset)
             'daftarKategori' => Asset::query()->distinct()->orderBy('kategori')->pluck('kategori'),
         ]);
@@ -173,8 +173,7 @@ class AssetController extends Controller
     // Hapus aset (khusus admin, soft delete)
     public function destroy(Request $request, Asset $asset): RedirectResponse
     {
-        // Hanya admin (staf IT tidak boleh menghapus aset)
-        abort_unless($request->user()->isAdmin(), 403, 'Hanya admin yang bisa menghapus aset.');
+        // Izin hapus sudah dijaga middleware akses:asset,hapus di route
 
         // Soft delete
         $asset->delete();

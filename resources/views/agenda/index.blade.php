@@ -8,7 +8,9 @@
     {{-- Aksi --}}
     <x-slot name="aksi">
         {{-- Buat agenda --}}
-        <x-primary-button :href="route('agenda.create')">+ Buat agenda</x-primary-button>
+        @akses('agenda', 'tambah')
+            <x-primary-button :href="route('agenda.create')">+ Buat agenda</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Agenda terdekat (kartu bergaya mockup Dashboard) --}}

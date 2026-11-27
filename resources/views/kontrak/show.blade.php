@@ -5,12 +5,16 @@
     <x-slot name="judul">{{ $kontrak->nama }}</x-slot>
     {{-- Breadcrumb --}}
     <x-slot name="breadcrumb">Aset › Service Agreement</x-slot>
-    {{-- Aksi: ubah + hapus khusus admin --}}
-    @if (auth()->user()->isAdmin())
+    {{-- Aksi: ubah + hapus sesuai izin grup --}}
+    @if (auth()->user()->boleh('kontrak', 'ubah') || auth()->user()->boleh('kontrak', 'hapus'))
         <x-slot name="aksi">
             {{-- Ubah --}}
-            <x-secondary-button :href="route('kontrak.edit', $kontrak)">Ubah</x-secondary-button>
+            @akses('kontrak', 'ubah')
+                <x-secondary-button :href="route('kontrak.edit', $kontrak)">Ubah</x-secondary-button>
+            @endakses
             {{-- Hapus --}}
+            {{-- Hanya untuk grup yang punya izin hapus kontrak --}}
+            @akses('kontrak', 'hapus')
             <form method="POST" action="{{ route('kontrak.destroy', $kontrak) }}" onsubmit="return confirm('Hapus kontrak ini?')">
                 {{-- Token keamanan --}}
                 @csrf
@@ -19,6 +23,7 @@
                 {{-- Tombol merah --}}
                 <x-danger-button>Hapus</x-danger-button>
             </form>
+            @endakses
         </x-slot>
     @endif
 

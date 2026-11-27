@@ -38,16 +38,21 @@
     <nav id="menu-utama" aria-label="Menu utama" class="hidden md:block px-4 pb-6" :class="{ 'block!': menuTerbuka }">
         {{-- Ulangi setiap kelompok menu (Utama, Pekerjaan, ...) --}}
         @foreach (config('menu') as $kelompok)
-            {{-- Lewati kelompok khusus admin kalau yang login bukan admin --}}
-            @continue(($kelompok['khusus_admin'] ?? false) && ! auth()->user()->isAdmin())
+            @php
+                // Item yang boleh dilihat: tanpa 'modul' selalu tampil; dengan modul, salah satunya harus boleh "lihat"
+                $itemTampil = array_filter($kelompok['item'], fn ($item) => ! isset($item['modul'])
+                    || collect((array) $item['modul'])->contains(fn ($m) => auth()->user()->boleh($m, 'lihat')));
+            @endphp
+            {{-- Lewati kelompok yang semua itemnya tersembunyi --}}
+            @continue(empty($itemTampil))
 
             {{-- Judul kelompok: huruf kecil kapital, abu --}}
             <p class="mt-4 mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-teks-sekunder">{{ $kelompok['judul'] }}</p>
 
             {{-- Daftar item dalam kelompok ini --}}
             <ul class="flex flex-col gap-0.5">
-                {{-- Ulangi setiap item menu --}}
-                @foreach ($kelompok['item'] as $item)
+                {{-- Ulangi setiap item menu yang boleh dilihat --}}
+                @foreach ($itemTampil as $item)
                     @php
                         // Cek apakah route tujuan sudah dibuat (modul yang belum dikerjakan belum punya route)
                         $adaRoute = Route::has($item['route']);

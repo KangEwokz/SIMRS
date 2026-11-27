@@ -12,7 +12,7 @@
             {{-- Nama akun --}}
             <p class="font-semibold">{{ $pengguna->name }}</p>
             {{-- Email dan role --}}
-            <p class="mt-0.5 text-sm text-teks-sekunder">{{ $pengguna->email }} · {{ $pengguna->role->label() }}</p>
+            <p class="mt-0.5 text-sm text-teks-sekunder">{{ $pengguna->email }} · {{ $pengguna->nama_grup }}</p>
         </div>
 
         {{-- Peringatan dampak reset --}}
@@ -28,7 +28,7 @@
             {{-- Dua kolom di layar lebar --}}
             <div class="grid gap-5 sm:grid-cols-2">
                 {{-- Password baru --}}
-                <x-isian label="Password baru" name="password" type="password" required autofocus autocomplete="new-password" petunjuk="Minimal 8 karakter." />
+                <x-isian label="Password baru" name="password" type="password" required autofocus autocomplete="new-password" petunjuk="Minimal 8 karakter, kombinasi huruf dan angka." />
                 {{-- Ulangi password baru --}}
                 <x-isian label="Ulangi password baru" name="password_confirmation" type="password" required autocomplete="new-password" />
             </div>
