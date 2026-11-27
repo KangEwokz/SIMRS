@@ -13,14 +13,14 @@
         {{-- Token keamanan form --}}
         @csrf
 
-        {{-- Kolom email --}}
+        {{-- Kolom nama pengguna (login pakai nama akun, bukan email) --}}
         <div>
             {{-- Label kolom --}}
-            <x-input-label for="email" value="Email" />
-            {{-- Input email; isian lama dipertahankan kalau login gagal --}}
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
-            {{-- Pesan error (mis. email atau password salah, akun nonaktif) --}}
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            <x-input-label for="name" value="Nama pengguna" />
+            {{-- Input nama; isian lama dipertahankan kalau login gagal --}}
+            <x-text-input id="name" class="block mt-1 w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="username" autocapitalize="none" />
+            {{-- Pesan error (mis. nama atau password salah, akun nonaktif) --}}
+            <x-input-error :messages="$errors->get('name')" class="mt-2" />
         </div>
 
         {{-- Kolom password --}}

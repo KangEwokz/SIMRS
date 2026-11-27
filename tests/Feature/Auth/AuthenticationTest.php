@@ -38,14 +38,14 @@ class AuthenticationTest extends TestCase
         $this->get('/register')->assertNotFound();
     }
 
-    // Login dengan email dan password benar berhasil
+    // Login dengan nama pengguna dan password benar berhasil
     public function test_login_berhasil(): void
     {
         // Buat akun aktif
         $pengguna = User::factory()->create();
 
         // Kirim form login
-        $response = $this->post('/login', ['email' => $pengguna->email, 'password' => 'password']);
+        $response = $this->post('/login', ['name' => $pengguna->name, 'password' => 'password']);
 
         // Sudah login
         $this->assertAuthenticated();
@@ -60,12 +60,12 @@ class AuthenticationTest extends TestCase
         $pengguna = User::factory()->create();
 
         // Kirim form login dengan password salah
-        $response = $this->post('/login', ['email' => $pengguna->email, 'password' => 'salah-password']);
+        $response = $this->post('/login', ['name' => $pengguna->name, 'password' => 'salah-password']);
 
         // Tetap belum login
         $this->assertGuest();
-        // Ada pesan error di kolom email
-        $response->assertSessionHasErrors(['email' => 'Email atau password salah.']);
+        // Ada pesan error di kolom nama pengguna
+        $response->assertSessionHasErrors(['name' => 'Nama pengguna atau password salah.']);
     }
 
     // Akun nonaktif tidak bisa login walaupun password benar
@@ -75,12 +75,12 @@ class AuthenticationTest extends TestCase
         $pengguna = User::factory()->nonaktif()->create();
 
         // Kirim form login dengan password benar
-        $response = $this->post('/login', ['email' => $pengguna->email, 'password' => 'password']);
+        $response = $this->post('/login', ['name' => $pengguna->name, 'password' => 'password']);
 
         // Tetap belum login
         $this->assertGuest();
         // Ada pesan "akun dinonaktifkan"
-        $response->assertSessionHasErrors(['email' => 'Akun Anda sudah dinonaktifkan. Hubungi admin IT.']);
+        $response->assertSessionHasErrors(['name' => 'Akun Anda sudah dinonaktifkan. Hubungi admin IT.']);
     }
 
     // Logout mengeluarkan pengguna dan kembali ke halaman login

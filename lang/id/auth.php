@@ -4,7 +4,7 @@
 return [
 
     // Email tidak terdaftar atau password salah
-    'failed' => 'Email atau password salah.',
+    'failed' => 'Nama pengguna atau password salah.',
 
     // Password salah (dipakai pengecekan password tertentu)
     'password' => 'Password salah.',

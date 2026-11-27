@@ -18,8 +18,8 @@ class ProfileUpdateRequest extends FormRequest
     {
         // Daftar aturan per kolom
         return [
-            // Nama wajib, teks, maksimal 255 karakter
-            'name' => ['required', 'string', 'max:255'],
+            // Nama wajib, teks, maksimal 255 karakter, tidak boleh sama dengan akun lain (dipakai untuk login)
+            'name' => ['required', 'string', 'max:255', Rule::unique(User::class)->ignore($this->user()->id)],
             // Email wajib, huruf kecil, format email, maksimal 255 karakter
             'email' => [
                 // Wajib diisi

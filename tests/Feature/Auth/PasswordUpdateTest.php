@@ -29,15 +29,15 @@ class PasswordUpdateTest extends TestCase
             // Password lama benar
             'current_password' => 'password',
             // Password baru
-            'password' => 'password-baru',
+            'password' => 'passwordbaru1',
             // Konfirmasi sama
-            'password_confirmation' => 'password-baru',
+            'password_confirmation' => 'passwordbaru1',
         ]);
 
         // Tanpa error dan kembali ke profil
         $response->assertSessionHasNoErrors()->assertRedirect('/profile');
         // Password di database sudah berganti
-        $this->assertTrue(Hash::check('password-baru', $pengguna->refresh()->password));
+        $this->assertTrue(Hash::check('passwordbaru1', $pengguna->refresh()->password));
     }
 
     // Password tidak berganti kalau password lama salah
@@ -51,9 +51,9 @@ class PasswordUpdateTest extends TestCase
             // Password lama salah
             'current_password' => 'salah-password',
             // Password baru
-            'password' => 'password-baru',
+            'password' => 'passwordbaru1',
             // Konfirmasi
-            'password_confirmation' => 'password-baru',
+            'password_confirmation' => 'passwordbaru1',
         ]);
 
         // Ada error di kolom password lama, kembali ke profil

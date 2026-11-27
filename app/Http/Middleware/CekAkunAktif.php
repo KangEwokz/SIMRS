@@ -32,7 +32,7 @@ class CekAkunAktif
             $request->session()->regenerateToken();
 
             // Kembali ke halaman login dengan pesan "akun dinonaktifkan"
-            return redirect()->route('login')->withErrors(['email' => trans('auth.nonaktif')]);
+            return redirect()->route('login')->withErrors(['name' => trans('auth.nonaktif')]);
         }
 
         // Akun aktif atau tamu: lanjutkan seperti biasa

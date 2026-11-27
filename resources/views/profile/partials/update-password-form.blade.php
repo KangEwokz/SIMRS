@@ -5,7 +5,7 @@
         {{-- Judul --}}
         <h2 class="text-base font-bold">Ganti password</h2>
         {{-- Keterangan --}}
-        <p class="mt-1 text-sm text-teks-sekunder">Gunakan password minimal 8 karakter yang sulit ditebak.</p>
+        <p class="mt-1 text-sm text-teks-sekunder">Gunakan password minimal 8 karakter, kombinasi huruf dan angka.</p>
     </header>
 
     {{-- Form dikirim ke route password.update --}}

@@ -28,31 +28,39 @@ class LoginRequest extends FormRequest
         return true;
     }
 
+    // Rapikan isian sebelum divalidasi
+    protected function prepareForValidation(): void
+    {
+        // Nama pengguna: hapus spasi di awal/akhir
+        $this->merge(['name' => trim((string) $this->input('name'))]);
+    }
+
     // Aturan validasi isian form login
     public function rules(): array
     {
         // Daftar aturan per kolom
         return [
-            // Email wajib diisi dan berformat email
-            'email' => ['required', 'string', 'email'],
+            // Nama pengguna wajib diisi (login pakai nama akun, bukan email)
+            'name' => ['required', 'string', 'max:255'],
             // Password wajib diisi
             'password' => ['required', 'string'],
         ];
     }
 
-    // Coba login dengan email dan password yang diisi
+    // Coba login dengan nama pengguna dan password yang diisi
     public function authenticate(): void
     {
         // Tolak dulu kalau sudah terlalu banyak percobaan gagal
         $this->ensureIsNotRateLimited();
 
-        // Coba cocokkan email + password. "Ingat saya" dicentang = sesi tetap tersimpan
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        // Coba cocokkan nama + password (huruf besar/kecil nama tidak dibedakan oleh MySQL).
+        // "Ingat saya" dicentang = sesi tetap tersimpan
+        if (! Auth::attempt($this->only('name', 'password'), $this->boolean('remember'))) {
             // Gagal: catat satu percobaan gagal
             RateLimiter::hit($this->throttleKey());
 
-            // Tampilkan pesan "email atau password salah" di bawah kolom email
-            throw ValidationException::withMessages(['email' => trans('auth.failed')]);
+            // Tampilkan pesan "nama pengguna atau password salah" di bawah kolom nama
+            throw ValidationException::withMessages(['name' => trans('auth.failed')]);
         }
 
         // Password benar, tetapi akun dinonaktifkan admin: keluarkan lagi
@@ -61,7 +69,7 @@ class LoginRequest extends FormRequest
             Auth::guard('web')->logout();
 
             // Tampilkan pesan "akun dinonaktifkan"
-            throw ValidationException::withMessages(['email' => trans('auth.nonaktif')]);
+            throw ValidationException::withMessages(['name' => trans('auth.nonaktif')]);
         }
 
         // Berhasil: hapus catatan percobaan gagal
@@ -86,7 +94,7 @@ class LoginRequest extends FormRequest
         // Tampilkan pesan "terlalu banyak percobaan, coba lagi dalam ... detik"
         throw ValidationException::withMessages([
             // Pesan dari lang/id/auth.php
-            'email' => trans('auth.throttle', [
+            'name' => trans('auth.throttle', [
                 // Sisa detik
                 'seconds' => $seconds,
                 // Sisa menit (dibulatkan ke atas)
@@ -95,10 +103,10 @@ class LoginRequest extends FormRequest
         ]);
     }
 
-    // Kunci pencatat percobaan login: gabungan email + alamat IP
+    // Kunci pencatat percobaan login: gabungan nama pengguna + alamat IP
     public function throttleKey(): string
     {
-        // Mis. "andi@rsbh.test|127.0.0.1"
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        // Mis. "agung|127.0.0.1"
+        return Str::transliterate(Str::lower($this->string('name')).'|'.$this->ip());
     }
 }
