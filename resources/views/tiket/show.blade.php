@@ -11,6 +11,7 @@
         ['Kategori', $tiket->kategoriPerbaikan->nama],
         ['Petugas', $tiket->petugas->nama],
         ['Proses', $tiket->jenis_proses->label()],
+        ['Dampak layanan', $tiket->dampak_layanan->label()],
         ['Aset', $tiket->asset ? $tiket->asset->label.($tiket->asset->titikLokasi ? ' — '.$tiket->asset->titikLokasi->kode : '') : '—'],
         ['Dicatat oleh', $tiket->pembuat->name.' · '.Format::tanggalJam($tiket->created_at)],
     ];
@@ -45,8 +46,15 @@
                     {{-- Masalah sebagai judul --}}
                     <h2 class="mt-1 text-lg font-bold">{{ $tiket->problem }}</h2>
                 </div>
-                {{-- Badge status --}}
-                <x-badge :warna="$tiket->status->warna()" class="shrink-0">{{ $tiket->status->label() }}</x-badge>
+                {{-- Badge status (+ badge Downtime kalau layanan berhenti) --}}
+                <div class="flex shrink-0 flex-wrap justify-end gap-1.5">
+                    {{-- Badge downtime merah --}}
+                    @if ($tiket->dampak_layanan === \App\Enums\DampakLayanan::Downtime)
+                        <x-badge :warna="$tiket->dampak_layanan->warna()">{{ $tiket->dampak_layanan->label() }}</x-badge>
+                    @endif
+                    {{-- Badge status --}}
+                    <x-badge :warna="$tiket->status->warna()">{{ $tiket->status->label() }}</x-badge>
+                </div>
             </div>
 
             {{-- Daftar keterangan dua kolom --}}
@@ -117,6 +125,8 @@
                                 {{-- Keterangan --}}
                                 <span class="truncate text-teks-sekunder">{{ $foto->keterangan ?: 'Tanpa keterangan' }}</span>
                                 {{-- Hapus foto --}}
+                                {{-- Hanya untuk grup yang punya izin ubah tiket --}}
+                                @akses('tiket', 'ubah')
                                 <form method="POST" action="{{ route('tiket.foto.destroy', [$tiket, $foto]) }}" onsubmit="return confirm('Hapus foto ini?')">
                                     {{-- Token keamanan --}}
                                     @csrf
@@ -125,12 +135,15 @@
                                     {{-- Tombol --}}
                                     <button type="submit" class="font-semibold text-rusak hover:underline">Hapus</button>
                                 </form>
+                                @endakses
                             </figcaption>
                         </figure>
                     @endforeach
                 </div>
             @endif
             {{-- Form unggah foto (bisa langsung dari kamera HP) --}}
+            {{-- Hanya untuk grup yang punya izin ubah tiket --}}
+            @akses('tiket', 'ubah')
             <form method="POST" action="{{ route('tiket.foto.store', $tiket) }}" enctype="multipart/form-data" class="rounded-[10px] border border-dashed border-[#B9C6CD] bg-[#F9FBFB] p-4">
                 {{-- Token keamanan --}}
                 @csrf
@@ -148,6 +161,7 @@
                 {{-- Pesan error unggah --}}
                 <x-input-error :messages="array_merge($errors->get('foto'), $errors->get('foto.*'))" class="mt-2" />
             </form>
+            @endakses
         </x-kartu>
 
         {{-- Kolom kanan: aksi dan persetujuan --}}
@@ -158,7 +172,7 @@
                 <h2 class="text-base font-bold">Aksi</h2>
 
                 {{-- Tiket antri: tombol mulai kerjakan --}}
-                @if ($status === 'antri')
+                @if ($status === 'antri' && auth()->user()->boleh('tiket', 'ubah'))
                     <form method="POST" action="{{ route('tiket.mulai', $tiket) }}" class="mt-4">
                         {{-- Token keamanan --}}
                         @csrf
@@ -170,7 +184,7 @@
                 @endif
 
                 {{-- Tiket belum selesai: form tandai selesai dengan detail perbaikan --}}
-                @if ($status !== 'selesai')
+                @if ($status !== 'selesai' && auth()->user()->boleh('tiket', 'ubah'))
                     <form method="POST" action="{{ route('tiket.selesai', $tiket) }}" class="mt-4 space-y-3">
                         {{-- Token keamanan --}}
                         @csrf
@@ -196,22 +210,26 @@
                 {{-- Tombol ubah dan cetak bukti --}}
                 <div class="mt-4 grid grid-cols-2 gap-2">
                     {{-- Ke form ubah --}}
-                    <x-secondary-button :href="route('tiket.edit', $tiket)">Ubah</x-secondary-button>
+                    @akses('tiket', 'ubah')
+                        <x-secondary-button :href="route('tiket.edit', $tiket)">Ubah</x-secondary-button>
+                    @endakses
                     {{-- Cetak bukti pekerjaan (PDF, langkah 2.4) --}}
-                    <x-secondary-button :href="route('tiket.cetak', $tiket)" target="_blank">Cetak bukti</x-secondary-button>
+                    @akses('tiket', 'cetak')
+                        <x-secondary-button :href="route('tiket.cetak', $tiket)" target="_blank">Cetak bukti</x-secondary-button>
+                    @endakses
                 </div>
 
-                {{-- Hapus tiket: khusus admin --}}
-                @if (auth()->user()->isAdmin())
-                    <form method="POST" action="{{ route('tiket.destroy', $tiket) }}" class="mt-4 text-center" onsubmit="return confirm('Hapus tiket {{ $tiket->no_reg }}?')">
+                {{-- Hapus tiket: grup dengan izin hapus tiket. Setelah dihapus kembali ke Dashboard --}}
+                @akses('tiket', 'hapus')
+                    <form method="POST" action="{{ route('tiket.destroy', $tiket) }}" class="mt-4 border-t border-garis-tipis pt-4" onsubmit="return confirm('Hapus tiket {{ $tiket->no_reg }}? Tiket tidak akan muncul lagi di daftar dan laporan.')">
                         {{-- Token keamanan --}}
                         @csrf
                         {{-- Method DELETE --}}
                         @method('DELETE')
-                        {{-- Tombol teks merah --}}
-                        <button type="submit" class="text-sm font-semibold text-rusak hover:underline">Hapus tiket</button>
+                        {{-- Tombol merah selebar kartu --}}
+                        <x-danger-button class="w-full">Hapus tiket</x-danger-button>
                     </form>
-                @endif
+                @endakses
             </x-kartu>
 
             {{-- Kartu persetujuan unit --}}

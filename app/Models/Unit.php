@@ -9,6 +9,8 @@ use App\Models\Concerns\BisaDicari;
 use App\Models\Concerns\PunyaStatusAktif;
 // Factory untuk membuat data dummy unit
 use Database\Factories\UnitFactory;
+// Query builder, dipakai di scope
+use Illuminate\Database\Eloquent\Builder;
 // Trait supaya model bisa memakai factory
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // Class dasar model Eloquent
@@ -18,11 +20,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 // Trait soft delete (hapus = isi kolom deleted_at, data tetap ada)
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-// Model master unit / ruangan rumah sakit (tabel units)
+// Model master unit / ruangan rumah sakit (tabel units).
+// Termasuk baris khusus "Semua unit (Downtime)" (nonaktif) untuk tiket downtime yang tidak terkait satu unit.
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */
     use BisaDicari, HasFactory, PunyaStatusAktif, SoftDeletes;
+
+    // Kode baris khusus untuk tiket downtime tanpa unit (dipakai sistem, tidak boleh diubah)
+    public const KODE_DOWNTIME = 'DOWNTIME';
+
+    // Nama tampilan baris khusus downtime
+    public const NAMA_DOWNTIME = 'Semua unit (Downtime)';
 
     // Nama tabel di database
     protected $table = 'units';
@@ -49,5 +58,34 @@ class Unit extends Model
     {
         // Satu unit punya banyak aset, lewat assets.unit_id
         return $this->hasMany(Asset::class, 'unit_id');
+    }
+
+    // Apakah ini baris khusus "Semua unit (Downtime)"?
+    public function isDowntime(): bool
+    {
+        // Bandingkan kode dengan kode khusus
+        return $this->kode === self::KODE_DOWNTIME;
+    }
+
+    // Scope: semua unit kecuali baris khusus downtime (untuk filter aset, titik lokasi, dll.)
+    public function scopeTanpaKhusus(Builder $query): void
+    {
+        // Buang baris berkode DOWNTIME
+        $query->where('kode', '!=', self::KODE_DOWNTIME);
+    }
+
+    // Ambil baris khusus downtime; dibuat otomatis kalau belum ada (database data asli belum punya baris ini)
+    public static function downtime(): self
+    {
+        // Cari termasuk yang terhapus, buat kalau belum ada (nonaktif supaya tidak muncul di pilihan form)
+        $unit = static::withTrashed()->firstOrCreate(['kode' => self::KODE_DOWNTIME], ['nama' => self::NAMA_DOWNTIME, 'is_active' => false]);
+        // Kalau pernah terhapus, pulihkan
+        if ($unit->trashed()) {
+            // Kembalikan baris
+            $unit->restore();
+        }
+
+        // Kembalikan baris khusus
+        return $unit;
     }
 }

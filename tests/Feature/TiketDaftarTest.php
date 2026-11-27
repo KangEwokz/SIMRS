@@ -45,7 +45,7 @@ class TiketDaftarTest extends TestCase
         // Isi data dummy (termasuk 150 tiket)
         $this->seed();
         // Ambil akun staf IT
-        $this->staf = User::where('role', 'staf_it')->firstOrFail();
+        $this->staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
     }
 
     // Tiket data lama yang belum lengkap punya daftar khusus lintas bulan (langkah 8.2)
@@ -109,6 +109,8 @@ class TiketDaftarTest extends TestCase
             'kategori_perbaikan_id' => $kategoriKosong,
             // Jenis proses belum_diisi
             'jenis_proses' => 'belum_diisi',
+            // Dampak layanan
+            'dampak_layanan' => 'perbaikan_biasa',
         ];
         // Menyimpan tanpa melengkapi ditolak
         $this->put(route('tiket.update', $tiket), $isian)->assertSessionHasErrors(['petugas_id', 'kategori_perbaikan_id', 'jenis_proses']);

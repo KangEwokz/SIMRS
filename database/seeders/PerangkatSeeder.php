@@ -15,7 +15,7 @@ class PerangkatSeeder extends Seeder
     public function run(): void
     {
         // Daftar nama perangkat
-        $daftar = ['Printer', 'CPU', 'Monitor', 'SIMRS', 'EMR', 'Aplikasi Penunjang', 'WebSite', 'Jaringan Internet', 'Desain Grafis', 'CCTV'];
+        $daftar = ['Printer', 'CPU', 'Monitor', 'SIMRS', 'EMR', 'Aplikasi Penunjang', 'WebSite', 'Jaringan Internet', 'Desain Grafis', 'CCTV', 'Server'];
 
         // Buat semua perangkat lewat factory; setiap nama jadi satu baris
         Perangkat::factory()->createMany(array_map(fn (string $nama) => ['nama' => $nama], $daftar));

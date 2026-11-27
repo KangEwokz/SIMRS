@@ -3,6 +3,8 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Enum dampak layanan
+use App\Enums\DampakLayanan;
 // Enum jenis proses
 use App\Enums\JenisProses;
 // Enum status tiket
@@ -43,7 +45,7 @@ class TiketMaintenance extends Model
     protected $fillable = [
         'no_reg', 'panggil_at', 'unit_id', 'nama_pemanggil', 'perangkat_id', 'kategori_perbaikan_id',
         'asset_id', 'problem', 'mulai_at', 'selesai_at', 'petugas_id', 'detail_perbaikan',
-        'jenis_proses', 'status', 'created_by',
+        'jenis_proses', 'dampak_layanan', 'status', 'created_by',
     ];
 
     // Ubah tipe data kolom secara otomatis
@@ -61,6 +63,8 @@ class TiketMaintenance extends Model
             'status' => StatusTiket::class,
             // Jenis proses sebagai enum JenisProses
             'jenis_proses' => JenisProses::class,
+            // Dampak layanan sebagai enum DampakLayanan
+            'dampak_layanan' => DampakLayanan::class,
         ];
     }
 

@@ -11,7 +11,9 @@
     <x-slot name="breadcrumb">Pekerjaan › Maintenance</x-slot>
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
-        <x-primary-button :href="Route::has('tiket.create') ? route('tiket.create') : '#'">+ Tiket baru</x-primary-button>
+        @akses('tiket', 'tambah')
+            <x-primary-button :href="Route::has('tiket.create') ? route('tiket.create') : '#'">+ Tiket baru</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Peringatan tiket data lama yang belum lengkap --}}

@@ -43,6 +43,8 @@ class TiketMaintenanceFactory extends Factory
             'petugas_id' => Petugas::factory(),
             // Cara pengerjaan
             'jenis_proses' => 'on_site',
+            // Dampak layanan bawaan
+            'dampak_layanan' => 'perbaikan_biasa',
             // Status awal
             'status' => 'antri',
             // Akun penginput baru kalau tidak dikirim

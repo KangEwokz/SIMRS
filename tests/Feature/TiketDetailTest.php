@@ -224,16 +224,24 @@ class TiketDetailTest extends TestCase
             'kategori_perbaikan_id' => $this->tiket->kategori_perbaikan_id,
             // Masalah baru
             'problem' => 'Printer label tidak menarik kertas',
-            // Petugas
-            'petugas_id' => $this->tiket->petugas_id,
+            // Petugas dialihkan ke Siti (saat ubah, petugas boleh diganti)
+            'petugas_id' => Petugas::where('kode', 'PTG-03')->value('id'),
             // Jenis proses
             'jenis_proses' => 'remote',
+            // Dampak layanan
+            'dampak_layanan' => 'downtime',
         ])->assertRedirect("/tiket/{$this->tiket->id}");
 
         // Perubahan tersimpan, no. reg tetap
         $tiket = $this->tiket->fresh();
         // Masalah berubah
         $this->assertSame('Printer label tidak menarik kertas', $tiket->problem);
+        // Petugas berganti ke Siti
+        $this->assertSame(Petugas::where('kode', 'PTG-03')->value('id'), $tiket->petugas_id);
+        // Dampak layanan berubah jadi downtime
+        $this->assertSame(\App\Enums\DampakLayanan::Downtime, $tiket->dampak_layanan);
+        // Halaman detail menampilkan badge Downtime
+        $this->actingAs($this->staf)->get("/tiket/{$this->tiket->id}")->assertSee('Dampak layanan')->assertSee('Downtime');
         // No. reg tetap sama
         $this->assertSame($this->tiket->no_reg, $tiket->no_reg);
     }
@@ -261,10 +269,12 @@ class TiketDetailTest extends TestCase
         // Staf IT: 403
         $this->actingAs($this->staf)->delete("/tiket/{$this->tiket->id}")->assertForbidden();
 
-        // Admin: berhasil
-        $admin = User::where('role', 'admin')->firstOrFail();
-        // Kirim hapus
-        $this->actingAs($admin)->delete("/tiket/{$this->tiket->id}")->assertRedirect('/tiket');
+        // Admin: tombol hapus tampil di detail
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
+        // Buka detail sebagai admin
+        $this->actingAs($admin)->get("/tiket/{$this->tiket->id}")->assertSee('Hapus tiket');
+        // Kirim hapus: kembali ke Dashboard
+        $this->actingAs($admin)->delete("/tiket/{$this->tiket->id}")->assertRedirect('/dashboard')->assertSessionHas('sukses');
         // Soft delete: baris masih ada dengan deleted_at
         $this->assertSoftDeleted('tiket_maintenance', ['id' => $this->tiket->id]);
     }

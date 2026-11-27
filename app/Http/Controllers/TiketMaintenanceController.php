@@ -3,6 +3,8 @@
 // Lokasi controller di dalam aplikasi
 namespace App\Http\Controllers;
 
+// Enum dampak layanan (pilihan form)
+use App\Enums\DampakLayanan;
 // Enum jenis proses (pilihan form)
 use App\Enums\JenisProses;
 // Validasi form tiket
@@ -121,6 +123,8 @@ class TiketMaintenanceController extends Controller
             'petugas_id' => $request->user()->petugas?->id,
             // Jenis proses bawaan
             'jenis_proses' => JenisProses::OnSite,
+            // Dampak layanan bawaan: perbaikan biasa
+            'dampak_layanan' => DampakLayanan::PerbaikanBiasa,
         ]);
 
         // Tampilkan form dengan pilihan-pilihannya
@@ -280,14 +284,13 @@ class TiketMaintenanceController extends Controller
     // Hapus tiket (khusus admin, soft delete: data masih bisa dipulihkan dari database)
     public function destroy(Request $request, TiketMaintenance $tiket): RedirectResponse
     {
-        // Hanya admin
-        abort_unless($request->user()->isAdmin(), 403, 'Hanya admin yang bisa menghapus tiket.');
+        // Izin hapus sudah dijaga middleware akses:tiket,hapus di route
 
         // Soft delete
         $tiket->delete();
 
-        // Kembali ke daftar dengan pesan sukses
-        return redirect()->route('tiket.index')->with('sukses', "Tiket {$tiket->no_reg} dihapus.");
+        // Kembali ke Dashboard dengan pesan sukses
+        return redirect()->route('dashboard')->with('sukses', "Tiket {$tiket->no_reg} dihapus.");
     }
 
     // Pilihan-pilihan untuk form tiket (hanya data master yang aktif)
@@ -305,6 +308,10 @@ class TiketMaintenanceController extends Controller
             'daftarPetugas' => Petugas::aktif()->orderBy('nama')->get(['id', 'nama']),
             // Jenis proses tanpa "Belum diisi"
             'daftarJenis' => JenisProses::pilihanForm(),
+            // Pilihan dampak layanan (radio button)
+            'daftarDampak' => DampakLayanan::cases(),
+            // Boleh mengisi tanggal + jam panggil sendiri? Butuh privilege "Ubah waktu panggil"; tanpa itu hanya dibaca (real time)
+            'bolehUbahWaktu' => request()->user()->boleh('tiket_waktu', 'ubah'),
             // Semua aset (selain tidak aktif) untuk disaring per unit di browser: [{id, unit_id, label}]
             'daftarAset' => Asset::where('status', '!=', 'tidak_aktif')->orderBy('kode_asset')
                 ->get(['id', 'unit_id', 'kode_asset', 'jenis', 'merk'])
