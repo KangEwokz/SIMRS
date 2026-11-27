@@ -59,6 +59,9 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Zona waktu sesi MySQL = WIB, supaya kolom TIMESTAMP (created_at dll.) selalu dibaca dalam WIB
+            // apa pun zona waktu server hosting (CLAUDE.md bagian 2, langkah 8.3)
+            'timezone' => env('DB_TIMEZONE', '+07:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

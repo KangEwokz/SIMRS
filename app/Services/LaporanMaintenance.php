@@ -24,6 +24,10 @@ class LaporanMaintenance
     // Tanggal 1 bulan terpilih jam 00:00
     public readonly Carbon $awal;
 
+    // Simpanan hasil ringkasan & per status, supaya tidak dihitung ulang saat dipakai beberapa kali
+    // (mis. Excel memakai ringkasan di beberapa sheet)
+    private array $simpanan = [];
+
     // Simpan tahun dan bulan terpilih
     public function __construct(public readonly int $tahun, public readonly int $bulan)
     {
@@ -54,6 +58,13 @@ class LaporanMaintenance
 
     // Ringkasan angka: total, per status, bulan lalu, rata-rata respon dan penyelesaian (menit)
     public function ringkasan(): array
+    {
+        // Sudah pernah dihitung: pakai hasil yang tersimpan
+        return $this->simpanan['ringkasan'] ??= $this->hitungRingkasan();
+    }
+
+    // Hitung ringkasan (dipanggil sekali per objek oleh ringkasan())
+    private function hitungRingkasan(): array
     {
         // Jumlah per status
         $status = $this->perStatus();
@@ -145,8 +156,8 @@ class LaporanMaintenance
     // Rekap per status (GROUP BY status): ['antri' => n, 'dikerjakan' => n, 'selesai' => n], status kosong = 0
     public function perStatus(): Collection
     {
-        // Hitung per status di database
-        $hasil = $this->dasar()->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status');
+        // Hitung per status di database (sekali per objek, hasilnya disimpan)
+        $hasil = $this->simpanan['status'] ??= $this->dasar()->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status');
 
         // Susun sesuai urutan enum, isi 0 untuk status yang tidak ada
         return collect(StatusTiket::cases())->mapWithKeys(fn (StatusTiket $s) => [$s->value => (int) ($hasil[$s->value] ?? 0)]);
