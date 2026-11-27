@@ -36,7 +36,7 @@ class DashboardTest extends TestCase
     public function test_isi_dashboard(): void
     {
         // Akun staf IT
-        $staf = User::where('role', 'staf_it')->firstOrFail();
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
 
         // Catat query untuk memastikan tetap ringan
         DB::enableQueryLog();

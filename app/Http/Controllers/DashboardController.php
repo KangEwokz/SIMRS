@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Enums\Shift;
 // Model-model yang ditampilkan
 use App\Models\Agenda;
+use App\Models\Asset;
 use App\Models\ChecklistItem;
 use App\Models\Kontrak;
 use App\Models\MorningCheck;
@@ -24,6 +25,12 @@ class DashboardController extends Controller
     // Halaman dashboard
     public function index(): View
     {
+        // Grup tanpa izin dashboard: halaman sambutan tanpa data (bukan 403, karena ini halaman pertama setelah login)
+        if (! request()->user()->boleh('dashboard', 'lihat')) {
+            // Tampilkan sambutan
+            return view('dashboard-sambutan');
+        }
+
         // Rekap tiket bulan ini (memakai service laporan supaya angkanya sama dengan Laporan Bulanan)
         $laporan = new LaporanMaintenance(now()->year, now()->month);
         // Ringkasan bulan ini
@@ -43,6 +50,17 @@ class DashboardController extends Controller
         // Catatan checklist shift ini, kunci = id item
         $catatan = MorningCheck::with('petugas:id,nama')->whereDate('tanggal', $tanggalShift)->where('shift', $shift)->get()->keyBy('checklist_item_id');
 
+        // Kategori aset yang ditampilkan di Inventory Assets Overview (urutan tampil)
+        $kategoriInventaris = ['Komputer', 'Printer', 'Scanner', 'Tablet', 'Server', 'Mini PC', 'Handphone'];
+        // Hitung aset per kategori di database (data yang sama dengan Asset per unit, soft delete otomatis tersaring)
+        $hitungAset = Asset::query()->toBase()->whereIn('kategori', $kategoriInventaris)
+            // Aset rusak dan tidak aktif tidak dihitung, hanya aktif + cadangan
+            ->whereNotIn('status', ['rusak', 'tidak_aktif'])
+            // Jumlah per kategori
+            ->selectRaw('kategori, COUNT(*) AS jumlah')->groupBy('kategori')->pluck('jumlah', 'kategori');
+        // Susun jadi [kategori => jumlah], kategori yang belum punya aset tetap tampil dengan angka 0
+        $inventaris = collect($kategoriInventaris)->mapWithKeys(fn ($k) => [$k => (int) ($hitungAset[$k] ?? 0)]);
+
         // Tampilkan view
         return view('dashboard', [
             // Nama bulan ini dan bulan lalu
@@ -61,6 +79,8 @@ class DashboardController extends Controller
             'items' => $items,
             // Catatan checklist
             'catatan' => $catatan,
+            // Jumlah aset per kategori (Inventory Assets Overview)
+            'inventaris' => $inventaris,
             // 3 kontrak yang belum berakhir, paling cepat berakhir di atas
             'kontrak' => Kontrak::whereDate('tgl_berakhir', '>=', today())->orderBy('tgl_berakhir')->limit(3)->get(),
             // 3 agenda terjadwal terdekat

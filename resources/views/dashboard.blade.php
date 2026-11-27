@@ -21,7 +21,9 @@
             </label>
         </form>
         {{-- Tiket baru --}}
-        <x-primary-button :href="route('tiket.create')">+ Tiket baru</x-primary-button>
+        @akses('tiket', 'tambah')
+            <x-primary-button :href="route('tiket.create')">+ Tiket baru</x-primary-button>
+        @endakses
     </x-slot>
 
     {{-- Isi dashboard ke bawah --}}
@@ -36,6 +38,30 @@
             <x-kpi label="Rata-rata waktu respon" keterangan="panggil → mulai dikerjakan">{{ Format::durasi($ringkasan['rataRespon']) }}</x-kpi>
             {{-- Checklist shift berjalan --}}
             <x-kpi :label="'Checklist shift '.strtolower($shift->label())" :keterangan="'shift '.strtolower($shift->label()).' '.$shift->labelJam()">{{ $catatan->where('status', 'selesai')->count() }}<span class="text-lg text-teks-sekunder">/{{ $items->count() }}</span></x-kpi>
+        </section>
+
+        {{-- Inventory Assets Overview: jumlah aset per kategori (data Asset per unit) --}}
+        <section class="rounded-xl border border-garis bg-white px-5 py-[18px]">
+            {{-- Judul + tautan --}}
+            <div class="mb-3 flex items-center justify-between">
+                {{-- Judul + total semua kategori --}}
+                <h2 class="text-base font-bold">Inventory Assets Overview <span class="ml-1 text-sm font-normal text-teks-sekunder tabular-nums">{{ $inventaris->sum() }} aset</span></h2>
+                {{-- Ke halaman asset per unit --}}
+                <a href="{{ route('asset-unit.index') }}" class="text-sm font-semibold text-aksen hover:underline">Asset per unit</a>
+            </div>
+            {{-- Grid kotak per kategori --}}
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+                {{-- Satu kotak per kategori (jumlah aset aktif + cadangan) --}}
+                @foreach ($inventaris as $kategori => $jumlah)
+                    {{-- Klik membuka daftar Asset IT dengan filter kategori ini --}}
+                    <a href="{{ route('asset.index', ['kategori' => $kategori]) }}" class="rounded-[10px] border border-garis p-3.5 hover:border-aksen hover:bg-aksen-tint">
+                        {{-- Nama kategori --}}
+                        <p class="text-[13px] text-teks-sekunder">{{ $kategori }}</p>
+                        {{-- Jumlah aset --}}
+                        <p class="mt-1 text-2xl font-bold tabular-nums">{{ $jumlah }}</p>
+                    </a>
+                @endforeach
+            </div>
         </section>
 
         {{-- Tiket terbaru (kiri) dan kolom samping (kanan) --}}
