@@ -59,26 +59,25 @@ document.addEventListener('alpine:init', () => {
 
         // Panggil endpoint JSON aplikasi (dengan token CSRF & cookie login). Selalu mengembalikan objek
         async ambilJson(url, opsi = {}) {
-            // Kirim permintaan
-            const res = await fetch(url, {
-                // GET / POST
-                method: opsi.method || 'GET',
-                // Kepala permintaan
-                headers: {
-                    // Minta jawaban JSON
-                    Accept: 'application/json',
-                    // Isi dikirim sebagai JSON
-                    'Content-Type': 'application/json',
-                    // Token keamanan dari <meta name="csrf-token">
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                },
-                // Isi permintaan (POST)
-                body: opsi.body ? JSON.stringify(opsi.body) : undefined,
-                // Kirim cookie sesi
-                credentials: 'same-origin',
-            });
+            // Batas tunggu 30 detik, supaya tombol tidak macet "memproses" selamanya kalau server tidak menjawab
+            const batas = new AbortController();
+            // Pewaktu pembatal
+            const pewaktuBatas = setTimeout(() => batas.abort(), 30000);
+            // Jawaban server
+            let res;
+            // Tangkap jaringan putus / waktu habis
+            try {
+                // Kirim permintaan
+                res = await this.kirim(url, opsi, batas.signal);
+            } catch (e) {
+                // Kembalikan error yang bisa ditampilkan (bukan melempar error yang menghentikan aksi)
+                return { ok: false, galat: e?.name === 'AbortError' ? 'Server tidak menjawab dalam 30 detik. Coba lagi.' : 'Tidak bisa menghubungi server aplikasi. Periksa jaringan lalu coba lagi.' };
+            } finally {
+                // Hentikan pewaktu
+                clearTimeout(pewaktuBatas);
+            }
             // Baca sebagai teks dulu (server bisa mengirim HTML kalau sesi habis)
-            const teks = await res.text();
+            const teks = await res.text().catch(() => '');
             // Ubah ke objek
             let data;
             // Coba JSON
@@ -102,6 +101,30 @@ document.addEventListener('alpine:init', () => {
 
             // Kembalikan hasil
             return data;
+        },
+
+        // Kirim permintaan ke aplikasi (dengan token CSRF & cookie login), bisa dibatalkan lewat sinyal
+        kirim(url, opsi, sinyal) {
+            // fetch bawaan browser
+            return fetch(url, {
+                // GET / POST
+                method: opsi.method || 'GET',
+                // Kepala permintaan
+                headers: {
+                    // Minta jawaban JSON
+                    Accept: 'application/json',
+                    // Isi dikirim sebagai JSON
+                    'Content-Type': 'application/json',
+                    // Token keamanan dari <meta name="csrf-token">
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                // Isi permintaan (POST)
+                body: opsi.body ? JSON.stringify(opsi.body) : undefined,
+                // Kirim cookie sesi
+                credentials: 'same-origin',
+                // Sinyal pembatal (batas waktu)
+                signal: sinyal,
+            });
         },
 
         // ===== Ambil data perangkat =====

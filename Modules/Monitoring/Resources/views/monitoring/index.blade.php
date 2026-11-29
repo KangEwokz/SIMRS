@@ -491,13 +491,6 @@
 
                 {{-- Isi --}}
                 <div class="space-y-3 p-5 text-sm">
-                    {{-- Memuat --}}
-                    <p x-show="modal?.memuat" class="text-teks-sekunder">Sedang memproses…</p>
-                    {{-- Error --}}
-                    <p x-show="modal?.galat" role="alert" class="rounded-lg bg-rusak-latar px-3 py-2 text-rusak" x-text="modal?.galat"></p>
-                    {{-- Berhasil --}}
-                    <p x-show="modal?.pesan" role="status" class="rounded-lg bg-selesai-latar px-3 py-2 text-selesai" x-text="modal?.pesan"></p>
-
                     {{-- Ping & port --}}
                     <template x-if="modal?.jenis === 'jaringan' && modal.hasil?.ping">
                         <div class="space-y-2">
@@ -580,7 +573,7 @@
                             {{-- Tombol --}}
                             <div class="flex justify-end gap-2" x-show="! modal.pesan">
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
-                                <x-primary-button type="button" @click="putus()" x-bind:disabled="modal.memuat" class="bg-antri hover:bg-antri/90">Ya, putus sesi</x-primary-button>
+                                <x-primary-button type="button" @click="putus()" x-bind:disabled="modal.memuat" class="bg-antri hover:bg-antri/90"><span x-text="modal.memuat ? 'Memutus…' : 'Ya, putus sesi'">Ya, putus sesi</span></x-primary-button>
                             </div>
                         </div>
                     </template>
@@ -612,7 +605,7 @@
                             {{-- Tombol --}}
                             <div class="flex justify-end gap-2" x-show="! modal.pesan">
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
-                                <x-danger-button type="button" @click="blokir()" x-bind:disabled="modal.memuat">Blokir sekarang</x-danger-button>
+                                <x-danger-button type="button" @click="blokir()" x-bind:disabled="modal.memuat"><span x-text="modal.memuat ? 'Memblokir…' : 'Blokir sekarang'">Blokir sekarang</span></x-danger-button>
                             </div>
                             {{-- Tautan kasus setelah berhasil --}}
                             <a x-show="modal.urlKasus" :href="modal.urlKasus" class="inline-block text-sm font-semibold text-aksen hover:underline">Lihat kasus ›</a>
@@ -648,12 +641,25 @@
                                 {{-- Batal --}}
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
                                 {{-- Kunci --}}
-                                <x-danger-button type="button" @click="kirimPeringatan()" x-bind:disabled="modal.memuat || statusIp(modal.ip)?.kunci"><x-ikon nama="lonceng" class="size-4" /> Kunci layar sekarang</x-danger-button>
+                                <x-danger-button type="button" @click="kirimPeringatan()" x-bind:disabled="modal.memuat || statusIp(modal.ip)?.kunci"><x-ikon nama="lonceng" class="size-4" /><span x-text="modal.memuat ? 'Mengunci…' : 'Kunci layar sekarang'">Kunci layar sekarang</span></x-danger-button>
                             </div>
                             {{-- Tautan kasus setelah berhasil --}}
                             <a x-show="modal.urlKasus" :href="modal.urlKasus" class="inline-block text-sm font-semibold text-aksen hover:underline">Lihat kasus ›</a>
                         </div>
                     </template>
+
+                    {{-- Status proses: di BAWAH (dekat tombol) supaya tetap terlihat walau isi pop-up panjang / tergulir --}}
+                    {{-- Memuat: berputar + penjelasan --}}
+                    <p x-show="modal?.memuat" role="status" class="flex items-center gap-2 rounded-lg bg-latar px-3 py-2 text-teks-sekunder">
+                        {{-- Lingkaran berputar --}}
+                        <span class="size-4 shrink-0 animate-spin rounded-full border-2 border-garis-input border-t-aksen" aria-hidden="true"></span>
+                        {{-- Teks --}}
+                        Sedang memproses, menunggu jawaban server…
+                    </p>
+                    {{-- Error --}}
+                    <p x-show="modal?.galat" role="alert" class="rounded-lg bg-rusak-latar px-3 py-2 text-rusak" x-text="modal?.galat"></p>
+                    {{-- Berhasil --}}
+                    <p x-show="modal?.pesan" role="status" class="rounded-lg bg-selesai-latar px-3 py-2 text-selesai" x-text="modal?.pesan"></p>
                 </div>
             </div>
         </div>

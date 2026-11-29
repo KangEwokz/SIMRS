@@ -59,5 +59,9 @@ return [
         'dns.google', 'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'googletagmanager.com',
         'google-analytics.com', 'ocsp.', 'crl.', 'digicert', 'sectigo', 'letsencrypt', 'windowsupdate', 'msftconnecttest',
         'telemetry', 'metrics.', 'analytics.', 'sentry.io', 'crashlytics', 'akadns.net', 'edgekey.net', 'cloudfront.net',
+        // Tambahan 30 Nov 2026 (temuan uji nyata): CDN, notifikasi Windows/Firefox, layanan latar belakang browser
+        'trafficmanager.net', 'fastly.net', 'fastly-edge', 'akamaiedge', 'akamaihd', 'azureedge', 'msedge.net', 'wns.notify',
+        'notify.windows', 'mozilla.map', 'services.mozilla.com', 'mozilla.net', 'gvt1.com', 'gvt2.com', 'gvt3.com', 'connectivitycheck',
+        'detectportal', 'safebrowsing', 'update.googleapis', 'edge.microsoft.com', 'events.data.microsoft.com', 'smartscreen',
     ],
 ];
