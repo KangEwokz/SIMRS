@@ -41,6 +41,10 @@ Modul:
 | PHP | **8.2**, disamakan dengan server RS dan sistem lain. `config.platform.php` di `composer.json` mengunci paket supaya cocok dengan 8.2. Lokal boleh 8.2 atau 8.3 |
 | Masa dukungan | Perbaikan keamanan PHP 8.2 berakhir 31 Des 2026, Laravel 12 berakhir 24 Feb 2027. Kenaikan versi direncanakan bersama sistem lain di RS |
 | Server | Server RS, bersama sistem lain (PHP 8.2). Versi MySQL dan cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
+| Integrasi acj_nexus | **Cara A** (keputusan 29 Nov 2026): kode acj_nexus (Monitoring, Client Alert, Voucher hotspot) **dipindah ke SIMRS**, satu login, satu RBAC, satu database, satu laporan. Aplikasi acj_nexus terpisah tidak dipakai lagi. Dikerjakan **setelah go-live SIMRS** sebagai Tahap 9. Rincian di bagian 13 |
+| Database PostgreSQL | **Keinginan Mas Rahman** (29 Nov 2026): SIMRS memakai **PostgreSQL**, bukan MySQL. Waktu pindahnya **belum diputuskan** (sebelum atau sesudah go-live), tergantung server RS punya PostgreSQL atau tidak. Dampaknya dicatat di bagian 13 |
+| Struktur Modules | **Rencana** (29 Nov 2026): kode SIMRS disusun ulang memakai skema `Modules/` seperti acj_nexus (lihat bagian 13). Waktu pengerjaan belum diputuskan |
+| Migration | Semua tabel wajib punya migration (sudah: 26 migration untuk 24 tabel + bawaan Laravel). Tabel dari acj_nexus juga dibuatkan migration di SIMRS, supaya database bisa dibangun ulang / dipindah ke server atau mesin database lain cukup dengan `php artisan migrate` |
 
 ## 3. Aturan wajib untuk Claude Code
 
@@ -408,6 +412,14 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] 8.4 Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
 - [ ] **R8** Persetujuan go-live
 
+### Tahap 9 — Integrasi acj_nexus (setelah go-live, lihat bagian 13)
+- [ ] 9.1 Migration + modul Perangkat jaringan & Monitoring (SSH Mikrotik/Linux, ping), daftar di `config/akses.php`
+- [ ] 9.2 Client Alert + API agent PC (`/api/client-alert/*`, jalur sama persis dengan acj_nexus)
+- [ ] 9.3 Laporan dari PC user otomatis jadi tiket maintenance (status Antri)
+- [ ] 9.4 Voucher hotspot Mikrotik + cetak
+- [ ] 9.5 Dashboard & laporan gabungan, pindah akun acj_nexus, isi ulang password SSH perangkat
+- [ ] **R9** Review integrasi
+
 ## 11. Migrasi data lama (Tahap 8)
 
 ### Cara utama: file SQL siap import (keputusan 27 Nov 2026)
@@ -484,6 +496,51 @@ php artisan optimize                   # cache config/route/view saat deploy
 # Data asli: import simrs_data_asli.sql ke database kosong (bagian 11). JANGAN migrate:fresh / db:seed di database itu
 php artisan migrasi:worklog --fresh    # cadangan/pembanding saja: kosongkan database lalu isi dari acjbuild_worklog (DB_LEGACY_*)
 ```
+
+## 13. Integrasi acj_nexus, PostgreSQL, dan struktur Modules (keputusan 29 Nov 2026)
+
+### Isi acj_nexus (`G:\01. AINK\applications\acj_nexus`, dicek 29 Nov 2026)
+
+- Laravel 12, PHP 8.2, **PostgreSQL 15** (database `acj_nexus`), login nama + password, role enum `super_admin` / `admin` / `user`.
+- Struktur `Modules/` (Dashboard, Monitoring, Voucher), route tetap di `routes/web/*.php` (lihat `KONSEPTUAL.txt` di acj_nexus).
+- Tabel: `users` 3, `locations` 1, `devices` 5, `hotspot_vouchers` 0, `client_alerts` 30, `client_alert_reports` 2 (data uji). Datanya praktis kosong, jadi tidak perlu migrasi data besar.
+- Fitur: monitoring Mikrotik & server Linux lewat SSH (`phpseclib`), ping (`exec`), torch, blokir/kick IP; Client Alert ke PC user lewat agent PowerShell yang memanggil `http://10.10.10.220:8000/api/client-alert/{check,ack,report}`; laporan dari PC user (NIK, nama, unit teks bebas, keterangan, foto) + ekspor CSV/Excel/PDF; voucher hotspot (no. MR pasien, profil PANDU / HALAYAK UMUM / TAMU AULA).
+- Cara melihat struktur/isi DB acj_nexus tanpa membuka password: jalankan `php artisan db:show`, `db:table <nama>`, atau `tinker` dari folder acj_nexus. Kalau SIMRS perlu membacanya langsung (pindah data), tambah koneksi `nexus` (pgsql) dengan `DB_NEXUS_*` di `.env`, polanya sama dengan `DB_LEGACY_*`.
+
+### Pemetaan ke SIMRS (cara A)
+
+| acj_nexus | SIMRS | Catatan |
+| --- | --- | --- |
+| `locations` | `units` / `titik_lokasi` | Tidak membuat daftar lokasi kedua |
+| `devices` | tabel baru perangkat jaringan (nama tabel bahasa Indonesia), `asset_id` FK assets nullable | Password SSH terenkripsi `APP_KEY` acj_nexus → **tidak bisa dibuka** dengan kunci SIMRS, diisi ulang (5 perangkat) |
+| `client_alerts`, `client_alert_reports` | tabel baru peringatan & laporan klien | Laporan klien bisa langsung jadi `tiket_maintenance` (status `antri`) → ikut Laporan Bulanan & Dashboard |
+| `hotspot_vouchers` | tabel baru voucher hotspot | `created_by` FK users |
+| `users` + role | `users` + grup | `super_admin` → Administrator, lainnya grup baru (mis. "Jaringan") |
+
+Hal yang wajib dijaga:
+- Jalur API agent **sama persis** (`/api/client-alert/*`) dan tanpa login, supaya agent di PC user tidak perlu dipasang ulang (cukup ganti alamat server kalau berubah).
+- Pengecekan SSH/ping hanya saat tombol ditekan, dengan timeout, **tidak** setiap halaman dibuka (performa).
+- Server RS harus mengizinkan `exec()` dan koneksi SSH keluar ke perangkat jaringan.
+- Kode yang dipindah mengikuti aturan bagian 3 & 4 (komentar per baris, Form Request, `paginate(25)`, middleware `akses:`, nama tabel bahasa Indonesia).
+
+### Dampak pindah ke PostgreSQL (belum dikerjakan)
+
+Kode SIMRS hampir semuanya lewat Eloquent / Query Builder, jadi aman. Yang **harus diubah** (hasil cek 29 Nov 2026):
+- `MONTH(panggil_at)` di `app/Services/LaporanMaintenance.php` → `EXTRACT(MONTH FROM panggil_at)`.
+- `TIMESTAMPDIFF(MINUTE, a, b)` di `LaporanMaintenance.php` → `EXTRACT(EPOCH FROM (b - a)) / 60`.
+- `DATEDIFF(tgl_berakhir, ?)` di `app/Models/Kontrak.php` → `(tgl_berakhir - ?::date)`.
+- `DATE(tanggal)` di `app/Services/KepatuhanRutin.php` → cukup `tanggal`.
+- Pencarian `like` (tiket, agenda, kontrak, dll.) di PostgreSQL **membedakan huruf besar/kecil** → pakai `ilike` (atau `whereLike` Laravel).
+- Login & cek nama unik "huruf besar/kecil tidak dibedakan" (bagian 2) di MySQL ditangani collation; di PostgreSQL harus eksplisit dengan `LOWER(name)`.
+- Koneksi: `'timezone' => '+07:00'` milik MySQL diganti pengaturan `timezone` koneksi `pgsql` (`Asia/Jakarta`).
+- `phpunit.xml` memakai `mysql` / `simrs_test` → diganti database test PostgreSQL.
+- Data asli (`simrs_new`, MySQL) dipindah dengan command/skrip salin per tabel, lalu **sequence id di-reset** (`setval`) supaya id baru tidak bentrok.
+- Server RS butuh PostgreSQL + ekstensi PHP `pdo_pgsql`.
+- Enum Laravel di PostgreSQL menjadi `varchar` + `CHECK`, tidak perlu diubah. `enforceMorphMap` sudah dipakai, jadi `approvable_type` tidak bergantung nama class.
+
+### Rencana struktur Modules
+
+Mengikuti `KONSEPTUAL.txt` acj_nexus: folder `Modules/` di root (PSR-4 `"Modules\\": "Modules/"`), setiap modul punya `Http/Controllers`, `Models`, `Services`, `Resources/views`, `Providers` (mendaftarkan namespace view). Route tetap terpusat di `routes/web/<modul>.php` yang di-`require` dari `routes/web.php`. Inti (auth, users, grup/privilege, master data, layout, komponen Blade) tetap di `app/` dan `resources/views`. Calon modul: Dashboard, Maintenance, Laporan, Rutin, Asset, AssetCare, Kontrak, Agenda, ProgramKerja, lalu Monitoring & Voucher dari acj_nexus. Perilaku aplikasi dan database tidak berubah; 141 test dipakai sebagai pengaman.
 <!-- cloude-code-toolbox:mcp-skills-awareness-begin -->
 
 ### MCP & Skills awareness (Claude Code ToolBox)
