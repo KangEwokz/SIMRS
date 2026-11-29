@@ -5,8 +5,8 @@ namespace Modules\Monitoring\Http\Controllers;
 
 // Controller dasar dari inti aplikasi
 use App\Http\Controllers\Controller;
-// Validasi aksi blokir
-use Modules\Monitoring\Http\Requests\BlokirRequest;
+// Model kasus penyalahgunaan (penanda IP yang sedang dikunci / diblokir)
+use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Model perangkat jaringan
 use Modules\Monitoring\Models\PerangkatJaringan;
 // Service ping & port
@@ -80,10 +80,10 @@ class MonitoringController extends Controller
                     'aktivitas' => route('monitoring.aktivitas', $p),
                     // Putus sesi
                     'putus' => route('monitoring.putus', $p),
-                    // Blokir
-                    'blokir' => route('monitoring.blokir', $p),
                 ],
             ])->values(),
+            // IP yang sedang dikunci / diblokir (kasus belum dibuka), untuk penanda di tabel: ip => {kunci, blokir}
+            'kasusAktif' => PenyalahgunaanInternet::petaAktif(),
         ]);
     }
 
@@ -186,24 +186,6 @@ class MonitoringController extends Controller
         $hasil = $this->mikrotik->putusIp($perangkat, $ip);
         // Data monitoring berubah: buang cache supaya tabel langsung segar
         Cache::forget("monitoring:perangkat:{$perangkat->id}:resource");
-
-        // 200 kalau berhasil, 422 kalau gagal
-        return response()->json($hasil, $hasil['berhasil'] ? 200 : 422);
-    }
-
-    // Blokir IP atau MAC (izin monitoring,ubah)
-    public function blokir(BlokirRequest $request, PerangkatJaringan $perangkat): JsonResponse
-    {
-        // Khusus MikroTik
-        abort_unless($perangkat->isMikrotik(), 400, 'Hanya untuk MikroTik.');
-        // Data valid
-        $data = $request->validated();
-        // Blokir MAC atau IP
-        $hasil = ($data['jenis'] ?? 'ip') === 'mac'
-            // MAC lewat firewall raw
-            ? $this->mikrotik->blokirMac($perangkat, $data['mac'], (string) ($data['label'] ?? ''))
-            // IP lewat address-list
-            : $this->mikrotik->blokirIp($perangkat, $data['ip'], $data['daftar'] ?? 'PENYUSUP', (string) ($data['batas_waktu'] ?? ''));
 
         // 200 kalau berhasil, 422 kalau gagal
         return response()->json($hasil, $hasil['berhasil'] ? 200 : 422);

@@ -1,12 +1,15 @@
 <?php
 
-// Lokasi form request modul Monitoring
-namespace Modules\Monitoring\Http\Requests;
+// Lokasi form request modul Penyalahgunaan
+namespace Modules\Penyalahgunaan\Http\Requests;
 
 // Class dasar Form Request
 use Illuminate\Foundation\Http\FormRequest;
+// Pembuat aturan validasi lanjutan
+use Illuminate\Validation\Rule;
 
-// Validasi aksi blokir di MikroTik: blokir IP (address-list) atau blokir MAC (firewall raw)
+// Validasi tindakan blokir dari halaman Monitoring: blokir IP (address-list) atau MAC (firewall raw) di MikroTik.
+// Setiap blokir otomatis tercatat sebagai kasus Penyalahgunaan Internet
 class BlokirRequest extends FormRequest
 {
     // Aturan validasi
@@ -14,10 +17,12 @@ class BlokirRequest extends FormRequest
     {
         // Daftar aturan per kolom
         return [
+            // MikroTik tempat blokir: aktif, kategori mikrotik
+            'perangkat_jaringan_id' => ['required', 'integer', Rule::exists('perangkat_jaringan', 'id')->where('kategori', 'mikrotik')->whereNull('deleted_at')],
             // Jenis blokir: ip / mac (bawaan ip)
             'jenis' => ['nullable', 'in:ip,mac'],
-            // IP wajib kalau jenis = ip
-            'ip' => ['required_unless:jenis,mac', 'nullable', 'ipv4'],
+            // IP PC (selalu wajib: kasus dicatat per IP)
+            'ip' => ['required', 'ipv4'],
             // MAC wajib kalau jenis = mac, format AA:BB:CC:DD:EE:FF
             'mac' => ['required_if:jenis,mac', 'nullable', 'regex:/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/'],
             // Nama address-list: huruf, angka, _ -
@@ -26,6 +31,10 @@ class BlokirRequest extends FormRequest
             'batas_waktu' => ['nullable', 'string', 'max:20', 'regex:/^[0-9]+[smhdw]$/'],
             // Label comment untuk blokir MAC
             'label' => ['nullable', 'string', 'max:60'],
+            // Nama perangkat / user dari MikroTik
+            'nama_perangkat' => ['nullable', 'string', 'max:255'],
+            // Temuan situs yang dibuka
+            'temuan' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -47,6 +56,6 @@ class BlokirRequest extends FormRequest
     public function attributes(): array
     {
         // Daftar nama kolom
-        return ['ip' => 'IP', 'mac' => 'MAC address', 'daftar' => 'address-list', 'batas_waktu' => 'batas waktu'];
+        return ['perangkat_jaringan_id' => 'MikroTik', 'ip' => 'IP', 'mac' => 'MAC address', 'daftar' => 'address-list', 'batas_waktu' => 'batas waktu'];
     }
 }

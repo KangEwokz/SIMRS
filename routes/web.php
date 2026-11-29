@@ -133,6 +133,8 @@ require __DIR__.'/web/laporan.php';
 require __DIR__.'/web/monitoring.php';
 // Voucher hotspot (dari acj_nexus)
 require __DIR__.'/web/voucher.php';
+// Penyalahgunaan Internet: kasus kunci layar / blokir + form sebelum dibuka
+require __DIR__.'/web/penyalahgunaan.php';
 
 // Route login, logout, ganti password
 require __DIR__.'/auth.php';

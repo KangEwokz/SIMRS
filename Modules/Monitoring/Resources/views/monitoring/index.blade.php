@@ -6,13 +6,13 @@
 @php
     // Hak akses tombol untuk komponen Alpine
     $izin = [
-        // Putus sesi & blokir
-        'ubah' => auth()->user()->boleh('monitoring', 'ubah'),
-        // Kirim peringatan layar
-        'kirim' => auth()->user()->boleh('peringatan_klien', 'tambah'),
-        // Hentikan peringatan layar
-        'hentikan' => auth()->user()->boleh('peringatan_klien', 'ubah'),
+        // Putus sesi sementara (monitoring,ubah)
+        'putus' => auth()->user()->boleh('monitoring', 'ubah'),
+        // Kunci layar & blokir (penyalahgunaan,tambah) — tercatat di menu Penyalahgunaan Internet
+        'tindak' => auth()->user()->boleh('penyalahgunaan', 'tambah'),
     ];
+    // Alamat tindakan modul Penyalahgunaan
+    $urlTindakan = ['kunci' => route('penyalahgunaan.kunci'), 'blokir' => route('penyalahgunaan.blokir')];
     // Kelas tombol kecil putih
     $tombolKecil = 'inline-flex h-9 items-center gap-1.5 rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold text-teks hover:bg-latar disabled:opacity-50';
     // Kelas tombol ikon di tabel
@@ -31,7 +31,7 @@
     <x-slot name="breadcrumb">Jaringan › Monitoring</x-slot>
 
     {{-- Seluruh isi dikendalikan komponen Alpine. Esc menutup pop-up --}}
-    <div x-data="monitoringJaringan(@js($perangkatJs), @js($izin))" @keydown.escape.window="tutupModal()" class="flex flex-col gap-6">
+    <div x-data="monitoringJaringan(@js($perangkatJs), @js($izin), @js($kasusAktif), @js($urlTindakan))" @keydown.escape.window="tutupModal()" class="flex flex-col gap-6">
 
         {{-- Belum ada perangkat aktif --}}
         @if ($daftar->isEmpty())
@@ -291,7 +291,7 @@
                                                 <template x-for="(b, n) in barisPengguna(p.id).baris" :key="n">
                                                     <tr class="border-t border-garis-tipis">
                                                         {{-- Nama / user --}}
-                                                        <td class="max-w-[200px] truncate py-2 font-semibold" :title="b.user || b.nama" x-text="b.user || b.nama"></td>
+                                                        <td class="max-w-[240px] truncate py-2 font-semibold" :title="b.user || b.nama"><span x-text="b.user || b.nama"></span><template x-if="statusIp(b.ip)"><span class="ml-1.5 inline-flex gap-1 align-middle"><span x-show="statusIp(b.ip).kunci" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">terkunci</span><span x-show="statusIp(b.ip).blokir" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">diblokir</span></span></template></td>
                                                         {{-- IP --}}
                                                         <td class="font-mono text-teks-sekunder" x-text="b.ip"></td>
                                                         {{-- MAC --}}
@@ -310,11 +310,11 @@
                                                                 {{-- Cek website --}}
                                                                 <button type="button" @click="cekAktivitas(p, b.ip)" class="{{ $tombolIkon }}" title="Cek website yang dibuka"><x-ikon nama="globe" class="size-4" /><span class="sr-only">Cek website</span></button>
                                                                 {{-- Peringatan layar --}}
-                                                                <button type="button" x-show="izin.kirim || izin.hentikan" @click="formPeringatan(b.ip, b.user || b.nama)" class="{{ $tombolIkon }} text-dikerjakan" title="Peringatan layar"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Peringatan layar</span></button>
+                                                                <button type="button" x-show="izin.tindak" @click="formPeringatan(p, b.ip)" class="{{ $tombolIkon }} text-dikerjakan" title="Kunci layar PC"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Kunci layar</span></button>
                                                                 {{-- Putus sesi --}}
-                                                                <button type="button" x-show="izin.ubah" @click="konfirmasiPutus(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Putus sesi sementara"><x-ikon nama="putus" class="size-4" /><span class="sr-only">Putus sesi</span></button>
+                                                                <button type="button" x-show="izin.putus" @click="konfirmasiPutus(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Putus sesi sementara"><x-ikon nama="putus" class="size-4" /><span class="sr-only">Putus sesi</span></button>
                                                                 {{-- Blokir --}}
-                                                                <button type="button" x-show="izin.ubah" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
+                                                                <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -377,7 +377,7 @@
                                                         <template x-for="(b, n) in barisTorch(p.id).baris" :key="n">
                                                             <tr class="border-t border-garis-tipis">
                                                                 {{-- Nama --}}
-                                                                <td class="max-w-[180px] truncate py-2 font-semibold" x-text="b.nama"></td>
+                                                                <td class="max-w-[220px] truncate py-2 font-semibold"><span x-text="b.nama"></span><template x-if="statusIp(b.ip)"><span class="ml-1.5 inline-flex gap-1 align-middle"><span x-show="statusIp(b.ip).kunci" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">terkunci</span><span x-show="statusIp(b.ip).blokir" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">diblokir</span></span></template></td>
                                                                 {{-- IP --}}
                                                                 <td class="font-mono" x-text="b.ip"></td>
                                                                 {{-- MAC --}}
@@ -392,11 +392,11 @@
                                                                         {{-- Cek website --}}
                                                                         <button type="button" @click="cekAktivitas(p, b.ip)" class="{{ $tombolIkon }}" title="Cek website"><x-ikon nama="globe" class="size-4" /><span class="sr-only">Cek website</span></button>
                                                                         {{-- Peringatan --}}
-                                                                        <button type="button" x-show="izin.kirim || izin.hentikan" @click="formPeringatan(b.ip, b.nama)" class="{{ $tombolIkon }} text-dikerjakan" title="Peringatan layar"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Peringatan layar</span></button>
+                                                                        <button type="button" x-show="izin.tindak" @click="formPeringatan(p, b.ip)" class="{{ $tombolIkon }} text-dikerjakan" title="Kunci layar PC"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Kunci layar</span></button>
                                                                         {{-- Putus --}}
-                                                                        <button type="button" x-show="izin.ubah" @click="konfirmasiPutus(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Putus sesi"><x-ikon nama="putus" class="size-4" /><span class="sr-only">Putus sesi</span></button>
+                                                                        <button type="button" x-show="izin.putus" @click="konfirmasiPutus(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Putus sesi"><x-ikon nama="putus" class="size-4" /><span class="sr-only">Putus sesi</span></button>
                                                                         {{-- Blokir --}}
-                                                                        <button type="button" x-show="izin.ubah" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
+                                                                        <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
                                                                     </div>
                                                                 </td>
                                                             </tr>
@@ -561,11 +561,11 @@
                                 {{-- Cek ulang --}}
                                 <button type="button" @click="cekAktivitas(modal.p, modal.ip)" class="{{ $tombolKecil }}"><x-ikon nama="muat-ulang" class="size-4" /> Cek ulang</button>
                                 {{-- Peringatan --}}
-                                <button type="button" x-show="izin.kirim || izin.hentikan" @click="formPeringatan(modal.ip, modal.info.nama)" class="{{ $tombolKecil }}"><x-ikon nama="lonceng" class="size-4" /> Peringatan layar</button>
+                                <button type="button" x-show="izin.tindak" @click="formPeringatan(modal.p, modal.ip)" class="{{ $tombolKecil }}"><x-ikon nama="lonceng" class="size-4" /> Kunci layar</button>
                                 {{-- Putus --}}
-                                <button type="button" x-show="izin.ubah" @click="konfirmasiPutus(modal.p, modal.ip)" class="{{ $tombolKecil }} text-antri"><x-ikon nama="putus" class="size-4" /> Putus sesi</button>
+                                <button type="button" x-show="izin.putus" @click="konfirmasiPutus(modal.p, modal.ip)" class="{{ $tombolKecil }} text-antri"><x-ikon nama="putus" class="size-4" /> Putus sesi</button>
                                 {{-- Blokir --}}
-                                <button type="button" x-show="izin.ubah" @click="konfirmasiBlokir(modal.p, modal.ip)" class="{{ $tombolKecil }} text-rusak"><x-ikon nama="blokir" class="size-4" /> Blokir</button>
+                                <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(modal.p, modal.ip)" class="{{ $tombolKecil }} text-rusak"><x-ikon nama="blokir" class="size-4" /> Blokir</button>
                             </div>
                         </div>
                     </template>
@@ -605,11 +605,17 @@
                                 <label class="block"><span class="text-[13px] text-teks-sekunder">MAC address</span><input type="text" x-model="modal.form.mac" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" class="mt-1 h-11 w-full rounded-[10px] border-garis-input font-mono"></label>
                                 <label class="block"><span class="text-[13px] text-teks-sekunder">Label (comment)</span><input type="text" x-model="modal.form.label" maxlength="60" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
                             </div>
+                            {{-- Temuan (terisi otomatis dari "Cek website") --}}
+                            <label class="block"><span class="text-[13px] text-teks-sekunder">Temuan (situs / aplikasi yang dibuka)</span><input type="text" x-model="modal.form.temuan" maxlength="1000" placeholder="mis. YouTube, game online" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
+                            {{-- Catatan alur --}}
+                            <p class="rounded-lg bg-aksen-tint px-3 py-2 text-[13px] text-aksen-hover">Blokir tercatat di menu <strong>Penyalahgunaan Internet</strong> dan hanya bisa dibuka di sana setelah Form Penyalahgunaan Internet diisi.</p>
                             {{-- Tombol --}}
                             <div class="flex justify-end gap-2" x-show="! modal.pesan">
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
                                 <x-danger-button type="button" @click="blokir()" x-bind:disabled="modal.memuat">Blokir sekarang</x-danger-button>
                             </div>
+                            {{-- Tautan kasus setelah berhasil --}}
+                            <a x-show="modal.urlKasus" :href="modal.urlKasus" class="inline-block text-sm font-semibold text-aksen hover:underline">Lihat kasus ›</a>
                         </div>
                     </template>
 
@@ -617,7 +623,9 @@
                     <template x-if="modal?.jenis === 'peringatan'">
                         <div class="space-y-4">
                             {{-- Tujuan --}}
-                            <p class="text-teks-sekunder">Tujuan: <strong class="text-teks" x-text="modal.form.nama || '-'"></strong> (<span class="font-mono" x-text="modal.ip"></span>)</p>
+                            <p class="text-teks-sekunder">Tujuan: <strong class="text-teks" x-text="modal.info.nama"></strong> (<span class="font-mono" x-text="modal.ip"></span>) · MAC <span class="font-mono" x-text="modal.info.mac"></span></p>
+                            {{-- Sudah terkunci --}}
+                            <p x-show="statusIp(modal.ip)?.kunci" class="rounded-lg bg-antri-latar px-3 py-2 text-antri">Layar IP ini sedang terkunci. Buka lewat menu Penyalahgunaan Internet.</p>
                             {{-- Templat cepat --}}
                             <label class="block"><span class="text-[13px] text-teks-sekunder">Templat cepat</span>
                                 <select class="mt-1 h-11 w-full rounded-[10px] border-garis-input text-sm" @change="if ($event.target.value) modal.form.pesan = $event.target.value">
@@ -631,13 +639,19 @@
                             <label class="block"><span class="text-[13px] text-teks-sekunder">Judul</span><input type="text" x-model="modal.form.judul" maxlength="255" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
                             {{-- Pesan --}}
                             <label class="block"><span class="text-[13px] text-teks-sekunder">Isi pesan</span><textarea x-model="modal.form.pesan" rows="3" maxlength="2000" class="mt-1 w-full rounded-[10px] border-garis-input text-sm"></textarea></label>
+                            {{-- Temuan (terisi otomatis dari "Cek website") --}}
+                            <label class="block"><span class="text-[13px] text-teks-sekunder">Temuan (situs / aplikasi yang dibuka)</span><input type="text" x-model="modal.form.temuan" maxlength="1000" placeholder="mis. YouTube, game online" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
+                            {{-- Catatan alur --}}
+                            <p class="rounded-lg bg-aksen-tint px-3 py-2 text-[13px] text-aksen-hover">Layar PC tertutup pop-up <strong>tanpa tombol tutup</strong>. Hanya bisa dibuka di menu <strong>Penyalahgunaan Internet</strong> setelah Form Penyalahgunaan Internet diisi.</p>
                             {{-- Tombol --}}
-                            <div class="flex flex-wrap justify-between gap-2">
-                                {{-- Hentikan / buka layar --}}
-                                <x-secondary-button x-show="izin.hentikan" @click="hentikanPeringatan(@js(route('monitoring.peringatan.hentikan')))" x-bind:disabled="modal.memuat"><x-ikon nama="buka-kunci" class="size-4" /> Hentikan / buka layar</x-secondary-button>
-                                {{-- Kirim --}}
-                                <x-danger-button type="button" x-show="izin.kirim" @click="kirimPeringatan(@js(route('monitoring.peringatan.kirim')))" x-bind:disabled="modal.memuat"><x-ikon nama="lonceng" class="size-4" /> Kunci & kirim peringatan</x-danger-button>
+                            <div class="flex justify-end gap-2" x-show="! modal.pesan">
+                                {{-- Batal --}}
+                                <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
+                                {{-- Kunci --}}
+                                <x-danger-button type="button" @click="kirimPeringatan()" x-bind:disabled="modal.memuat || statusIp(modal.ip)?.kunci"><x-ikon nama="lonceng" class="size-4" /> Kunci layar sekarang</x-danger-button>
                             </div>
+                            {{-- Tautan kasus setelah berhasil --}}
+                            <a x-show="modal.urlKasus" :href="modal.urlKasus" class="inline-block text-sm font-semibold text-aksen hover:underline">Lihat kasus ›</a>
                         </div>
                     </template>
                 </div>

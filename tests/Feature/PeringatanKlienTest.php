@@ -9,10 +9,13 @@ use App\Models\User;
 use Modules\Monitoring\Models\PeringatanKlien;
 // Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;
+// Facade database (hitung query)
+use Illuminate\Support\Facades\DB;
 // Class dasar test Laravel
 use Tests\TestCase;
 
-// Test peringatan layar ke PC user + API agent PowerShell (Tahap 9.2). API harus sama persis dengan acj_nexus
+// Test API agent PC (nexus-agent/Program.cs): agent memanggil GET /api/client-alert/check?ip=... setiap 3 detik.
+// Layar terkunci selama jawaban berisi peringatan status "active", terbuka saat "alert": null
 class PeringatanKlienTest extends TestCase
 {
     // Database test dikosongkan dan dimigrasi ulang setiap test
@@ -32,76 +35,62 @@ class PeringatanKlienTest extends TestCase
         $this->admin = User::where('email', 'andi@rsbh.test')->firstOrFail();
     }
 
-    // Kirim peringatan dari halaman Monitoring: butuh izin; staf IT ditolak
-    public function test_kirim_butuh_izin(): void
-    {
-        // Tamu (belum login) → 401
-        $this->postJson('/monitoring/peringatan', ['alamat_ip' => '10.11.12.5', 'pesan' => 'Uji'])->assertUnauthorized();
-        // Staf IT tidak punya izin kirim
-        $staf = User::where('email', 'dedi@rsbh.test')->firstOrFail();
-        // Ditolak
-        $this->actingAs($staf)->postJson('/monitoring/peringatan', ['alamat_ip' => '10.11.12.5', 'pesan' => 'Uji'])->assertForbidden();
-        // Admin → berhasil
-        $this->actingAs($this->admin)->postJson('/monitoring/peringatan', ['alamat_ip' => '10.11.12.5', 'nama_perangkat' => 'PC IGD', 'pesan' => 'Harap hubungi IT'])->assertOk()->assertJsonPath('berhasil', true);
-        // Tersimpan aktif, mode terus, judul bawaan, pengirim admin
-        $this->assertDatabaseHas('peringatan_klien', ['alamat_ip' => '10.11.12.5', 'status' => 'aktif', 'mode' => 'terus', 'judul' => 'PERINGATAN IT RSBH', 'created_by' => $this->admin->id]);
-        // Pesan kosong → 422
-        $this->actingAs($this->admin)->postJson('/monitoring/peringatan', ['alamat_ip' => '10.11.12.5', 'pesan' => ''])->assertStatus(422);
-    }
-
-    // API check: tanpa login, bentuk JSON sama persis dengan acj_nexus (kunci & nilai bahasa Inggris)
-    public function test_api_check_format_acj_nexus(): void
+    // API check: tanpa login, bentuk JSON sama persis dengan acj_nexus (kunci & nilai yang dibaca agent)
+    public function test_api_check_format_agent(): void
     {
         // Peringatan aktif
         $p = PeringatanKlien::create(['alamat_ip' => '10.11.12.5', 'nama_perangkat' => 'PC IGD', 'judul' => 'PERINGATAN IT RSBH', 'pesan' => 'Harap hubungi IT', 'mode' => 'terus', 'status' => 'aktif', 'created_by' => $this->admin->id]);
-        // Agent memanggil dengan ?target_ip=
-        $this->getJson('/api/client-alert/check?target_ip=10.11.12.5')->assertOk()
+        // Agent memanggil dengan ?ip= (persis Program.cs)
+        $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertOk()
             // Kunci lama
             ->assertJsonPath('success', true)->assertJsonPath('ip', '10.11.12.5')
-            // Isi peringatan dengan nama kolom lama
+            // Kolom yang dibaca agent: id, target_ip, device_name, title, message, mode, status, created_at
             ->assertJsonPath('alert.id', $p->id)->assertJsonPath('alert.target_ip', '10.11.12.5')->assertJsonPath('alert.device_name', 'PC IGD')
             ->assertJsonPath('alert.title', 'PERINGATAN IT RSBH')->assertJsonPath('alert.message', 'Harap hubungi IT')
-            // Nilai enum lama
+            // Nilai enum lama: agent hanya mengunci kalau status "active"
             ->assertJsonPath('alert.mode', 'persistent')->assertJsonPath('alert.status', 'active')
-            // Kolom waktu ada
-            ->assertJsonStructure(['alert' => ['acknowledged_at', 'stopped_at', 'created_at', 'updated_at', 'created_by']]);
-        // ?ip= juga diterima
-        $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertJsonPath('alert.id', $p->id);
+            // Waktu WIB yang mudah dibaca (ditampilkan agent apa adanya)
+            ->assertJsonPath('alert.created_at', $p->created_at->translatedFormat('j M Y H.i').' WIB');
+        // ?target_ip= juga diterima
+        $this->getJson('/api/client-alert/check?target_ip=10.11.12.5')->assertJsonPath('alert.id', $p->id);
         // Tanpa parameter: pakai IP pemanggil (127.0.0.1 di test) → tidak ada peringatan
         $this->getJson('/api/client-alert/check')->assertOk()->assertJsonPath('ip', '127.0.0.1')->assertJsonPath('alert', null);
         // IP terlalu panjang → 422 dengan kunci message
         $this->getJson('/api/client-alert/check?ip='.str_repeat('1', 50))->assertStatus(422)->assertJsonPath('success', false);
     }
 
-    // API ack: tanpa login & tanpa CSRF; peringatan jadi dibaca, check berikutnya kosong; id tak dikenal 404 JSON
-    public function test_api_ack(): void
+    // API check sangat ringan (dipanggil ±20×/menit per PC): cukup 1 query
+    public function test_api_check_ringan(): void
     {
-        // Peringatan aktif
-        $p = PeringatanKlien::create(['alamat_ip' => '10.11.12.5', 'pesan' => 'Uji', 'mode' => 'terus', 'status' => 'aktif']);
-        // POST biasa (bukan JSON, tanpa token CSRF) seperti agent PowerShell
-        $this->post("/api/client-alert/{$p->id}/ack")->assertOk()->assertJson(['success' => true, 'message' => 'Peringatan telah diterima.']);
-        // Status dibaca + waktu
-        $this->assertSame('dibaca', $p->fresh()->status);
-        $this->assertNotNull($p->fresh()->dibaca_at);
-        // Check berikutnya tidak ada peringatan aktif
-        $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertJsonPath('alert', null);
-        // Id tidak ada → 404 JSON (bukan halaman HTML)
-        $this->post('/api/client-alert/99999/ack')->assertNotFound()->assertHeader('content-type', 'application/json');
+        // Hitung query
+        DB::enableQueryLog();
+        // Panggil seperti agent
+        $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertOk();
+        // Hanya 1 query (tanpa sesi, tanpa cache throttle)
+        $this->assertCount(1, DB::getQueryLog());
     }
 
-    // Hentikan dari halaman Monitoring: semua peringatan aktif IP itu jadi dihentikan
-    public function test_hentikan(): void
+    // Peringatan yang sudah dihentikan / dibaca tidak dikirim lagi (agent membuka layar)
+    public function test_peringatan_selesai_tidak_dikirim(): void
     {
-        // Dua peringatan aktif untuk IP yang sama + satu IP lain
-        PeringatanKlien::create(['alamat_ip' => '10.11.12.5', 'pesan' => 'A', 'mode' => 'terus', 'status' => 'aktif']);
-        PeringatanKlien::create(['alamat_ip' => '10.11.12.5', 'pesan' => 'B', 'mode' => 'terus', 'status' => 'aktif']);
-        PeringatanKlien::create(['alamat_ip' => '10.11.12.9', 'pesan' => 'C', 'mode' => 'terus', 'status' => 'aktif']);
-        // Hentikan
-        $this->actingAs($this->admin)->postJson('/monitoring/peringatan/hentikan', ['alamat_ip' => '10.11.12.5'])->assertOk()->assertJsonPath('jumlah', 2);
-        // Dua dihentikan, IP lain tetap aktif
-        $this->assertSame(2, PeringatanKlien::where('status', 'dihentikan')->whereNotNull('dihentikan_at')->count());
-        $this->assertSame(1, PeringatanKlien::where('status', 'aktif')->count());
-        // Agent IP itu tidak lagi menerima peringatan
+        // Peringatan dihentikan
+        PeringatanKlien::create(['alamat_ip' => '10.11.12.5', 'pesan' => 'A', 'mode' => 'terus', 'status' => 'dihentikan', 'dihentikan_at' => now()]);
+        // Agent menerima alert null
         $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertJsonPath('alert', null);
+    }
+
+    // Tidak ada jalan pintas: endpoint ack / report acj_nexus TIDAK ada (layar hanya bisa dibuka lewat modul Penyalahgunaan)
+    public function test_tidak_ada_jalan_pintas_buka_layar(): void
+    {
+        // Peringatan aktif
+        $p = PeringatanKlien::create(['alamat_ip' => '10.11.12.5', 'pesan' => 'A', 'mode' => 'terus', 'status' => 'aktif']);
+        // POST ack tanpa login → tidak ada route
+        $this->post("/api/client-alert/{$p->id}/ack")->assertNotFound();
+        // POST report → tidak ada route
+        $this->post('/api/client-alert/report', ['target_ip' => '10.11.12.5'])->assertNotFound();
+        // Route hentikan lama di Monitoring juga tidak ada
+        $this->actingAs($this->admin)->postJson('/monitoring/peringatan/hentikan', ['alamat_ip' => '10.11.12.5'])->assertNotFound();
+        // Peringatan tetap aktif
+        $this->assertSame('aktif', $p->fresh()->status);
     }
 }

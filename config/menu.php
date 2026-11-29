@@ -66,6 +66,8 @@ return [
             ['label' => 'Monitoring', 'ikon' => 'monitoring', 'route' => 'monitoring.index', 'aktif' => 'monitoring.*', 'modul' => 'monitoring'],
             // Data perangkat yang dipantau (9.1)
             ['label' => 'Perangkat Jaringan', 'ikon' => 'server', 'route' => 'perangkat-jaringan.index', 'aktif' => 'perangkat-jaringan.*', 'modul' => 'perangkat_jaringan'],
+            // Kasus penyalahgunaan internet: kunci layar / blokir + form sebelum dibuka (9.3)
+            ['label' => 'Penyalahgunaan Internet', 'ikon' => 'blokir', 'route' => 'penyalahgunaan.index', 'aktif' => 'penyalahgunaan.*', 'modul' => 'penyalahgunaan'],
             // Voucher hotspot (9.4)
             ['label' => 'Voucher Hotspot', 'ikon' => 'voucher', 'route' => 'voucher.index', 'aktif' => 'voucher.*', 'modul' => 'voucher'],
         ],

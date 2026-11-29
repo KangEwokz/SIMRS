@@ -24,6 +24,8 @@ use Modules\Rutin\Providers\RutinServiceProvider;
 use Modules\Monitoring\Providers\MonitoringServiceProvider;
 // Provider modul Voucher hotspot (Modules/Voucher, dari acj_nexus)
 use Modules\Voucher\Providers\VoucherServiceProvider;
+// Provider modul Penyalahgunaan Internet (Modules/Penyalahgunaan)
+use Modules\Penyalahgunaan\Providers\PenyalahgunaanServiceProvider;
 
 // Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
@@ -51,4 +53,6 @@ return [
     MonitoringServiceProvider::class,
     // Modul Voucher hotspot
     VoucherServiceProvider::class,
+    // Modul Penyalahgunaan Internet
+    PenyalahgunaanServiceProvider::class,
 ];

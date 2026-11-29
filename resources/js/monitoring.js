@@ -4,12 +4,19 @@
 
 // Daftarkan komponen saat Alpine (dari app.js) mulai
 document.addEventListener('alpine:init', () => {
-    // Komponen "monitoringJaringan": daftarPerangkat = data dari server, izin = hak akses tombol
-    window.Alpine.data('monitoringJaringan', (daftarPerangkat, izin) => ({
+    // Komponen "monitoringJaringan": daftarPerangkat = data dari server, izin = hak akses tombol,
+    // kasusAktif = IP yang sedang dikunci/diblokir, urlTindakan = alamat kunci layar & blokir (modul Penyalahgunaan)
+    window.Alpine.data('monitoringJaringan', (daftarPerangkat, izin, kasusAktif, urlTindakan) => ({
         // Daftar perangkat aktif (id, nama, ip, port, kategori, unit, url)
         perangkat: daftarPerangkat,
-        // Hak akses: ubah (putus/blokir), kirim & hentikan peringatan
+        // Hak akses: putus (putus sesi), tindak (kunci layar & blokir)
         izin: izin,
+        // IP yang sedang ditindak: { ip: { id, kunci, blokir } } (JSON kosong dari PHP bisa berupa [])
+        kasusAktif: Array.isArray(kasusAktif) ? {} : (kasusAktif || {}),
+        // Alamat tindakan: { kunci, blokir }
+        urlTindakan: urlTindakan,
+        // Temuan situs per IP dari "Cek website" (untuk mengisi otomatis kolom temuan)
+        temuanIp: {},
         // Filter tampilan: semua / mikrotik / server_linux
         filter: 'semua',
         // Tampilkan keluaran mentah CLI semua perangkat
@@ -494,6 +501,13 @@ document.addEventListener('alpine:init', () => {
             if (this.modal?.jenis !== 'aktivitas' || this.modal.ip !== ip) return;
             // Simpan hasil
             Object.assign(this.modal, { memuat: false, hasil: json, galat: json.ok && json.berhasil ? '' : (json.galat || 'Gagal memeriksa aktivitas.') });
+            // Ingat temuan IP ini (dipakai mengisi otomatis kolom "Temuan" saat kunci layar / blokir)
+            if (json.ok && json.berhasil) {
+                // Nama platform, atau domain lain
+                const nama = (json.platform || []).map((x) => x.nama).concat(json.domain_lain || []).slice(0, 6);
+                // Simpan
+                this.temuanIp[ip] = nama.length ? nama.join(', ') : '';
+            }
         },
 
         // Konfirmasi putus sesi
@@ -516,43 +530,70 @@ document.addEventListener('alpine:init', () => {
             if (json.ok) this.muat(m.p, true);
         },
 
-        // Konfirmasi blokir (IP atau MAC)
+        // ===== Tindakan penyalahgunaan (tercatat di menu Penyalahgunaan Internet) =====
+
+        // Status tindakan sebuah IP: { id, kunci: bool, blokir: 'ip'|'mac'|null } atau null
+        statusIp(ip) {
+            // Dari peta kasus belum dibuka
+            return this.kasusAktif[ip] || null;
+        },
+
+        // Simpan hasil tindakan: peta kasus terbaru + pesan + tautan kasus
+        selesaiTindakan(m, json) {
+            // Selesai memuat
+            m.memuat = false;
+            // Pesan error / berhasil
+            m.galat = json.ok ? '' : json.galat;
+            m.pesan = json.ok ? json.pesan : '';
+            // Tautan ke kasus
+            m.urlKasus = json.url_kasus || '';
+            // Peta kasus terbaru dari server (penanda di tabel ikut berubah)
+            if (json.kasus_aktif) this.kasusAktif = Array.isArray(json.kasus_aktif) ? {} : json.kasus_aktif;
+        },
+
+        // Form blokir (IP atau MAC)
         konfirmasiBlokir(p, ip) {
             // Nama & MAC
             const info = this.infoIp(p.id, ip);
             // Buka pop-up form blokir
-            this.bukaModal({ jenis: 'blokir', judul: 'Blokir perangkat', p, ip, info, form: { jenis: 'ip', daftar: 'PENYUSUP', batas_waktu: '', mac: info.mac !== '-' ? info.mac : '', label: info.nama !== '-' ? info.nama : '' } });
+            this.bukaModal({ jenis: 'blokir', judul: 'Blokir perangkat', p, ip, info, form: { jenis: 'ip', daftar: 'PENYUSUP', batas_waktu: '', mac: info.mac !== '-' ? info.mac : '', label: info.nama !== '-' ? info.nama : '', temuan: this.temuanIp[ip] || '' } });
         },
 
-        // Jalankan blokir
+        // Jalankan blokir di MikroTik + catat kasus
         async blokir() {
             // Data pop-up
             const m = this.modal;
             // Memuat
             m.memuat = true;
-            // Panggil endpoint
-            const json = await this.ambilJson(m.p.url.blokir, { method: 'POST', body: { ...m.form, ip: m.ip } });
+            // Panggil endpoint modul Penyalahgunaan
+            const json = await this.ambilJson(this.urlTindakan.blokir, { method: 'POST', body: { ...m.form, ip: m.ip, perangkat_jaringan_id: m.p.id, nama_perangkat: m.info.nama !== '-' ? m.info.nama : '' } });
             // Selesai
-            Object.assign(m, { memuat: false, galat: json.ok ? '' : json.galat, pesan: json.ok ? json.pesan : '' });
+            this.selesaiTindakan(m, json);
         },
 
-        // Form kirim / hentikan peringatan layar
-        formPeringatan(ip, nama) {
+        // Form kunci layar PC (pop-up tanpa tombol tutup di PC user)
+        formPeringatan(p, ip) {
+            // Nama & MAC
+            const info = this.infoIp(p.id, ip);
             // Buka pop-up form
             this.bukaModal({
                 // Jenis pop-up
                 jenis: 'peringatan',
                 // Judul
-                judul: `Peringatan layar — ${ip}`,
+                judul: `Kunci layar — ${ip}`,
+                // Perangkat MikroTik
+                p,
                 // IP tujuan
                 ip,
+                // Nama & MAC
+                info,
                 // Isian form
-                form: { judul: 'PERINGATAN IT RSBH', pesan: 'Aktivitas browsing tidak wajar terdeteksi di komputer Anda. Harap segera lapor atau telepon Tim IT untuk membuka kembali layar ini.', nama: nama && nama !== '-' ? nama : '' },
+                form: { judul: 'PERINGATAN IT RSBH', pesan: 'Aktivitas browsing tidak wajar terdeteksi di komputer Anda. Harap segera lapor atau telepon Tim IT untuk membuka kembali layar ini.', temuan: this.temuanIp[ip] || '' },
             });
         },
 
-        // Kirim peringatan (layar terkunci)
-        async kirimPeringatan(urlKirim) {
+        // Kunci layar + catat kasus
+        async kirimPeringatan() {
             // Data pop-up
             const m = this.modal;
             // Pesan wajib
@@ -565,22 +606,15 @@ document.addEventListener('alpine:init', () => {
             }
             // Memuat
             m.memuat = true;
-            // Panggil endpoint
-            const json = await this.ambilJson(urlKirim, { method: 'POST', body: { alamat_ip: m.ip, nama_perangkat: m.form.nama, judul: m.form.judul, pesan: m.form.pesan, mode: 'terus' } });
+            // Panggil endpoint modul Penyalahgunaan
+            const json = await this.ambilJson(this.urlTindakan.kunci, {
+                // POST
+                method: 'POST',
+                // Isi
+                body: { alamat_ip: m.ip, perangkat_jaringan_id: m.p.id, mac: m.info.mac !== '-' ? m.info.mac : null, nama_perangkat: m.info.nama !== '-' ? m.info.nama : '', judul: m.form.judul, pesan: m.form.pesan, temuan: m.form.temuan },
+            });
             // Selesai
-            Object.assign(m, { memuat: false, galat: json.ok ? '' : json.galat, pesan: json.ok ? json.pesan : '' });
-        },
-
-        // Hentikan peringatan untuk IP ini
-        async hentikanPeringatan(urlHentikan) {
-            // Data pop-up
-            const m = this.modal;
-            // Memuat
-            m.memuat = true;
-            // Panggil endpoint
-            const json = await this.ambilJson(urlHentikan, { method: 'POST', body: { alamat_ip: m.ip } });
-            // Selesai
-            Object.assign(m, { memuat: false, galat: json.ok ? '' : json.galat, pesan: json.ok ? json.pesan : '' });
+            this.selesaiTindakan(m, json);
         },
     }));
 });

@@ -617,7 +617,7 @@ class MikrotikMonitoring
         // Batas waktu: huruf + angka saja (mis. 2m, 1d)
         $waktuAman = preg_replace('/[^a-zA-Z0-9]/', '', $batasWaktu);
         // Comment penanda dari aplikasi ini
-        $komentar = 'SIMRS-WORKLOG-'.now()->format('Ymd-His');
+        $komentar = $this->komentarUnik('IP');
         // Perintah tambah address-list
         $perintah = "/ip firewall address-list add address={$ip} list=\"{$daftarAman}\" comment=\"{$komentar}\"".($waktuAman !== '' ? " timeout={$waktuAman}" : '');
 
@@ -645,7 +645,7 @@ class MikrotikMonitoring
         // Label: huruf, angka, _ - spasi saja
         $labelAman = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $label);
         // Comment penanda
-        $komentar = 'SIMRS-WORKLOG-MAC-'.now()->format('Ymd-His').($labelAman !== '' ? " ({$labelAman})" : '');
+        $komentar = $this->komentarUnik('MAC').($labelAman !== '' ? " ({$labelAman})" : '');
 
         // Gagal / ditolak izin
         if ($galat = $this->galatAksi($this->ssh->jalankan($perangkat, "/ip firewall raw add chain=prerouting src-mac-address={$mac} action=drop comment=\"{$komentar}\""), 'menambah rule blokir MAC')) {
@@ -655,6 +655,38 @@ class MikrotikMonitoring
 
         // Berhasil
         return ['berhasil' => true, 'komentar' => $komentar, 'pesan' => "MAC {$mac} berhasil diblokir lewat firewall raw MikroTik."];
+    }
+
+    // Comment penanda rule buatan aplikasi ini, UNIK per rule (waktu + 4 huruf acak), mis. SIMRS-IP-20261130-101500-K7QZ.
+    // Dipakai lagi untuk menghapus tepat rule itu saat kasus penyalahgunaan dibuka
+    protected function komentarUnik(string $jenis): string
+    {
+        // Gabungan awalan, jenis, waktu, acak
+        return 'SIMRS-'.$jenis.'-'.now()->format('Ymd-His').'-'.strtoupper(\Illuminate\Support\Str::random(4));
+    }
+
+    // Hapus rule blokir buatan aplikasi ini berdasarkan comment-nya (dipakai saat kasus penyalahgunaan dibuka).
+    // Rule yang sudah tidak ada (mis. habis batas waktunya) tidak dianggap gagal
+    public function hapusBlokir(PerangkatJaringan $perangkat, string $jenis, string $komentar): array
+    {
+        // Comment harus buatan aplikasi ini (awalan SIMRS-) supaya tidak bisa dipakai menghapus rule lain
+        if (! str_starts_with($komentar, 'SIMRS-')) {
+            // Tolak
+            return ['berhasil' => false, 'galat' => 'Comment rule tidak dikenal, rule tidak dihapus.'];
+        }
+        // Lokasi rule: blokir MAC di firewall raw, blokir IP di address-list
+        $menu = $jenis === 'mac' ? '/ip firewall raw' : '/ip firewall address-list';
+        // Comment diamankan untuk tanda kutip RouterOS
+        $aman = addcslashes($komentar, '\\"$');
+
+        // Gagal / ditolak izin
+        if ($galat = $this->galatAksi($this->ssh->jalankan($perangkat, "{$menu} remove [find comment=\"{$aman}\"]"), 'menghapus rule blokir')) {
+            // Kembalikan error
+            return ['berhasil' => false, 'galat' => $galat];
+        }
+
+        // Berhasil
+        return ['berhasil' => true, 'galat' => null];
     }
 
     // Periksa hasil aksi tulis: gagal koneksi atau akun SSH tanpa izin write. null = tidak ada masalah

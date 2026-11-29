@@ -35,16 +35,4 @@ class ClientAlertApiController extends Controller
         // Bentuk JSON lama
         return response()->json(['success' => true, 'ip' => $ip, 'alert' => $peringatan?->untukAgent()]);
     }
-
-    // POST /api/client-alert/{id}/ack: agent menyatakan peringatan sudah diterima / ditampilkan
-    public function acknowledge(int $id): JsonResponse
-    {
-        // Cari peringatan (404 kalau tidak ada)
-        $peringatan = PeringatanKlien::findOrFail($id);
-        // Tandai dibaca (sama dengan acj_nexus: status read)
-        $peringatan->update(['status' => 'dibaca', 'dibaca_at' => now()]);
-
-        // Bentuk JSON lama
-        return response()->json(['success' => true, 'message' => 'Peringatan telah diterima.']);
-    }
 }

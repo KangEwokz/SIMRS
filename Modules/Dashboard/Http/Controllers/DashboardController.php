@@ -15,6 +15,10 @@ use Modules\Kontrak\Models\Kontrak;
 use Modules\Rutin\Models\MorningCheck;
 use Modules\ProgramKerja\Models\ProgramKerja;
 use Modules\Maintenance\Models\TiketMaintenance;
+// Model perangkat jaringan (ringkasan jaringan di dashboard)
+use Modules\Monitoring\Models\PerangkatJaringan;
+// Model kasus penyalahgunaan internet (ringkasan jaringan di dashboard)
+use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Layanan rekap laporan (angka bulan ini)
 use Modules\Laporan\Services\LaporanMaintenance;
 // Tipe response halaman view
@@ -63,8 +67,26 @@ class DashboardController extends Controller
         // Susun jadi [kategori => jumlah], kategori yang belum punya aset tetap tampil dengan angka 0
         $inventaris = collect($kategoriInventaris)->mapWithKeys(fn ($k) => [$k => (int) ($hitungAset[$k] ?? 0)]);
 
+        // Ringkasan jaringan (Tahap 9.5), hanya kalau boleh melihat modulnya. Masing-masing 1 query GROUP BY, tanpa SSH
+        $pengguna = request()->user();
+        // Status perangkat dari hasil pemantauan terakhir: [online => n, offline => n, belum_dicek => n]
+        $perangkat = $pengguna->boleh('monitoring', 'lihat')
+            ? PerangkatJaringan::query()->toBase()->where('is_active', true)->whereNull('deleted_at')->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status')
+            : null;
+        // Kasus penyalahgunaan internet: [aktif => n, terverifikasi => n] (yang belum dibuka)
+        $penyalahgunaan = $pengguna->boleh('penyalahgunaan', 'lihat')
+            ? PenyalahgunaanInternet::query()->toBase()->whereNull('deleted_at')->whereIn('status', ['aktif', 'terverifikasi'])->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status')
+            : null;
+
         // Tampilkan view
         return view('dashboard::dashboard', [
+            // Ringkasan jaringan (null = tidak boleh melihat, kartu disembunyikan)
+            'jaringan' => [
+                // Perangkat per status
+                'perangkat' => $perangkat !== null ? ['online' => (int) ($perangkat['online'] ?? 0), 'offline' => (int) ($perangkat['offline'] ?? 0), 'belum' => (int) ($perangkat['belum_dicek'] ?? 0)] : null,
+                // Kasus belum dibuka per status
+                'penyalahgunaan' => $penyalahgunaan !== null ? ['aktif' => (int) ($penyalahgunaan['aktif'] ?? 0), 'terverifikasi' => (int) ($penyalahgunaan['terverifikasi'] ?? 0)] : null,
+            ],
             // Nama bulan ini dan bulan lalu
             'namaBulan' => now()->translatedFormat('F'),
             // Nama bulan lalu

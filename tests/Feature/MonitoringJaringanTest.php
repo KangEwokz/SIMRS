@@ -78,8 +78,10 @@ class MonitoringJaringanTest extends TestCase
     {
         // Halaman → login
         $this->get('/monitoring')->assertRedirect('/login');
-        // Aksi blokir tanpa login → 401 JSON (tidak ada SSH)
-        $this->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['ip' => '10.11.12.5'])->assertUnauthorized();
+        // Aksi putus sesi tanpa login → 401 JSON (tidak ada SSH)
+        $this->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.11.12.5'])->assertUnauthorized();
+        // Blokir (modul Penyalahgunaan) tanpa login → 401
+        $this->postJson('/penyalahgunaan/blokir', ['perangkat_jaringan_id' => $this->mikrotik->id, 'ip' => '10.11.12.5'])->assertUnauthorized();
         // Tidak ada perintah SSH
         $this->assertSame([], $this->ssh->perintah);
     }
@@ -232,28 +234,6 @@ class MonitoringJaringanTest extends TestCase
         $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.11.12.5; /system reboot'])->assertStatus(422);
         // Tetap 1 perintah
         $this->assertCount(1, $this->ssh->perintah);
-    }
-
-    // Blokir IP (dengan batas waktu) dan blokir MAC; isian aneh ditolak
-    public function test_blokir_ip_dan_mac(): void
-    {
-        // Blokir IP 1 hari
-        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['jenis' => 'ip', 'ip' => '10.11.12.5', 'daftar' => 'PENYUSUP', 'batas_waktu' => '1d'])->assertOk()->assertJsonPath('berhasil', true);
-        // Perintah address-list + timeout
-        $this->assertStringContainsString('/ip firewall address-list add address=10.11.12.5 list="PENYUSUP"', $this->ssh->perintah[0]);
-        $this->assertStringContainsString('timeout=1d', $this->ssh->perintah[0]);
-        // Blokir MAC
-        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['jenis' => 'mac', 'mac' => 'aa:bb:cc:dd:ee:01', 'label' => 'HP budi'])->assertOk();
-        // Perintah firewall raw dengan MAC huruf besar
-        $this->assertStringContainsString('src-mac-address=AA:BB:CC:DD:EE:01 action=drop', $this->ssh->perintah[1]);
-        // Nama list berisi tanda kutip → 422 (tidak sampai ke MikroTik)
-        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['ip' => '10.11.12.5', 'daftar' => 'A" ; /system reboot'])->assertStatus(422);
-        // MAC salah format → 422
-        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['jenis' => 'mac', 'mac' => 'zz'])->assertStatus(422);
-        // Akun SSH tanpa izin write → gagal jelas
-        $this->ssh->jawabBerhasil('failure: not enough permissions (9)');
-        // Coba blokir
-        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['ip' => '10.11.12.7'])->assertStatus(422)->assertJsonPath('galat', 'Akun SSH MikroTik belum punya izin write untuk menambah IP ke address-list.');
     }
 
     // Cek port paralel: port yang sedang didengar = terbuka, port lain = tertutup; port SSH diberi label SSH

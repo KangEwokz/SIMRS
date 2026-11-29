@@ -40,6 +40,44 @@
             <x-kpi ikon="rutin" warna="hijau" :label="'Checklist shift '.strtolower($shift->label())" :keterangan="'shift '.strtolower($shift->label()).' '.$shift->labelJam()">{{ $catatan->where('status', 'selesai')->count() }}<span class="text-lg text-teks-sekunder">/{{ $items->count() }}</span></x-kpi>
         </section>
 
+        {{-- Ringkasan jaringan (Tahap 9.5): hanya tampil kalau boleh melihat Monitoring / Penyalahgunaan Internet --}}
+        @if ($jaringan['perangkat'] || $jaringan['penyalahgunaan'])
+            <section aria-label="Jaringan" class="grid gap-4 sm:grid-cols-2">
+                {{-- Status perangkat jaringan (hasil pemantauan terakhir, tanpa SSH saat dashboard dibuka) --}}
+                @if ($jaringan['perangkat'])
+                    <a href="{{ route('monitoring.index') }}" class="kartu-3d kartu-3d-klik flex items-center gap-4 rounded-xl border border-garis bg-white p-5">
+                        {{-- Ubin ikon --}}
+                        <span @class(['ubin-3d inline-flex size-11 shrink-0 items-center justify-center rounded-[10px]', 'ubin-3d-oranye' => $jaringan['perangkat']['offline'] > 0])><x-ikon nama="monitoring" class="size-5" /></span>
+                        {{-- Teks --}}
+                        <span class="min-w-0">
+                            {{-- Label --}}
+                            <span class="block text-[13px] text-teks-sekunder">Perangkat jaringan</span>
+                            {{-- Angka --}}
+                            <span class="block text-2xl font-bold tabular-nums">{{ $jaringan['perangkat']['online'] }} online <span @class(['text-base font-semibold', 'text-rusak' => $jaringan['perangkat']['offline'], 'text-teks-sekunder' => ! $jaringan['perangkat']['offline']])>· {{ $jaringan['perangkat']['offline'] }} offline</span></span>
+                            {{-- Keterangan --}}
+                            <span class="block text-[13px] text-teks-sekunder">{{ $jaringan['perangkat']['belum'] ? $jaringan['perangkat']['belum'].' belum dicek · ' : '' }}buka Monitoring ›</span>
+                        </span>
+                    </a>
+                @endif
+                {{-- Kasus penyalahgunaan internet yang belum dibuka --}}
+                @if ($jaringan['penyalahgunaan'])
+                    <a href="{{ route('penyalahgunaan.index') }}" class="kartu-3d kartu-3d-klik flex items-center gap-4 rounded-xl border border-garis bg-white p-5">
+                        {{-- Ubin ikon --}}
+                        <span @class(['ubin-3d inline-flex size-11 shrink-0 items-center justify-center rounded-[10px]', 'ubin-3d-oranye' => $jaringan['penyalahgunaan']['aktif'] > 0])><x-ikon nama="blokir" class="size-5" /></span>
+                        {{-- Teks --}}
+                        <span class="min-w-0">
+                            {{-- Label --}}
+                            <span class="block text-[13px] text-teks-sekunder">Penyalahgunaan internet</span>
+                            {{-- Angka --}}
+                            <span class="block text-2xl font-bold tabular-nums"><span @class(['text-rusak' => $jaringan['penyalahgunaan']['aktif']])>{{ $jaringan['penyalahgunaan']['aktif'] }}</span> terkunci <span class="text-base font-semibold text-teks-sekunder">· {{ $jaringan['penyalahgunaan']['terverifikasi'] }} siap dibuka</span></span>
+                            {{-- Keterangan --}}
+                            <span class="block text-[13px] text-teks-sekunder">PC yang layarnya dikunci / diblokir ›</span>
+                        </span>
+                    </a>
+                @endif
+            </section>
+        @endif
+
         {{-- Inventory Assets Overview: jumlah aset per kategori (data Asset per unit) --}}
         <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
             {{-- Judul + tautan --}}

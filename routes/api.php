@@ -1,18 +1,15 @@
 <?php
 
 // ===== Route API (awalan /api, tanpa session & tanpa CSRF) =====
-// Dipakai agent PowerShell di PC user untuk peringatan layar. Alamat & bentuk JSON SAMA dengan acj_nexus
-// (/api/client-alert/*), jadi agent yang sudah terpasang cukup diganti alamat servernya.
+// Dipakai agent di PC user (nexus-agent, Program.cs) yang mengecek peringatan setiap 3 detik.
+// Alamat & bentuk JSON SAMA dengan acj_nexus, jadi agent yang sudah terpasang cukup diganti alamat servernya.
+// Agent HANYA memanggil /check. Endpoint ack & report acj_nexus sengaja TIDAK dibuat: agent tidak memakainya,
+// dan ack tanpa login bisa dipakai siapa saja untuk membuka layar tanpa mengisi Form Penyalahgunaan Internet.
 
 // Controller API peringatan klien
 use Modules\Monitoring\Http\Controllers\Api\ClientAlertApiController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
-// Grup /api/client-alert, nama route api.client-alert.*, maksimal 120 permintaan per menit per IP (cegah banjir)
-Route::prefix('client-alert')->name('api.client-alert.')->middleware('throttle:120,1')->group(function () {
-    // Cek peringatan aktif untuk IP PC
-    Route::get('check', [ClientAlertApiController::class, 'check'])->name('check');
-    // Tandai peringatan sudah diterima agent
-    Route::post('{id}/ack', [ClientAlertApiController::class, 'acknowledge'])->whereNumber('id')->name('ack');
-});
+// Cek peringatan aktif untuk IP PC. Tanpa throttle: dipanggil ±20×/menit per PC dan cukup 1 query ber-index
+Route::get('client-alert/check', [ClientAlertApiController::class, 'check'])->name('api.client-alert.check');

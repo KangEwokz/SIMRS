@@ -52,12 +52,12 @@ return [
         'kontrak' => ['label' => 'Service agreement', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
 
         // ===== Jaringan (dari acj_nexus, Tahap 9) =====
-        // Halaman monitoring MikroTik & server Linux. Ubah = putus sesi / blokir IP atau MAC di MikroTik
-        'monitoring' => ['label' => 'Monitoring jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'putus sesi & blokir IP/MAC']],
+        // Halaman monitoring MikroTik & server Linux. Ubah = putus sesi sementara (kick) di MikroTik
+        'monitoring' => ['label' => 'Monitoring jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'putus sesi sementara']],
         // Data perangkat yang dipantau (IP, user & password SSH)
         'perangkat_jaringan' => ['label' => 'Perangkat jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk uji koneksi SSH', 'hapus' => 'nonaktifkan & hapus']],
-        // Peringatan layar ke PC user. Tambah = kirim, ubah = hentikan / buka layar
-        'peringatan_klien' => ['label' => 'Peringatan layar klien', 'kelompok' => 'Jaringan', 'aksi' => ['tambah', 'ubah'], 'catatan' => ['tambah' => 'kirim & kunci layar', 'ubah' => 'hentikan / buka layar']],
+        // Penyalahgunaan Internet: tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka kunci/blokir
+        'penyalahgunaan' => ['label' => 'Penyalahgunaan internet', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'cetak', 'ekspor'], 'catatan' => ['tambah' => 'kunci layar & blokir IP/MAC', 'ubah' => 'isi form & buka', 'cetak' => 'rekap PDF']],
         // Voucher hotspot pasien / tamu
         'voucher' => ['label' => 'Voucher hotspot', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'hapus', 'cetak'], 'catatan' => ['tambah' => 'buat di MikroTik', 'hapus' => 'hapus dari MikroTik', 'cetak' => 'kartu voucher PDF']],
 

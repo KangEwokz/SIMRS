@@ -9,8 +9,6 @@
 use Modules\Monitoring\Http\Controllers\PerangkatJaringanController;
 // Controller halaman monitoring + endpoint JSON
 use Modules\Monitoring\Http\Controllers\MonitoringController;
-// Controller kirim / hentikan peringatan layar
-use Modules\Monitoring\Http\Controllers\PeringatanKlienController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -47,14 +45,7 @@ Route::middleware('auth')->group(function () {
         Route::get('{perangkat}/torch', [MonitoringController::class, 'torch'])->name('torch')->middleware('akses:monitoring,lihat');
         // Website yang dibuka satu IP (JSON)
         Route::get('{perangkat}/aktivitas', [MonitoringController::class, 'aktivitas'])->name('aktivitas')->middleware('akses:monitoring,lihat');
-        // Putus sesi IP (= ubah)
+        // Putus sesi IP sementara (= ubah). Kunci layar & blokir ada di modul Penyalahgunaan (routes/web/penyalahgunaan.php)
         Route::post('{perangkat}/putus', [MonitoringController::class, 'putus'])->name('putus')->middleware('akses:monitoring,ubah');
-        // Blokir IP / MAC (= ubah)
-        Route::post('{perangkat}/blokir', [MonitoringController::class, 'blokir'])->name('blokir')->middleware('akses:monitoring,ubah');
-
-        // Kirim peringatan layar (= tambah peringatan klien)
-        Route::post('peringatan', [PeringatanKlienController::class, 'kirim'])->name('peringatan.kirim')->middleware('akses:peringatan_klien,tambah');
-        // Hentikan peringatan layar (= ubah peringatan klien)
-        Route::post('peringatan/hentikan', [PeringatanKlienController::class, 'hentikan'])->name('peringatan.hentikan')->middleware('akses:peringatan_klien,ubah');
     });
 });

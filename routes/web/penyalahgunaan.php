@@ -1,0 +1,37 @@
+<?php
+
+// ===== Route modul Penyalahgunaan Internet =====
+// Dimuat dari routes/web.php. Controller-nya ada di Modules/Penyalahgunaan/Http/Controllers.
+// Hak akses per fungsi dijaga middleware "akses:penyalahgunaan,<fungsi>" (config/akses.php):
+//   tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka, cetak = PDF, ekspor = Excel
+
+// Controller rekap, form, buka, ekspor
+use Modules\Penyalahgunaan\Http\Controllers\PenyalahgunaanController;
+// Controller tindakan dari Monitoring (AJAX)
+use Modules\Penyalahgunaan\Http\Controllers\TindakanController;
+// Facade untuk mendaftarkan route
+use Illuminate\Support\Facades\Route;
+
+// Semua route modul ini butuh login
+Route::middleware('auth')->prefix('penyalahgunaan')->name('penyalahgunaan.')->group(function () {
+    // Daftar & rekap kasus
+    Route::get('/', [PenyalahgunaanController::class, 'index'])->name('index')->middleware('akses:penyalahgunaan,lihat');
+    // Ekspor Excel (ditulis sebelum {kasus} supaya "excel" tidak dianggap id)
+    Route::get('excel', [PenyalahgunaanController::class, 'excel'])->name('excel')->middleware('akses:penyalahgunaan,ekspor');
+    // Cetak PDF
+    Route::get('pdf', [PenyalahgunaanController::class, 'pdf'])->name('pdf')->middleware('akses:penyalahgunaan,cetak');
+
+    // Tindakan dari halaman Monitoring: kunci layar PC (= tambah)
+    Route::post('kunci', [TindakanController::class, 'kunci'])->name('kunci')->middleware('akses:penyalahgunaan,tambah');
+    // Tindakan dari halaman Monitoring: blokir IP / MAC di MikroTik (= tambah)
+    Route::post('blokir', [TindakanController::class, 'blokir'])->name('blokir')->middleware('akses:penyalahgunaan,tambah');
+
+    // Detail kasus
+    Route::get('{kasus}', [PenyalahgunaanController::class, 'show'])->name('show')->whereNumber('kasus')->middleware('akses:penyalahgunaan,lihat');
+    // Form Penyalahgunaan Internet (= ubah)
+    Route::get('{kasus}/form', [PenyalahgunaanController::class, 'edit'])->name('edit')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
+    // Simpan form (= ubah)
+    Route::put('{kasus}/form', [PenyalahgunaanController::class, 'update'])->name('update')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
+    // Buka kunci layar + hapus blokir (= ubah, hanya setelah form diisi)
+    Route::post('{kasus}/buka', [PenyalahgunaanController::class, 'buka'])->name('buka')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
+});

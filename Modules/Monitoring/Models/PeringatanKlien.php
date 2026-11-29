@@ -89,8 +89,8 @@ class PeringatanKlien extends Model
             'acknowledged_at' => $this->dibaca_at?->toJSON(),
             // Waktu dihentikan
             'stopped_at' => $this->dihentikan_at?->toJSON(),
-            // Waktu dibuat
-            'created_at' => $this->created_at?->toJSON(),
+            // Waktu dibuat: ditampilkan agent apa adanya di layar ("Waktu: ..."), jadi ditulis WIB yang mudah dibaca
+            'created_at' => $this->created_at ? $this->created_at->translatedFormat('j M Y H.i').' WIB' : null,
             // Waktu diubah
             'updated_at' => $this->updated_at?->toJSON(),
         ];
