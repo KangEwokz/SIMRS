@@ -425,7 +425,7 @@
                             {{-- Hardware --}}
                             <div class="rounded-xl border border-garis">
                                 {{-- Judul --}}
-                                <div class="border-b border-garis bg-latar px-4 py-2.5 text-[13px] font-bold">Ketersediaan & performa (<span class="font-mono font-normal" x-text="hasil[p.id].d.hostname"></span>)</div>
+                                <div class="border-b border-garis bg-latar px-4 py-2.5 text-[13px] font-bold">Ketersediaan & performa · <span class="font-normal text-teks-sekunder" x-text="hasil[p.id].d.os"></span> (<span class="font-mono font-normal" x-text="hasil[p.id].d.hostname"></span>)</div>
                                 {{-- Isi --}}
                                 <div class="space-y-4 p-4 text-[13px]">
                                     {{-- Kalimat --}}
@@ -512,7 +512,7 @@
                     <template x-if="modal?.jenis === 'log'">
                         <div class="space-y-3">
                             {{-- Pilih jenis log --}}
-                            <div class="flex gap-2"><template x-for="j in ['syslog', 'auth', 'nginx']" :key="j"><button type="button" @click="bacaLog(modal.p, j)" class="{{ $tombolKecil }}" :class="modal.log === j && 'border-aksen bg-aksen text-white hover:bg-aksen'" x-text="j"></button></template></div>
+                            <div class="flex gap-2"><template x-for="j in [['syslog', 'Sistem'], ['auth', 'Login & sudo'], ['nginx', 'Web server']]" :key="j[0]"><button type="button" @click="bacaLog(modal.p, j[0])" class="{{ $tombolKecil }}" :class="modal.log === j[0] && 'border-aksen bg-aksen text-white hover:bg-aksen'" x-text="j[1]"></button></template></div>
                             {{-- Ringkasan --}}
                             <template x-if="modal.hasil">
                                 <div class="space-y-3">

@@ -15,8 +15,10 @@
         <p class="mt-1 text-teks-sekunder">Temuan: {{ $kasus->temuan ?: '—' }} · ditindak {{ Format::tanggal($kasus->ditindak_at) }} {{ $kasus->ditindak_at->format('H.i') }}</p>
     </div>
 
-    {{-- Kartu form. x-data: pratinjau foto sebelum dikirim --}}
-    <x-kartu class="kartu-3d max-w-3xl sm:p-8" x-data="{ pratinjau: @js($kasus->url_foto), kirim: false }">
+    {{-- x-data: pratinjau foto sebelum dikirim. Sengaja di <div> biasa: @js tidak diolah di atribut tag komponen <x-...> --}}
+    <div x-data="{ pratinjau: @js($kasus->url_foto), kirim: false }">
+    {{-- Kartu form --}}
+    <x-kartu class="kartu-3d max-w-3xl sm:p-8">
         {{-- Form dengan upload foto --}}
         <form method="POST" action="{{ route('penyalahgunaan.update', $kasus) }}" enctype="multipart/form-data" class="space-y-5" @submit="kirim = true">
             {{-- Token keamanan --}}
@@ -77,4 +79,5 @@
             </div>
         </form>
     </x-kartu>
+    </div>
 </x-app-layout>

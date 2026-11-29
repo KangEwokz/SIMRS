@@ -83,6 +83,26 @@ class PerangkatJaringanTest extends TestCase
         $this->assertNull($p->fresh()->hotspot_server);
     }
 
+    // Bug 30 Nov 2026: x-data berisi @js di atribut <x-kartu> tidak diolah Blade → kategori kosong → server Linux
+    // tersimpan jadi MikroTik saat form Ubah disimpan. Form harus membawa nilai kategori yang benar
+    public function test_form_ubah_membawa_kategori_benar(): void
+    {
+        // Server Linux
+        $p = PerangkatJaringan::create([...$this->isian, 'kategori' => 'server_linux', 'hotspot_server' => null, 'status' => 'belum_dicek', 'is_active' => true]);
+        // Buka form ubah
+        $html = $this->actingAs($this->admin)->get("/perangkat-jaringan/{$p->id}/edit")->assertOk()->getContent();
+        // Tidak ada direktif Blade mentah yang bocor ke browser
+        $this->assertStringNotContainsString('@js(', $html);
+        // x-data Alpine berisi kategori server_linux
+        $this->assertStringContainsString("x-data=\"{ kategori: 'server_linux' }\"", $html);
+        // Opsi Server Linux terpilih
+        $this->assertMatchesRegularExpression('/<option value="server_linux"\s+selected>/', $html);
+        // Simpan ubah (ganti password saja) → kategori tetap Linux
+        $this->actingAs($this->admin)->put("/perangkat-jaringan/{$p->id}", [...$this->isian, 'kategori' => 'server_linux', 'ssh_password' => 'BaruSekali#9'])->assertRedirect('/perangkat-jaringan');
+        // Tetap server_linux
+        $this->assertSame('server_linux', $p->fresh()->kategori);
+    }
+
     // Validasi: IP unik, IP perangkat yang sudah dihapus boleh dipakai lagi, isian berbahaya ditolak
     public function test_validasi(): void
     {

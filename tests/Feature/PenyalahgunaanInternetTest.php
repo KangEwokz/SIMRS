@@ -172,6 +172,8 @@ class PenyalahgunaanInternetTest extends TestCase
         $this->kunci();
         // Kasus
         $kasus = PenyalahgunaanInternet::firstOrFail();
+        // Halaman form tidak membocorkan direktif Blade mentah (x-data pratinjau foto terisi benar)
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertDontSee('@js(', false)->assertSee('x-data="{ pratinjau: null, kirim: false }"', false);
         // Form kosong → semua error
         $this->actingAs($this->admin)->put("/penyalahgunaan/{$kasus->id}/form", [])->assertSessionHasErrors(['nik', 'nama', 'unit_id', 'keterangan', 'foto']);
         // Unit nonaktif / tidak ada → ditolak

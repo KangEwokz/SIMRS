@@ -5,8 +5,11 @@
     {{-- Breadcrumb --}}
     <x-slot name="breadcrumb">Jaringan › Perangkat Jaringan</x-slot>
 
-    {{-- Kartu form. x-data: kategori dipakai untuk menampilkan kolom server hotspot (khusus MikroTik) --}}
-    <x-kartu class="max-w-3xl sm:p-8" x-data="{ kategori: @js(old('kategori', $perangkat->kategori)) }">
+    {{-- x-data: kategori dipakai untuk menampilkan kolom server hotspot (khusus MikroTik).
+         Sengaja di <div> biasa: direktif Blade seperti @js TIDAK diolah di dalam atribut tag komponen <x-...> --}}
+    <div x-data="{ kategori: @js(old('kategori', $perangkat->kategori)) }">
+    {{-- Kartu form --}}
+    <x-kartu class="max-w-3xl sm:p-8">
         {{-- Form --}}
         <form method="POST" action="{{ $perangkat->exists ? route('perangkat-jaringan.update', $perangkat) : route('perangkat-jaringan.store') }}" class="space-y-5">
             {{-- Token keamanan --}}
@@ -100,4 +103,5 @@
             @endakses
         @endif
     </x-kartu>
+    </div>
 </x-app-layout>

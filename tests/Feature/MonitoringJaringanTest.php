@@ -201,6 +201,60 @@ class MonitoringJaringanTest extends TestCase
         $this->assertSame('10.10.10.50', $json['data']['login_ssh'][0]['ip']);
     }
 
+    // Server CentOS 7: layanan "unknown" = mati, nama OS terbaca, uptime bahasa Indonesia, log & update sesuai OS
+    public function test_server_centos(): void
+    {
+        // Keluaran 10 perintah resource (format CentOS 7)
+        $this->ssh->jawabBerhasil(implode("\n---SPLIT---\n", [
+            // hostname
+            'localhost.localdomain',
+            // uptime -p
+            'up 3 weeks, 4 days, 13 hours, 47 minutes',
+            // nproc
+            '8',
+            // load
+            '0.00',
+            // free -m
+            "              total        used        free      shared  buff/cache   available\nMem:          15625         830       12000          10        2795       14400",
+            // df
+            "Mounted on Size Used Avail Use%\n/ 50G 5G 45G 10%",
+            // layanan: systemd 219 menjawab unknown untuk layanan terpasang yang tidak berjalan
+            'httpd:unknown',
+            // ps
+            "COMMAND %CPU %MEM\nsystemd 0.0 0.1",
+            // who
+            '',
+            // os-release
+            'CentOS Linux 7 (Core)|centos',
+        ]));
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->linux->id}/resource")->assertOk()->json('monitoring');
+        // Nama OS
+        $this->assertSame('CentOS Linux 7 (Core)', $json['data']['os']);
+        $this->assertSame('centos', $json['data']['jenis_os']);
+        // Uptime diterjemahkan, maks. 3 bagian
+        $this->assertSame('3 minggu 4 hari 13 jam', $json['data']['uptime']);
+        // httpd dianggap mati, ringkasan memberi peringatan (bukan "semua normal")
+        $this->assertFalse($json['data']['layanan'][0]['aktif']);
+        $this->assertSame('Perhatian: layanan Website (Apache) sedang mati.', $json['ringkasan']['layanan']);
+        // Perintah layanan tanpa "--value" (tidak didukung systemd CentOS 7)
+        $this->assertStringNotContainsString('--value', $this->ssh->perintah[0]);
+
+        // Log sistem: agent memilih /var/log/messages (syslog Ubuntu tidak ada)
+        $this->ssh->jawabBerhasil("__PATH__/var/log/messages\nNov 30 10:00 localhost kernel: Out of memory: Killed process 123");
+        // Panggil
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->linux->id}/log?jenis=syslog")->assertOk()
+            // Path terbaca dari keluaran, baris penanda tidak ikut
+            ->assertJsonPath('path', '/var/log/messages')->assertJsonCount(1, 'baris')->assertJsonPath('sorotan.0', 'Peringatan kehabisan memori (RAM penuh / OOM) terdeteksi di sistem.');
+        // Perintah mencoba syslog dulu lalu messages
+        $this->assertStringContainsString('for f in /var/log/syslog /var/log/messages;', $this->ssh->perintah[1]);
+
+        // Update CentOS lewat yum (cache lokal)
+        $this->ssh->jawabBerhasil('yum|12');
+        // Panggil
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->linux->id}/update")->assertOk()->assertJsonPath('total', 12)->assertJsonPath('ringkasan', 'Ada 12 pembaruan paket (yum, dari cache terakhir) yang tersedia.');
+    }
+
     // Log: jenis di luar daftar jadi syslog (path tidak pernah dari isian pengguna)
     public function test_log_hanya_dari_daftar(): void
     {
