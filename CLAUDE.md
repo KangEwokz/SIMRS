@@ -418,11 +418,21 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 ### Tahap 9 — Integrasi acj_nexus (SEBELUM go-live, lihat bagian 13)
 - [ ] 9.1 Modul `Modules/Monitoring`: Perangkat Jaringan (CRUD, password SSH terenkripsi, uji koneksi) + halaman Monitoring MikroTik/Linux (resource cache 15 dtk, ping & port paralel, log, update, torch, aktivitas web, putus sesi, blokir IP/MAC), command `salin:nexus` (5 perangkat tersalin, password diisi ulang) → dibuat 29 Nov 2026, menunggu review
-- [ ] 9.2 API agent `GET /api/client-alert/check` (format JSON sama persis acj_nexus, 1 query, ±2 ms). `ack` & `report` **tidak dibuat** (agent tidak memakainya; ack tanpa login = jalan pintas membuka layar). Kirim/hentikan langsung dari Monitoring **dihapus**, diganti modul Penyalahgunaan (9.3) → menunggu review
+- [ ] 9.2 API agent `GET /api/client-alert/check` (format JSON sama persis acj_nexus, 1 query, ±2 ms). `ack` & `report` **tidak dibuat** (agent tidak memakainya; ack tanpa login = jalan pintas membuka layar). Kirim/hentikan langsung dari Monitoring **dihapus**, diganti modul Penyalahgunaan (9.3). **Pengaturan Agent** (30 Nov 2026): alamat server agent + jeda cek dari menu Jaringan › Pengaturan Agent, dikirim lewat API `check` (kunci `agent`), agent baru `agent/Program.cs` → `agent/dist/ACJNexusAgent.exe` (178 test lulus) → menunggu review + uji di PC kantor
 - [ ] 9.3 Modul `Modules/Penyalahgunaan` (**Penyalahgunaan Internet**, keputusan 30 Nov 2026): dari Monitoring (torch / tabel pengguna / cek website) petugas **Kunci layar** dan/atau **Blokir IP/MAC** → otomatis tercatat sebagai kasus (tindakan IP yang sama digabung). Di modul: **Form Penyalahgunaan Internet wajib** (NIK/NIP, nama, unit dari tabel units, keterangan, foto ≤1280 px) → baru tombol **Buka kunci & blokir** aktif (hentikan peringatan + hapus rule MikroTik berdasarkan comment unik). Rekap + filter, ekspor Excel & PDF ber-kop. **Tidak berhubungan dengan tiket / laporan maintenance** → menunggu review
 - [ ] 9.4 Modul `Modules/Voucher`: buat voucher di MikroTik (1 koneksi SSH per batch), cetak kartu PDF, hapus, cek pemakaian lewat tombol (halaman tidak SSH) → dibuat 29 Nov 2026, menunggu review
 - [ ] 9.5 Dashboard: kartu Perangkat jaringan (online/offline dari status terakhir, tanpa SSH) + Penyalahgunaan internet (terkunci / siap dibuka), tampil sesuai hak akses → dibuat 30 Nov 2026. Sisa: Mas Rahman mengisi ulang password SSH 5 perangkat lewat menu Perangkat Jaringan (fitur sudah ada)
 - [ ] **R9** Review integrasi
+
+> **Catatan 30 Nov 2026 (akhir sesi, lanjut besok pagi):** semua langkah Tahap 9 sudah di-commit dan di-push, 178 test lulus. Yang belum: **uji alur agent di PC kantor** dengan langkah berikut.
+> 1. `php artisan serve --host=0.0.0.0 --port=8000`.
+> 2. Buka port 8000 di Windows Firewall.
+> 3. Isi Pengaturan Agent dengan IP VPN, mis. `http://10.0.2.5:8000`. IP VPN bisa berubah setiap kali tersambung ulang.
+> 4. Dari PC kantor, buka `/api/client-alert/check?ip=1.1.1.1`. Hasilnya harus `"success":true`.
+> 5. Unduh exe + `server.txt` ke satu folder, lalu jalankan.
+> 6. Uji kunci layar → isi form Penyalahgunaan → buka.
+>
+> Agent lama di PC user harus diganti agent baru **sekali**. Setelah uji itu: review R9 oleh Mas Rahman, lalu 8.1–8.4 → R8 (go-live paling akhir).
 
 ## 11. Migrasi data lama (Tahap 8)
 
