@@ -1,0 +1,677 @@
+<?php
+
+// Lokasi service modul Monitoring
+namespace Modules\Monitoring\Services;
+
+// Model perangkat jaringan
+use Modules\Monitoring\Models\PerangkatJaringan;
+
+// Monitoring & aksi jarak jauh MikroTik (RouterOS v6/v7) lewat SSH.
+// Logika parsing diambil dari acj_nexus (sudah teruji di router RS), nama kunci hasil diganti bahasa Indonesia.
+class MikrotikMonitoring
+{
+    // Penghubung SSH disuntik otomatis oleh Laravel
+    public function __construct(protected SshConnector $ssh) {}
+
+    // Ambil semua data router dalam SATU koneksi SSH (ringan): resource, interface, user hotspot,
+    // client DHCP, tabel ARP, dan nama perangkat dari firewall address-list
+    public function ambilResource(PerangkatJaringan $perangkat): array
+    {
+        // 6 perintah digabung, dipisah penanda ---SPLIT--- supaya keluarannya bisa dipotong lagi
+        $perintah = implode('; :put "---SPLIT---"; ', [
+            // 0. CPU, RAM, disk, uptime
+            '/system resource print',
+            // 1. Daftar interface
+            '/interface print terse without-paging',
+            // 2. User hotspot aktif: user|ip|uptime|byte-masuk|byte-keluar|mac
+            ':foreach i in=[/ip hotspot active find] do={:put ([/ip hotspot active get $i user] . "|" . [/ip hotspot active get $i address] . "|" . [/ip hotspot active get $i uptime] . "|" . [/ip hotspot active get $i bytes-in] . "|" . [/ip hotspot active get $i bytes-out] . "|" . [/ip hotspot active get $i mac-address])}',
+            // 3. Client DHCP yang sedang terhubung
+            '/ip dhcp-server lease print terse without-paging where status=bound',
+            // 4. Tabel ARP: ip|mac|interface|comment
+            ':foreach i in=[/ip arp find] do={:put ([/ip arp get $i address] . "|" . [/ip arp get $i mac-address] . "|" . [/ip arp get $i interface] . "|" . [/ip arp get $i comment])}',
+            // 5. Nama perangkat dari address-list: ip|comment
+            ':foreach i in=[/ip firewall address-list find] do={:put ([/ip firewall address-list get $i address] . "|" . [/ip firewall address-list get $i comment])}',
+        ]);
+
+        // Jalankan lewat SSH
+        $hasil = $this->ssh->jalankan($perangkat, $perintah);
+
+        // Gagal terhubung
+        if (! $hasil['berhasil']) {
+            // Status offline
+            return ['online' => false, 'galat' => $hasil['galat'], 'data' => null, 'ringkasan' => ['router' => 'Router MikroTik tidak dapat dihubungi lewat SSH.'], 'mentah' => ''];
+        }
+
+        // Potong keluaran per perintah
+        $bagian = array_map('trim', explode('---SPLIT---', $hasil['keluaran']));
+
+        // 0. Resource (key: value)
+        $resource = $this->parseKunciNilai($bagian[0] ?? '');
+        // 1. Interface
+        $interface = $this->parseInterface($bagian[1] ?? '');
+        // 2. User hotspot
+        $hotspot = $this->parseHotspot($bagian[2] ?? '');
+        // 3. Client DHCP
+        $dhcp = $this->parseDhcp($bagian[3] ?? '');
+        // 4. ARP
+        $arp = $this->parseArp($bagian[4] ?? '');
+        // 5. Label IP
+        $labelIp = $this->parseLabelIp($bagian[5] ?? '');
+
+        // Beban CPU (persen, angka bulat)
+        $cpu = (int) str_replace('%', '', $resource['cpu-load'] ?? '0');
+        // Uptime dalam bahasa Indonesia
+        $uptime = $this->formatUptime($resource['uptime'] ?? '-');
+
+        // Hasil lengkap
+        return [
+            // Perangkat hidup
+            'online' => true,
+            // Tanpa error
+            'galat' => null,
+            // Data untuk tampilan
+            'data' => [
+                // Model router
+                'papan' => $resource['board-name'] ?? '-',
+                // Versi RouterOS
+                'versi' => $resource['version'] ?? '-',
+                // Lama menyala
+                'uptime' => $uptime,
+                // Beban CPU %
+                'cpu' => $cpu,
+                // Jumlah core
+                'jumlah_cpu' => (int) ($resource['cpu-count'] ?? 1),
+                // RAM bebas
+                'ram_bebas' => $resource['free-memory'] ?? '-',
+                // RAM total
+                'ram_total' => $resource['total-memory'] ?? '-',
+                // Storage bebas
+                'disk_bebas' => $resource['free-hdd-space'] ?? '-',
+                // Storage total
+                'disk_total' => $resource['total-hdd-space'] ?? '-',
+                // Daftar interface
+                'interface' => $interface,
+                // Jumlah user hotspot
+                'jumlah_hotspot' => count($hotspot),
+                // Daftar user hotspot
+                'hotspot' => $hotspot,
+                // Jumlah client DHCP
+                'jumlah_dhcp' => count($dhcp),
+                // Daftar client DHCP
+                'dhcp' => $dhcp,
+                // Tabel ARP
+                'arp' => $arp,
+                // Nama perangkat per IP
+                'label_ip' => (object) $labelIp,
+            ],
+            // Kalimat untuk orang awam
+            'ringkasan' => $this->ringkasan($cpu, $uptime, $interface, $hotspot, $dhcp),
+            // Keluaran mentah (untuk tombol "Detail teknis")
+            'mentah' => $hasil['keluaran'],
+        ];
+    }
+
+    // Kalimat ringkasan kondisi router untuk orang awam
+    protected function ringkasan(int $cpu, string $uptime, array $interface, array $hotspot, array $dhcp): array
+    {
+        // Kondisi CPU
+        $kondisi = $cpu < 50 ? 'sehat & santai' : ($cpu < 80 ? 'cukup sibuk' : 'beban sangat tinggi');
+        // Jumlah port terhubung
+        $jalan = count(array_filter($interface, fn ($i) => $i['jalan']));
+        // Jumlah port aktif tetapi tanpa kabel
+        $putus = count(array_filter($interface, fn ($i) => ! $i['jalan'] && ! $i['mati']));
+        // Kalimat interface
+        $teksInterface = "Ada {$jalan} port/jalur jaringan aktif".($putus > 0 ? " dan {$putus} port tidak terhubung kabel." : ' dan berjalan normal.');
+        // Kalimat hotspot
+        $teksHotspot = 'Ada '.count($hotspot).' pengguna Wi-Fi hotspot aktif dan '.count($dhcp).' perangkat LAN (DHCP).';
+        // Tambahan: pemakai bandwidth terbesar
+        if ($hotspot) {
+            // User teratas (daftar sudah urut terbesar)
+            $teksHotspot .= " Pemakaian terbesar: '{$hotspot[0]['user']}' ({$hotspot[0]['total']}).";
+        }
+
+        // Tiga kalimat
+        return [
+            // Kesehatan router
+            'router' => "Router MikroTik {$kondisi} (CPU {$cpu}%), menyala stabil selama {$uptime}.",
+            // Interface
+            'interface' => $teksInterface,
+            // Pengguna
+            'hotspot' => $teksHotspot,
+        ];
+    }
+
+    // Ubah format uptime MikroTik (2w2d12h22m33s atau 6d12:48:50) ke bahasa Indonesia, maksimal 3 bagian
+    public function formatUptime(string $uptime): string
+    {
+        // Kosong
+        if ($uptime === '' || $uptime === '-') {
+            // Tanda kosong
+            return '-';
+        }
+
+        // Bagian HH:MM:SS diubah dulu ke format XhYmZs
+        $normal = preg_replace_callback('/(\d+):(\d+):(\d+)/', fn ($m) => ((int) $m[1]).'h'.((int) $m[2]).'m'.((int) $m[3]).'s', $uptime);
+        // Ambil pasangan angka + satuan
+        preg_match_all('/(\d+)([wdhms])/', $normal, $cocok, PREG_SET_ORDER);
+        // Format tidak dikenal: kembalikan apa adanya
+        if (! $cocok) {
+            // Teks asli
+            return $uptime;
+        }
+
+        // Nama satuan
+        $satuan = ['w' => 'mgg', 'd' => 'hari', 'h' => 'jam', 'm' => 'mnt', 's' => 'dtk'];
+        // Penampung bagian
+        $bagian = [];
+        // Susun "2 mgg 2 hari 12 jam"
+        foreach ($cocok as $m) {
+            // Lewati nilai 0
+            if ((int) $m[1] > 0) {
+                // Tambah bagian
+                $bagian[] = (int) $m[1].' '.$satuan[$m[2]];
+            }
+        }
+
+        // Maksimal 3 bagian pertama
+        return implode(' ', array_slice($bagian, 0, 3)) ?: 'baru saja';
+    }
+
+    // Ubah jumlah byte jadi teks (KB, MB, GB)
+    protected function formatByte(int $byte): string
+    {
+        // Nol
+        if ($byte <= 0) {
+            // 0 B
+            return '0 B';
+        }
+        // Satuan
+        $satuan = ['B', 'KB', 'MB', 'GB', 'TB'];
+        // Pangkat 1024 yang cocok
+        $pangkat = min((int) floor(log($byte, 1024)), count($satuan) - 1);
+
+        // Mis. "12.5 MB"
+        return round($byte / (1024 ** $pangkat), 2).' '.$satuan[$pangkat];
+    }
+
+    // Parse keluaran "kunci: nilai" per baris
+    protected function parseKunciNilai(string $teks): array
+    {
+        // Penampung
+        $data = [];
+        // Per baris
+        foreach (preg_split('/\r\n|\r|\n/', $teks) as $baris) {
+            // Hanya baris yang ada titik dua
+            if (str_contains($baris, ':')) {
+                // Pisah di titik dua pertama
+                [$k, $v] = explode(':', $baris, 2);
+                // Simpan
+                $data[trim($k)] = trim($v);
+            }
+        }
+
+        // Hasil
+        return $data;
+    }
+
+    // Parse "/interface print terse": flag R = running, X = disabled
+    protected function parseInterface(string $teks): array
+    {
+        // Penampung
+        $daftar = [];
+        // Per baris
+        foreach (preg_split('/\r\n|\r|\n/', trim($teks)) as $baris) {
+            // Ambil flag di antara nomor urut dan "name="
+            if (! preg_match('/^\s*\d+\s+([A-Z\s]*?)\s+name=/', $baris, $flag)) {
+                // Bukan baris interface
+                continue;
+            }
+            // Ambil nama
+            preg_match('/name=([^\s]+)/', $baris, $nama);
+            // Ambil tipe
+            preg_match('/type=([^\s]+)/', $baris, $tipe);
+            // Ambil comment
+            preg_match('/comment=([^\s]+)/', $baris, $komentar);
+            // Tanpa nama: lewati
+            if (empty($nama[1])) {
+                // Lewati
+                continue;
+            }
+            // Simpan interface
+            $daftar[] = ['nama' => $nama[1], 'tipe' => $tipe[1] ?? '-', 'jalan' => str_contains($flag[1], 'R'), 'mati' => str_contains($flag[1], 'X'), 'komentar' => $komentar[1] ?? null];
+        }
+
+        // Hasil
+        return $daftar;
+    }
+
+    // Parse user hotspot "user|ip|uptime|byte-masuk|byte-keluar|mac", urut pemakaian terbesar
+    protected function parseHotspot(string $teks): array
+    {
+        // Penampung
+        $daftar = [];
+        // Per baris
+        foreach (preg_split('/\r\n|\r|\n/', trim($teks)) as $baris) {
+            // Pecah kolom
+            $kolom = explode('|', trim($baris));
+            // Minimal 5 kolom
+            if (count($kolom) < 5) {
+                // Lewati
+                continue;
+            }
+            // Byte upload (bytes-in dari sisi router)
+            $upload = (int) trim($kolom[3]);
+            // Byte download
+            $download = (int) trim($kolom[4]);
+            // Simpan user
+            $daftar[] = [
+                // Nama user
+                'user' => trim($kolom[0]) ?: '-',
+                // IP
+                'ip' => trim($kolom[1]) ?: '-',
+                // MAC (huruf besar)
+                'mac' => isset($kolom[5]) && trim($kolom[5]) !== '' ? strtoupper(trim($kolom[5])) : '-',
+                // Lama terhubung
+                'uptime' => $this->formatUptime(trim($kolom[2])),
+                // Upload teks
+                'upload' => $this->formatByte($upload),
+                // Download teks
+                'download' => $this->formatByte($download),
+                // Total teks
+                'total' => $this->formatByte($upload + $download),
+                // Total angka (untuk urut)
+                'total_byte' => $upload + $download,
+            ];
+        }
+        // Urut terbesar di atas
+        usort($daftar, fn ($a, $b) => $b['total_byte'] <=> $a['total_byte']);
+
+        // Hasil
+        return $daftar;
+    }
+
+    // Parse client DHCP (lease status=bound)
+    protected function parseDhcp(string $teks): array
+    {
+        // Penampung
+        $daftar = [];
+        // Per baris
+        foreach (preg_split('/\r\n|\r|\n/', trim($teks)) as $baris) {
+            // Hanya baris yang ada alamat
+            if (! str_contains($baris, 'address=')) {
+                // Lewati
+                continue;
+            }
+            // IP (awalan spasi supaya tidak ikut "mac-address=")
+            preg_match('/(?:^|\s)address=([^\s]+)/', $baris, $ip);
+            // MAC
+            preg_match('/mac-address=([^\s]+)/', $baris, $mac);
+            // Nama host
+            preg_match('/host-name=([^\s]+)/', $baris, $host);
+            // Comment (nama yang diberi admin)
+            preg_match('/comment=([^\s]+)/', $baris, $komentar);
+            // Nama server DHCP
+            preg_match('/server=([^\s]+)/', $baris, $server);
+            // Terakhir terlihat
+            preg_match('/last-seen=([^\s]+)/', $baris, $terakhir);
+            // Simpan client
+            $daftar[] = [
+                // Nama: comment, lalu host-name
+                'nama' => trim($komentar[1] ?? $host[1] ?? 'Perangkat tanpa nama', '"'),
+                // IP
+                'ip' => $ip[1] ?? '-',
+                // MAC
+                'mac' => isset($mac[1]) ? strtoupper($mac[1]) : '-',
+                // Server DHCP
+                'server' => $server[1] ?? '-',
+                // Terakhir terlihat
+                'terakhir' => isset($terakhir[1]) ? $this->formatUptime($terakhir[1]) : '-',
+            ];
+        }
+
+        // Hasil
+        return $daftar;
+    }
+
+    // Parse tabel ARP "ip|mac|interface|comment"
+    protected function parseArp(string $teks): array
+    {
+        // Penampung
+        $daftar = [];
+        // Per baris
+        foreach (preg_split('/\r\n|\r|\n/', trim($teks)) as $baris) {
+            // Pecah kolom
+            $kolom = explode('|', trim($baris));
+            // Minimal ip + mac
+            if (count($kolom) < 2 || trim($kolom[0]) === '' || trim($kolom[1]) === '') {
+                // Lewati
+                continue;
+            }
+            // Simpan baris ARP
+            $daftar[] = ['ip' => trim($kolom[0]), 'mac' => strtoupper(trim($kolom[1])), 'interface' => trim($kolom[2] ?? '') ?: '-', 'komentar' => trim($kolom[3] ?? '') ?: '-'];
+        }
+
+        // Hasil
+        return $daftar;
+    }
+
+    // Parse address-list "ip|comment" jadi kamus nama perangkat per IP (mis. 10.11.12.5 => "RADIOLOGI 1")
+    protected function parseLabelIp(string $teks): array
+    {
+        // Penampung
+        $label = [];
+        // Per baris
+        foreach (preg_split('/\r\n|\r|\n/', trim($teks)) as $baris) {
+            // Pecah jadi 2 kolom
+            $kolom = explode('|', trim($baris), 2);
+            // Butuh ip + comment, simpan yang pertama ditemukan
+            if (count($kolom) === 2 && trim($kolom[0]) !== '' && trim($kolom[1]) !== '' && ! isset($label[trim($kolom[0])])) {
+                // Simpan
+                $label[trim($kolom[0])] = trim($kolom[1]);
+            }
+        }
+
+        // Hasil
+        return $label;
+    }
+
+    // Live torch 2 detik: kecepatan upload/download per IP di satu interface
+    public function torch(PerangkatJaringan $perangkat, string $interface): array
+    {
+        // Nama interface hanya boleh huruf, angka, - _ spasi titik (mencegah sisipan perintah)
+        $aman = preg_replace('/[^a-zA-Z0-9\-_ .]/', '', $interface);
+        // Kosong
+        if ($aman === '') {
+            // Gagal
+            return ['berhasil' => false, 'interface' => '', 'galat' => 'Pilih interface dulu sebelum menjalankan live torch.', 'item' => [], 'mentah' => ''];
+        }
+
+        // Jalankan torch 2 detik
+        $hasil = $this->ssh->jalankan($perangkat, "/tool torch interface=\"{$aman}\" src-address=0.0.0.0/0 duration=2");
+        // Gagal
+        if (! $hasil['berhasil']) {
+            // Kembalikan error
+            return ['berhasil' => false, 'interface' => $aman, 'galat' => $hasil['galat'], 'item' => [], 'mentah' => ''];
+        }
+
+        // Hasil
+        return ['berhasil' => true, 'interface' => $aman, 'galat' => null, 'item' => $this->parseTorch($hasil['keluaran']), 'mentah' => $hasil['keluaran']];
+    }
+
+    // Parse keluaran torch (buang kode warna terminal), ambil IP + TX + RX, urut trafik terbesar
+    public function parseTorch(string $teks): array
+    {
+        // Buang kode ANSI terminal, ubah \r jadi baris baru
+        $bersih = str_replace("\r", "\n", preg_replace('/\x1b\[[0-9;?]*[a-zA-Z]/', '', $teks));
+        // Satu baris per IP (yang terakhir menang)
+        $peta = [];
+        // Per baris
+        foreach (explode("\n", $bersih) as $baris) {
+            // Pola: IP  TX  RX
+            if (preg_match('/(\d{1,3}(?:\.\d{1,3}){3})\s+([\d\.]+(?:bps|kbps|Mbps|Gbps))\s+([\d\.]+(?:bps|kbps|Mbps|Gbps))/i', $baris, $m)) {
+                // Simpan
+                $peta[$m[1]] = ['ip' => $m[1], 'tx' => $m[2], 'rx' => $m[3], 'urut' => $this->keBps($m[2]) + $this->keBps($m[3])];
+            }
+        }
+        // Jadikan daftar
+        $daftar = array_values($peta);
+        // Urut terbesar di atas
+        usort($daftar, fn ($a, $b) => $b['urut'] <=> $a['urut']);
+
+        // Hasil
+        return $daftar;
+    }
+
+    // Ubah teks kecepatan (mis. "1.5Mbps") ke bit per detik
+    protected function keBps(string $kecepatan): float
+    {
+        // Ambil angka + satuan
+        if (! preg_match('/([\d\.]+)\s*(Gbps|Mbps|kbps|bps)/i', $kecepatan, $m)) {
+            // Tidak dikenal
+            return 0;
+        }
+
+        // Kalikan sesuai satuan
+        return (float) $m[1] * match (strtolower($m[2])) {
+            // Giga
+            'gbps' => 1_000_000_000,
+            // Mega
+            'mbps' => 1_000_000,
+            // Kilo
+            'kbps' => 1_000,
+            // bps
+            default => 1,
+        };
+    }
+
+    // Cek website/aplikasi yang sedang dibuka satu IP (koneksi aktif + DNS cache router)
+    public function aktivitas(PerangkatJaringan $perangkat, string $ip): array
+    {
+        // Wajib IPv4 yang valid (dipakai di perintah RouterOS)
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // Gagal
+            return ['berhasil' => false, 'ip' => $ip, 'galat' => 'Format IP tidak valid.'];
+        }
+
+        // Titik ditulis [.] supaya aman dari masalah escape backslash di RouterOS v6
+        $polaIp = str_replace('.', '[.]', $ip);
+        // Koneksi aktif dari IP ini + DNS cache router
+        $hasil = $this->ssh->jalankan($perangkat, implode('; :put "---SPLIT---"; ', [
+            // Koneksi aktif
+            "/ip firewall connection print terse without-paging where src-address~\"^{$polaIp}:\"",
+            // DNS cache
+            '/ip dns cache print terse without-paging',
+        ]));
+        // Gagal
+        if (! $hasil['berhasil']) {
+            // Kembalikan error
+            return ['berhasil' => false, 'ip' => $ip, 'galat' => $hasil['galat']];
+        }
+
+        // Pisah keluaran 2 perintah
+        $bagian = array_map('trim', explode('---SPLIT---', $hasil['keluaran']));
+
+        // 1. Peta DNS: IP tujuan => [nama domain]
+        $dns = [];
+        // Per baris DNS cache
+        foreach (preg_split('/\r\n|\r|\n/', $bagian[1] ?? '') as $baris) {
+            // Ambil nama domain + alamat
+            if (preg_match('/name="?([^"\s]+)"?/', $baris, $nama) && preg_match('/(?:address|data)=([\d\.]+)/', $baris, $alamat)) {
+                // Simpan
+                $dns[$alamat[1]][] = strtolower($nama[1]);
+            }
+        }
+
+        // Kamus platform & domain latar belakang (Modules/Monitoring/Config/monitoring.php)
+        $aturan = config('monitoring.platform', []);
+        // Domain yang diabaikan
+        $abaikan = config('monitoring.abaikan_domain', []);
+        // Penampung
+        $platform = [];
+        // Domain lain yang tidak dikenal
+        $lain = [];
+        // Jumlah domain latar belakang
+        $latar = 0;
+        // IP tujuan tanpa nama domain
+        $tanpaNama = [];
+
+        // 2. Cocokkan setiap koneksi aktif
+        foreach (preg_split('/\r\n|\r|\n/', $bagian[0] ?? '') as $baris) {
+            // Ambil IP:port tujuan
+            if (! preg_match('/dst-address=([\d\.]+):(\d+)/', $baris, $tujuan)) {
+                // Lewati
+                continue;
+            }
+            // IP tujuan
+            $ipTujuan = $tujuan[1];
+            // Abaikan trafik lokal & DNS
+            if (str_starts_with($ipTujuan, '10.') || str_starts_with($ipTujuan, '192.168.') || (int) $tujuan[2] === 53) {
+                // Lewati
+                continue;
+            }
+            // Tidak ada di DNS cache
+            if (! isset($dns[$ipTujuan])) {
+                // Catat IP tanpa nama
+                $tanpaNama[$ipTujuan] = ['ip' => $ipTujuan, 'port' => (int) $tujuan[2]];
+
+                // Lanjut
+                continue;
+            }
+            // Setiap domain untuk IP ini
+            foreach (array_unique($dns[$ipTujuan]) as $domain) {
+                // Cari platform yang cocok
+                $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => str_contains($domain, $k)));
+                // Cocok: catat platform
+                if ($cocok) {
+                    // Satu entri per platform
+                    $platform[$cocok['nama']] = ['nama' => $cocok['nama'], 'kategori' => $cocok['kategori'], 'warna' => $cocok['warna'], 'domain' => $domain];
+
+                    // Lanjut
+                    continue;
+                }
+                // Domain latar belakang sistem
+                if (collect($abaikan)->contains(fn ($a) => str_contains($domain, $a))) {
+                    // Hitung saja
+                    $latar++;
+                } else {
+                    // Domain lain (tanpa www.)
+                    $bersih = preg_replace('/^www\./', '', $domain);
+                    // Simpan
+                    $lain[$bersih] = $bersih;
+                }
+            }
+        }
+
+        // Daftar platform
+        $daftarPlatform = array_values($platform);
+        // Maksimal 10 domain lain
+        $daftarLain = array_slice(array_values($lain), 0, 10);
+        // Kalimat ringkasan
+        $ringkasan = match (true) {
+            // Ada platform dikenal
+            $daftarPlatform !== [] => "IP {$ip} sedang membuka: ".implode(', ', array_column($daftarPlatform, 'nama')).'.',
+            // Ada domain lain
+            $daftarLain !== [] => "IP {$ip} sedang membuka: ".implode(', ', array_slice($daftarLain, 0, 4)).'.',
+            // Hanya latar belakang
+            $latar > 0 || $tanpaNama !== [] => "IP {$ip} hanya menjalankan koneksi latar belakang sistem (tidak ada web utama terdeteksi).",
+            // Tidak ada sama sekali
+            default => "Tidak ada aktivitas internet yang terdeteksi dari IP {$ip} saat ini.",
+        };
+
+        // Hasil
+        return ['berhasil' => true, 'ip' => $ip, 'galat' => null, 'platform' => $daftarPlatform, 'domain_lain' => $daftarLain, 'jumlah_latar' => $latar, 'jumlah_tanpa_nama' => count($tanpaNama), 'ringkasan' => $ringkasan];
+    }
+
+    // IP yang tidak boleh diputus / diblokir: IP router sendiri + gateway utama (config)
+    protected function dilindungi(PerangkatJaringan $perangkat, string $ip): bool
+    {
+        // Daftar IP dilindungi
+        return in_array($ip, [$perangkat->alamat_ip, ...config('monitoring.ip_dilindungi', [])], true);
+    }
+
+    // Putus sesi sementara satu IP (hotspot aktif, lease DHCP, koneksi aktif) sebagai peringatan
+    public function putusIp(PerangkatJaringan $perangkat, string $ip): array
+    {
+        // Wajib IPv4
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // Gagal
+            return ['berhasil' => false, 'galat' => 'Format IPv4 tidak valid.'];
+        }
+        // IP dilindungi
+        if ($this->dilindungi($perangkat, $ip)) {
+            // Gagal
+            return ['berhasil' => false, 'galat' => "IP {$ip} dilindungi dan tidak boleh diputus."];
+        }
+
+        // Pola IP aman RouterOS v6
+        $polaIp = str_replace('.', '[.]', $ip);
+        // Hapus sesi hotspot, lease DHCP, dan koneksi aktif
+        $hasil = $this->ssh->jalankan($perangkat, "/ip hotspot active remove [find address={$ip}]; /ip dhcp-server lease remove [find address={$ip}]; /ip firewall connection remove [find src-address~\"^{$polaIp}:\"]");
+
+        // Gagal / ditolak izin
+        if ($galat = $this->galatAksi($hasil, 'memutus sesi IP')) {
+            // Kembalikan error
+            return ['berhasil' => false, 'galat' => $galat];
+        }
+
+        // Berhasil
+        return ['berhasil' => true, 'pesan' => "IP {$ip} berhasil diputus (sesi hotspot/DHCP & koneksi aktifnya dihapus sebagai peringatan)."];
+    }
+
+    // Blokir IP: masukkan ke firewall address-list (mis. PENYUSUP), boleh dengan batas waktu
+    public function blokirIp(PerangkatJaringan $perangkat, string $ip, string $daftar = 'PENYUSUP', string $batasWaktu = ''): array
+    {
+        // Wajib IPv4
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // Gagal
+            return ['berhasil' => false, 'galat' => 'Format IPv4 tidak valid.'];
+        }
+        // IP dilindungi
+        if ($this->dilindungi($perangkat, $ip)) {
+            // Gagal
+            return ['berhasil' => false, 'galat' => "IP {$ip} dilindungi dan tidak boleh diblokir."];
+        }
+
+        // Nama list: huruf, angka, _ dan - saja
+        $daftarAman = preg_replace('/[^a-zA-Z0-9_\-]/', '', $daftar) ?: 'PENYUSUP';
+        // Batas waktu: huruf + angka saja (mis. 2m, 1d)
+        $waktuAman = preg_replace('/[^a-zA-Z0-9]/', '', $batasWaktu);
+        // Comment penanda dari aplikasi ini
+        $komentar = 'SIMRS-WORKLOG-'.now()->format('Ymd-His');
+        // Perintah tambah address-list
+        $perintah = "/ip firewall address-list add address={$ip} list=\"{$daftarAman}\" comment=\"{$komentar}\"".($waktuAman !== '' ? " timeout={$waktuAman}" : '');
+
+        // Gagal / ditolak izin
+        if ($galat = $this->galatAksi($this->ssh->jalankan($perangkat, $perintah), 'menambah IP ke address-list')) {
+            // Kembalikan error
+            return ['berhasil' => false, 'galat' => $galat];
+        }
+
+        // Berhasil
+        return ['berhasil' => true, 'komentar' => $komentar, 'pesan' => "IP {$ip} berhasil dimasukkan ke address-list '{$daftarAman}'".($waktuAman !== '' ? " (durasi {$waktuAman})." : ' (permanen).')];
+    }
+
+    // Blokir MAC: firewall raw drop (tetap terblokir walau perangkat ganti IP)
+    public function blokirMac(PerangkatJaringan $perangkat, string $mac, string $label = ''): array
+    {
+        // Huruf besar
+        $mac = strtoupper(trim($mac));
+        // Wajib format AA:BB:CC:DD:EE:FF
+        if (! preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $mac)) {
+            // Gagal
+            return ['berhasil' => false, 'galat' => 'Format MAC address tidak valid (contoh: AA:BB:CC:DD:EE:FF).'];
+        }
+
+        // Label: huruf, angka, _ - spasi saja
+        $labelAman = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $label);
+        // Comment penanda
+        $komentar = 'SIMRS-WORKLOG-MAC-'.now()->format('Ymd-His').($labelAman !== '' ? " ({$labelAman})" : '');
+
+        // Gagal / ditolak izin
+        if ($galat = $this->galatAksi($this->ssh->jalankan($perangkat, "/ip firewall raw add chain=prerouting src-mac-address={$mac} action=drop comment=\"{$komentar}\""), 'menambah rule blokir MAC')) {
+            // Kembalikan error
+            return ['berhasil' => false, 'galat' => $galat];
+        }
+
+        // Berhasil
+        return ['berhasil' => true, 'komentar' => $komentar, 'pesan' => "MAC {$mac} berhasil diblokir lewat firewall raw MikroTik."];
+    }
+
+    // Periksa hasil aksi tulis: gagal koneksi atau akun SSH tanpa izin write. null = tidak ada masalah
+    protected function galatAksi(array $hasil, string $aksi): ?string
+    {
+        // Gagal terhubung
+        if (! $hasil['berhasil']) {
+            // Pesan koneksi
+            return $hasil['galat'] ?: "Gagal {$aksi} di MikroTik.";
+        }
+        // RouterOS menolak karena izin
+        if (str_contains(strtolower($hasil['keluaran']), 'not enough permissions')) {
+            // Pesan izin
+            return "Akun SSH MikroTik belum punya izin write untuk {$aksi}.";
+        }
+
+        // Aman
+        return null;
+    }
+}

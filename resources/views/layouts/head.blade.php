@@ -18,6 +18,10 @@
 {{-- Font Plus Jakarta Sans sekarang ikut di dalam CSS hasil build (disimpan di server sendiri),
      tidak lagi memanggil Google Fonts, jadi halaman tidak menunggu internet --}}
 
+{{-- Skrip khusus satu halaman (mis. Monitoring) yang mendaftarkan komponen Alpine. Sengaja SEBELUM app.js,
+     karena skrip module dijalankan berurutan dan komponen harus terdaftar sebelum Alpine.start() --}}
+@stack('skrip-awal')
+
 {{-- CSS (Tailwind) dan JS (Alpine) hasil build Vite --}}
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 

@@ -20,6 +20,10 @@ use Modules\Maintenance\Providers\MaintenanceServiceProvider;
 use Modules\ProgramKerja\Providers\ProgramKerjaServiceProvider;
 // Provider modul Pekerjaan rutin (Modules/Rutin)
 use Modules\Rutin\Providers\RutinServiceProvider;
+// Provider modul Monitoring jaringan (Modules/Monitoring, dari acj_nexus)
+use Modules\Monitoring\Providers\MonitoringServiceProvider;
+// Provider modul Voucher hotspot (Modules/Voucher, dari acj_nexus)
+use Modules\Voucher\Providers\VoucherServiceProvider;
 
 // Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
@@ -43,4 +47,8 @@ return [
     AgendaServiceProvider::class,
     // Modul Program kerja
     ProgramKerjaServiceProvider::class,
+    // Modul Monitoring jaringan
+    MonitoringServiceProvider::class,
+    // Modul Voucher hotspot
+    VoucherServiceProvider::class,
 ];

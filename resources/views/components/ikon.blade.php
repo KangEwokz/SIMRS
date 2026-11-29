@@ -52,6 +52,40 @@
         'minipc' => '<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 12h.01M12 12h4"/>',
         // Handphone
         'handphone' => '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+        // Monitoring: garis detak (aktivitas)
+        'monitoring' => '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+        // Voucher: tiket berlubang tengah
+        'voucher' => '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+        // Wi-Fi
+        'wifi' => '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.3a10 10 0 0 1 14 0M8.5 15.8a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/>',
+        // Komputer LAN (laptop)
+        'laptop' => '<rect x="4" y="5" width="16" height="10" rx="1.5"/><path d="M2 19h20"/>',
+        // Ping / sinyal
+        'sinyal' => '<path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="1.5"/>',
+        // Terminal (detail teknis)
+        'terminal' => '<path d="M5 8l4 4-4 4M11 16h8"/><rect x="2" y="3" width="20" height="18" rx="2"/>',
+        // Muat ulang
+        'muat-ulang' => '<path d="M20 11a8 8 0 0 0-14.7-4.3L4 8"/><path d="M4 4v4h4M4 13a8 8 0 0 0 14.7 4.3L20 16"/><path d="M20 20v-4h-4"/>',
+        // Globe (cek website)
+        'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+        // Putus sesi (rantai putus)
+        'putus' => '<path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 4 8M8 12h3M4 4l16 16"/>',
+        // Blokir (lingkaran dicoret)
+        'blokir' => '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+        // Lonceng (peringatan layar)
+        'lonceng' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+        // Petir (scan live)
+        'petir' => '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+        // Dokumen log
+        'log' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8M8 9h2"/>',
+        // Panah naik dalam lingkaran (cek update)
+        'update' => '<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>',
+        // Kunci terbuka (buka layar)
+        'buka-kunci' => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+        // Printer kecil (cetak)
+        'cetak' => '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+        // Tempat sampah (hapus)
+        'hapus' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
         // Menu (tiga garis)
         'menu' => '<path d="M4 6h16M4 12h16M4 18h16"/>',
         // Tutup (silang)

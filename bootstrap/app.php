@@ -19,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         // Route halaman web
         web: __DIR__.'/../routes/web.php',
+        // Route API untuk agent PC user (awalan /api, tanpa session & CSRF)
+        api: __DIR__.'/../routes/api.php',
         // Route perintah artisan buatan sendiri
         commands: __DIR__.'/../routes/console.php',
         // Alamat cek kesehatan server: /up

@@ -51,6 +51,16 @@ return [
         'asset_care' => ['label' => 'Asset care', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk persetujuan']],
         'kontrak' => ['label' => 'Service agreement', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
 
+        // ===== Jaringan (dari acj_nexus, Tahap 9) =====
+        // Halaman monitoring MikroTik & server Linux. Ubah = putus sesi / blokir IP atau MAC di MikroTik
+        'monitoring' => ['label' => 'Monitoring jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'putus sesi & blokir IP/MAC']],
+        // Data perangkat yang dipantau (IP, user & password SSH)
+        'perangkat_jaringan' => ['label' => 'Perangkat jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk uji koneksi SSH', 'hapus' => 'nonaktifkan & hapus']],
+        // Peringatan layar ke PC user. Tambah = kirim, ubah = hentikan / buka layar
+        'peringatan_klien' => ['label' => 'Peringatan layar klien', 'kelompok' => 'Jaringan', 'aksi' => ['tambah', 'ubah'], 'catatan' => ['tambah' => 'kirim & kunci layar', 'ubah' => 'hentikan / buka layar']],
+        // Voucher hotspot pasien / tamu
+        'voucher' => ['label' => 'Voucher hotspot', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'hapus', 'cetak'], 'catatan' => ['tambah' => 'buat di MikroTik', 'hapus' => 'hapus dari MikroTik', 'cetak' => 'kartu voucher PDF']],
+
         // ===== Laporan =====
         'laporan' => ['label' => 'Laporan maintenance', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
 

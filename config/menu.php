@@ -56,6 +56,21 @@ return [
         ],
     ],
 
+    // Kelompok Jaringan (dari acj_nexus, Tahap 9)
+    [
+        // Judul kelompok
+        'judul' => 'Jaringan',
+        // Isi kelompok
+        'item' => [
+            // Monitoring MikroTik & server Linux (9.1)
+            ['label' => 'Monitoring', 'ikon' => 'monitoring', 'route' => 'monitoring.index', 'aktif' => 'monitoring.*', 'modul' => 'monitoring'],
+            // Data perangkat yang dipantau (9.1)
+            ['label' => 'Perangkat Jaringan', 'ikon' => 'server', 'route' => 'perangkat-jaringan.index', 'aktif' => 'perangkat-jaringan.*', 'modul' => 'perangkat_jaringan'],
+            // Voucher hotspot (9.4)
+            ['label' => 'Voucher Hotspot', 'ikon' => 'voucher', 'route' => 'voucher.index', 'aktif' => 'voucher.*', 'modul' => 'voucher'],
+        ],
+    ],
+
     // Kelompok Laporan
     [
         // Judul kelompok

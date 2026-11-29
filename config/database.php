@@ -131,6 +131,31 @@ return [
             'timezone' => env('DB_TIMEZONE', 'Asia/Jakarta'),
         ],
 
+        // Koneksi ke database PostgreSQL aplikasi acj_nexus (Tahap 9). Hanya DIBACA oleh `php artisan salin:nexus`.
+        // Bawaan: server, user, dan password sama dengan database utama, nama database acj_nexus
+        'nexus' => [
+            // PostgreSQL
+            'driver' => 'pgsql',
+            // Alamat server
+            'host' => env('DB_NEXUS_HOST', env('DB_HOST', '127.0.0.1')),
+            // Port
+            'port' => env('DB_NEXUS_PORT', env('DB_PORT', '5432')),
+            // Nama database acj_nexus
+            'database' => env('DB_NEXUS_DATABASE', 'acj_nexus'),
+            // User
+            'username' => env('DB_NEXUS_USERNAME', env('DB_USERNAME', 'postgres')),
+            // Password
+            'password' => env('DB_NEXUS_PASSWORD', env('DB_PASSWORD', '')),
+            // Karakter set
+            'charset' => 'utf8',
+            // Tanpa awalan nama tabel
+            'prefix' => '',
+            // Skema
+            'search_path' => 'public',
+            // SSL bila tersedia
+            'sslmode' => 'prefer',
+        ],
+
         // Koneksi ke database MySQL aplikasi ini sebelum pindah ke PostgreSQL (mis. simrs_new).
         // Hanya DIBACA oleh perintah `php artisan salin:mysql` (langkah 8.0) untuk menyalin data asli ke PostgreSQL
         'sumber' => [

@@ -41,7 +41,8 @@ Modul:
 | PHP | **8.2**, disamakan dengan server RS dan sistem lain. `config.platform.php` di `composer.json` mengunci paket supaya cocok dengan 8.2. Lokal boleh 8.2 atau 8.3 |
 | Masa dukungan | Perbaikan keamanan PHP 8.2 berakhir 31 Des 2026, Laravel 12 berakhir 24 Feb 2027. Kenaikan versi direncanakan bersama sistem lain di RS |
 | Server | Server RS, bersama sistem lain (PHP 8.2). Server RS **bisa dipasang PostgreSQL** (29 Nov 2026), butuh ekstensi PHP `pdo_pgsql`. Cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
-| Integrasi acj_nexus | **Cara A** (keputusan 29 Nov 2026): kode acj_nexus (Monitoring, Client Alert, Voucher hotspot) **dipindah ke SIMRS**, satu login, satu RBAC, satu database, satu laporan. Aplikasi acj_nexus terpisah tidak dipakai lagi. Dikerjakan **setelah go-live SIMRS** sebagai Tahap 9. Rincian di bagian 13 |
+| Integrasi acj_nexus | **Cara A** (keputusan 29 Nov 2026): kode acj_nexus (Monitoring, Client Alert, Voucher hotspot) **dipindah ke SIMRS**, satu login, satu RBAC, satu database, satu laporan. Aplikasi acj_nexus terpisah tidak dipakai lagi. **Dikerjakan SEBELUM go-live** (koreksi Mas Rahman 29 Nov 2026: go-live = setelah SEMUA selesai, tanpa bug, setiap halaman < 500 ms). Rincian di bagian 13 |
+| Go-live | Dilakukan **paling akhir**, setelah Tahap 9 (acj_nexus) selesai dan semua halaman lulus uji (tanpa bug, < 500 ms). Urutan: Tahap 9 → 8.1–8.4 → R8 |
 | Database | **PostgreSQL 15**, bukan MySQL (keputusan 29 Nov 2026, dikerjakan **sebelum go-live** di langkah 8.0). Database data asli **`worklog`**, database test **`worklog_test`**, user `postgres`. Perbandingan teks di PostgreSQL membedakan huruf besar/kecil, jadi: pencarian memakai `ilike`, aturan `unique`/`exists` memakai `App\Validation\PemeriksaTanpaBedaHuruf` (didaftarkan di `AppServiceProvider`), login mencari nama dengan `LOWER(name)`. Query mentah wajib sintaks PostgreSQL (`EXTRACT`, `TO_CHAR`, pengurangan tanggal, `!~`), **jangan** fungsi MySQL (`MONTH`, `TIMESTAMPDIFF`, `DATEDIFF`, `DATE_FORMAT`, `regexp`). Rincian bagian 13 |
 | Struktur Modules | **Keputusan** (29 Nov 2026): kode domain SIMRS memakai skema `Modules/` seperti acj_nexus. Atas permintaan Mas Rahman dikerjakan **sebelum go-live** (langkah 8.0b, selesai 29 Nov 2026). Aturan penempatan file di bagian 4 dan 13 |
 | Migration | Semua tabel wajib punya migration (sudah: 26 migration untuk 24 tabel + bawaan Laravel). Tabel dari acj_nexus juga dibuatkan migration di SIMRS, supaya database bisa dibangun ulang / dipindah ke server atau mesin database lain cukup dengan `php artisan migrate` |
@@ -415,12 +416,12 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] 8.4 Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
 - [ ] **R8** Persetujuan go-live
 
-### Tahap 9 — Integrasi acj_nexus (setelah go-live, lihat bagian 13)
-- [ ] 9.1 Migration + modul Perangkat jaringan & Monitoring (SSH Mikrotik/Linux, ping), daftar di `config/akses.php`
-- [ ] 9.2 Client Alert + API agent PC (`/api/client-alert/*`, jalur sama persis dengan acj_nexus)
-- [ ] 9.3 Laporan dari PC user otomatis jadi tiket maintenance (status Antri)
-- [ ] 9.4 Voucher hotspot Mikrotik + cetak
-- [ ] 9.5 Dashboard & laporan gabungan, pindah akun acj_nexus, isi ulang password SSH perangkat
+### Tahap 9 — Integrasi acj_nexus (SEBELUM go-live, lihat bagian 13)
+- [ ] 9.1 Modul `Modules/Monitoring`: Perangkat Jaringan (CRUD, password SSH terenkripsi, uji koneksi) + halaman Monitoring MikroTik/Linux (resource cache 15 dtk, ping & port paralel, log, update, torch, aktivitas web, putus sesi, blokir IP/MAC), command `salin:nexus` (5 perangkat tersalin, password diisi ulang) → dibuat 29 Nov 2026, menunggu review
+- [ ] 9.2 Peringatan layar (kirim / hentikan) + API agent `/api/client-alert/check` & `/{id}/ack` (format JSON sama persis acj_nexus) → dibuat 29 Nov 2026, menunggu review. **Belum:** `/api/client-alert/report` & form "Buka layar (verifikasi)" — menunggu keputusan skema `client-alert-reports`
+- [ ] 9.3 Skema laporan klien (`client-alert-reports`) + rekap/ekspor + laporan dari PC user jadi tiket maintenance — **menunggu diskusi dengan Mas Rahman**
+- [ ] 9.4 Modul `Modules/Voucher`: buat voucher di MikroTik (1 koneksi SSH per batch), cetak kartu PDF, hapus, cek pemakaian lewat tombol (halaman tidak SSH) → dibuat 29 Nov 2026, menunggu review
+- [ ] 9.5 Dashboard & laporan gabungan, isi ulang password SSH 5 perangkat (Mas Rahman, lewat menu Perangkat Jaringan)
 - [ ] **R9** Review integrasi
 
 ## 11. Migrasi data lama (Tahap 8)
@@ -507,6 +508,8 @@ composer install && npm install        # pasang dependensi PHP dan JS
 php artisan migrate:fresh --seed       # bangun ulang database + data dummy (JANGAN di database worklog berisi data asli)
 php artisan migrate --force            # buat database PostgreSQL kalau belum ada + jalankan migration
 php artisan salin:mysql                # salin data asli dari MySQL (DB_SUMBER_*) ke PostgreSQL (langkah 8.0)
+php artisan salin:nexus                # salin perangkat dari database acj_nexus (DB_NEXUS_*, bawaan = server DB yang sama) ke Perangkat Jaringan (Tahap 9); aman diulang
+composer audit                         # cek celah keamanan paket (29 Nov 2026: Symfony diperbarui ke 7.4.24+, hasil "No security vulnerability advisories found")
 DB_DATABASE=worklog_test php artisan migrate --force   # siapkan database test PostgreSQL (sekali)
 npm run dev                            # jalankan Vite saat pengembangan
 php artisan serve                      # jalankan server lokal
@@ -535,6 +538,30 @@ php artisan migrasi:worklog --fresh    # cadangan/pembanding saja: kosongkan dat
 | `client_alerts`, `client_alert_reports` | tabel baru peringatan & laporan klien | Laporan klien bisa langsung jadi `tiket_maintenance` (status `antri`) → ikut Laporan Bulanan & Dashboard |
 | `hotspot_vouchers` | tabel baru voucher hotspot | `created_by` FK users |
 | `users` + role | `users` + grup | `super_admin` → Administrator, lainnya grup baru (mis. "Jaringan") |
+
+### Hasil pemindahan (29 Nov 2026)
+
+Tabel baru (migration `2026_11_29_000001`–`000004`, semua softDeletes):
+
+| acj_nexus | SIMRS | Catatan |
+| --- | --- | --- |
+| `devices` | `perangkat_jaringan` | `kategori` mikrotik / server_linux, `ssh_password` cast `encrypted` + `$hidden`, `unit_id` & `asset_id` FK nullable, `alamat_ip` **unik parsial** (`WHERE deleted_at IS NULL`). `auth_type`, `monitoring_methods`, `location_id` dibuang |
+| `hotspot_vouchers` | `voucher_hotspot` | `perangkat_jaringan_id` restrictOnDelete, `kode_batch`, `pertama_dipakai_at` |
+| `client_alerts` | `peringatan_klien` | mode sekali/terus, status aktif/dibaca/dihentikan. API mengirim nilai LAMA (once/persistent, active/read/stopped) lewat `PeringatanKlien::untukAgent()` |
+| `client_alert_reports` | **belum** | menunggu keputusan skema (9.3) |
+| `locations`, `users`, `client_alerts` lama | tidak disalin | data uji. Lokasi = `units` SIMRS |
+
+Hak akses (`config/akses.php`, kelompok **Jaringan**): `monitoring` (lihat, ubah = putus/blokir), `perangkat_jaringan` (lihat, tambah, ubah = termasuk uji koneksi, hapus), `peringatan_klien` (tambah = kirim, ubah = hentikan), `voucher` (lihat, tambah, hapus, cetak). Staf IT awal: monitoring lihat + voucher lihat/tambah/cetak (migration `000004`); aksi berisiko hanya Administrator sampai diatur di Privilege. Menu sidebar kelompok Jaringan: Monitoring, Perangkat Jaringan, Voucher Hotspot.
+
+Perbaikan dibanding acj_nexus:
+- Route `/monitoring/*` (blokir IP, kick, kirim peringatan) di acj_nexus **tanpa login** → di SIMRS semua wajib login + `akses:`.
+- Data router (nama user hotspot / DHCP) di acj_nexus masuk `innerHTML` tanpa escape (XSS) → di SIMRS semua lewat Alpine `x-text`.
+- Halaman Voucher acj_nexus SSH ke MikroTik setiap dibuka → di SIMRS halaman hanya database (±45 ms), cek pemakaian lewat tombol.
+- Deteksi "pertama dipakai" acj_nexus mencari `(username)`, padahal log RouterOS `username (IP): logged in` → diperbaiki, kedua format dikenali.
+- Cek port acj_nexus berurutan (1 dtk × jumlah port) dan selalu cek port 22 (MikroTik RS memakai **2244**) → paralel, memakai `ssh_port` perangkat; ping dijalankan bersamaan (`proc_open`). Total ±1 dtk di Linux. (Di Windows lokal ±2,5 dtk karena PHP Windows menahan 500 ms per soket yang ditutup.)
+- Nilai yang masuk perintah RouterOS divalidasi/disaring (IP, MAC, nama list, batas waktu, interface, server hotspot tanpa `"`/`$`), `kutip()` meng-escape `\ " $`.
+
+Struktur: `Modules/Monitoring` (Models PerangkatJaringan & PeringatanKlien; Services SshConnector, MikrotikMonitoring, LinuxMonitoring, JaringanMonitoring; Config `monitoring.php` = kamus platform web, IP dilindungi, port, lama cache; Controllers PerangkatJaringan, Monitoring, PeringatanKlien, Api/ClientAlertApi), `Modules/Voucher` (VoucherHotspot, VoucherHotspotService, VoucherController, PDF `voucher::pdf.kartu`). Route `routes/web/monitoring.php`, `routes/web/voucher.php`, `routes/api.php` (throttle 120/menit per IP; `bootstrap/app.php` `api:`). JS halaman Monitoring `resources/js/monitoring.js` (entry Vite terpisah, dimuat lewat `@push('skrip-awal')` SEBELUM app.js). Test memakai `Tests\Support\SshTiruan` (tanpa perangkat sungguhan). Library SSH `phpseclib/phpseclib` ^4 (PHP ≥ 8.1).
 
 Hal yang wajib dijaga:
 - Jalur API agent **sama persis** (`/api/client-alert/*`) dan tanpa login, supaya agent di PC user tidak perlu dipasang ulang (cukup ganti alamat server kalau berubah).

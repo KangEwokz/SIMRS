@@ -1,0 +1,63 @@
+<?php
+
+// Pengaturan modul Monitoring. Dimuat oleh MonitoringServiceProvider sebagai config('monitoring.*').
+// Asal kamus platform: config/platform_mappings.php aplikasi acj_nexus.
+return [
+
+    // Lama data resource perangkat disimpan di cache (detik). Halaman auto-refresh 30 detik,
+    // jadi dalam 15 detik beberapa admin yang membuka bersamaan cukup 1 kali SSH
+    'cache_resource_detik' => 15,
+
+    // Lama hasil cek update Ubuntu disimpan (detik) = 1 jam
+    'cache_update_detik' => 3600,
+
+    // IP yang tidak boleh diputus / diblokir (selain IP router itu sendiri): gateway utama RS
+    'ip_dilindungi' => ['10.11.12.1', '10.10.10.1'],
+
+    // Port yang dicek tombol "Ping & port" per kategori perangkat
+    'port' => [
+        // MikroTik: SSH, web, WinBox
+        'mikrotik' => [22, 80, 443, 8291],
+        // Server Linux: SSH, web, database
+        'server_linux' => [22, 80, 443, 3306, 5432],
+    ],
+
+    // Kamus domain → nama aplikasi/website (urutan penting: yang lebih spesifik di atas).
+    // warna = warna <x-badge>: selesai (hijau), dikerjakan (biru), antri (oranye), rusak (merah), netral (abu)
+    'platform' => [
+        // AI & produktivitas
+        ['nama' => 'Gemini AI', 'kategori' => 'AI / Web', 'warna' => 'dikerjakan', 'kata' => ['geminiweb', 'gemini.google.com', 'bard.google.com']],
+        ['nama' => 'ChatGPT', 'kategori' => 'AI / Web', 'warna' => 'dikerjakan', 'kata' => ['chatgpt.com', 'openai.com']],
+        ['nama' => 'Gmail', 'kategori' => 'Email', 'warna' => 'dikerjakan', 'kata' => ['mail.google.com', 'gmail.com']],
+        ['nama' => 'Google Drive / Docs', 'kategori' => 'Kerja', 'warna' => 'dikerjakan', 'kata' => ['drive.google.com', 'docs.google.com']],
+        // Prioritas RS
+        ['nama' => 'BPJS Kesehatan', 'kategori' => 'Prioritas RS', 'warna' => 'selesai', 'kata' => ['bpjs-kesehatan.go.id']],
+        ['nama' => 'Kemenkes / SatuSehat', 'kategori' => 'Prioritas RS', 'warna' => 'selesai', 'kata' => ['kemkes.go.id', 'satusehat']],
+        // Streaming & video
+        ['nama' => 'YouTube', 'kategori' => 'Streaming video', 'warna' => 'antri', 'kata' => ['youtube.com', 'googlevideo.com', 'ytimg.com', 'youtu.be']],
+        ['nama' => 'LK21 / Film ilegal', 'kategori' => 'Risiko tinggi', 'warna' => 'rusak', 'kata' => ['lk21', 'layarkaca', 'd21', 'indoxxi', 'idlix', 'rebahin', 'nonton']],
+        ['nama' => 'Netflix', 'kategori' => 'Streaming film', 'warna' => 'antri', 'kata' => ['netflix.com', 'nflxvideo.net']],
+        ['nama' => 'Vidio / WeTV / Viu', 'kategori' => 'Streaming film', 'warna' => 'antri', 'kata' => ['vidio.com', 'wetv', 'viu.com', 'iq.com', 'disneyplus']],
+        // Media sosial & chat
+        ['nama' => 'WhatsApp', 'kategori' => 'Komunikasi', 'warna' => 'selesai', 'kata' => ['whatsapp.net', 'whatsapp.com', 'wa.me']],
+        ['nama' => 'TikTok', 'kategori' => 'Medsos / video', 'warna' => 'antri', 'kata' => ['tiktok.com', 'tiktokcdn', 'tiktokv.com', 'byteoversea', 'musical.ly']],
+        ['nama' => 'Instagram', 'kategori' => 'Medsos', 'warna' => 'antri', 'kata' => ['instagram.com', 'cdninstagram.com']],
+        ['nama' => 'Facebook', 'kategori' => 'Medsos', 'warna' => 'antri', 'kata' => ['facebook.com', 'fbcdn.net', 'fbsbx.com']],
+        ['nama' => 'X (Twitter)', 'kategori' => 'Medsos', 'warna' => 'netral', 'kata' => ['twitter.com', 'x.com', 'twimg.com']],
+        ['nama' => 'Telegram', 'kategori' => 'Komunikasi', 'warna' => 'dikerjakan', 'kata' => ['telegram.org', 't.me']],
+        // Game online
+        ['nama' => 'Game online', 'kategori' => 'Hiburan / game', 'warna' => 'rusak', 'kata' => ['moonton', 'mobilelegends', 'garena', 'pubg', 'roblox', 'steampowered', 'steamstatic', 'poki.com', 'crazygames', 'riotgames', 'hoyoverse']],
+        // Belanja, meeting, musik
+        ['nama' => 'Shopee / Tokopedia', 'kategori' => 'Belanja online', 'warna' => 'netral', 'kata' => ['shopee', 'tokopedia', 'lazada', 'blibli']],
+        ['nama' => 'Zoom / Google Meet', 'kategori' => 'Meeting', 'warna' => 'dikerjakan', 'kata' => ['zoom.us', 'meet.google.com', 'teams.microsoft.com']],
+        ['nama' => 'Spotify', 'kategori' => 'Musik', 'warna' => 'netral', 'kata' => ['spotify.com', 'scdn.co']],
+    ],
+
+    // Domain latar belakang / teknis yang disembunyikan supaya hasil tidak membingungkan
+    'abaikan_domain' => [
+        'challenges.cloudflare.com', 'stun', 'googleapis.com', 'gstatic.com', 'clients6.google.com', 'clients4.google.com',
+        'dns.google', 'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'googletagmanager.com',
+        'google-analytics.com', 'ocsp.', 'crl.', 'digicert', 'sectigo', 'letsencrypt', 'windowsupdate', 'msftconnecttest',
+        'telemetry', 'metrics.', 'analytics.', 'sentry.io', 'crashlytics', 'akadns.net', 'edgekey.net', 'cloudfront.net',
+    ],
+];

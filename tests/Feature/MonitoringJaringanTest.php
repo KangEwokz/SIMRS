@@ -1,0 +1,303 @@
+<?php
+
+// Lokasi class test fitur
+namespace Tests\Feature;
+
+// Model akun
+use App\Models\User;
+// Model perangkat jaringan
+use Modules\Monitoring\Models\PerangkatJaringan;
+// Penghubung SSH asli (diganti tiruan)
+use Modules\Monitoring\Services\SshConnector;
+// Kosongkan database test sebelum setiap test
+use Illuminate\Foundation\Testing\RefreshDatabase;
+// Facade database (hitung query)
+use Illuminate\Support\Facades\DB;
+// SSH tiruan
+use Tests\Support\SshTiruan;
+// Class dasar test Laravel
+use Tests\TestCase;
+
+// Test halaman Monitoring jaringan (Tahap 9.1): parsing MikroTik/Linux, cache, aksi putus/blokir, hak akses
+class MonitoringJaringanTest extends TestCase
+{
+    // Database test dikosongkan dan dimigrasi ulang setiap test
+    use RefreshDatabase;
+
+    // Akun Administrator
+    private User $admin;
+
+    // Akun Staf IT
+    private User $staf;
+
+    // SSH tiruan
+    private SshTiruan $ssh;
+
+    // MikroTik contoh
+    private PerangkatJaringan $mikrotik;
+
+    // Server Linux contoh
+    private PerangkatJaringan $linux;
+
+    // Contoh keluaran MikroTik untuk 6 perintah resource (dipisah ---SPLIT---)
+    private const KELUARAN_MIKROTIK = "uptime: 2w2d12h22m33s\n version: 6.49.10 (long-term)\n cpu-load: 12%\n free-memory: 200.5MiB\n total-memory: 256.0MiB\n cpu-count: 4\n free-hdd-space: 100.0MiB\n total-hdd-space: 128.0MiB\n board-name: RB4011iGS+"
+        ."\n---SPLIT---\n"
+        ." 0 R  name=ether1 default-name=ether1 type=ether mtu=1500\n 1    name=ether2 default-name=ether2 type=ether\n 2  X name=ether3 type=ether"
+        ."\n---SPLIT---\n"
+        ."ani|10.11.12.6|5m|100|200|aa:bb:cc:dd:ee:02\nbudi|10.11.12.5|1h2m3s|1048576|2097152|aa:bb:cc:dd:ee:01"
+        ."\n---SPLIT---\n"
+        ." 0 address=10.10.10.20 mac-address=AA:BB:CC:00:00:01 server=dhcp1 status=bound host-name=PC-IGD last-seen=1m2s\n 1 address=10.10.20.30 mac-address=AA:BB:CC:00:00:02 server=dhcp2 status=bound comment=FARMASI"
+        ."\n---SPLIT---\n"
+        .'10.10.10.99|AA:BB:CC:00:00:99|ether2|PRINTER'
+        ."\n---SPLIT---\n"
+        .'10.10.10.20|RADIOLOGI 1';
+
+    // Disiapkan sebelum setiap test
+    protected function setUp(): void
+    {
+        // Persiapan bawaan Laravel
+        parent::setUp();
+        // Data master + akun
+        $this->seed(\Database\Seeders\MasterDataSeeder::class);
+        // Administrator
+        $this->admin = User::where('email', 'andi@rsbh.test')->firstOrFail();
+        // Staf IT
+        $this->staf = User::where('email', 'dedi@rsbh.test')->firstOrFail();
+        // Pasang SSH tiruan
+        $this->ssh = new SshTiruan;
+        // Semua service memakai tiruan ini
+        $this->app->instance(SshConnector::class, $this->ssh);
+        // MikroTik contoh
+        $this->mikrotik = PerangkatJaringan::create(['nama' => 'MikroTik Utama', 'alamat_ip' => '10.10.10.1', 'kategori' => 'mikrotik', 'ssh_port' => 22, 'ssh_username' => 'admin', 'ssh_password' => 'rahasia', 'status' => 'belum_dicek', 'is_active' => true]);
+        // Server Linux contoh
+        $this->linux = PerangkatJaringan::create(['nama' => 'Server SIMRS', 'alamat_ip' => '10.10.10.5', 'kategori' => 'server_linux', 'ssh_port' => 22, 'ssh_username' => 'ubuntu', 'ssh_password' => 'rahasia', 'status' => 'belum_dicek', 'is_active' => true]);
+    }
+
+    // Semua route monitoring wajib login (di acj_nexus tidak dilindungi)
+    public function test_tamu_ditolak(): void
+    {
+        // Halaman → login
+        $this->get('/monitoring')->assertRedirect('/login');
+        // Aksi blokir tanpa login → 401 JSON (tidak ada SSH)
+        $this->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['ip' => '10.11.12.5'])->assertUnauthorized();
+        // Tidak ada perintah SSH
+        $this->assertSame([], $this->ssh->perintah);
+    }
+
+    // Halaman tampil cepat: hanya baca database (tanpa SSH), staf IT boleh lihat, akun tanpa izin 403
+    public function test_halaman_tampil_tanpa_ssh(): void
+    {
+        // Hitung query
+        DB::enableQueryLog();
+        // Admin membuka halaman
+        $this->actingAs($this->admin)->get('/monitoring')->assertOk()->assertSee('Monitoring Jaringan')->assertSee('MikroTik Utama');
+        // Query sedikit (sesi + akun + grup + perangkat + unit)
+        $this->assertLessThanOrEqual(10, count(DB::getQueryLog()));
+        // Tidak ada SSH saat halaman dibuka
+        $this->assertSame([], $this->ssh->perintah);
+        // Password tidak pernah ikut ke halaman
+        $this->actingAs($this->admin)->get('/monitoring')->assertDontSee('rahasia');
+        // Staf IT boleh lihat (privilege awal)
+        $this->actingAs($this->staf)->get('/monitoring')->assertOk();
+    }
+
+    // Resource MikroTik diparse benar, status perangkat jadi online, dan di-cache (SSH 1 kali)
+    public function test_resource_mikrotik(): void
+    {
+        // Siapkan jawaban router
+        $this->ssh->jawabBerhasil(self::KELUARAN_MIKROTIK);
+        // Panggil endpoint
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/resource")->assertOk()->json('monitoring');
+
+        // Online
+        $this->assertTrue($json['online']);
+        // CPU 12
+        $this->assertSame(12, $json['data']['cpu']);
+        // Uptime diterjemahkan (3 bagian pertama)
+        $this->assertSame('2 mgg 2 hari 12 jam', $json['data']['uptime']);
+        // Interface: ether1 jalan, ether3 dimatikan
+        $this->assertTrue($json['data']['interface'][0]['jalan']);
+        $this->assertTrue($json['data']['interface'][2]['mati']);
+        // 2 user hotspot, urut pemakaian terbesar (budi di atas)
+        $this->assertSame(2, $json['data']['jumlah_hotspot']);
+        $this->assertSame('budi', $json['data']['hotspot'][0]['user']);
+        $this->assertSame('3 MB', $json['data']['hotspot'][0]['total']);
+        $this->assertSame('AA:BB:CC:DD:EE:01', $json['data']['hotspot'][0]['mac']);
+        // DHCP: IP tidak tertukar dengan mac-address, nama dari host-name / comment
+        $this->assertSame('10.10.10.20', $json['data']['dhcp'][0]['ip']);
+        $this->assertSame('PC-IGD', $json['data']['dhcp'][0]['nama']);
+        $this->assertSame('FARMASI', $json['data']['dhcp'][1]['nama']);
+        $this->assertSame('dhcp2', $json['data']['dhcp'][1]['server']);
+        // Kamus nama dari address-list
+        $this->assertSame('RADIOLOGI 1', $json['data']['label_ip']['10.10.10.20']);
+        // Ringkasan bahasa awam
+        $this->assertStringContainsString('sehat & santai', $json['ringkasan']['router']);
+        // Status tersimpan online
+        $this->assertSame('online', $this->mikrotik->fresh()->status);
+
+        // Panggilan kedua: dari cache, tidak SSH lagi
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/resource")->assertOk();
+        // Tetap 1 perintah
+        $this->assertCount(1, $this->ssh->perintah);
+        // ?segarkan=1 memaksa SSH lagi
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/resource?segarkan=1")->assertOk();
+        // Jadi 2 perintah
+        $this->assertCount(2, $this->ssh->perintah);
+    }
+
+    // Perangkat tidak bisa dihubungi: offline + status tersimpan
+    public function test_resource_offline(): void
+    {
+        // Siapkan jawaban gagal
+        $this->ssh->jawabGagal('Koneksi SSH gagal: timeout');
+        // Panggil endpoint
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/resource")->assertOk()
+            // Offline + pesan
+            ->assertJsonPath('monitoring.online', false)->assertJsonPath('monitoring.galat', 'Koneksi SSH gagal: timeout');
+        // Status offline
+        $this->assertSame('offline', $this->mikrotik->fresh()->status);
+    }
+
+    // Resource server Linux diparse benar
+    public function test_resource_linux(): void
+    {
+        // Contoh keluaran 9 perintah
+        $keluaran = implode("\n---SPLIT---\n", [
+            // hostname
+            'srv-simrs',
+            // uptime
+            'up 3 weeks, 2 days',
+            // nproc
+            '4',
+            // load
+            '1.00',
+            // free -m
+            "              total        used        free      shared  buff/cache   available\nMem:           8000        6000         500          10        1500        1800",
+            // df
+            "Mounted on Size Used Avail Use%\n/data 100G 90G 10G 90%\n/ 50G 20G 30G 40%",
+            // layanan
+            "nginx:active\npostgresql:failed",
+            // ps
+            "COMMAND %CPU %MEM\npostgres 5.0 30.0\nphp-fpm 2.0 10.0",
+            // who
+            'admin pts/0 2026-11-29 10:00 . 1234 (10.10.10.50)',
+        ]);
+        // Siapkan jawaban
+        $this->ssh->jawabBerhasil($keluaran);
+        // Panggil endpoint
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->linux->id}/resource")->assertOk()->json('monitoring');
+
+        // CPU = load 1 / 4 core = 25%
+        $this->assertEquals(25, $json['data']['cpu']);
+        // RAM 6000/8000 = 75%
+        $this->assertEquals(75, $json['data']['ram_persen']);
+        // Disk "/" diambil sebagai utama (bukan /data)
+        $this->assertSame(40, $json['data']['disk_persen']);
+        // Layanan mati disebut di ringkasan
+        $this->assertStringContainsString('Database (PostgreSQL) sedang mati', $json['ringkasan']['layanan']);
+        // Login SSH terbaca
+        $this->assertSame('10.10.10.50', $json['data']['login_ssh'][0]['ip']);
+    }
+
+    // Log: jenis di luar daftar jadi syslog (path tidak pernah dari isian pengguna)
+    public function test_log_hanya_dari_daftar(): void
+    {
+        // Siapkan jawaban
+        $this->ssh->jawabBerhasil("Nov 29 10:00 sshd[1]: Failed password for root from 1.2.3.4 port 22\nNov 29 10:01 kernel: Out of memory: Killed process");
+        // Coba sisipkan perintah lewat parameter jenis
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->linux->id}/log?jenis=".urlencode('x; rm -rf /'))->assertOk()->assertJsonPath('jenis', 'syslog');
+        // Perintah memakai path syslog, tanpa sisipan
+        $this->assertStringContainsString('/var/log/syslog', $this->ssh->perintah[0]);
+        $this->assertStringNotContainsString('rm -rf', $this->ssh->perintah[0]);
+        // Log MikroTik ditolak
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/log")->assertStatus(400);
+    }
+
+    // Putus sesi: butuh izin ubah, IP dilindungi ditolak tanpa SSH, IP biasa terkirim
+    public function test_putus_sesi(): void
+    {
+        // Staf IT tidak punya izin ubah monitoring
+        $this->actingAs($this->staf)->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.11.12.5'])->assertForbidden();
+        // IP router sendiri dilindungi
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.10.10.1'])->assertStatus(422)->assertJsonPath('berhasil', false);
+        // Gateway dilindungi (config)
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.11.12.1'])->assertStatus(422);
+        // Belum ada SSH
+        $this->assertSame([], $this->ssh->perintah);
+        // IP biasa
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.11.12.5'])->assertOk()->assertJsonPath('berhasil', true);
+        // Perintah hapus sesi untuk IP itu
+        $this->assertStringContainsString('/ip hotspot active remove [find address=10.11.12.5]', $this->ssh->perintah[0]);
+        // Bukan IPv4 → 422 validasi
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/putus", ['ip' => '10.11.12.5; /system reboot'])->assertStatus(422);
+        // Tetap 1 perintah
+        $this->assertCount(1, $this->ssh->perintah);
+    }
+
+    // Blokir IP (dengan batas waktu) dan blokir MAC; isian aneh ditolak
+    public function test_blokir_ip_dan_mac(): void
+    {
+        // Blokir IP 1 hari
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['jenis' => 'ip', 'ip' => '10.11.12.5', 'daftar' => 'PENYUSUP', 'batas_waktu' => '1d'])->assertOk()->assertJsonPath('berhasil', true);
+        // Perintah address-list + timeout
+        $this->assertStringContainsString('/ip firewall address-list add address=10.11.12.5 list="PENYUSUP"', $this->ssh->perintah[0]);
+        $this->assertStringContainsString('timeout=1d', $this->ssh->perintah[0]);
+        // Blokir MAC
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['jenis' => 'mac', 'mac' => 'aa:bb:cc:dd:ee:01', 'label' => 'HP budi'])->assertOk();
+        // Perintah firewall raw dengan MAC huruf besar
+        $this->assertStringContainsString('src-mac-address=AA:BB:CC:DD:EE:01 action=drop', $this->ssh->perintah[1]);
+        // Nama list berisi tanda kutip → 422 (tidak sampai ke MikroTik)
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['ip' => '10.11.12.5', 'daftar' => 'A" ; /system reboot'])->assertStatus(422);
+        // MAC salah format → 422
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['jenis' => 'mac', 'mac' => 'zz'])->assertStatus(422);
+        // Akun SSH tanpa izin write → gagal jelas
+        $this->ssh->jawabBerhasil('failure: not enough permissions (9)');
+        // Coba blokir
+        $this->actingAs($this->admin)->postJson("/monitoring/{$this->mikrotik->id}/blokir", ['ip' => '10.11.12.7'])->assertStatus(422)->assertJsonPath('galat', 'Akun SSH MikroTik belum punya izin write untuk menambah IP ke address-list.');
+    }
+
+    // Cek port paralel: port yang sedang didengar = terbuka, port lain = tertutup; port SSH diberi label SSH
+    public function test_cek_port_paralel(): void
+    {
+        // Buka server TCP lokal di port acak
+        $server = stream_socket_server('tcp://127.0.0.1:0', $kode, $pesan);
+        // Nomor port yang didapat
+        $portBuka = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
+        // Cek port terbuka + port 1 (tidak ada yang mendengar)
+        $hasil = app(\Modules\Monitoring\Services\JaringanMonitoring::class)->cekPort('127.0.0.1', [$portBuka, 1], $portBuka);
+        // Tutup server
+        fclose($server);
+        // Port yang didengar terbuka, berlabel SSH
+        $this->assertTrue($hasil[0]['terbuka']);
+        $this->assertSame("Akses SSH (port {$portBuka})", $hasil[0]['label']);
+        // Port 1 tertutup
+        $this->assertFalse($hasil[1]['terbuka']);
+    }
+
+    // Torch & aktivitas web diparse benar
+    public function test_torch_dan_aktivitas(): void
+    {
+        // Keluaran torch dengan kode warna terminal
+        $this->ssh->jawabBerhasil("\x1b[1mSRC-ADDRESS TX RX\x1b[0m\r10.11.12.5   1.5Mbps   300kbps\r10.11.12.6   10kbps   20kbps");
+        // Panggil torch dengan interface berisi karakter aneh
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/torch?interface=".urlencode('ether4"; /system reboot'))->assertOk()->json();
+        // Interface dibersihkan: tanda kutip, titik koma, garis miring dibuang (tidak bisa keluar dari string RouterOS)
+        $this->assertSame('ether4 system reboot', $json['interface']);
+        // Perintah tetap di dalam satu string interface="..."
+        $this->assertStringContainsString('/tool torch interface="ether4 system reboot" src-address=0.0.0.0/0 duration=2', $this->ssh->perintah[0]);
+        // Urut trafik terbesar
+        $this->assertSame('10.11.12.5', $json['item'][0]['ip']);
+        $this->assertSame('1.5Mbps', $json['item'][0]['tx']);
+
+        // Aktivitas: koneksi ke 1.1.1.10 yang di DNS cache = youtube
+        $this->ssh->jawabBerhasil(" 0 src-address=10.11.12.5:5000 dst-address=1.1.1.10:443\n 1 src-address=10.11.12.5:5001 dst-address=10.10.10.1:53\n---SPLIT---\n 0 name=www.youtube.com type=A data=1.1.1.10");
+        // Panggil
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()
+            // YouTube terdeteksi
+            ->assertJsonPath('platform.0.nama', 'YouTube')->assertJsonPath('ringkasan', 'IP 10.11.12.5 sedang membuka: YouTube.');
+        // IP tidak valid ditolak tanpa SSH
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=abc")->assertOk()->assertJsonPath('berhasil', false);
+        // Total 2 perintah
+        $this->assertCount(2, $this->ssh->perintah);
+    }
+}

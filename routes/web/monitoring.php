@@ -1,0 +1,60 @@
+<?php
+
+// ===== Route modul Monitoring: perangkat jaringan, monitoring MikroTik/Linux, peringatan layar =====
+// Dimuat dari routes/web.php. Controller-nya ada di Modules/Monitoring/Http/Controllers.
+// Hak akses per fungsi dijaga middleware "akses:<modul>,<fungsi>" (config/akses.php).
+// Berbeda dengan acj_nexus (route monitoring tanpa login), di sini SEMUA route wajib login.
+
+// Controller perangkat jaringan
+use Modules\Monitoring\Http\Controllers\PerangkatJaringanController;
+// Controller halaman monitoring + endpoint JSON
+use Modules\Monitoring\Http\Controllers\MonitoringController;
+// Controller kirim / hentikan peringatan layar
+use Modules\Monitoring\Http\Controllers\PeringatanKlienController;
+// Facade untuk mendaftarkan route
+use Illuminate\Support\Facades\Route;
+
+// Semua route modul ini butuh login
+Route::middleware('auth')->group(function () {
+    // ===== Perangkat jaringan =====
+    Route::resource('perangkat-jaringan', PerangkatJaringanController::class)->except(['show'])->parameters(['perangkat-jaringan' => 'perangkat'])
+        // Daftar
+        ->middlewareFor('index', 'akses:perangkat_jaringan,lihat')
+        // Tambah
+        ->middlewareFor(['create', 'store'], 'akses:perangkat_jaringan,tambah')
+        // Ubah
+        ->middlewareFor(['edit', 'update'], 'akses:perangkat_jaringan,ubah')
+        // Hapus (soft delete)
+        ->middlewareFor('destroy', 'akses:perangkat_jaringan,hapus');
+    // Uji koneksi SSH (= ubah)
+    Route::post('perangkat-jaringan/{perangkat}/uji', [PerangkatJaringanController::class, 'uji'])->name('perangkat-jaringan.uji')->middleware('akses:perangkat_jaringan,ubah');
+    // Nonaktifkan / aktifkan kembali (= hapus)
+    Route::patch('perangkat-jaringan/{perangkat}/status', [PerangkatJaringanController::class, 'status'])->name('perangkat-jaringan.status')->middleware('akses:perangkat_jaringan,hapus');
+
+    // ===== Monitoring =====
+    Route::prefix('monitoring')->name('monitoring.')->group(function () {
+        // Halaman monitoring
+        Route::get('/', [MonitoringController::class, 'index'])->name('index')->middleware('akses:monitoring,lihat');
+        // Data resource perangkat (JSON)
+        Route::get('{perangkat}/resource', [MonitoringController::class, 'resource'])->name('resource')->middleware('akses:monitoring,lihat');
+        // Ping & port (JSON)
+        Route::get('{perangkat}/jaringan', [MonitoringController::class, 'jaringan'])->name('jaringan')->middleware('akses:monitoring,lihat');
+        // Log server Linux (JSON)
+        Route::get('{perangkat}/log', [MonitoringController::class, 'log'])->name('log')->middleware('akses:monitoring,lihat');
+        // Update Ubuntu tertunda (JSON)
+        Route::get('{perangkat}/update', [MonitoringController::class, 'update'])->name('update')->middleware('akses:monitoring,lihat');
+        // Live torch MikroTik (JSON)
+        Route::get('{perangkat}/torch', [MonitoringController::class, 'torch'])->name('torch')->middleware('akses:monitoring,lihat');
+        // Website yang dibuka satu IP (JSON)
+        Route::get('{perangkat}/aktivitas', [MonitoringController::class, 'aktivitas'])->name('aktivitas')->middleware('akses:monitoring,lihat');
+        // Putus sesi IP (= ubah)
+        Route::post('{perangkat}/putus', [MonitoringController::class, 'putus'])->name('putus')->middleware('akses:monitoring,ubah');
+        // Blokir IP / MAC (= ubah)
+        Route::post('{perangkat}/blokir', [MonitoringController::class, 'blokir'])->name('blokir')->middleware('akses:monitoring,ubah');
+
+        // Kirim peringatan layar (= tambah peringatan klien)
+        Route::post('peringatan', [PeringatanKlienController::class, 'kirim'])->name('peringatan.kirim')->middleware('akses:peringatan_klien,tambah');
+        // Hentikan peringatan layar (= ubah peringatan klien)
+        Route::post('peringatan/hentikan', [PeringatanKlienController::class, 'hentikan'])->name('peringatan.hentikan')->middleware('akses:peringatan_klien,ubah');
+    });
+});

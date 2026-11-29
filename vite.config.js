@@ -11,8 +11,9 @@ export default defineConfig({
     plugins: [
         // Plugin Laravel
         laravel({
-            // File utama CSS dan JS yang di-build ke public/build
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            // File utama CSS dan JS yang di-build ke public/build.
+            // monitoring.js hanya dimuat di halaman Monitoring (tidak memberatkan halaman lain)
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/monitoring.js'],
             // Muat ulang browser otomatis saat file Blade atau route berubah
             refresh: true,
         }),

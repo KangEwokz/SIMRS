@@ -129,6 +129,10 @@ require __DIR__.'/web/program-kerja.php';
 require __DIR__.'/web/agenda.php';
 // Laporan bulanan
 require __DIR__.'/web/laporan.php';
+// Monitoring jaringan, perangkat jaringan, peringatan layar (dari acj_nexus)
+require __DIR__.'/web/monitoring.php';
+// Voucher hotspot (dari acj_nexus)
+require __DIR__.'/web/voucher.php';
 
 // Route login, logout, ganti password
 require __DIR__.'/auth.php';
