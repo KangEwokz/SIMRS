@@ -140,8 +140,8 @@ class TiketDaftarTest extends TestCase
         // 1 antri dan 1 dikerjakan
         $this->assertSame(1, TiketMaintenance::where('status', 'antri')->count());
         $this->assertSame(1, TiketMaintenance::where('status', 'dikerjakan')->count());
-        // Semua nomor reg berformat MAINT + 14 digit
-        $this->assertSame(0, TiketMaintenance::where('no_reg', 'not regexp', '^MAINT[0-9]{14}$')->count());
+        // Semua nomor reg berformat MAINT + 14 digit  (!~ = "tidak cocok pola" di PostgreSQL)
+        $this->assertSame(0, TiketMaintenance::where('no_reg', '!~', '^MAINT[0-9]{14}$')->count());
     }
 
     // Bawaan menampilkan tiket bulan ini dengan jumlah per tab status

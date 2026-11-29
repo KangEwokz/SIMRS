@@ -215,7 +215,7 @@ class PenggunaTest extends TestCase
     // Nama dipakai untuk login, jadi tidak boleh sama dengan akun lain
     public function test_nama_tidak_boleh_kembar(): void
     {
-        // Buat akun dengan nama milik Dedi (beda huruf besar/kecil tetap dianggap sama oleh MySQL)
+        // Buat akun dengan nama milik Dedi (beda huruf besar/kecil tetap dianggap sama, lihat PemeriksaTanpaBedaHuruf)
         $this->actingAs($this->admin)->post('/pengguna', [
             // Nama sama dengan Dedi
             'name' => 'dedi kurnia',

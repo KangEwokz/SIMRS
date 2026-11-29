@@ -126,6 +126,36 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Zona waktu sesi PostgreSQL = WIB, supaya now() / CURRENT_TIMESTAMP di database sama dengan jam aplikasi
+            // apa pun zona waktu server (pengganti 'timezone' => '+07:00' MySQL, CLAUDE.md bagian 2)
+            'timezone' => env('DB_TIMEZONE', 'Asia/Jakarta'),
+        ],
+
+        // Koneksi ke database MySQL aplikasi ini sebelum pindah ke PostgreSQL (mis. simrs_new).
+        // Hanya DIBACA oleh perintah `php artisan salin:mysql` (langkah 8.0) untuk menyalin data asli ke PostgreSQL
+        'sumber' => [
+            // Database sumber MySQL
+            'driver' => 'mysql',
+            // Alamat server MySQL
+            'host' => env('DB_SUMBER_HOST', '127.0.0.1'),
+            // Port MySQL
+            'port' => env('DB_SUMBER_PORT', '3306'),
+            // Nama database sumber
+            'database' => env('DB_SUMBER_DATABASE', 'simrs_new'),
+            // User MySQL (cukup hak SELECT)
+            'username' => env('DB_SUMBER_USERNAME', 'root'),
+            // Password MySQL
+            'password' => env('DB_SUMBER_PASSWORD', ''),
+            // Karakter set sama dengan database lama aplikasi ini
+            'charset' => 'utf8mb4',
+            // Collation sama dengan database lama aplikasi ini
+            'collation' => 'utf8mb4_unicode_ci',
+            // Tanpa awalan nama tabel
+            'prefix' => '',
+            // Strict seperti koneksi mysql aplikasi ini
+            'strict' => true,
+            // Zona waktu sesi WIB, supaya kolom TIMESTAMP dibaca dalam WIB lalu disimpan apa adanya di PostgreSQL
+            'timezone' => '+07:00',
         ],
 
         'sqlsrv' => [

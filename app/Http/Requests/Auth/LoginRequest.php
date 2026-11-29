@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 // Helper teks
 use Illuminate\Support\Str;
+// Model akun, untuk mencari nama yang tersimpan
+use App\Models\User;
 // Exception untuk menampilkan pesan error di form
 use Illuminate\Validation\ValidationException;
 
@@ -53,9 +55,12 @@ class LoginRequest extends FormRequest
         // Tolak dulu kalau sudah terlalu banyak percobaan gagal
         $this->ensureIsNotRateLimited();
 
-        // Coba cocokkan nama + password (huruf besar/kecil nama tidak dibedakan oleh MySQL).
-        // "Ingat saya" dicentang = sesi tetap tersimpan
-        if (! Auth::attempt($this->only('name', 'password'), $this->boolean('remember'))) {
+        // PostgreSQL membedakan huruf besar/kecil, jadi cari dulu nama akun yang tersimpan tanpa membedakannya
+        // (mis. diketik "agung", tersimpan "Agung"). Tidak ketemu: pakai nama apa adanya (nanti gagal login biasa)
+        $nama = User::whereRaw('LOWER(name) = ?', [Str::lower($this->string('name'))])->value('name') ?? $this->string('name')->toString();
+
+        // Coba cocokkan nama + password. "Ingat saya" dicentang = sesi tetap tersimpan
+        if (! Auth::attempt(['name' => $nama, 'password' => $this->string('password')->toString()], $this->boolean('remember'))) {
             // Gagal: catat satu percobaan gagal
             RateLimiter::hit($this->throttleKey());
 

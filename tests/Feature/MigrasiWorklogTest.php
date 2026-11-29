@@ -42,8 +42,8 @@ class MigrasiWorklogTest extends TestCase
         // Kunci waktu sekarang
         Carbon::setTestNow('2026-11-08 10:00:00');
 
-        // Pengaturan server MySQL test
-        $cfg = config('database.connections.mysql');
+        // Pengaturan server MySQL database lama (koneksi legacy, DB_LEGACY_*). Database aplikasi sendiri sudah PostgreSQL
+        $cfg = config('database.connections.legacy');
         // Koneksi PDO langsung, supaya CREATE DATABASE tidak memutus transaksi test
         $pdo = new PDO("mysql:host={$cfg['host']};port={$cfg['port']}", $cfg['username'], $cfg['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         // Hapus database lama sisa test sebelumnya

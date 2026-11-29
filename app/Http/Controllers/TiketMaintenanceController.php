@@ -63,11 +63,11 @@ class TiketMaintenanceController extends Controller
             // Cari di no. reg, masalah, dan nama pemanggil
             ->when($cari !== '', fn ($q) => $q->where(fn ($q) => $q
                 // No. reg mengandung kata kunci
-                ->where('no_reg', 'like', "%{$cari}%")
+                ->where('no_reg', 'ilike', "%{$cari}%")
                 // atau masalah mengandung kata kunci
-                ->orWhere('problem', 'like', "%{$cari}%")
+                ->orWhere('problem', 'ilike', "%{$cari}%")
                 // atau nama pemanggil mengandung kata kunci
-                ->orWhere('nama_pemanggil', 'like', "%{$cari}%")));
+                ->orWhere('nama_pemanggil', 'ilike', "%{$cari}%")));
 
         // Jumlah tiket per status untuk angka di tab (GROUP BY di database)
         $jumlahStatus = (clone $dasar)->toBase()

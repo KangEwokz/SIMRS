@@ -40,10 +40,10 @@ class KepatuhanRutin
             ->where('status', 'selesai')
             // Rentang tanggal
             ->whereBetween('tanggal', [$awal->toDateString(), $akhir->toDateString()])
-            // Tanggal, shift, jumlah
-            ->selectRaw('DATE(tanggal) AS tgl, shift, COUNT(*) AS jumlah')
+            // Tanggal, shift, jumlah (kolom tanggal sudah bertipe date, tidak perlu DATE())
+            ->selectRaw('tanggal AS tgl, shift, COUNT(*) AS jumlah')
             // Kelompokkan per tanggal + shift
-            ->groupByRaw('DATE(tanggal), shift')
+            ->groupBy('tanggal', 'shift')
             // Ambil hasil
             ->get()
             // Ubah jadi [kunci => jumlah]

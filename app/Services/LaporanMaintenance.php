@@ -92,13 +92,13 @@ class LaporanMaintenance
         ];
     }
 
-    // Rata-rata selisih menit antara dua kolom waktu (dihitung di MySQL dengan TIMESTAMPDIFF)
+    // Rata-rata selisih menit antara dua kolom waktu (dihitung di PostgreSQL: selisih detik / 60)
     private function rataMenit(string $dari, string $sampai): ?float
     {
         // Hanya tiket yang kedua kolomnya terisi
         $rata = $this->dasar()->whereNotNull($dari)->whereNotNull($sampai)
-            // Rata-rata selisih menit
-            ->selectRaw("AVG(TIMESTAMPDIFF(MINUTE, {$dari}, {$sampai})) AS rata")
+            // Rata-rata selisih menit. EXTRACT(EPOCH ...) = selisih dalam detik; TRUNC = menit penuh (sama dengan TIMESTAMPDIFF MySQL lama)
+            ->selectRaw("AVG(TRUNC(EXTRACT(EPOCH FROM ({$sampai} - {$dari})) / 60)) AS rata")
             // Ambil satu nilai
             ->value('rata');
 
@@ -177,7 +177,7 @@ class LaporanMaintenance
             ->mapWithKeys(fn (JenisProses $j) => [$j->label() => (int) $hasil[$j->value]]);
     }
 
-    // Total per bulan Jan–Des untuk tahun terpilih (GROUP BY MONTH(panggil_at)): [1 => n, ..., 12 => n]
+    // Total per bulan Jan–Des untuk tahun terpilih (GROUP BY bulan dari panggil_at): [1 => n, ..., 12 => n]
     public function perBulan(): Collection
     {
         // Awal tahun terpilih
@@ -187,10 +187,10 @@ class LaporanMaintenance
         $hasil = TiketMaintenance::query()->toBase()
             // Rentang 1 tahun (memakai index panggil_at)
             ->where('panggil_at', '>=', $awalTahun)->where('panggil_at', '<', $awalTahun->copy()->addYear())
-            // Nomor bulan dan jumlah tiket
-            ->selectRaw('MONTH(panggil_at) AS bulan, COUNT(*) AS jumlah')
+            // Nomor bulan (EXTRACT = fungsi PostgreSQL, ::int supaya hasilnya bilangan bulat) dan jumlah tiket
+            ->selectRaw('EXTRACT(MONTH FROM panggil_at)::int AS bulan, COUNT(*) AS jumlah')
             // Kelompokkan per bulan
-            ->groupByRaw('MONTH(panggil_at)')
+            ->groupByRaw('EXTRACT(MONTH FROM panggil_at)::int')
             // Hasil: [nomor bulan => jumlah]
             ->pluck('jumlah', 'bulan');
 

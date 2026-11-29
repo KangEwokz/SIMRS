@@ -29,7 +29,7 @@ class KontrakController extends Controller
         // Ambil kontrak sesuai filter
         $daftar = Kontrak::query()
             // Cari di nama, layanan, vendor, nomor
-            ->when($request->filled('cari'), fn ($q) => $q->where(fn ($q) => $q->where('nama', 'like', '%'.$request->query('cari').'%')->orWhere('layanan', 'like', '%'.$request->query('cari').'%')->orWhere('vendor', 'like', '%'.$request->query('cari').'%')->orWhere('no_kontrak', 'like', '%'.$request->query('cari').'%')))
+            ->when($request->filled('cari'), fn ($q) => $q->where(fn ($q) => $q->where('nama', 'ilike', '%'.$request->query('cari').'%')->orWhere('layanan', 'ilike', '%'.$request->query('cari').'%')->orWhere('vendor', 'ilike', '%'.$request->query('cari').'%')->orWhere('no_kontrak', 'ilike', '%'.$request->query('cari').'%')))
             // Saring status
             ->status($request->query('status'))
             // Yang paling cepat berakhir di atas

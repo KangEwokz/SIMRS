@@ -43,7 +43,7 @@ class AgendaController extends Controller
                 // Jumlah peserta dan tindak lanjut (subquery di database)
                 ->withCount(['peserta', 'tindakLanjut'])
                 // Cari di judul dan tempat
-                ->when($request->filled('cari'), fn ($q) => $q->where(fn ($q) => $q->where('judul', 'like', '%'.$request->query('cari').'%')->orWhere('tempat', 'like', '%'.$request->query('cari').'%')))
+                ->when($request->filled('cari'), fn ($q) => $q->where(fn ($q) => $q->where('judul', 'ilike', '%'.$request->query('cari').'%')->orWhere('tempat', 'ilike', '%'.$request->query('cari').'%')))
                 // Saring jenis
                 ->when(in_array($request->query('jenis'), ['rapat', 'kegiatan'], true), fn ($q) => $q->where('jenis', $request->query('jenis')))
                 // Saring status

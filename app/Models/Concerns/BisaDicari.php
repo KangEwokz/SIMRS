@@ -21,12 +21,13 @@ trait BisaDicari
             return;
         }
 
-        // Kelompokkan kondisi: (kolom1 LIKE %kata% OR kolom2 LIKE %kata% ...)
+        // Kelompokkan kondisi: (kolom1 ILIKE %kata% OR kolom2 ILIKE %kata% ...).
+        // ILIKE = LIKE PostgreSQL yang tidak membedakan huruf besar/kecil
         $query->where(function (Builder $q) use ($kata, $kolom) {
             // Tambahkan satu kondisi OR untuk setiap kolom
             foreach ($kolom as $nama) {
                 // Kolom mengandung kata kunci
-                $q->orWhere($nama, 'like', '%'.$kata.'%');
+                $q->orWhere($nama, 'ilike', '%'.$kata.'%');
             }
         });
     }

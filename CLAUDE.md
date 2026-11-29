@@ -37,13 +37,13 @@ Modul:
 | Shift | **Enum** `pagi` / `siang` saja, **tidak ada shift malam** (keputusan 27 Nov 2026). Jam shift ditulis di `config/worklog.php` (Pagi 07–14, Siang 14–21). Di luar jam kerja (21.00–07.00) aplikasi menampilkan shift siang terakhir (jam 03.00 = siang kemarin). Kolom `morning_check.shift` di database tetap enum 3 nilai supaya struktur sama dengan `simrs_data_asli.sql`, tapi nilai `malam` tidak dipakai lagi |
 | Hapus data | Soft delete di tabel transaksi + master. Foreign key ke master memakai `restrictOnDelete()`, **bukan** cascade |
 | Data | Selama pengembangan **pakai data dummy (seeder)**. Data asli masuk lewat file SQL siap import `simrs_data_asli.sql` (struktur aplikasi ini + data asli `acjbuild_worklog`), bukan lewat command. Lihat bagian 11 (keputusan 27 Nov 2026) |
-| Zona waktu DB | Koneksi `mysql` di `config/database.php` diberi `'timezone' => env('DB_TIMEZONE', '+07:00')` supaya kolom TIMESTAMP (`created_at` dll.) selalu dibaca dalam WIB, apa pun zona waktu server. Dikerjakan di langkah 8.3 (keputusan 27 Nov 2026) |
+| Zona waktu DB | Koneksi `pgsql` di `config/database.php` diberi `'timezone' => env('DB_TIMEZONE', 'Asia/Jakarta')` supaya `now()` di database sama dengan jam aplikasi, apa pun zona waktu server. Kolom `created_at` dll. bertipe `timestamp` tanpa zona waktu dan sudah berisi jam WIB (disalin dari MySQL dengan sesi `+07:00`). Dulu MySQL `'+07:00'` (27 Nov 2026), diganti di langkah 8.0 (29 Nov 2026) |
 | PHP | **8.2**, disamakan dengan server RS dan sistem lain. `config.platform.php` di `composer.json` mengunci paket supaya cocok dengan 8.2. Lokal boleh 8.2 atau 8.3 |
 | Masa dukungan | Perbaikan keamanan PHP 8.2 berakhir 31 Des 2026, Laravel 12 berakhir 24 Feb 2027. Kenaikan versi direncanakan bersama sistem lain di RS |
-| Server | Server RS, bersama sistem lain (PHP 8.2). Versi MySQL dan cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
+| Server | Server RS, bersama sistem lain (PHP 8.2). Server RS **bisa dipasang PostgreSQL** (29 Nov 2026), butuh ekstensi PHP `pdo_pgsql`. Cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
 | Integrasi acj_nexus | **Cara A** (keputusan 29 Nov 2026): kode acj_nexus (Monitoring, Client Alert, Voucher hotspot) **dipindah ke SIMRS**, satu login, satu RBAC, satu database, satu laporan. Aplikasi acj_nexus terpisah tidak dipakai lagi. Dikerjakan **setelah go-live SIMRS** sebagai Tahap 9. Rincian di bagian 13 |
-| Database PostgreSQL | **Keinginan Mas Rahman** (29 Nov 2026): SIMRS memakai **PostgreSQL**, bukan MySQL. Waktu pindahnya **belum diputuskan** (sebelum atau sesudah go-live), tergantung server RS punya PostgreSQL atau tidak. Dampaknya dicatat di bagian 13 |
-| Struktur Modules | **Rencana** (29 Nov 2026): kode SIMRS disusun ulang memakai skema `Modules/` seperti acj_nexus (lihat bagian 13). Waktu pengerjaan belum diputuskan |
+| Database | **PostgreSQL 15**, bukan MySQL (keputusan 29 Nov 2026, dikerjakan **sebelum go-live** di langkah 8.0). Database data asli **`worklog`**, database test **`worklog_test`**, user `postgres`. Perbandingan teks di PostgreSQL membedakan huruf besar/kecil, jadi: pencarian memakai `ilike`, aturan `unique`/`exists` memakai `App\Validation\PemeriksaTanpaBedaHuruf` (didaftarkan di `AppServiceProvider`), login mencari nama dengan `LOWER(name)`. Query mentah wajib sintaks PostgreSQL (`EXTRACT`, `TO_CHAR`, pengurangan tanggal, `!~`), **jangan** fungsi MySQL (`MONTH`, `TIMESTAMPDIFF`, `DATEDIFF`, `DATE_FORMAT`, `regexp`). Rincian bagian 13 |
+| Struktur Modules | **Keputusan** (29 Nov 2026): kode SIMRS disusun ulang memakai skema `Modules/` seperti acj_nexus (lihat bagian 13). Dikerjakan **setelah go-live**, sebagai langkah 9.0 sebelum kode acj_nexus masuk |
 | Migration | Semua tabel wajib punya migration (sudah: 26 migration untuk 24 tabel + bawaan Laravel). Tabel dari acj_nexus juga dibuatkan migration di SIMRS, supaya database bisa dibangun ulang / dipindah ke server atau mesin database lain cukup dengan `php artisan migrate` |
 
 ## 3. Aturan wajib untuk Claude Code
@@ -406,6 +406,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] **R7** Review keseluruhan dengan data dummy
 
 ### Tahap 8 — Migrasi data asli & go-live
+- [ ] 8.0 Pindah ke PostgreSQL: koneksi `pgsql` (`worklog`), query mentah sintaks PostgreSQL, `ilike`, unique/login tanpa beda huruf, command `php artisan salin:mysql` (salin data asli dari MySQL `simrs_new`) → 141 test lulus di PostgreSQL, isi 19 tabel sama persis, rekap Feb–Nov 2026 identik dengan MySQL, 20 halaman utama 24–112 ms (≤15 query) dengan data asli (29 Nov 2026, menunggu persetujuan)
 - [ ] 8.1 Data asli siap import: `simrs_data_asli.sql` (lihat bagian 11) → import ke database kosong di XAMPP, aplikasi jalan dengan data asli. (Command `migrasi:worklog` sudah dibuat sebelumnya, sekarang hanya cadangan/pembanding.)
 - [ ] 8.2 Verifikasi rekap Feb–Okt 2026 vs Excel lama + lengkapi data bermasalah (lewat aplikasi, daftar "perlu dilengkapi")
 - [ ] 8.3 Deploy ke server RS: ~~tambah `'timezone' => env('DB_TIMEZONE', '+07:00')` di koneksi `mysql`~~ (sudah ditambahkan 28 Nov 2026), salin folder foto lama, `php artisan storage:link`, `APP_DEBUG=false`, `php artisan optimize`, backup
@@ -413,6 +414,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] **R8** Persetujuan go-live
 
 ### Tahap 9 — Integrasi acj_nexus (setelah go-live, lihat bagian 13)
+- [ ] 9.0 Susun ulang SIMRS ke struktur `Modules/` (perilaku & database tidak berubah, 141 test tetap lulus)
 - [ ] 9.1 Migration + modul Perangkat jaringan & Monitoring (SSH Mikrotik/Linux, ping), daftar di `config/akses.php`
 - [ ] 9.2 Client Alert + API agent PC (`/api/client-alert/*`, jalur sama persis dengan acj_nexus)
 - [ ] 9.3 Laporan dari PC user otomatis jadi tiket maintenance (status Antri)
@@ -422,7 +424,20 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 ## 11. Migrasi data lama (Tahap 8)
 
-### Cara utama: file SQL siap import (keputusan 27 Nov 2026)
+### Data asli di PostgreSQL (langkah 8.0, 29 Nov 2026) — cara yang dipakai sekarang
+
+Database **`worklog`** (PostgreSQL, lokal) sudah berisi data asli, disalin dari MySQL `simrs_new` dengan `php artisan salin:mysql` pada 29 Nov 2026: users 4, petugas 7, units 63, perangkat 16, kategori_perbaikan 7, checklist_item 3, titik_lokasi 78, assets 417, asset_mutasi 5, tiket_maintenance 491 (termasuk 18 tiket "perlu dilengkapi" yang di-soft delete), tiket_foto 361, morning_check 1.193, morning_check_temuan 23, asset_care 181, persetujuan 101, kontrak 2, agenda 1, grup 2, grup_privilege 20.
+
+Membuat ulang dari MySQL (mis. data `simrs_new` berubah):
+1. `.env`: `DB_CONNECTION=pgsql`, `DB_DATABASE=worklog`, `DB_PASSWORD` user postgres, dan `DB_SUMBER_*` menunjuk ke MySQL sumber (bawaan `simrs_new`).
+2. `php artisan migrate --force` → membuat database `worklog` sendiri kalau belum ada + 26 migration.
+3. `php artisan salin:mysql` → mengosongkan tabel tujuan, menyalin 24 tabel (id sama, soft delete ikut), me-reset sequence id, lalu menampilkan jumlah baris sumber vs tujuan. Semua dalam satu transaksi.
+
+Ke server RS: `pg_dump -Fc worklog > worklog.dump` di lokal, lalu `pg_restore -d worklog worklog.dump` di server (atau ulangi langkah di atas di server). File dump berisi data pribadi, **jangan dimasukkan ke repo**.
+
+Kalau sumbernya masih file `simrs_data_asli.sql` (MySQL): import dulu ke MySQL seperti cara di bawah, jalankan `php artisan migrate` di MySQL itu, baru `salin:mysql`.
+
+### Cara lama: file SQL siap import ke MySQL (keputusan 27 Nov 2026)
 
 File **`simrs_data_asli.sql`** berisi struktur database aplikasi ini (persis sama dengan hasil 24 migration) **ditambah data asli** `acjbuild_worklog` yang sudah dikonversi dengan aturan di tabel bawah. Data dummy seeder tidak ikut. ID data lama dipakai lagi, jadi relasi tetap nyambung. Isi tabel `migrations` sudah lengkap (24 baris), jadi `php artisan migrate` tidak membuat ulang tabel.
 
@@ -488,7 +503,10 @@ Verifikasi: jumlah baris per tabel cocok, dan rekap bulanan Feb–Okt 2026 sama 
 
 ```bash
 composer install && npm install        # pasang dependensi PHP dan JS
-php artisan migrate:fresh --seed       # bangun ulang database + data dummy
+php artisan migrate:fresh --seed       # bangun ulang database + data dummy (JANGAN di database worklog berisi data asli)
+php artisan migrate --force            # buat database PostgreSQL kalau belum ada + jalankan migration
+php artisan salin:mysql                # salin data asli dari MySQL (DB_SUMBER_*) ke PostgreSQL (langkah 8.0)
+DB_DATABASE=worklog_test php artisan migrate --force   # siapkan database test PostgreSQL (sekali)
 npm run dev                            # jalankan Vite saat pengembangan
 php artisan serve                      # jalankan server lokal
 npm run build                          # build asset untuk server
@@ -523,7 +541,7 @@ Hal yang wajib dijaga:
 - Server RS harus mengizinkan `exec()` dan koneksi SSH keluar ke perangkat jaringan.
 - Kode yang dipindah mengikuti aturan bagian 3 & 4 (komentar per baris, Form Request, `paginate(25)`, middleware `akses:`, nama tabel bahasa Indonesia).
 
-### Dampak pindah ke PostgreSQL (belum dikerjakan)
+### Pindah ke PostgreSQL (selesai di langkah 8.0, 29 Nov 2026)
 
 Kode SIMRS hampir semuanya lewat Eloquent / Query Builder, jadi aman. Yang **harus diubah** (hasil cek 29 Nov 2026):
 - `MONTH(panggil_at)` di `app/Services/LaporanMaintenance.php` → `EXTRACT(MONTH FROM panggil_at)`.

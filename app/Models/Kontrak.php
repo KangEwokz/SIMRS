@@ -100,7 +100,8 @@ class Kontrak extends Model
         return $this->file_dokumen ? Storage::disk('public')->url($this->file_dokumen) : null;
     }
 
-    // Scope: saring status (dihitung di database dengan DATEDIFF, karena status tidak disimpan)
+    // Scope: saring status (dihitung di database, karena status tidak disimpan).
+    // Di PostgreSQL tanggal dikurangi tanggal = selisih hari (bilangan bulat), pengganti DATEDIFF MySQL
     public function scopeStatus(Builder $query, ?string $status): void
     {
         // Pilih kondisi sesuai status
@@ -108,9 +109,9 @@ class Kontrak extends Model
             // Sudah lewat
             'berakhir' => $query->whereDate('tgl_berakhir', '<', today()),
             // Dalam masa pengingat: 0 ≤ sisa hari ≤ ingatkan_hari
-            'segera_habis' => $query->whereRaw('DATEDIFF(tgl_berakhir, ?) BETWEEN 0 AND ingatkan_hari', [today()->toDateString()]),
+            'segera_habis' => $query->whereRaw('(tgl_berakhir - CAST(? AS date)) BETWEEN 0 AND ingatkan_hari', [today()->toDateString()]),
             // Masih aktif: sisa hari > ingatkan_hari
-            'aktif' => $query->whereRaw('DATEDIFF(tgl_berakhir, ?) > ingatkan_hari', [today()->toDateString()]),
+            'aktif' => $query->whereRaw('(tgl_berakhir - CAST(? AS date)) > ingatkan_hari', [today()->toDateString()]),
             // Selain itu: tidak disaring
             default => null,
         };

@@ -21,14 +21,18 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 // Facade Blade, untuk direktif @akses
 use Illuminate\Support\Facades\Blade;
+// Pemeriksa unique/exists yang tidak membedakan huruf besar/kecil (PostgreSQL)
+use App\Validation\PemeriksaTanpaBedaHuruf;
 
 // Tempat pengaturan umum aplikasi yang dijalankan setiap request
 class AppServiceProvider extends ServiceProvider
 {
-    // Mendaftarkan layanan ke aplikasi (belum dipakai)
+    // Mendaftarkan layanan ke aplikasi
     public function register(): void
     {
-        // Belum ada layanan yang didaftarkan
+        // Ganti pemeriksa database milik aturan unique/exists dengan versi yang tidak membedakan huruf besar/kecil.
+        // extend() tetap berlaku walau layanan validasi Laravel baru dimuat belakangan
+        $this->app->extend('validation.presence', fn ($bawaan, $app) => new PemeriksaTanpaBedaHuruf($app['db']));
     }
 
     // Dijalankan setelah semua layanan siap

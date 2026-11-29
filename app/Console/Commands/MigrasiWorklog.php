@@ -1259,8 +1259,8 @@ class MigrasiWorklog extends Command
         $mt = $perBulanLama('maintenance');
         // lapmaintenance per bulan (dasar laporan Excel lama)
         $lp = Schema::connection('legacy')->hasTable('lapmaintenance') ? $perBulanLama('lapmaintenance') : collect();
-        // Tiket baru per bulan (filter panggil_at yang sama dengan Laporan Bulanan)
-        $br = DB::table('tiket_maintenance')->whereNull('deleted_at')->selectRaw("DATE_FORMAT(panggil_at, '%Y-%m') AS bulan, COUNT(*) AS jumlah")->groupBy('bulan')->pluck('jumlah', 'bulan');
+        // Tiket baru per bulan (filter panggil_at yang sama dengan Laporan Bulanan). TO_CHAR = format tanggal PostgreSQL
+        $br = DB::table('tiket_maintenance')->whereNull('deleted_at')->selectRaw("TO_CHAR(panggil_at, 'YYYY-MM') AS bulan, COUNT(*) AS jumlah")->groupBy('bulan')->pluck('jumlah', 'bulan');
         // Gabungan semua bulan, urut
         $bulan = $mt->keys()->merge($lp->keys())->merge($br->keys())->unique()->sort()->values();
         // Baris tabel per bulan
