@@ -5,7 +5,7 @@ namespace Tests\Feature;
 
 // Model-model yang dipakai
 use App\Models\Grup;
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;

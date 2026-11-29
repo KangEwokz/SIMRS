@@ -4,7 +4,7 @@
 namespace Database\Seeders;
 
 // Model-model yang dipakai
-use App\Models\AssetCare;
+use Modules\AssetCare\Models\AssetCare;
 use App\Models\Petugas;
 use App\Models\TitikLokasi;
 // Class dasar seeder

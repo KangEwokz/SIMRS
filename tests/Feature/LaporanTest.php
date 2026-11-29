@@ -4,11 +4,11 @@
 namespace Tests\Feature;
 
 // Model tiket
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 // Model akun
 use App\Models\User;
 // Layanan laporan
-use App\Services\LaporanMaintenance;
+use Modules\Laporan\Services\LaporanMaintenance;
 // Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;
 // Helper tanggal

@@ -4,7 +4,7 @@
 namespace Tests\Feature;
 
 // Model-model yang dipakai
-use App\Models\AssetCare;
+use Modules\AssetCare\Models\AssetCare;
 use App\Models\Petugas;
 use App\Models\TitikLokasi;
 use App\Models\Unit;

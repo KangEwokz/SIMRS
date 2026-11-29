@@ -4,7 +4,7 @@
 namespace Tests\Feature;
 
 // Model kontrak
-use App\Models\Kontrak;
+use Modules\Kontrak\Models\Kontrak;
 // Model akun
 use App\Models\User;
 // Kosongkan database test sebelum setiap test

@@ -4,7 +4,7 @@
 namespace Database\Factories;
 
 // Model yang dibuat oleh factory ini
-use App\Models\Asset;
+use Modules\Asset\Models\Asset;
 // Model unit, untuk unit induk
 use App\Models\Unit;
 // Class dasar factory
@@ -17,6 +17,9 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class AssetFactory extends Factory
 {
+    // Model yang dibuat factory ini (ditulis eksplisit karena model ada di folder Modules)
+    protected $model = Asset::class;
+
     // Nilai bawaan setiap aset dummy
     public function definition(): array
     {

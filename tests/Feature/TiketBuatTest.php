@@ -6,11 +6,11 @@ namespace Tests\Feature;
 // Enum status tiket
 use App\Enums\StatusTiket;
 // Model-model yang dipakai
-use App\Models\Asset;
+use Modules\Asset\Models\Asset;
 use App\Models\KategoriPerbaikan;
 use App\Models\Perangkat;
 use App\Models\Petugas;
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 use App\Models\Unit;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test

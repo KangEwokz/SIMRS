@@ -43,7 +43,7 @@ Modul:
 | Server | Server RS, bersama sistem lain (PHP 8.2). Server RS **bisa dipasang PostgreSQL** (29 Nov 2026), butuh ekstensi PHP `pdo_pgsql`. Cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
 | Integrasi acj_nexus | **Cara A** (keputusan 29 Nov 2026): kode acj_nexus (Monitoring, Client Alert, Voucher hotspot) **dipindah ke SIMRS**, satu login, satu RBAC, satu database, satu laporan. Aplikasi acj_nexus terpisah tidak dipakai lagi. Dikerjakan **setelah go-live SIMRS** sebagai Tahap 9. Rincian di bagian 13 |
 | Database | **PostgreSQL 15**, bukan MySQL (keputusan 29 Nov 2026, dikerjakan **sebelum go-live** di langkah 8.0). Database data asli **`worklog`**, database test **`worklog_test`**, user `postgres`. Perbandingan teks di PostgreSQL membedakan huruf besar/kecil, jadi: pencarian memakai `ilike`, aturan `unique`/`exists` memakai `App\Validation\PemeriksaTanpaBedaHuruf` (didaftarkan di `AppServiceProvider`), login mencari nama dengan `LOWER(name)`. Query mentah wajib sintaks PostgreSQL (`EXTRACT`, `TO_CHAR`, pengurangan tanggal, `!~`), **jangan** fungsi MySQL (`MONTH`, `TIMESTAMPDIFF`, `DATEDIFF`, `DATE_FORMAT`, `regexp`). Rincian bagian 13 |
-| Struktur Modules | **Keputusan** (29 Nov 2026): kode SIMRS disusun ulang memakai skema `Modules/` seperti acj_nexus (lihat bagian 13). Dikerjakan **setelah go-live**, sebagai langkah 9.0 sebelum kode acj_nexus masuk |
+| Struktur Modules | **Keputusan** (29 Nov 2026): kode domain SIMRS memakai skema `Modules/` seperti acj_nexus. Atas permintaan Mas Rahman dikerjakan **sebelum go-live** (langkah 8.0b, selesai 29 Nov 2026). Aturan penempatan file di bagian 4 dan 13 |
 | Migration | Semua tabel wajib punya migration (sudah: 26 migration untuk 24 tabel + bawaan Laravel). Tabel dari acj_nexus juga dibuatkan migration di SIMRS, supaya database bisa dibangun ulang / dipindah ke server atau mesin database lain cukup dengan `php artisan migrate` |
 
 ## 3. Aturan wajib untuk Claude Code
@@ -73,6 +73,7 @@ Modul:
 - Tabel dan kolom memakai `snake_case` bahasa Indonesia. Primary key selalu `id`, foreign key `<tabel>_id`.
 - Semua tabel punya `timestamps()`. Tabel transaksi dan master punya `softDeletes()`.
 - Enum disimpan sebagai string lowercase dengan underscore, label tampilannya diatur di model atau helper.
+- **Struktur Modules** (langkah 8.0b): kode per modul ada di `Modules/<Modul>/` → `Http/Controllers`, `Http/Requests`, `Models`, `Services`, `Exports`, `Resources/views`, `Providers/<Modul>ServiceProvider.php` (mendaftarkan namespace view, didaftarkan di `bootstrap/providers.php`). Namespace PHP `Modules\<Modul>\...`. View dipanggil `view('<ns>::<folder>.<file>')`, mis. `maintenance::tiket.index`. Route **tidak** di folder Modules, tetapi di `routes/web/<ns>.php` yang di-`require` dari `routes/web.php`. Yang tetap di `app/` & `resources/views` (inti): login/auth, users, grup & privilege, master data (unit, titik lokasi, petugas, perangkat, kategori, item checklist), persetujuan bersama, enum (`app/Enums`), helper (`app/Support`), middleware, command, layout & komponen Blade, kop/gaya PDF. Model modul yang memakai factory wajib punya `newFactory()`, dan factory-nya wajib punya `protected $model`. Modul baru: buat folder di atas + provider + file route + daftar di `config/akses.php` & `config/menu.php`.
 - Controller per modul: `TiketMaintenanceController`, `AssetController`, dst. Setiap route diberi middleware `akses:<modul>,<fungsi>` (resource memakai `->middlewareFor()`). Di Blade, tombol disembunyikan dengan `@akses('<modul>', '<fungsi>') ... @endakses`. Di kode: `$user->boleh('<modul>', '<fungsi>')`. Modul baru wajib didaftarkan di `config/akses.php`.
 - Format tanggal tampilan: `7 Nov 2026`. Timezone `Asia/Jakarta`, locale `id`.
 
@@ -407,6 +408,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 ### Tahap 8 — Migrasi data asli & go-live
 - [ ] 8.0 Pindah ke PostgreSQL: koneksi `pgsql` (`worklog`), query mentah sintaks PostgreSQL, `ilike`, unique/login tanpa beda huruf, command `php artisan salin:mysql` (salin data asli dari MySQL `simrs_new`) → 141 test lulus di PostgreSQL, isi 19 tabel sama persis, rekap Feb–Nov 2026 identik dengan MySQL, 20 halaman utama 24–112 ms (≤15 query) dengan data asli (29 Nov 2026, menunggu persetujuan)
+- [ ] 8.0b Susun ulang ke struktur `Modules/` (9 modul, 37 class + 36 view dipindah dengan `git mv`, route dipecah ke `routes/web/*.php`) → 136 route identik sebelum/sesudah, 141 test lulus, seeder jalan, 3.218 class Tailwind di view ada di CSS, 20 halaman 26–82 ms (≤15 query) dengan data asli (29 Nov 2026, menunggu persetujuan)
 - [ ] 8.1 Data asli siap import: `simrs_data_asli.sql` (lihat bagian 11) → import ke database kosong di XAMPP, aplikasi jalan dengan data asli. (Command `migrasi:worklog` sudah dibuat sebelumnya, sekarang hanya cadangan/pembanding.)
 - [ ] 8.2 Verifikasi rekap Feb–Okt 2026 vs Excel lama + lengkapi data bermasalah (lewat aplikasi, daftar "perlu dilengkapi")
 - [ ] 8.3 Deploy ke server RS: ~~tambah `'timezone' => env('DB_TIMEZONE', '+07:00')` di koneksi `mysql`~~ (sudah ditambahkan 28 Nov 2026), salin folder foto lama, `php artisan storage:link`, `APP_DEBUG=false`, `php artisan optimize`, backup
@@ -414,7 +416,6 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] **R8** Persetujuan go-live
 
 ### Tahap 9 — Integrasi acj_nexus (setelah go-live, lihat bagian 13)
-- [ ] 9.0 Susun ulang SIMRS ke struktur `Modules/` (perilaku & database tidak berubah, 141 test tetap lulus)
 - [ ] 9.1 Migration + modul Perangkat jaringan & Monitoring (SSH Mikrotik/Linux, ping), daftar di `config/akses.php`
 - [ ] 9.2 Client Alert + API agent PC (`/api/client-alert/*`, jalur sama persis dengan acj_nexus)
 - [ ] 9.3 Laporan dari PC user otomatis jadi tiket maintenance (status Antri)
@@ -556,9 +557,23 @@ Kode SIMRS hampir semuanya lewat Eloquent / Query Builder, jadi aman. Yang **har
 - Server RS butuh PostgreSQL + ekstensi PHP `pdo_pgsql`.
 - Enum Laravel di PostgreSQL menjadi `varchar` + `CHECK`, tidak perlu diubah. `enforceMorphMap` sudah dipakai, jadi `approvable_type` tidak bergantung nama class.
 
-### Rencana struktur Modules
+### Struktur Modules (selesai di langkah 8.0b, 29 Nov 2026)
 
-Mengikuti `KONSEPTUAL.txt` acj_nexus: folder `Modules/` di root (PSR-4 `"Modules\\": "Modules/"`), setiap modul punya `Http/Controllers`, `Models`, `Services`, `Resources/views`, `Providers` (mendaftarkan namespace view). Route tetap terpusat di `routes/web/<modul>.php` yang di-`require` dari `routes/web.php`. Inti (auth, users, grup/privilege, master data, layout, komponen Blade) tetap di `app/` dan `resources/views`. Calon modul: Dashboard, Maintenance, Laporan, Rutin, Asset, AssetCare, Kontrak, Agenda, ProgramKerja, lalu Monitoring & Voucher dari acj_nexus. Perilaku aplikasi dan database tidak berubah; 141 test dipakai sebagai pengaman.
+Mengikuti `KONSEPTUAL.txt` acj_nexus: folder `Modules/` di root (PSR-4 `"Modules\\": "Modules/"` di `composer.json`). Route terpusat di `routes/web/<ns>.php`. Aturan penempatan file ada di bagian 4.
+
+| Modul (`Modules/…`) | Namespace view | Isi | File route |
+| --- | --- | --- | --- |
+| Dashboard | `dashboard::` | DashboardController, view dashboard & sambutan | `routes/web/dashboard.php` |
+| Maintenance | `maintenance::` | TiketMaintenanceController, TiketRequest, TiketMaintenance, TiketFoto, view tiket + PDF bukti | `routes/web/maintenance.php` |
+| Laporan | `laporan::` | LaporanController, LaporanMaintenance (service), Export Excel, view laporan + PDF | `routes/web/laporan.php` |
+| Rutin | `rutin::` | RutinController, MorningCheck, MorningCheckTemuan, KepatuhanRutin | `routes/web/rutin.php` |
+| Asset | `asset::` | AssetController, AssetMutasiController, AssetUnitController, AssetRequest, Asset, AssetMutasi, view asset & asset-unit + PDF label | `routes/web/asset.php` |
+| AssetCare | `asset-care::` | AssetCareController, AssetCareRequest, AssetCare | `routes/web/asset-care.php` |
+| Kontrak | `kontrak::` | KontrakController, KontrakRequest, Kontrak | `routes/web/kontrak.php` |
+| Agenda | `agenda::` | AgendaController, AgendaRequest, Agenda, AgendaPeserta, AgendaTindakLanjut + PDF notulen | `routes/web/agenda.php` |
+| ProgramKerja | `program-kerja::` | ProgramKerjaController, ProgramKegiatanController, 2 Request, ProgramKerja, ProgramKegiatan, KegiatanProgresLog | `routes/web/program-kerja.php` |
+
+Monitoring & Voucher dari acj_nexus (Tahap 9) masuk sebagai modul baru dengan pola yang sama. Perilaku aplikasi, nama route, alamat URL, hak akses, dan database tidak berubah oleh pemindahan ini.
 <!-- cloude-code-toolbox:mcp-skills-awareness-begin -->
 
 ### MCP & Skills awareness (Claude Code ToolBox)

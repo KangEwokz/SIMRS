@@ -4,7 +4,7 @@
 namespace Tests\Feature;
 
 // Model-model yang dipakai
-use App\Models\Asset;
+use Modules\Asset\Models\Asset;
 use App\Models\Unit;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test

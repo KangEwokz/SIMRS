@@ -4,11 +4,11 @@
 namespace App\Providers;
 
 // Model asset care (persetujuan)
-use App\Models\AssetCare;
+use Modules\AssetCare\Models\AssetCare;
 // Model program kerja (persetujuan)
-use App\Models\ProgramKerja;
+use Modules\ProgramKerja\Models\ProgramKerja;
 // Model tiket maintenance (persetujuan)
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 // Pengatur relasi polymorphic
 use Illuminate\Database\Eloquent\Relations\Relation;
 // Class dasar model, untuk penjaga N+1

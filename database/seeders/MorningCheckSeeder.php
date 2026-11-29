@@ -7,7 +7,7 @@ namespace Database\Seeders;
 use App\Enums\Shift;
 // Model-model yang dipakai
 use App\Models\ChecklistItem;
-use App\Models\MorningCheck;
+use Modules\Rutin\Models\MorningCheck;
 use App\Models\Petugas;
 // Class dasar seeder
 use Illuminate\Database\Seeder;
@@ -118,10 +118,10 @@ class MorningCheckSeeder extends Seeder
             // Waktu temuan = jam centang
             $waktu = \Illuminate\Support\Carbon::parse($check->tanggal->toDateString().' '.$check->jam);
             // Dua temuan pertama ditautkan ke tiket unit yang sama setelah waktu temuan (kalau ada)
-            $tiketId = $i < 2 ? \App\Models\TiketMaintenance::where('unit_id', $idUnit[$kodeUnit])->where('panggil_at', '>=', $waktu)->orderBy('panggil_at')->value('id') : null;
+            $tiketId = $i < 2 ? \Modules\Maintenance\Models\TiketMaintenance::where('unit_id', $idUnit[$kodeUnit])->where('panggil_at', '>=', $waktu)->orderBy('panggil_at')->value('id') : null;
 
             // Simpan temuan dengan waktu sesuai checklist
-            \App\Models\MorningCheckTemuan::unguarded(fn () => $check->temuan()->create([
+            \Modules\Rutin\Models\MorningCheckTemuan::unguarded(fn () => $check->temuan()->create([
                 // Unit
                 'unit_id' => $idUnit[$kodeUnit],
                 // Keterangan

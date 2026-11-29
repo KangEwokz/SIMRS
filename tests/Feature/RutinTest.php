@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Enums\Shift;
 // Model-model yang dipakai
 use App\Models\ChecklistItem;
-use App\Models\MorningCheck;
+use Modules\Rutin\Models\MorningCheck;
 use App\Models\Petugas;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
@@ -167,7 +167,7 @@ class RutinTest extends TestCase
         ]))->assertSessionHas('sukses');
 
         // Tiket antri dibuat dengan masalah = keterangan, petugas Dedi
-        $tiket = \App\Models\TiketMaintenance::firstOrFail();
+        $tiket = \Modules\Maintenance\Models\TiketMaintenance::firstOrFail();
         // Status antri
         $this->assertSame('antri', $tiket->status->value);
         // Masalah sama dengan keterangan
@@ -184,7 +184,7 @@ class RutinTest extends TestCase
         // Kirim temuan dengan foto 3000 px
         $this->actingAs($this->staf)->post('/rutin/temuan', $this->isianTemuan(['foto' => \Illuminate\Http\UploadedFile::fake()->image('a.jpg', 3000, 2000)]));
         // Path foto
-        $path = \App\Models\MorningCheckTemuan::value('foto');
+        $path = \Modules\Rutin\Models\MorningCheckTemuan::value('foto');
         // Di folder bulan ini
         $this->assertStringStartsWith('morning_check/2026-11/', $path);
         // Lebar 1280 px
@@ -211,7 +211,7 @@ class RutinTest extends TestCase
         $centang('2026-11-08', 'pagi', 1);
 
         // Rekap 6–8 Nov
-        $rekap = (new \App\Services\KepatuhanRutin())->rentang(Carbon::parse('2026-11-06'), Carbon::parse('2026-11-08'));
+        $rekap = (new \Modules\Rutin\Services\KepatuhanRutin())->rentang(Carbon::parse('2026-11-06'), Carbon::parse('2026-11-08'));
 
         // Hanya ada baris pagi dan siang (tidak ada shift malam)
         $this->assertSame(['pagi', 'siang'], array_keys($rekap['baris']));
@@ -251,6 +251,6 @@ class RutinTest extends TestCase
         // Shift pagi hari ini sedang berjalan: 2 item
         $this->assertSame(2, MorningCheck::whereDate('tanggal', '2026-11-08')->where('shift', 'pagi')->count());
         // 8 temuan dummy
-        $this->assertSame(8, \App\Models\MorningCheckTemuan::count());
+        $this->assertSame(8, \Modules\Rutin\Models\MorningCheckTemuan::count());
     }
 }

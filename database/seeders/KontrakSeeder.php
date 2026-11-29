@@ -4,7 +4,7 @@
 namespace Database\Seeders;
 
 // Model kontrak
-use App\Models\Kontrak;
+use Modules\Kontrak\Models\Kontrak;
 // Class dasar seeder
 use Illuminate\Database\Seeder;
 

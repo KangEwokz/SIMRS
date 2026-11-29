@@ -4,7 +4,7 @@
 namespace Database\Seeders;
 
 // Model aset
-use App\Models\Asset;
+use Modules\Asset\Models\Asset;
 // Model titik lokasi
 use App\Models\TitikLokasi;
 // Model unit

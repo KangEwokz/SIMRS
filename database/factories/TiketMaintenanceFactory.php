@@ -7,7 +7,7 @@ namespace Database\Factories;
 use App\Models\KategoriPerbaikan;
 use App\Models\Perangkat;
 use App\Models\Petugas;
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 use App\Models\Unit;
 use App\Models\User;
 // Class dasar factory
@@ -20,6 +20,9 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class TiketMaintenanceFactory extends Factory
 {
+    // Model yang dibuat factory ini (ditulis eksplisit karena model ada di folder Modules)
+    protected $model = TiketMaintenance::class;
+
     // Nilai bawaan setiap tiket dummy (status antri)
     public function definition(): array
     {

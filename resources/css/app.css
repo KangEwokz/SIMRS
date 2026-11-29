@@ -11,6 +11,8 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 /* Pindai view Blade hasil kompilasi */
 @source '../../storage/framework/views/*.php';
+/* Pindai view setiap modul (Modules/<Modul>/Resources/views) supaya class Tailwind di sana ikut dibuat */
+@source '../../Modules/**/*.blade.php';
 
 /* Token desain dari mockup. Setiap --color-xxx otomatis jadi class: bg-xxx, text-xxx, border-xxx */
 @theme {

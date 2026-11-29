@@ -3,6 +3,8 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Asset dari modul Asset (ditambahkan saat pindah ke struktur Modules)
+use Modules\Asset\Models\Asset;
 // Trait pencarian teks
 use App\Models\Concerns\BisaDicari;
 // Trait scope aktif() dan filterStatus()

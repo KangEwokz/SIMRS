@@ -4,11 +4,11 @@
 namespace Database\Seeders;
 
 // Model-model yang dipakai
-use App\Models\Asset;
+use Modules\Asset\Models\Asset;
 use App\Models\KategoriPerbaikan;
 use App\Models\Perangkat;
 use App\Models\Petugas;
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 use App\Models\Unit;
 // Class dasar seeder
 use Illuminate\Database\Seeder;

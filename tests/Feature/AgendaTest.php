@@ -4,8 +4,8 @@
 namespace Tests\Feature;
 
 // Model-model yang dipakai
-use App\Models\Agenda;
-use App\Models\AgendaTindakLanjut;
+use Modules\Agenda\Models\Agenda;
+use Modules\Agenda\Models\AgendaTindakLanjut;
 use App\Models\Petugas;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test

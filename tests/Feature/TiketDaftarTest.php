@@ -8,9 +8,9 @@ use App\Models\KategoriPerbaikan;
 // Model petugas
 use App\Models\Petugas;
 // Model foto bukti tiket
-use App\Models\TiketFoto;
+use Modules\Maintenance\Models\TiketFoto;
 // Model tiket
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 // Model unit
 use App\Models\Unit;
 // Model akun

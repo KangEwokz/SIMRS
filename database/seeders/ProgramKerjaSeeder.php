@@ -5,7 +5,7 @@ namespace Database\Seeders;
 
 // Model-model yang dipakai
 use App\Models\Petugas;
-use App\Models\ProgramKerja;
+use Modules\ProgramKerja\Models\ProgramKerja;
 use App\Models\User;
 // Class dasar seeder
 use Illuminate\Database\Seeder;

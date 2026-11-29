@@ -6,7 +6,7 @@ namespace Tests\Feature;
 // Enum status aset
 use App\Enums\StatusAsset;
 // Model-model yang dipakai
-use App\Models\Asset;
+use Modules\Asset\Models\Asset;
 use App\Models\TitikLokasi;
 use App\Models\Unit;
 use App\Models\User;

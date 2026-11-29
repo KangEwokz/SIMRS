@@ -33,7 +33,7 @@ class PersetujuanController extends Controller
     // Simpan persetujuan baru untuk data tertentu
     public function store(PersetujuanRequest $request, string $jenis, int $id): RedirectResponse
     {
-        // Cari class model dari alias, mis. 'tiket_maintenance' → App\Models\TiketMaintenance
+        // Cari class model dari alias, mis. 'tiket_maintenance' → Modules\Maintenance\Models\TiketMaintenance
         $kelas = Relation::getMorphedModel($jenis);
         // Alias tidak dikenal: 404
         abort_unless($kelas !== null && isset(self::MODUL_INDUK[$jenis]), 404);

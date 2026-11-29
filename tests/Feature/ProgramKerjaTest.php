@@ -5,8 +5,8 @@ namespace Tests\Feature;
 
 // Model-model yang dipakai
 use App\Models\Petugas;
-use App\Models\ProgramKegiatan;
-use App\Models\ProgramKerja;
+use Modules\ProgramKerja\Models\ProgramKegiatan;
+use Modules\ProgramKerja\Models\ProgramKerja;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;

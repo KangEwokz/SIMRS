@@ -1,7 +1,46 @@
 <?php
 
+// Service provider inti aplikasi (pengaturan umum, hak akses, dsb.)
 use App\Providers\AppServiceProvider;
+// Provider modul Agenda rapat (Modules/Agenda)
+use Modules\Agenda\Providers\AgendaServiceProvider;
+// Provider modul Asset IT + asset per unit (Modules/Asset)
+use Modules\Asset\Providers\AssetServiceProvider;
+// Provider modul Asset care (Modules/AssetCare)
+use Modules\AssetCare\Providers\AssetCareServiceProvider;
+// Provider modul Dashboard (Modules/Dashboard)
+use Modules\Dashboard\Providers\DashboardServiceProvider;
+// Provider modul Service agreement (Modules/Kontrak)
+use Modules\Kontrak\Providers\KontrakServiceProvider;
+// Provider modul Laporan bulanan (Modules/Laporan)
+use Modules\Laporan\Providers\LaporanServiceProvider;
+// Provider modul Maintenance (Modules/Maintenance)
+use Modules\Maintenance\Providers\MaintenanceServiceProvider;
+// Provider modul Program kerja (Modules/ProgramKerja)
+use Modules\ProgramKerja\Providers\ProgramKerjaServiceProvider;
+// Provider modul Pekerjaan rutin (Modules/Rutin)
+use Modules\Rutin\Providers\RutinServiceProvider;
 
+// Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
+    // Inti aplikasi
     AppServiceProvider::class,
+    // Modul Dashboard
+    DashboardServiceProvider::class,
+    // Modul Maintenance (tiket)
+    MaintenanceServiceProvider::class,
+    // Modul Laporan bulanan
+    LaporanServiceProvider::class,
+    // Modul Pekerjaan rutin
+    RutinServiceProvider::class,
+    // Modul Asset IT + asset per unit
+    AssetServiceProvider::class,
+    // Modul Asset care
+    AssetCareServiceProvider::class,
+    // Modul Service agreement
+    KontrakServiceProvider::class,
+    // Modul Agenda rapat
+    AgendaServiceProvider::class,
+    // Modul Program kerja
+    ProgramKerjaServiceProvider::class,
 ];

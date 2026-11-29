@@ -9,7 +9,7 @@ use App\Enums\StatusTiket;
 use App\Models\KategoriPerbaikan;
 use App\Models\Perangkat;
 use App\Models\Petugas;
-use App\Models\TiketMaintenance;
+use Modules\Maintenance\Models\TiketMaintenance;
 use App\Models\Unit;
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
