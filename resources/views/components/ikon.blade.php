@@ -36,6 +36,22 @@
         'grup' => '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.4.6 4 2.9 4 6"/>',
         // Privilege: kunci gembok
         'privilege' => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+        // Jam (waktu respon)
+        'jam' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        // Jam pasir (tiket belum selesai / menunggu)
+        'menunggu' => '<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/>',
+        // Printer
+        'printer' => '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+        // Scanner: alas + garis sinar
+        'scanner' => '<rect x="3" y="12" width="18" height="7" rx="2"/><path d="M4 12L19 5M7 16h4"/>',
+        // Tablet
+        'tablet' => '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>',
+        // Server: dua rak
+        'server' => '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+        // Mini PC: kotak kecil pipih
+        'minipc' => '<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 12h.01M12 12h4"/>',
+        // Handphone
+        'handphone' => '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
         // Menu (tiga garis)
         'menu' => '<path d="M4 6h16M4 12h16M4 18h16"/>',
         // Tutup (silang)

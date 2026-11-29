@@ -28,8 +28,8 @@
                 'data' => $perBulan->values()->all(),
                 // Warna per batang
                 'backgroundColor' => $perBulan->keys()->map(fn ($b) => $b === $laporan->bulan ? '#0F6E66' : '#A9CFC9')->all(),
-                // Sudut atas batang membulat
-                'borderRadius' => 6,
+                // Sudut tegas supaya bentuk balok 3D rapi (sisi atas & samping digambar plugin batang3d)
+                'borderRadius' => 0,
                 // Lebar batang maksimal 48px
                 'maxBarThickness' => 48,
             ]],
@@ -38,10 +38,10 @@
         'options' => [
             // Tinggi mengikuti wadah
             'maintainAspectRatio' => false,
-            // Ruang di atas untuk angka
-            'layout' => ['padding' => ['top' => 22]],
-            // Plugin: tanpa legenda, angka di atas batang
-            'plugins' => ['legend' => ['display' => false], 'labelNilai' => ['tampil' => true]],
+            // Ruang di atas untuk angka + sisi atas balok, ruang kanan untuk sisi samping balok terakhir
+            'layout' => ['padding' => ['top' => 32, 'right' => 10]],
+            // Plugin: tanpa legenda, angka di atas batang, batang 3D (resources/js/app.js)
+            'plugins' => ['legend' => ['display' => false], 'labelNilai' => ['tampil' => true], 'batang3d' => ['tampil' => true]],
             // Sumbu
             'scales' => [
                 // Sumbu Y mulai dari 0, angka bulat, garis tipis
@@ -76,8 +76,10 @@
             'indexAxis' => 'y',
             // Tinggi mengikuti wadah
             'maintainAspectRatio' => false,
-            // Legenda dibuat sendiri dengan HTML di bawah grafik
-            'plugins' => ['legend' => ['display' => false]],
+            // Ruang di atas & kanan untuk sisi atas dan sisi ujung balok 3D
+            'layout' => ['padding' => ['top' => 8, 'right' => 8]],
+            // Legenda dibuat sendiri dengan HTML di bawah grafik; batang 3D (resources/js/app.js)
+            'plugins' => ['legend' => ['display' => false], 'batang3d' => ['tampil' => true]],
             // Sumbu disembunyikan, ditumpuk
             'scales' => ['x' => ['stacked' => true, 'display' => false, 'max' => max(1, $total)], 'y' => ['stacked' => true, 'display' => false]],
         ],
@@ -144,7 +146,7 @@
         </section>
 
         {{-- Total perbaikan per bulan dalam setahun --}}
-        <x-kartu>
+        <x-kartu class="kartu-3d">
             {{-- Judul --}}
             <h2 class="mb-4 text-base font-bold">Total perbaikan per bulan, {{ $laporan->tahun }}</h2>
             {{-- Grafik batang Chart.js (dibuat oleh komponen Alpine "grafik" di resources/js/app.js) --}}
@@ -159,7 +161,7 @@
         {{-- Empat kartu rekap dalam grid 2 kolom --}}
         <div class="grid gap-6 xl:grid-cols-2">
             {{-- Rekap per unit --}}
-            <x-kartu>
+            <x-kartu class="kartu-3d">
                 {{-- Judul --}}
                 <h2 class="text-base font-bold">Per unit pemanggil</h2>
                 {{-- Keterangan jumlah unit dan total --}}
@@ -169,7 +171,7 @@
             </x-kartu>
 
             {{-- Rekap per perangkat --}}
-            <x-kartu>
+            <x-kartu class="kartu-3d">
                 {{-- Judul --}}
                 <h2 class="text-base font-bold">Per perangkat</h2>
                 {{-- Keterangan --}}
@@ -179,7 +181,7 @@
             </x-kartu>
 
             {{-- Rekap per kategori --}}
-            <x-kartu>
+            <x-kartu class="kartu-3d">
                 {{-- Judul --}}
                 <h2 class="text-base font-bold">Per kategori perbaikan</h2>
                 {{-- Kategori terbanyak --}}
@@ -191,7 +193,7 @@
                     @endif
                 </p>
                 {{-- Batang bertumpuk per kategori (Chart.js) --}}
-                <div x-data="grafik(@js($grafikKategori))" class="relative h-9">
+                <div x-data="grafik(@js($grafikKategori))" class="relative h-12">
                     {{-- Kanvas grafik; aria-label berisi angka untuk pembaca layar --}}
                     <canvas x-ref="kanvas" role="img" aria-label="{{ $perKategori->map(fn ($k) => $k->nama.' '.$k->jumlah)->implode(', ') }}"></canvas>
                 </div>
@@ -214,7 +216,7 @@
             </x-kartu>
 
             {{-- Rekap per petugas, status, dan jenis proses --}}
-            <x-kartu>
+            <x-kartu class="kartu-3d">
                 {{-- Judul --}}
                 <h2 class="text-base font-bold">Per petugas &amp; status</h2>
                 {{-- Keterangan --}}

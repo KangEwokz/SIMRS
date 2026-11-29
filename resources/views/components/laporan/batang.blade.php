@@ -15,8 +15,8 @@
     <div class="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)_36px] items-center gap-3 py-1.5 text-[13px]">
         {{-- Nama (dipotong kalau terlalu panjang) --}}
         <span class="truncate" title="{{ $baris->nama }}">{{ $baris->nama }}</span>
-        {{-- Batang abu dengan isi tosca --}}
-        <div class="h-3.5 rounded bg-garis-tipis"><div class="h-full rounded bg-aksen" style="width: {{ round($baris->jumlah / $maks * 100) }}%"></div></div>
+        {{-- Batang 3D: rel abu cekung (rel-3d) dengan isi tosca seperti tabung (isi-3d), lihat app.css --}}
+        <div class="rel-3d h-3.5 rounded bg-garis-tipis"><div class="isi-3d h-full rounded bg-aksen" style="width: {{ round($baris->jumlah / $maks * 100) }}%"></div></div>
         {{-- Angka --}}
         <span class="text-right font-semibold tabular-nums">{{ $baris->jumlah }}</span>
     </div>

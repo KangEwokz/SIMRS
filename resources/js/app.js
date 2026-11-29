@@ -16,8 +16,8 @@ function ambilChart() {
             Chart.defaults.font.family = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
             // Warna teks sumbu dan keterangan grafik: abu (teks sekunder)
             Chart.defaults.color = '#5B6B76';
-            // Daftarkan plugin angka di atas batang (lihat di bawah)
-            Chart.register(labelNilai);
+            // Daftarkan plugin angka di atas batang dan plugin batang 3D (lihat di bawah)
+            Chart.register(labelNilai, batang3d);
             // Kembalikan Chart supaya bisa dipakai pemanggil
             return Chart;
         });
@@ -46,17 +46,140 @@ const labelNilai = {
         ctx.fillStyle = '#3D4C56';
         // Rata tengah
         ctx.textAlign = 'center';
+        // Grafik 3D: angka digeser ke atas setinggi sisi atas balok
+        const pakai3d = chart.options.plugins.batang3d?.tampil;
         // Ulangi setiap batang di dataset pertama
         chart.getDatasetMeta(0).data.forEach((batang, i) => {
             // Nilai batang ini
             const nilai = chart.data.datasets[0].data[i];
+            // Jarak tambahan = kedalaman balok (geser ke kanan setengahnya supaya di tengah sisi atas)
+            const d = pakai3d ? kedalamanBalok(batang.width) : 0;
             // Tulis angka 6px di atas batang (lewati nilai 0)
-            if (nilai) ctx.fillText(nilai, batang.x, batang.y - 6);
+            if (nilai) ctx.fillText(nilai, batang.x + d / 2, batang.y - 6 - d);
         });
         // Kembalikan pengaturan kanvas
         ctx.restore();
     },
 };
+// ===== Plugin batang 3D =====
+// Membuat batang Chart.js terlihat seperti balok 3D: muka depan diberi bayangan (terang di kiri, gelap di kanan),
+// lalu digambar sisi atas (lebih terang) dan sisi kanan (lebih gelap) yang miring ke belakang.
+// Ringan: hanya beberapa bidang datar per batang (tanpa library 3D / WebGL), dan hanya aktif di grafik
+// yang menyalakan options.plugins.batang3d.tampil.
+
+// Ubah warna hex (#RRGGBB) menjadi lebih terang (faktor > 0) atau lebih gelap (faktor < 0)
+function ubahWarna(hex, faktor) {
+    // Bukan hex 6 digit (mis. warna rgba): kembalikan apa adanya
+    if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+    // Pecah menjadi merah, hijau, biru (0–255)
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    // Terangkan (menuju 255) atau gelapkan (menuju 0)
+    const hasil = rgb.map((c) => Math.round(faktor > 0 ? c + (255 - c) * faktor : c * (1 + faktor)));
+    // Susun kembali menjadi rgb()
+    return `rgb(${hasil.join(',')})`;
+}
+
+// Kedalaman balok (px) dari lebar/tinggi batang: 25% dari ketebalannya, paling besar 10px
+function kedalamanBalok(tebal) {
+    return Math.max(3, Math.min(10, tebal * 0.25));
+}
+
+// Gambar satu bidang datar (segi empat miring) dari daftar titik [x, y]
+function gambarBidang(ctx, titik, warna) {
+    // Mulai garis bentuk
+    ctx.beginPath();
+    // Pindah ke titik pertama
+    ctx.moveTo(titik[0][0], titik[0][1]);
+    // Tarik garis ke titik lainnya
+    titik.slice(1).forEach(([x, y]) => ctx.lineTo(x, y));
+    // Tutup bentuk
+    ctx.closePath();
+    // Warnai
+    ctx.fillStyle = warna;
+    ctx.fill();
+}
+
+const batang3d = {
+    // Nama plugin
+    id: 'batang3d',
+    // Bawaan: mati, kecuali diaktifkan di options.plugins.batang3d.tampil
+    defaults: { tampil: false },
+    // Dijalankan setelah semua batang digambar
+    afterDatasetsDraw(chart, args, opsi) {
+        // Lewati kalau tidak diaktifkan
+        if (!opsi.tampil) return;
+        // Kanvas gambar
+        const { ctx } = chart;
+        // Batang mendatar (indexAxis 'y') atau tegak
+        const mendatar = chart.options.indexAxis === 'y';
+        // Nomor dataset yang sedang terlihat
+        const terlihat = chart.data.datasets.map((d, i) => i).filter((i) => chart.isDatasetVisible(i));
+        // Batang mendatar bertumpuk: posisi ujung paling kanan, supaya sisi ujung hanya digambar di potongan terakhir
+        const ujungTerjauh = mendatar
+            ? Math.max(...terlihat.flatMap((i) => chart.getDatasetMeta(i).data.map((b) => Math.max(b.x, b.base))))
+            : 0;
+        // Simpan pengaturan kanvas
+        ctx.save();
+        // Ulangi setiap dataset yang terlihat
+        terlihat.forEach((iData) => {
+            // Ulangi setiap batang di dataset ini
+            chart.getDatasetMeta(iData).data.forEach((b) => {
+                // Nilai 0 / batang tidak tampil: lewati
+                if (!b || b.skip) return;
+                // Posisi batang yang sedang digambar (ikut animasi)
+                const { x, y, base, width, height } = b.getProps(['x', 'y', 'base', 'width', 'height']);
+                // Warna muka depan batang ini
+                const warna = b.options.backgroundColor;
+                // Kedalaman balok dari ketebalan batang
+                const d = kedalamanBalok(mendatar ? height : width);
+
+                if (!mendatar) {
+                    // ----- Batang tegak -----
+                    // Tepi kiri, kanan, dan atas muka depan
+                    const kiri = x - width / 2;
+                    const kanan = x + width / 2;
+                    const atas = Math.min(y, base);
+                    // Batang terlalu pendek (nilai 0): lewati
+                    if (Math.abs(base - y) < 1) return;
+                    // Bayangan tabung di muka depan: terang di kiri, gelap di kanan
+                    const kilau = ctx.createLinearGradient(kiri, 0, kanan, 0);
+                    kilau.addColorStop(0, 'rgba(255,255,255,0.22)');
+                    kilau.addColorStop(0.45, 'rgba(255,255,255,0)');
+                    kilau.addColorStop(1, 'rgba(0,0,0,0.12)');
+                    gambarBidang(ctx, [[kiri, atas], [kanan, atas], [kanan, base], [kiri, base]], kilau);
+                    // Sisi kanan (lebih gelap), miring ke kanan-atas
+                    gambarBidang(ctx, [[kanan, atas], [kanan + d, atas - d], [kanan + d, base - d], [kanan, base]], ubahWarna(warna, -0.28));
+                    // Sisi atas (lebih terang)
+                    gambarBidang(ctx, [[kiri, atas], [kiri + d, atas - d], [kanan + d, atas - d], [kanan, atas]], ubahWarna(warna, 0.3));
+                } else {
+                    // ----- Batang mendatar (bertumpuk) -----
+                    // Tepi atas, bawah, awal, dan ujung muka depan
+                    const atas = y - height / 2;
+                    const bawah = y + height / 2;
+                    const awal = Math.min(x, base);
+                    const ujung = Math.max(x, base);
+                    // Potongan kosong: lewati
+                    if (ujung - awal < 1) return;
+                    // Bayangan tabung di muka depan: terang di atas, gelap di bawah
+                    const kilau = ctx.createLinearGradient(0, atas, 0, bawah);
+                    kilau.addColorStop(0, 'rgba(255,255,255,0.25)');
+                    kilau.addColorStop(0.45, 'rgba(255,255,255,0)');
+                    kilau.addColorStop(1, 'rgba(0,0,0,0.14)');
+                    gambarBidang(ctx, [[awal, atas], [ujung, atas], [ujung, bawah], [awal, bawah]], kilau);
+                    // Sisi atas (lebih terang) untuk setiap potongan
+                    gambarBidang(ctx, [[awal, atas], [awal + d, atas - d], [ujung + d, atas - d], [ujung, atas]], ubahWarna(warna, 0.3));
+                    // Sisi ujung kanan (lebih gelap) hanya di potongan paling akhir
+                    if (ujung >= ujungTerjauh - 0.5) {
+                        gambarBidang(ctx, [[ujung, atas], [ujung + d, atas - d], [ujung + d, bawah - d], [ujung, bawah]], ubahWarna(warna, -0.28));
+                    }
+                }
+            });
+        });
+        // Kembalikan pengaturan kanvas
+        ctx.restore();
+    },
+};
+
 // Komponen Alpine "grafik": membuat grafik Chart.js dari konfigurasi JSON.
 // Pemakaian di Blade: <div x-data="grafik(@js($konfig))"><canvas x-ref="kanvas"></canvas></div>
 Alpine.data('grafik', (konfig) => ({

@@ -31,17 +31,17 @@
         {{-- Empat kartu ringkasan --}}
         <section aria-label="Ringkasan" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {{-- Tiket bulan ini --}}
-            <x-kpi :label="'Tiket '.$namaBulan" :keterangan="$namaBulanLalu.': '.$ringkasan['totalBulanLalu'].' tiket'">{{ $ringkasan['total'] }}</x-kpi>
+            <x-kpi ikon="tiket" :label="'Tiket '.$namaBulan" :keterangan="$namaBulanLalu.': '.$ringkasan['totalBulanLalu'].' tiket'">{{ $ringkasan['total'] }}</x-kpi>
             {{-- Belum selesai (semua bulan) --}}
-            <x-kpi label="Belum selesai" :keterangan="$belumSelesai['dikerjakan'].' dikerjakan · '.$belumSelesai['antri'].' antri'"><span class="{{ array_sum($belumSelesai) ? 'text-[#B4530A]' : '' }}">{{ array_sum($belumSelesai) }}</span></x-kpi>
+            <x-kpi ikon="menunggu" warna="oranye" label="Belum selesai" :keterangan="$belumSelesai['dikerjakan'].' dikerjakan · '.$belumSelesai['antri'].' antri'"><span class="{{ array_sum($belumSelesai) ? 'text-[#B4530A]' : '' }}">{{ array_sum($belumSelesai) }}</span></x-kpi>
             {{-- Rata-rata respon bulan ini --}}
-            <x-kpi label="Rata-rata waktu respon" keterangan="panggil → mulai dikerjakan">{{ Format::durasi($ringkasan['rataRespon']) }}</x-kpi>
+            <x-kpi ikon="jam" warna="biru" label="Rata-rata waktu respon" keterangan="panggil → mulai dikerjakan">{{ Format::durasi($ringkasan['rataRespon']) }}</x-kpi>
             {{-- Checklist shift berjalan --}}
-            <x-kpi :label="'Checklist shift '.strtolower($shift->label())" :keterangan="'shift '.strtolower($shift->label()).' '.$shift->labelJam()">{{ $catatan->where('status', 'selesai')->count() }}<span class="text-lg text-teks-sekunder">/{{ $items->count() }}</span></x-kpi>
+            <x-kpi ikon="rutin" warna="hijau" :label="'Checklist shift '.strtolower($shift->label())" :keterangan="'shift '.strtolower($shift->label()).' '.$shift->labelJam()">{{ $catatan->where('status', 'selesai')->count() }}<span class="text-lg text-teks-sekunder">/{{ $items->count() }}</span></x-kpi>
         </section>
 
         {{-- Inventory Assets Overview: jumlah aset per kategori (data Asset per unit) --}}
-        <section class="rounded-xl border border-garis bg-white px-5 py-[18px]">
+        <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
             {{-- Judul + tautan --}}
             <div class="mb-3 flex items-center justify-between">
                 {{-- Judul + total semua kategori --}}
@@ -50,15 +50,23 @@
                 <a href="{{ route('asset-unit.index') }}" class="text-sm font-semibold text-aksen hover:underline">Asset per unit</a>
             </div>
             {{-- Grid kotak per kategori --}}
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
                 {{-- Satu kotak per kategori (jumlah aset aktif + cadangan) --}}
                 @foreach ($inventaris as $kategori => $jumlah)
-                    {{-- Klik membuka daftar Asset IT dengan filter kategori ini --}}
-                    <a href="{{ route('asset.index', ['kategori' => $kategori]) }}" class="rounded-[10px] border border-garis p-3.5 hover:border-aksen hover:bg-aksen-tint">
-                        {{-- Nama kategori --}}
-                        <p class="text-[13px] text-teks-sekunder">{{ $kategori }}</p>
-                        {{-- Jumlah aset --}}
-                        <p class="mt-1 text-2xl font-bold tabular-nums">{{ $jumlah }}</p>
+                    {{-- Klik membuka daftar Asset IT dengan filter kategori ini. Kartu 3D yang terangkat saat disentuh kursor --}}
+                    <a href="{{ route('asset.index', ['kategori' => $kategori]) }}" class="kartu-3d kartu-3d-klik flex items-center gap-3 rounded-[10px] border border-garis bg-white p-3.5 hover:border-aksen">
+                        {{-- Ubin ikon 3D sesuai kategori (Komputer memakai ikon monitor) --}}
+                        <span class="ubin-3d inline-flex size-9 shrink-0 items-center justify-center rounded-lg">
+                            {{-- Nama ikon dari nama kategori, mis. "Mini PC" → minipc --}}
+                            <x-ikon :nama="$kategori === 'Komputer' ? 'asset' : str_replace(' ', '', strtolower($kategori))" class="size-[18px]" />
+                        </span>
+                        {{-- Nama + jumlah --}}
+                        <span class="min-w-0">
+                            {{-- Nama kategori --}}
+                            <span class="block truncate text-[13px] text-teks-sekunder">{{ $kategori }}</span>
+                            {{-- Jumlah aset --}}
+                            <span class="block text-2xl font-bold leading-tight tabular-nums">{{ $jumlah }}</span>
+                        </span>
                     </a>
                 @endforeach
             </div>
@@ -67,7 +75,7 @@
         {{-- Tiket terbaru (kiri) dan kolom samping (kanan) --}}
         <div class="flex flex-wrap items-start gap-6">
             {{-- Kartu tiket terbaru --}}
-            <section class="min-w-0 flex-[999_1_560px] rounded-xl border border-garis bg-white">
+            <section class="kartu-3d min-w-0 flex-[999_1_560px] rounded-xl border border-garis bg-white">
                 {{-- Kepala kartu --}}
                 <div class="flex items-center justify-between border-b border-garis px-5 py-[18px]">
                     {{-- Judul --}}
@@ -119,7 +127,7 @@
             {{-- Kolom samping --}}
             <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
                 {{-- Checklist shift berjalan --}}
-                <section class="rounded-xl border border-garis bg-white px-5 py-[18px]">
+                <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
                     {{-- Judul + tautan --}}
                     <div class="mb-3 flex items-center justify-between">
                         {{-- Judul --}}
@@ -157,7 +165,7 @@
                 </section>
 
                 {{-- Kontrak segera berakhir --}}
-                <section class="rounded-xl border border-garis bg-white px-5 py-[18px]">
+                <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
                     {{-- Judul --}}
                     <h2 class="mb-3 text-base font-bold">Kontrak segera berakhir</h2>
                     {{-- Satu baris per kontrak --}}
@@ -180,14 +188,14 @@
                 </section>
 
                 {{-- Agenda terdekat --}}
-                <section class="rounded-xl border border-garis bg-white px-5 py-[18px]">
+                <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
                     {{-- Judul --}}
                     <h2 class="mb-3 text-base font-bold">Agenda terdekat</h2>
                     {{-- Satu baris per agenda --}}
                     @forelse ($agenda as $a)
                         <a href="{{ route('agenda.show', $a) }}" class="flex gap-3.5 border-t border-garis-tipis py-2.5">
-                            {{-- Kotak tanggal tosca --}}
-                            <div class="w-12 shrink-0 rounded-lg bg-aksen-tint py-1.5 text-center text-aksen">
+                            {{-- Kotak tanggal tosca 3D (ubin-3d: gradien + pantulan + bayangan) --}}
+                            <div class="ubin-3d w-12 shrink-0 rounded-lg py-1.5 text-center">
                                 {{-- Bulan --}}
                                 <p class="text-[11px] font-semibold uppercase">{{ $a->tanggal->translatedFormat('M') }}</p>
                                 {{-- Tanggal --}}
@@ -210,7 +218,7 @@
         </div>
 
         {{-- Progres program kerja tahun ini --}}
-        <section class="rounded-xl border border-garis bg-white px-5 py-[18px]">
+        <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
             {{-- Judul + tautan --}}
             <div class="mb-2 flex items-center justify-between">
                 {{-- Judul --}}
@@ -230,8 +238,8 @@
                             {{-- Persen --}}
                             <span class="tabular-nums text-teks-menu">{{ $p->progres }}%</span>
                         </div>
-                        {{-- Batang progres --}}
-                        <div class="mt-2 h-2 overflow-hidden rounded-full bg-garis-tipis"><div class="h-full rounded-full bg-aksen" style="width: {{ $p->progres }}%"></div></div>
+                        {{-- Batang progres 3D: rel cekung (rel-3d), isi seperti tabung (isi-3d) --}}
+                        <div class="rel-3d mt-2 h-2.5 overflow-hidden rounded-full bg-garis-tipis"><div class="isi-3d h-full rounded-full bg-aksen" style="width: {{ $p->progres }}%"></div></div>
                         {{-- PIC --}}
                         <p class="mt-1.5 text-xs text-teks-sekunder">PIC: {{ $p->pic->nama }}</p>
                     </div>
