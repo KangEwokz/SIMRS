@@ -70,6 +70,8 @@ return [
             ['label' => 'Penyalahgunaan Internet', 'ikon' => 'blokir', 'route' => 'penyalahgunaan.index', 'aktif' => 'penyalahgunaan.*', 'modul' => 'penyalahgunaan'],
             // Voucher hotspot (9.4)
             ['label' => 'Voucher Hotspot', 'ikon' => 'voucher', 'route' => 'voucher.index', 'aktif' => 'voucher.*', 'modul' => 'voucher'],
+            // Pengaturan agent PC user: alamat server dinamis + unduh agent
+            ['label' => 'Pengaturan Agent', 'ikon' => 'terminal', 'route' => 'pengaturan-agent.edit', 'aktif' => 'pengaturan-agent.*', 'modul' => 'pengaturan_agent'],
         ],
     ],
 

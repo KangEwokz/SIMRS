@@ -9,3 +9,6 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# File batch Windows wajib CRLF (cmd salah membaca baris kalau LF)
+*.bat text eol=crlf

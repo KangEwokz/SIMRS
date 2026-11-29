@@ -59,14 +59,16 @@ class PeringatanKlienTest extends TestCase
         $this->getJson('/api/client-alert/check?ip='.str_repeat('1', 50))->assertStatus(422)->assertJsonPath('success', false);
     }
 
-    // API check sangat ringan (dipanggil ±20×/menit per PC): cukup 1 query
+    // API check sangat ringan (dipanggil ±20×/menit per PC): cukup 1 query (pengaturan agent dari cache)
     public function test_api_check_ringan(): void
     {
-        // Hitung query
+        // Panggilan pertama mengisi cache pengaturan agent
+        $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertOk();
+        // Hitung query panggilan berikutnya
         DB::enableQueryLog();
         // Panggil seperti agent
         $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertOk();
-        // Hanya 1 query (tanpa sesi, tanpa cache throttle)
+        // Hanya 1 query peringatan (tanpa sesi, tanpa throttle, pengaturan dari cache)
         $this->assertCount(1, DB::getQueryLog());
     }
 

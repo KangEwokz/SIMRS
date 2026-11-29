@@ -7,6 +7,8 @@ namespace Modules\Monitoring\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 // Model peringatan klien
 use Modules\Monitoring\Models\PeringatanKlien;
+// Model pengaturan aplikasi (alamat server agent, jeda cek)
+use App\Models\Pengaturan;
 // Tipe response JSON
 use Illuminate\Http\JsonResponse;
 // Objek request dari agent
@@ -32,7 +34,16 @@ class ClientAlertApiController extends Controller
         // Peringatan aktif terbaru (pakai index alamat_ip + status)
         $peringatan = PeringatanKlien::where('alamat_ip', $ip)->where('status', 'aktif')->latest('id')->first();
 
-        // Bentuk JSON lama
-        return response()->json(['success' => true, 'ip' => $ip, 'alert' => $peringatan?->untukAgent()]);
+        // Pengaturan agent dari menu Pengaturan Agent (cache file, tanpa query database).
+        // Agent lama mengabaikan kunci ini; agent baru memakainya untuk pindah alamat server & mengatur jeda cek
+        $agent = array_filter([
+            // Alamat server terbaru (null = belum diatur, agent tetap memakai alamatnya sendiri)
+            'server_url' => Pengaturan::ambil('agent_server_url'),
+            // Jeda cek dalam detik
+            'interval_detik' => (int) Pengaturan::ambil('agent_interval_detik', 3),
+        ]);
+
+        // Bentuk JSON lama + kunci baru "agent"
+        return response()->json(['success' => true, 'ip' => $ip, 'alert' => $peringatan?->untukAgent(), 'agent' => (object) $agent]);
     }
 }

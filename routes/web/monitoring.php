@@ -9,6 +9,8 @@
 use Modules\Monitoring\Http\Controllers\PerangkatJaringanController;
 // Controller halaman monitoring + endpoint JSON
 use Modules\Monitoring\Http\Controllers\MonitoringController;
+// Controller pengaturan agent PC user
+use Modules\Monitoring\Http\Controllers\PengaturanAgentController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +30,20 @@ Route::middleware('auth')->group(function () {
     Route::post('perangkat-jaringan/{perangkat}/uji', [PerangkatJaringanController::class, 'uji'])->name('perangkat-jaringan.uji')->middleware('akses:perangkat_jaringan,ubah');
     // Nonaktifkan / aktifkan kembali (= hapus)
     Route::patch('perangkat-jaringan/{perangkat}/status', [PerangkatJaringanController::class, 'status'])->name('perangkat-jaringan.status')->middleware('akses:perangkat_jaringan,hapus');
+
+    // ===== Pengaturan agent PC user =====
+    Route::prefix('pengaturan-agent')->name('pengaturan-agent.')->controller(PengaturanAgentController::class)->group(function () {
+        // Halaman pengaturan
+        Route::get('/', 'edit')->name('edit')->middleware('akses:pengaturan_agent,lihat');
+        // Simpan
+        Route::put('/', 'update')->name('update')->middleware('akses:pengaturan_agent,ubah');
+        // Uji alamat (dikirim dari form yang sama, jadi terima PUT juga)
+        Route::match(['post', 'put'], 'uji', 'uji')->name('uji')->middleware('akses:pengaturan_agent,ubah');
+        // Unduh program agent
+        Route::get('unduh/agent', 'unduhAgent')->name('unduh-agent')->middleware('akses:pengaturan_agent,lihat');
+        // Unduh server.txt
+        Route::get('unduh/server-txt', 'unduhServerTxt')->name('unduh-server')->middleware('akses:pengaturan_agent,lihat');
+    });
 
     // ===== Monitoring =====
     Route::prefix('monitoring')->name('monitoring.')->group(function () {
