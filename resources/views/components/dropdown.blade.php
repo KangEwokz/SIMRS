@@ -38,11 +38,11 @@ $width = match ($width) {
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 mt-2 {{ $width }} rounded-[10px] shadow-lg {{ $alignmentClasses }}"
+            class="absolute z-50 mt-2 {{ $width }} rounded-xl shadow-panel {{ $alignmentClasses }}"
             style="display: none;"
             @click="open = false">
         {{-- Isi menu dengan border abu --}}
-        <div class="rounded-[10px] border border-garis overflow-hidden {{ $contentClasses }}">
+        <div class="rounded-xl border border-garis overflow-hidden {{ $contentClasses }}">
             {{-- Isi menu dari pemanggil (slot content) --}}
             {{ $content }}
         </div>

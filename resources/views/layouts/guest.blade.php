@@ -12,7 +12,7 @@
         <div class="min-h-screen flex flex-col items-center justify-center px-4 py-10">
             {{-- Logo + nama aplikasi di atas kartu --}}
             <a href="/" class="flex items-center gap-3">
-                {{-- Ikon logo kotak tosca --}}
+                {{-- Ikon logo: gambar logo SIMRS (public/Theme/assets/img/logosimrsaja.png) --}}
                 <x-application-logo class="size-11" />
                 {{-- Nama aplikasi dan nama rumah sakit --}}
                 <span>

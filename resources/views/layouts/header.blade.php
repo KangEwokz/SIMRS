@@ -1,22 +1,43 @@
-{{-- Header putih di atas konten: breadcrumb + judul (kiri), tombol aksi + menu pengguna (kanan) --}}
-@php
-    // Pengguna yang sedang login
-    $pengguna = Auth::user();
-    // Inisial nama untuk avatar, mis. "Andi Pratama" → "AP" (maksimal 2 huruf)
-    $inisial = collect(preg_split('/\s+/', trim($pengguna->name)))
-        ->filter()
-        ->take(2)
-        ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
-        ->implode('');
-    // Label grup hak akses di bawah nama, mis. "Administrator" / "Staf IT"
-    $labelRole = $pengguna->nama_grup;
-@endphp
+{{--
+    Header di atas konten.
+    - HP & tablet (< 1024px): bilah atas putih yang menempel saat halaman digulir (tombol menu, logo, avatar),
+      di bawahnya breadcrumb + judul + tombol aksi.
+    - PC (≥ 1024px): breadcrumb + judul (kiri), tombol aksi + menu pengguna (kanan).
+--}}
 
-<header class="flex flex-wrap items-center justify-between gap-4 px-4 py-5 md:px-8 bg-white border-b border-garis">
+{{-- Bilah atas khusus HP & tablet. sticky = tetap terlihat saat digulir; pt aman untuk poni iPhone --}}
+<div class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-garis bg-white/95 px-2 pt-[env(safe-area-inset-top)] supports-[backdrop-filter]:bg-white/85 supports-[backdrop-filter]:backdrop-blur-md sm:px-4 lg:hidden">
+    {{-- Kiri: tombol menu + logo --}}
+    <div class="flex min-w-0 items-center gap-1">
+        {{-- Tombol buka laci menu (44 x 44px, mudah disentuh) --}}
+        <button type="button"
+                @click="bukaLaci()"
+                :aria-expanded="laciTerbuka.toString()"
+                aria-controls="laci-menu"
+                class="inline-flex size-11 items-center justify-center rounded-[10px] text-teks hover:bg-latar">
+            {{-- Teks untuk pembaca layar --}}
+            <span class="sr-only">Buka menu</span>
+            {{-- Ikon tiga garis --}}
+            <x-ikon nama="menu" class="size-6" />
+        </button>
+        {{-- Logo + nama aplikasi, klik ke dashboard --}}
+        <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2 py-2">
+            {{-- Logo SIMRS --}}
+            <x-application-logo class="size-8 shrink-0" />
+            {{-- Nama aplikasi --}}
+            <span class="truncate text-[15px] font-bold text-teks">IT Worklog</span>
+        </a>
+    </div>
+    {{-- Kanan: avatar pengguna saja --}}
+    @include('layouts.menu-pengguna', ['ringkas' => true])
+</div>
+
+{{-- Header judul halaman --}}
+<header class="flex flex-col gap-4 border-b border-garis bg-white px-4 py-4 sm:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-8 lg:py-5">
     {{-- Bagian kiri: breadcrumb dan judul halaman --}}
     <div class="min-w-0">
         {{-- Breadcrumb kecil di atas judul --}}
-        <p class="text-[13px] text-teks-sekunder">
+        <p class="truncate text-[13px] text-teks-sekunder">
             {{-- Kalau halaman mengirim breadcrumb, tampilkan itu --}}
             @isset($breadcrumb)
                 {{ $breadcrumb }}
@@ -25,50 +46,21 @@
                 {{ now()->translatedFormat('l, j F Y') }} · Shift {{ \App\Enums\Shift::padaWaktu()->label() }}
             @endisset
         </p>
-        {{-- Judul besar halaman --}}
-        <h1 class="mt-1 text-2xl font-bold text-teks">{{ $judul ?? '' }}</h1>
+        {{-- Judul besar halaman: 22px di HP, 24px mulai tablet --}}
+        <h1 class="mt-1 text-[22px] font-bold leading-tight tracking-[-0.01em] text-teks sm:text-2xl">{{ $judul ?? '' }}</h1>
     </div>
 
-    {{-- Bagian kanan: tombol aksi halaman dan menu pengguna --}}
-    <div class="flex flex-wrap items-center gap-3">
-        {{-- Tombol aksi khusus halaman (mis. "+ Tiket baru"), kalau dikirim --}}
-        {{ $aksi ?? '' }}
-
-        {{-- Menu pengguna: klik untuk membuka pilihan Profil dan Keluar --}}
-        <x-dropdown align="right" width="48">
-            {{-- Bagian yang diklik: avatar + nama + role --}}
-            <x-slot name="trigger">
-                <button type="button" class="flex items-center gap-2.5 pl-1 pr-1 py-1 rounded-[10px] text-left hover:bg-latar">
-                    {{-- Avatar bulat berisi inisial --}}
-                    <span class="inline-flex items-center justify-center size-10 rounded-full bg-aksen-tint text-sm font-bold text-aksen">{{ $inisial }}</span>
-                    {{-- Nama dan role --}}
-                    <span>
-                        {{-- Nama pengguna --}}
-                        <span class="block text-sm font-semibold text-teks">{{ $pengguna->name }}</span>
-                        {{-- Grup pengguna --}}
-                        <span class="block text-xs text-teks-sekunder">{{ $labelRole }}</span>
-                    </span>
-                    {{-- Ikon panah ke bawah --}}
-                    <svg class="size-4 text-teks-sekunder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        {{-- Bentuk panah --}}
-                        <path d="M6 9l6 6 6-6" />
-                    </svg>
-                </button>
-            </x-slot>
-
-            {{-- Isi dropdown --}}
-            <x-slot name="content">
-                {{-- Ke halaman profil (ubah nama, email, password) --}}
-                <x-dropdown-link :href="route('profile.edit')">Profil saya</x-dropdown-link>
-
-                {{-- Keluar wajib lewat form POST demi keamanan --}}
-                <form method="POST" action="{{ route('logout') }}">
-                    {{-- Token keamanan form --}}
-                    @csrf
-                    {{-- Tombol keluar, tampilannya sama dengan tautan dropdown --}}
-                    <button type="submit" class="block w-full px-4 py-2.5 text-start text-sm text-rusak hover:bg-latar">Keluar</button>
-                </form>
-            </x-slot>
-        </x-dropdown>
-    </div>
+    {{-- Bagian kanan: tombol aksi halaman (dan menu pengguna di PC) --}}
+    @if (isset($aksi) && trim((string) $aksi) !== '')
+        {{-- Ada tombol aksi: di HP tombol melebar mengisi baris (*:flex-grow) supaya mudah disentuh --}}
+        <div class="flex flex-wrap items-center gap-2.5 max-sm:*:grow lg:gap-3">
+            {{-- Tombol aksi khusus halaman (mis. "+ Tiket baru") --}}
+            {{ $aksi }}
+            {{-- Menu pengguna lengkap, hanya di PC (di HP sudah ada di bilah atas) --}}
+            <div class="hidden lg:block">@include('layouts.menu-pengguna')</div>
+        </div>
+    @else
+        {{-- Tidak ada tombol aksi: hanya menu pengguna di PC --}}
+        <div class="hidden lg:block">@include('layouts.menu-pengguna')</div>
+    @endif
 </header>

@@ -1,20 +1,27 @@
 {{-- Isi <head> yang sama untuk semua halaman (layout aplikasi dan halaman login) --}}
 {{-- Karakter UTF-8 supaya huruf apa pun tampil benar --}}
 <meta charset="utf-8">
-{{-- Lebar halaman mengikuti layar (penting untuk HP) --}}
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{{-- Lebar halaman mengikuti layar (penting untuk HP). viewport-fit=cover: konten memakai seluruh layar iPhone berponi, jaraknya diatur class ruang-aman --}}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {{-- Token CSRF untuk keamanan form/AJAX --}}
 <meta name="csrf-token" content="{{ csrf_token() }}">
+{{-- Warna bilah alamat browser di HP Android (Chrome) = putih, menyatu dengan header --}}
+<meta name="theme-color" content="#FFFFFF">
+{{-- Jangan ubah nomor telepon / angka jadi tautan otomatis di iPhone (mis. no. reg tiket) --}}
+<meta name="format-detection" content="telephone=no">
+{{-- Nama aplikasi saat disimpan ke layar utama iPhone --}}
+<meta name="apple-mobile-web-app-title" content="IT Worklog">
 
 {{-- Judul tab browser: "<judul halaman> — <nama aplikasi>", atau nama aplikasi saja --}}
 <title>@isset($judul){{ strip_tags($judul) }} — @endisset{{ config('app.name') }}</title>
 
-{{-- Sambungkan lebih awal ke server Google Fonts supaya font cepat termuat --}}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-{{-- Server file font Google (perlu crossorigin) --}}
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-{{-- Font Plus Jakarta Sans, ketebalan 400 (biasa) sampai 700 (tebal) --}}
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+{{-- Font Plus Jakarta Sans sekarang ikut di dalam CSS hasil build (disimpan di server sendiri),
+     tidak lagi memanggil Google Fonts, jadi halaman tidak menunggu internet --}}
 
 {{-- CSS (Tailwind) dan JS (Alpine) hasil build Vite --}}
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+{{-- Ikon tab browser (favicon) dan ikon saat disimpan ke layar utama HP: logo SIMRS --}}
+<link rel="icon" type="image/png" href="{{ asset('Theme/assets/img/logosimrsaja.png') }}">
+{{-- Ikon untuk iPhone/iPad saat "Tambahkan ke Layar Utama" --}}
+<link rel="apple-touch-icon" href="{{ asset('Theme/assets/img/logosimrsaja.png') }}">

@@ -1,13 +1,17 @@
 {{-- Sidebar putih lebar 240px: logo + menu berkelompok. Daftar menu diambil dari config/menu.php --}}
-{{-- x-data menyimpan status buka/tutup menu, hanya terpakai di layar HP --}}
-<aside x-data="{ menuTerbuka: false }"
-       class="bg-white border-b border-garis md:border-b-0 md:border-r md:w-60 md:shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto">
+{{-- Di HP/tablet laci tersembunyi (max-lg:-translate-x-full invisible) sejak awal, jadi tidak berkedip saat halaman dimuat --}}
+{{-- PC (≥1024px): menempel di kiri setinggi layar.
+     HP & tablet: laci 288px yang meluncur dari kiri; status buka/tutup dari komponen "kerangka" di <body> --}}
+<aside id="laci-menu"
+       class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-white shadow-panel transition-[translate,visibility] duration-250 ease-out max-lg:-translate-x-full max-lg:invisible
+              lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-60 lg:max-w-none lg:shrink-0 lg:border-r lg:border-garis lg:shadow-none lg:transition-none"
+       :class="laciTerbuka && 'max-lg:translate-x-0! max-lg:visible!'">
 
-    {{-- Baris atas: logo + nama aplikasi, dan tombol menu (khusus HP) --}}
-    <div class="flex items-center justify-between gap-3 px-6 pt-6 pb-5">
+    {{-- Baris atas: logo + nama aplikasi, dan tombol tutup laci (khusus HP/tablet) --}}
+    <div class="flex items-center justify-between gap-3 px-5 pt-5 pb-4 lg:px-6 lg:pt-6 lg:pb-5">
         {{-- Logo bisa diklik untuk kembali ke dashboard --}}
-        <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
-            {{-- Ikon logo: kotak tosca dengan tanda plus --}}
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-lg">
+            {{-- Ikon logo: gambar logo SIMRS (public/Theme/assets/img/logosimrsaja.png) --}}
             <x-application-logo class="size-9 shrink-0" />
             {{-- Nama aplikasi dan nama rumah sakit --}}
             <span>
@@ -18,24 +22,20 @@
             </span>
         </a>
 
-        {{-- Tombol buka/tutup menu, hanya tampil di layar kecil (disembunyikan mulai md) --}}
+        {{-- Tombol tutup laci, hanya di layar kecil --}}
         <button type="button"
-                @click="menuTerbuka = ! menuTerbuka"
-                :aria-expanded="menuTerbuka.toString()"
-                aria-controls="menu-utama"
-                class="md:hidden inline-flex items-center justify-center size-11 rounded-[10px] border border-garis-input text-teks">
+                x-ref="tutupLaci"
+                @click="tutupLaci()"
+                class="inline-flex size-11 items-center justify-center rounded-[10px] text-teks-sekunder hover:bg-latar hover:text-teks lg:hidden">
             {{-- Teks untuk pembaca layar --}}
-            <span class="sr-only">Buka atau tutup menu</span>
-            {{-- Ikon tiga garis (hamburger) --}}
-            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                {{-- Garis atas, tengah, bawah --}}
-                <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+            <span class="sr-only">Tutup menu</span>
+            {{-- Ikon silang --}}
+            <x-ikon nama="tutup" class="size-5" />
         </button>
     </div>
 
-    {{-- Daftar menu. Di HP tersembunyi sampai tombol ditekan; mulai md selalu tampil --}}
-    <nav id="menu-utama" aria-label="Menu utama" class="hidden md:block px-4 pb-6" :class="{ 'block!': menuTerbuka }">
+    {{-- Daftar menu; bisa digulir sendiri kalau lebih tinggi dari layar. ruang-aman: jarak garis home iPhone --}}
+    <nav id="menu-utama" aria-label="Menu utama" class="ruang-aman flex-1 overflow-y-auto overscroll-contain px-3 pb-6 lg:px-4">
         {{-- Ulangi setiap kelompok menu (Utama, Pekerjaan, ...) --}}
         @foreach (config('menu') as $kelompok)
             @php
@@ -47,7 +47,7 @@
             @continue(empty($itemTampil))
 
             {{-- Judul kelompok: huruf kecil kapital, abu --}}
-            <p class="mt-4 mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-teks-sekunder">{{ $kelompok['judul'] }}</p>
+            <p class="mt-5 mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-teks-sekunder first:mt-1">{{ $kelompok['judul'] }}</p>
 
             {{-- Daftar item dalam kelompok ini --}}
             <ul class="flex flex-col gap-0.5">
@@ -60,12 +60,20 @@
                         $aktif = $adaRoute && request()->routeIs($item['aktif']);
                     @endphp
                     <li>
-                        {{-- Tautan menu: ke route kalau sudah ada, kalau belum ke "#" --}}
+                        {{-- Tautan menu setinggi 44px (mudah disentuh jari). Aktif: latar tosca muda + garis aksen kecil di kiri --}}
                         <a href="{{ $adaRoute ? route($item['route']) : '#' }}"
                            @if ($aktif) aria-current="page" @endif
-                           class="block px-3 py-2.5 rounded-lg text-sm {{ $aktif ? 'bg-aksen-tint text-aksen font-semibold' : 'text-teks-menu font-medium hover:bg-latar hover:text-teks' }}">
+                           @class([
+                               'group relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm transition-colors duration-150',
+                               'bg-aksen-tint text-aksen font-semibold' => $aktif,
+                               'text-teks-menu font-medium hover:bg-latar hover:text-teks' => ! $aktif,
+                           ])>
+                            {{-- Garis aksen pendek di kiri untuk menu yang sedang dibuka --}}
+                            @if ($aktif)<span class="absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r-full bg-aksen lg:-left-4" aria-hidden="true"></span>@endif
+                            {{-- Ikon menu; abu untuk menu biasa (gelap saat disentuh kursor), tosca untuk menu aktif --}}
+                            <x-ikon :nama="$item['ikon'] ?? ''" :class="Arr::toCssClasses(['size-[18px]', 'text-teks-sekunder group-hover:text-teks' => ! $aktif])" />
                             {{-- Teks menu --}}
-                            {{ $item['label'] }}
+                            <span>{{ $item['label'] }}</span>
                         </a>
                     </li>
                 @endforeach

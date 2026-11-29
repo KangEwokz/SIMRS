@@ -6,8 +6,8 @@
     body { font-family: 'DejaVu Sans', sans-serif; font-size: 10pt; color: #16222B; }
     /* Kop surat: garis tosca di bawah */
     .kop { border-bottom: 2px solid #0F6E66; padding-bottom: 8px; margin-bottom: 14px; }
-    /* Kotak logo tosca dengan tanda plus */
-    .logo { width: 34px; height: 34px; background: #0F6E66; color: #FFFFFF; font-size: 24pt; font-weight: bold; text-align: center; line-height: 30px; border-radius: 7px; }
+    /* Gambar logo SIMRS di kop, lebar 38 px (tinggi menyesuaikan supaya tidak gepeng) */
+    .logo { width: 38px; }
     /* Nama rumah sakit */
     .kop-nama { font-size: 14pt; font-weight: bold; }
     /* Baris kecil di kop (unit, alamat) */

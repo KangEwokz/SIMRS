@@ -1,3 +1,6 @@
+/* Font Plus Jakarta Sans versi variabel (semua ketebalan dalam 1 file), disimpan di server sendiri.
+   Tidak lagi dari Google Fonts, jadi halaman tetap cepat walau server RS tanpa internet */
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
 /* Muat Tailwind CSS versi 4 */
 @import 'tailwindcss';
 
@@ -12,7 +15,19 @@
 /* Token desain dari mockup. Setiap --color-xxx otomatis jadi class: bg-xxx, text-xxx, border-xxx */
 @theme {
     /* Font utama Plus Jakarta Sans (dimuat dari Google Fonts), cadangan font sistem */
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+    /* Bayangan kartu: sangat tipis supaya kartu terasa sedikit "terangkat" dari latar */
+    --shadow-kartu: 0 1px 2px rgb(16 34 43 / 0.04), 0 1px 3px rgb(16 34 43 / 0.04);
+    /* Bayangan kartu saat disentuh kursor (kartu yang bisa diklik) */
+    --shadow-kartu-naik: 0 2px 4px rgb(16 34 43 / 0.05), 0 12px 24px -10px rgb(16 34 43 / 0.18);
+    /* Bayangan tombol utama: garis gelap tipis di bawah supaya tombol terlihat bisa ditekan */
+    --shadow-tombol: 0 1px 0 rgb(10 79 73 / 0.9), 0 4px 10px -4px rgb(15 110 102 / 0.55);
+    /* Bayangan panel melayang (menu samping di HP, dropdown) */
+    --shadow-panel: 0 10px 40px -10px rgb(16 34 43 / 0.35);
+
+    /* Animasi muncul halus: dari agak bawah + transparan ke posisi normal */
+    --animate-muncul: muncul 0.25s ease-out both;
 
     /* Aksen utama tosca: tombol utama, menu aktif, tautan */
     --color-aksen: #0F6E66;
@@ -80,5 +95,99 @@
     [role='button']:not(:disabled) {
         /* Kursor tangan */
         cursor: pointer;
+    }
+
+    html {
+        /* Hilangkan kotak abu/biru yang berkedip saat elemen disentuh di Android & iPhone */
+        -webkit-tap-highlight-color: transparent;
+        /* Jangan perbesar huruf otomatis saat HP diputar ke samping (iPhone) */
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    body {
+        /* Huruf lebih halus dan tajam di semua layar */
+        text-rendering: optimizeLegibility;
+    }
+
+    /* Di HP & tablet (< 640px) semua kotak isian memakai huruf 16px.
+       Kalau di bawah 16px, iPhone otomatis memperbesar (zoom) halaman saat kotak isian disentuh */
+    @media (max-width: 639px) {
+        input:not([type='checkbox']):not([type='radio']):not([type='range']),
+        select,
+        textarea {
+            /* 16px, sengaja !important supaya class text-sm di komponen tidak menimpanya */
+            font-size: 16px !important;
+        }
+    }
+
+    /* Garis fokus tosca yang jelas saat berpindah dengan tombol Tab (keyboard), tidak tampil saat diklik mouse */
+    :focus-visible {
+        /* Garis 2px warna aksen */
+        outline: 2px solid var(--color-aksen);
+        /* Jarak 2px dari elemen */
+        outline-offset: 2px;
+    }
+
+    /* Batang gulir tipis dan lembut di PC (Chrome, Edge, Firefox) */
+    * {
+        /* Firefox: tipis, warna abu */
+        scrollbar-width: thin;
+        scrollbar-color: #C9D3D9 transparent;
+    }
+
+    /* Pengguna yang mematikan animasi di pengaturan HP/PC: semua animasi & transisi dimatikan */
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            /* Animasi langsung selesai */
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            /* Transisi langsung selesai */
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* Gerakan animasi "muncul" (dipakai class animate-muncul) */
+@keyframes muncul {
+    /* Awal: transparan dan 6px lebih bawah */
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    /* Akhir: terlihat penuh di posisi normal */
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Class buatan sendiri yang dipakai banyak halaman */
+@layer components {
+    /* Wadah tabel yang bisa digeser ke samping di layar kecil.
+       Bayangan tipis di tepi kanan/kiri muncul otomatis sebagai tanda "masih ada kolom lain, geser" */
+    .geser-samping {
+        /* Bisa digeser horizontal */
+        overflow-x: auto;
+        /* Geseran halus dengan jari di iPhone */
+        -webkit-overflow-scrolling: touch;
+        /* Gradien putih menutupi bayangan saat sudah mentok (background-attachment local),
+           bayangan abu tetap di tepi (scroll) → bayangan hanya terlihat kalau masih bisa digeser */
+        background:
+            linear-gradient(to right, #fff 30%, rgb(255 255 255 / 0)) left / 32px 100% no-repeat local,
+            linear-gradient(to left, #fff 30%, rgb(255 255 255 / 0)) right / 32px 100% no-repeat local,
+            radial-gradient(farthest-side at 0 50%, rgb(16 34 43 / 0.14), transparent) left / 12px 100% no-repeat scroll,
+            radial-gradient(farthest-side at 100% 50%, rgb(16 34 43 / 0.14), transparent) right / 12px 100% no-repeat scroll;
+    }
+
+    /* Ruang aman di bawah layar iPhone (garis home) dan di samping (poni / notch saat HP miring) */
+    .ruang-aman {
+        /* Bawah: minimal sesuai garis home iPhone */
+        padding-bottom: env(safe-area-inset-bottom);
+        /* Kiri & kanan: sesuai poni saat layar miring */
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
     }
 }

@@ -1,12 +1,30 @@
 // Muat library Alpine.js (untuk interaksi kecil: dropdown pengguna, buka/tutup menu di HP)
 import Alpine from 'alpinejs';
-// Muat Chart.js lengkap (semua jenis grafik sudah terdaftar otomatis)
-import Chart from 'chart.js/auto';
 
-// Font grafik sama dengan font aplikasi
-Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
-// Warna teks sumbu dan keterangan grafik: abu (teks sekunder)
-Chart.defaults.color = '#5B6B76';
+// Chart.js (±200 KB) TIDAK dimuat di semua halaman. File-nya dipisah oleh Vite dan baru diunduh
+// saat halaman benar-benar punya grafik (saat ini hanya Laporan), supaya halaman lain lebih ringan.
+// Janji (promise) disimpan supaya Chart.js hanya diunduh & disiapkan sekali walau ada beberapa grafik.
+let siapkanChart = null;
+
+// Ambil Chart.js: unduh file terpisahnya (sekali saja), lalu atur font, warna, dan plugin
+function ambilChart() {
+    // Belum pernah diunduh: mulai unduh sekarang
+    if (!siapkanChart) {
+        // import() dinamis = dimuat belakangan, hanya kalau dipanggil
+        siapkanChart = import('chart.js/auto').then(({ default: Chart }) => {
+            // Font grafik sama dengan font aplikasi
+            Chart.defaults.font.family = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+            // Warna teks sumbu dan keterangan grafik: abu (teks sekunder)
+            Chart.defaults.color = '#5B6B76';
+            // Daftarkan plugin angka di atas batang (lihat di bawah)
+            Chart.register(labelNilai);
+            // Kembalikan Chart supaya bisa dipakai pemanggil
+            return Chart;
+        });
+    }
+    // Kembalikan janji yang sama untuk semua grafik
+    return siapkanChart;
+}
 
 // Plugin kecil buatan sendiri: tulis angka di atas setiap batang (seperti mockup Laporan)
 const labelNilai = {
@@ -39,16 +57,52 @@ const labelNilai = {
         ctx.restore();
     },
 };
-// Daftarkan plugin ke Chart.js
-Chart.register(labelNilai);
-
 // Komponen Alpine "grafik": membuat grafik Chart.js dari konfigurasi JSON.
 // Pemakaian di Blade: <div x-data="grafik(@js($konfig))"><canvas x-ref="kanvas"></canvas></div>
 Alpine.data('grafik', (konfig) => ({
     // Dijalankan otomatis saat komponen muncul di halaman
-    init() {
+    async init() {
+        // Tunggu Chart.js selesai diunduh (hanya pertama kali, berikutnya langsung)
+        const Chart = await ambilChart();
         // Buat grafik di <canvas x-ref="kanvas">
         new Chart(this.$refs.kanvas, konfig);
+    },
+}));
+
+// Komponen Alpine "kerangka": status menu samping (laci) di HP & tablet.
+// Dipasang di <body> layout aplikasi supaya tombol menu di header dan laci di sidebar berbagi status.
+Alpine.data('kerangka', () => ({
+    // Laci menu terbuka atau tidak (hanya berlaku di layar < 1024px)
+    laciTerbuka: false,
+
+    // Buka laci menu
+    bukaLaci() {
+        // Tandai terbuka
+        this.laciTerbuka = true;
+        // Kunci gulir halaman di belakang laci supaya yang tergulir hanya menu
+        document.documentElement.classList.add('overflow-hidden');
+        // Pindahkan fokus ke tombol tutup supaya pengguna keyboard / pembaca layar langsung di menu
+        this.$nextTick(() => this.$refs.tutupLaci?.focus());
+    },
+
+    // Tutup laci menu
+    tutupLaci() {
+        // Tandai tertutup
+        this.laciTerbuka = false;
+        // Buka lagi kunci gulir halaman
+        document.documentElement.classList.remove('overflow-hidden');
+    },
+}));
+
+// Komponen Alpine "pesanSementara": pesan sukses yang hilang sendiri setelah beberapa detik.
+// Pemakaian: <div x-data="pesanSementara(5000)" x-show="tampil"> ... </div>
+Alpine.data('pesanSementara', (lama = 5000) => ({
+    // Pesan sedang terlihat
+    tampil: true,
+    // Dijalankan otomatis saat pesan muncul
+    init() {
+        // Sembunyikan otomatis setelah "lama" milidetik
+        setTimeout(() => (this.tampil = false), lama);
     },
 }));
 

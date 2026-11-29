@@ -7,6 +7,11 @@
             <x-slot name="aksi"> ...tombol... </x-slot>           (opsional: tombol di kanan header)
             ...isi halaman...
         </x-app-layout>
+
+    Tampilan per ukuran layar:
+        - PC / laptop (≥ 1024px): sidebar tetap di kiri, header di atas konten.
+        - Tablet & HP (< 1024px): bilah atas menempel (tombol menu, logo, avatar);
+          sidebar menjadi laci yang meluncur dari kiri saat tombol menu ditekan.
 --}}
 <!DOCTYPE html>
 {{-- Bahasa halaman mengikuti locale aplikasi (id) --}}
@@ -15,20 +20,28 @@
         {{-- Meta, judul tab, font, CSS dan JS --}}
         @include('layouts.head')
     </head>
-    {{-- Font Plus Jakarta Sans, latar konten abu muda, warna teks utama --}}
-    <body class="font-sans antialiased bg-latar text-teks">
-        {{-- Di HP sidebar ditumpuk di atas; mulai layar md (≥768px) sidebar di kiri --}}
-        <div class="min-h-screen md:flex">
-            {{-- Sidebar: logo + menu berkelompok --}}
+    {{-- x-data="kerangka": status laci menu (resources/js/app.js). Tombol Esc menutup laci --}}
+    <body class="font-sans antialiased bg-latar text-teks" x-data="kerangka" @keydown.escape.window="tutupLaci()">
+        {{-- Mulai layar lg (≥1024px) sidebar dan konten berdampingan --}}
+        <div class="min-h-screen lg:flex">
+            {{-- Sidebar: logo + menu berkelompok (di HP/tablet menjadi laci) --}}
             @include('layouts.sidebar')
+
+            {{-- Tirai gelap di belakang laci (HP/tablet). Disentuh = laci tertutup --}}
+            <div x-cloak
+                 x-show="laciTerbuka"
+                 x-transition.opacity.duration.200ms
+                 @click="tutupLaci()"
+                 class="fixed inset-0 z-40 bg-teks/40 lg:hidden"
+                 aria-hidden="true"></div>
 
             {{-- Kolom kanan: header + konten halaman --}}
             <div class="flex-1 min-w-0 flex flex-col">
-                {{-- Header: breadcrumb, judul, tombol aksi, menu pengguna --}}
+                {{-- Header: bilah atas HP, breadcrumb, judul, tombol aksi, menu pengguna --}}
                 @include('layouts.header')
 
-                {{-- Konten halaman, lebar maksimal 1400px --}}
-                <main class="w-full max-w-[1400px] px-4 pt-6 pb-12 md:px-8">
+                {{-- Konten halaman, lebar maksimal 1400px. Muncul halus (animate-muncul) setiap pindah halaman --}}
+                <main class="ruang-aman w-full max-w-[1400px] px-4 pt-5 pb-12 sm:px-6 lg:px-8 lg:pt-6 animate-muncul">
                     {{-- Pesan sukses / gagal setelah simpan, ubah, dsb. --}}
                     <x-pesan-flash />
 

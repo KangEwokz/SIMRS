@@ -5,8 +5,8 @@
 @endphp
 <table class="kop">
     <tr>
-        {{-- Kolom logo --}}
-        <td style="width: 44px; vertical-align: middle;"><div class="logo">+</div></td>
+        {{-- Kolom logo: gambar logo SIMRS, disisipkan sebagai base64 supaya dompdf tidak perlu membaca file/URL --}}
+        <td style="width: 44px; vertical-align: middle;"><img class="logo" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('Theme/assets/img/logosimrsaja.png'))) }}" alt="Logo"></td>
         {{-- Kolom identitas --}}
         <td style="vertical-align: middle;">
             {{-- Nama rumah sakit --}}
