@@ -314,4 +314,73 @@ class PenyalahgunaanInternetTest extends TestCase
         // Dashboard menampilkan ringkasan kasus terkunci
         $this->actingAs($this->admin)->get('/dashboard')->assertOk()->assertSee('Penyalahgunaan internet')->assertSee('terkunci');
     }
+
+    // Surat Pernyataan: butuh form diisi, nomor otomatis berurut (reset per bulan), cetak ulang nomor sama
+    public function test_surat_pernyataan_cetak_dan_nomor(): void
+    {
+        // Kunci + isi form kasus pertama
+        $this->kunci('10.11.12.5');
+        $kasus1 = PenyalahgunaanInternet::firstOrFail();
+        $this->isiForm($kasus1);
+
+        // Cetak sebelum form diisi tidak mungkin di sini; uji cetak sesudah form → PDF
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus1->id}/surat")
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        // Nomor pertama bulan ini = 001 dengan format lengkap
+        $kasus1->refresh();
+        $romawi = PenyalahgunaanInternet::BULAN_ROMAWI[now()->month];
+        $this->assertSame('001/SP/SIMRS/RSBH-II/'.$romawi.'/'.now()->year, $kasus1->nomor_surat);
+
+        // Cetak ulang: nomor tidak berubah
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus1->id}/surat")->assertOk();
+        $this->assertSame(1, $kasus1->refresh()->nomor_surat_urut);
+
+        // Kasus kedua bulan yang sama → nomor berikutnya 002
+        $this->kunci('10.11.12.6');
+        $kasus2 = PenyalahgunaanInternet::where('alamat_ip', '10.11.12.6')->firstOrFail();
+        $this->isiForm($kasus2);
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus2->id}/surat")->assertOk();
+        $this->assertSame(2, $kasus2->refresh()->nomor_surat_urut);
+    }
+
+    // Cetak surat ditolak kalau form belum diisi
+    public function test_surat_butuh_form_diisi(): void
+    {
+        // Kunci saja (form belum diisi)
+        $this->kunci();
+        $kasus = PenyalahgunaanInternet::firstOrFail();
+        // Cetak → dialihkan ke detail dengan pesan gagal, nomor tidak dibuat
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/surat")
+            ->assertRedirect(route('penyalahgunaan.show', $kasus))->assertSessionHas('gagal');
+        $this->assertNull($kasus->refresh()->nomor_surat_urut);
+    }
+
+    // Unggah surat TTD basah: tersimpan, bisa diganti (berkas lama dihapus)
+    public function test_unggah_surat_ttd(): void
+    {
+        // Kunci + isi form
+        $this->kunci();
+        $kasus = PenyalahgunaanInternet::firstOrFail();
+        $this->isiForm($kasus);
+
+        // Unggah PDF hasil scan
+        $this->actingAs($this->admin)->post("/penyalahgunaan/{$kasus->id}/surat", ['file_surat' => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf')])
+            ->assertRedirect(route('penyalahgunaan.show', $kasus))->assertSessionHas('sukses');
+
+        // Tersimpan di disk + kolom terisi
+        $kasus->refresh();
+        $this->assertNotNull($kasus->file_surat);
+        $this->assertSame($this->admin->id, $kasus->surat_oleh);
+        Storage::disk('public')->assertExists($kasus->file_surat);
+        $lama = $kasus->file_surat;
+
+        // Ganti dengan berkas foto → berkas lama dihapus
+        $this->actingAs($this->admin)->post("/penyalahgunaan/{$kasus->id}/surat", ['file_surat' => UploadedFile::fake()->image('surat.jpg')])
+            ->assertSessionHas('sukses');
+        $kasus->refresh();
+        $this->assertNotSame($lama, $kasus->file_surat);
+        Storage::disk('public')->assertMissing($lama);
+        Storage::disk('public')->assertExists($kasus->file_surat);
+    }
 }

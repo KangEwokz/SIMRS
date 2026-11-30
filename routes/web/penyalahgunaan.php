@@ -34,4 +34,8 @@ Route::middleware('auth')->prefix('penyalahgunaan')->name('penyalahgunaan.')->gr
     Route::put('{kasus}/form', [PenyalahgunaanController::class, 'update'])->name('update')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
     // Buka kunci layar + hapus blokir (= ubah, hanya setelah form diisi)
     Route::post('{kasus}/buka', [PenyalahgunaanController::class, 'buka'])->name('buka')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
+    // Cetak Surat Pernyataan PDF (= cetak)
+    Route::get('{kasus}/surat', [PenyalahgunaanController::class, 'suratPdf'])->name('surat')->whereNumber('kasus')->middleware('akses:penyalahgunaan,cetak');
+    // Unggah surat yang sudah TTD basah (= ubah)
+    Route::post('{kasus}/surat', [PenyalahgunaanController::class, 'unggahSurat'])->name('surat.unggah')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
 });

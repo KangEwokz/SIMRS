@@ -15,6 +15,10 @@ use App\Support\Format;
 use Modules\Laporan\Exports\Sheets\TabelSheet;
 // Validasi Form Penyalahgunaan Internet
 use Modules\Penyalahgunaan\Http\Requests\VerifikasiRequest;
+// Validasi unggah surat TTD basah
+use Modules\Penyalahgunaan\Http\Requests\SuratRequest;
+// Facade penyimpanan file (surat TTD)
+use Illuminate\Support\Facades\Storage;
 // Model kasus
 use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Service alur kasus
@@ -197,6 +201,46 @@ class PenyalahgunaanController extends Controller
             // Akun yang mencetak
             'pembuat' => $request->user(),
         ])->setPaper('a4', 'landscape')->stream('penyalahgunaan-internet-'.now()->format('Ymd-His').'.pdf');
+    }
+
+    // Cetak Surat Pernyataan untuk satu kasus (izin cetak). Hanya bisa kalau Form sudah diisi (butuh Nama/NIK/Unit).
+    // Nomor surat dibuat sekali lalu disimpan (reset ke 001 tiap bulan), jadi cetak ulang tetap bernomor sama.
+    public function suratPdf(PenyalahgunaanInternet $kasus): Response|RedirectResponse
+    {
+        // Form belum diisi: surat tidak bisa dibuat
+        if (! $kasus->diverifikasi_at) {
+            // Kembali ke detail dengan pesan
+            return redirect()->route('penyalahgunaan.show', $kasus)->with('gagal', 'Isi Form Penyalahgunaan Internet dulu sebelum mencetak Surat Pernyataan.');
+        }
+
+        // Pastikan kasus sudah punya nomor surat (buat kalau belum)
+        $kasus->pastikanNomorSurat();
+        // Muat unit pelaku untuk badan surat
+        $kasus->load('unit:id,nama');
+
+        // PDF A4 tegak, aliran di browser (nama berkas memuat nomor surat yang aman untuk nama file)
+        return Pdf::loadView('penyalahgunaan::pdf.surat-pernyataan', ['kasus' => $kasus])
+            ->setPaper('a4', 'portrait')
+            ->stream('surat-pernyataan-'.str_replace('/', '-', (string) $kasus->nomor_surat).'.pdf');
+    }
+
+    // Unggah berkas Surat Pernyataan yang sudah TTD basah (izin ubah). Satu berkas per kasus, bisa diganti.
+    public function unggahSurat(SuratRequest $request, PenyalahgunaanInternet $kasus): RedirectResponse
+    {
+        // Simpan berkas baru di storage/app/public/penyalahgunaan/surat/YYYY-MM/ (nama acak, ekstensi asli dipertahankan)
+        $path = $request->file('file_surat')->store('penyalahgunaan/surat/'.now()->format('Y-m'), 'public');
+
+        // Hapus berkas lama kalau ada (ganti)
+        if ($kasus->file_surat) {
+            // Hapus dari disk public
+            Storage::disk('public')->delete($kasus->file_surat);
+        }
+
+        // Simpan path + pengunggah + waktu
+        $kasus->update(['file_surat' => $path, 'surat_oleh' => $request->user()->id, 'surat_at' => now()]);
+
+        // Kembali ke detail
+        return redirect()->route('penyalahgunaan.show', $kasus)->with('sukses', 'Surat Pernyataan (TTD basah) tersimpan sebagai bukti fisik kasus ini.');
     }
 
     // Query kasus sesuai filter (dipakai daftar, Excel, PDF supaya hasilnya selalu sama)

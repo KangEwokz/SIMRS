@@ -122,6 +122,66 @@
         </x-kartu>
     </div>
 
+    {{-- ===== Surat Pernyataan (cetak + unggah TTD basah) ===== --}}
+    {{-- Tampil hanya setelah Form diisi (butuh Nama/NIK/Unit). Terlihat untuk yang punya izin cetak atau ubah --}}
+    @if ($kasus->diverifikasi_at && (auth()->user()->boleh('penyalahgunaan', 'cetak') || auth()->user()->boleh('penyalahgunaan', 'ubah')))
+        <x-kartu class="kartu-3d mt-6">
+            {{-- Judul --}}
+            <h2 class="mb-1 text-base font-bold">Surat Pernyataan</h2>
+            {{-- Penjelasan --}}
+            <p class="mb-4 text-sm text-teks-sekunder">Cetak surat untuk ditandatangani pelaku (TTD basah), lalu unggah kembali hasil scan-nya sebagai bukti fisik kasus ini.</p>
+
+            {{-- Nomor surat (kalau sudah pernah dicetak) --}}
+            @if ($kasus->nomor_surat)
+                <p class="mb-4 text-sm">Nomor surat: <span class="font-mono font-semibold">{{ $kasus->nomor_surat }}</span></p>
+            @endif
+
+            <div class="flex flex-wrap items-start gap-3">
+                {{-- Tombol cetak (izin cetak) --}}
+                @akses('penyalahgunaan', 'cetak')
+                    <x-primary-button :href="route('penyalahgunaan.surat', $kasus)" target="_blank" rel="noopener">
+                        {{-- Ikon --}}
+                        <x-ikon nama="printer" class="size-4" />
+                        {{-- Teks --}}
+                        Cetak Surat Pernyataan
+                    </x-primary-button>
+                @endakses
+
+                {{-- Berkas TTD yang sudah diunggah --}}
+                @if ($kasus->url_surat)
+                    <a href="{{ $kasus->url_surat }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-lg border border-selesai/30 bg-selesai-latar px-3 py-2 text-sm font-semibold text-selesai">
+                        {{-- Ikon --}}
+                        <x-ikon nama="laporan" class="size-4" />
+                        {{-- Keterangan --}}
+                        Lihat surat TTD @if ($kasus->surat_at)<span class="font-normal">· diunggah {{ Format::tanggal($kasus->surat_at) }} oleh {{ $kasus->pengunggahSurat?->name ?? '—' }}</span>@endif
+                    </a>
+                @endif
+            </div>
+
+            {{-- Form unggah surat TTD basah (izin ubah) --}}
+            @akses('penyalahgunaan', 'ubah')
+                <form method="POST" action="{{ route('penyalahgunaan.surat.unggah', $kasus) }}" enctype="multipart/form-data" class="mt-4 border-t border-garis pt-4"
+                      x-data="{ kirim: false }" @submit="kirim = true">
+                    {{-- Token keamanan --}}
+                    @csrf
+                    {{-- Label --}}
+                    <label for="file_surat" class="block text-sm font-semibold">{{ $kasus->url_surat ? 'Ganti berkas surat TTD basah' : 'Unggah surat TTD basah' }}</label>
+                    {{-- Input berkas + tombol --}}
+                    <div class="mt-2 flex flex-wrap items-center gap-3">
+                        {{-- Berkas (PDF hasil scan atau foto) --}}
+                        <input type="file" name="file_surat" id="file_surat" accept="application/pdf,image/jpeg,image/png" required
+                               class="block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-aksen-tint file:px-3 file:py-2 file:text-sm file:font-semibold file:text-aksen-hover">
+                        {{-- Simpan --}}
+                        <x-primary-button x-bind:disabled="kirim"><span x-text="kirim ? 'Mengunggah…' : 'Simpan surat'">Simpan surat</span></x-primary-button>
+                    </div>
+                    {{-- Petunjuk + galat --}}
+                    <p class="mt-1 text-xs text-teks-sekunder">Format PDF / JPG / PNG, maksimal 8 MB.</p>
+                    @error('file_surat')<p class="mt-1 text-xs text-rusak">{{ $message }}</p>@enderror
+                </form>
+            @endakses
+        </x-kartu>
+    @endif
+
     {{-- Kembali --}}
     <div class="mt-6"><a href="{{ route('penyalahgunaan.index') }}" class="text-sm font-semibold text-aksen hover:underline">‹ Kembali ke daftar</a></div>
 </x-app-layout>

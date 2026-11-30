@@ -44,14 +44,19 @@ class PenyalahgunaanInternet extends Model
         'nik', 'nama', 'unit_id', 'keterangan', 'foto', 'diverifikasi_oleh', 'diverifikasi_at',
         // Pembukaan
         'dibuka_oleh', 'dibuka_at',
+        // Surat Pernyataan: nomor otomatis + berkas TTD basah (1 Des 2026)
+        'nomor_surat_urut', 'nomor_surat_at', 'file_surat', 'surat_oleh', 'surat_at',
     ];
 
     // Pengubah tipe kolom: semua waktu sebagai objek tanggal
     protected function casts(): array
     {
         // Daftar cast
-        return ['ditindak_at' => 'datetime', 'diverifikasi_at' => 'datetime', 'dibuka_at' => 'datetime'];
+        return ['ditindak_at' => 'datetime', 'diverifikasi_at' => 'datetime', 'dibuka_at' => 'datetime', 'nomor_surat_at' => 'date', 'surat_at' => 'datetime'];
     }
+
+    // Angka bulan (1–12) ke angka romawi, untuk nomor surat (mis. 11 → XI)
+    public const BULAN_ROMAWI = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
 
     // Label & warna badge per status
     public const STATUS = [
@@ -103,6 +108,13 @@ class PenyalahgunaanInternet extends Model
     {
         // penyalahgunaan_internet.dibuka_oleh → users.id
         return $this->belongsTo(User::class, 'dibuka_oleh');
+    }
+
+    // Relasi: petugas yang mengunggah surat TTD basah
+    public function pengunggahSurat(): BelongsTo
+    {
+        // penyalahgunaan_internet.surat_oleh → users.id
+        return $this->belongsTo(User::class, 'surat_oleh');
     }
 
     // Kasus yang belum dibuka (masih terkunci / terblokir)
@@ -169,5 +181,53 @@ class PenyalahgunaanInternet extends Model
     {
         // URL publik
         return $this->foto ? Storage::disk('public')->url($this->foto) : null;
+    }
+
+    // Alamat berkas surat TTD basah (null kalau belum diunggah)
+    public function getUrlSuratAttribute(): ?string
+    {
+        // URL publik
+        return $this->file_surat ? Storage::disk('public')->url($this->file_surat) : null;
+    }
+
+    // Nomor Surat Pernyataan lengkap, mis. "001/SP/SIMRS/RSBH-II/XI/2026" (null kalau surat belum pernah dicetak)
+    public function getNomorSuratAttribute(): ?string
+    {
+        // Belum ada nomor
+        if (! $this->nomor_surat_urut || ! $this->nomor_surat_at) {
+            // Kosong
+            return null;
+        }
+
+        // Nomor urut 3 digit + bulan romawi + tahun dari tanggal penomoran
+        return sprintf('%03d/SP/SIMRS/RSBH-II/%s/%d', $this->nomor_surat_urut, self::BULAN_ROMAWI[$this->nomor_surat_at->month], $this->nomor_surat_at->year);
+    }
+
+    // Pastikan kasus ini sudah punya nomor surat. Dipanggil saat surat pertama dicetak.
+    // Nomor di-reset ke 1 setiap bulan: urut = (nomor terbesar pada bulan berjalan) + 1. Disimpan supaya cetak ulang tetap sama.
+    public function pastikanNomorSurat(): void
+    {
+        // Sudah punya nomor: tidak usah buat lagi
+        if ($this->nomor_surat_urut && $this->nomor_surat_at) {
+            // Selesai
+            return;
+        }
+
+        // Tanggal penomoran = hari ini (menentukan bulan periode)
+        $tanggal = now();
+        // Dalam transaksi + kunci baris supaya nomor tidak dobel kalau dicetak bersamaan
+        \Illuminate\Support\Facades\DB::transaction(function () use ($tanggal) {
+            // Urut terbesar yang sudah dipakai pada bulan yang sama (termasuk yang sudah di-soft delete, lewat withTrashed).
+            // Baris dikunci dulu (pluck + FOR UPDATE) baru dicari max-nya di PHP, karena PostgreSQL melarang FOR UPDATE pada fungsi agregat.
+            $terbesar = static::withTrashed()
+                ->whereYear('nomor_surat_at', $tanggal->year)
+                ->whereMonth('nomor_surat_at', $tanggal->month)
+                ->lockForUpdate()
+                ->pluck('nomor_surat_urut')
+                ->max();
+
+            // Simpan nomor berikutnya
+            $this->update(['nomor_surat_urut' => ((int) $terbesar) + 1, 'nomor_surat_at' => $tanggal->toDateString()]);
+        });
     }
 }
