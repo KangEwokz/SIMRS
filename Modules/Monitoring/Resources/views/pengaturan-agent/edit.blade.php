@@ -49,10 +49,7 @@
             <h2 class="text-base font-bold">Pasang agent di PC user</h2>
             {{-- Langkah --}}
             <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm">
-                <li>Unduh <strong>ACJNexusAgent.exe</strong> dan <strong>server.txt</strong> di bawah, simpan di <strong>folder yang sama</strong>.</li>
-                <li>Jalankan ACJNexusAgent.exe di PC user (tanpa hak admin). Agent memasang diri, ikut menyala saat Windows login, dan membaca alamat dari server.txt. <strong>Berjalan diam tanpa ikon</strong> — tidak muncul di pojok kanan bawah.</li>
-                <li>PC yang sudah terpasang agent lama cukup dijalankan ulang dengan agent baru ini (alamat lama tetap dipakai sampai dikirim alamat baru dari halaman ini).</li>
-                <li><strong>Menghapus agent (khusus IT):</strong> dari folder <code>%LocalAppData%\ACJNexusAgent</code> di PC itu, jalankan <code>ACJNexusAgent.exe --uninstall</code> (lewat Command Prompt / remote admin). Agent berhenti dan terhapus tanpa pesan apa pun ke user. User biasa tidak punya tombol uninstall.</li>
+                <li>Unduh <strong>ACJNexusAgent.exe</strong> dan <strong>server.txt</strong> di bawah, simpan di <strong>folder yang sama</strong>, lalu jalankan di PC user.</li>
             </ol>
             {{-- Tombol unduh --}}
             <div class="mt-4 flex flex-wrap gap-3">
@@ -68,6 +65,25 @@
             </div>
             {{-- Catatan jaringan --}}
             <p class="mt-4 rounded-lg bg-aksen-tint px-3 py-2 text-[13px] text-aksen-hover">Tips: kalau aplikasi dijalankan dari PC yang tersambung VPN kantor, pakai alamat IP <strong>VPN</strong> PC itu (bukan IP Wi-Fi rumah), dan buka port aplikasi di Windows Firewall.</p>
+
+            {{-- Cara menghapus agent (hanya IT) --}}
+            <div class="mt-5 border-t border-garis pt-4">
+                {{-- Judul --}}
+                <h3 class="text-sm font-bold">Menghapus agent dari satu PC</h3>
+                {{-- Keterangan singkat --}}
+                <p class="mt-1 text-[13px] text-teks-sekunder">Agent tidak punya tombol uninstall di PC (supaya tidak dimatikan user). Lakukan langkah ini langsung di PC yang bersangkutan. Tidak perlu hak admin.</p>
+                {{-- Langkah detail --}}
+                <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm">
+                    <li>Di PC itu, tekan tombol <strong>Windows + R</strong> (kotak "Run" muncul di pojok kiri bawah).</li>
+                    <li>Salin–tempel baris ini <strong>persis</strong> ke kotak Run, lalu tekan <strong>Enter</strong>:
+                        <code class="mt-1 block rounded bg-latar-tab px-2 py-1 text-[12px] break-all">%LocalAppData%\ACJNexusAgent\ACJNexusAgent.exe --uninstall</code>
+                    </li>
+                    <li>Layar hanya berkedip sebentar. Agent langsung berhenti dan foldernya terhapus — <strong>tanpa pesan apa pun</strong>.</li>
+                    <li><strong>Cek berhasil:</strong> tekan Windows + R lagi, ketik <code>%LocalAppData%\ACJNexusAgent</code>, Enter. Kalau muncul pesan "cannot find" / folder tidak ada, berarti sudah terhapus. Di Task Manager juga tidak ada lagi proses <code>ACJNexusAgent.exe</code>.</li>
+                </ol>
+                {{-- Alternatif cmd --}}
+                <p class="mt-3 text-[13px] text-teks-sekunder">Alternatif: buka <strong>Command Prompt</strong>, tempel <code>"%LocalAppData%\ACJNexusAgent\ACJNexusAgent.exe" --uninstall</code> (pakai tanda kutip), Enter. Cocok untuk dijalankan lewat remote (mis. menu Shadow / remote desktop).</p>
+            </div>
         </x-kartu>
     </div>
 </x-app-layout>
