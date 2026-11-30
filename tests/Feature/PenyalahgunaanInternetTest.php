@@ -166,6 +166,39 @@ class PenyalahgunaanInternetTest extends TestCase
     }
 
     // Form: semua isian wajib (NIK, nama, unit dari tabel, keterangan, foto); foto dikompres ≤ 1280 px
+    public function test_kamera_mendukung_http_dan_https(): void
+    {
+        // Kasus terkunci
+        $this->kunci();
+        // Kasus
+        $kasus = PenyalahgunaanInternet::firstOrFail();
+        // HTTP biasa + port HTTPS diatur: form tetap terbuka di HTTP, membawa port HTTPS (PC pindah otomatis) dan pemicu kamera HP
+        config(['worklog.port_https' => 8443]);
+        // Buka lewat HTTP
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()
+            // Port HTTPS dikirim ke komponen kamera
+            ->assertSee('x-data="kameraSelfie(null, 8443)"', false)
+            // HP di HTTP: aplikasi kamera depan langsung (tanpa HTTPS)
+            ->assertSee('capture="user"', false);
+        // Tanpa port HTTPS (aplikasi sudah HTTPS penuh, atau hanya HTTP): komponen menerima null
+        config(['worklog.port_https' => null]);
+        // Buka lagi
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertSee('x-data="kameraSelfie(null, null)"', false);
+        // Lewat pintu HTTPS lokal (proxy 127.0.0.1): link & form dibuat https:// dengan port 8443
+        $this->actingAs($this->admin)->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            // Header dari scripts/https-lokal.mjs
+            ->withHeaders(['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => '10.10.10.34:8443', 'X-Forwarded-Port' => '8443'])
+            // Form dikirim ke alamat HTTPS
+            ->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertSee('action="https://10.10.10.34:8443/penyalahgunaan/'.$kasus->id.'/form"', false);
+        // Header palsu dari PC lain TIDAK dipercaya (bukan proxy lokal): link tetap alamat asli
+        $this->actingAs($this->admin)->withServerVariables(['REMOTE_ADDR' => '10.11.12.5'])
+            // Coba memalsukan
+            ->withHeaders(['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'jahat.test'])
+            // Tidak ada link ke host palsu
+            ->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertDontSee('jahat.test');
+    }
+
+    // Form wajib diisi dan foto dikompres
     public function test_form_wajib_dan_foto_dikompres(): void
     {
         // Kunci
@@ -174,8 +207,8 @@ class PenyalahgunaanInternetTest extends TestCase
         $kasus = PenyalahgunaanInternet::firstOrFail();
         // Halaman form: tidak membocorkan direktif Blade mentah, foto lewat kamera selfie langsung (bukan pilih file)
         $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertDontSee('@js(', false)
-            // Komponen kamera terisi tanpa foto lama
-            ->assertSee('x-data="kameraSelfie(null)"', false)
+            // Komponen kamera terisi tanpa foto lama (argumen kedua = port HTTPS, diuji di test_kamera_mendukung_http_dan_https)
+            ->assertSee('x-data="kameraSelfie(null, ', false)
             // Kamera depan (selfie)
             ->assertSee("facingMode: 'user'", false)
             // Input file hanya wadah tersembunyi hasil jepretan, bukan kolom upload terlihat

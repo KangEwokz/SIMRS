@@ -28,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     // Pengaturan middleware
     ->withMiddleware(function (Middleware $middleware): void {
+        // Percayai header X-Forwarded-* hanya dari proxy di mesin yang sama (pintu HTTPS lokal / nginx di server):
+        // link dibuat https:// dan IP pengguna asli terbaca. Proxy dari luar tetap tidak dipercaya
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
         // Daftarkan nama pendek "akses", dipakai di route: ->middleware('akses:tiket,hapus')
         $middleware->alias(['akses' => CekAkses::class]);
         // Pasang pengecek akun nonaktif di semua halaman web

@@ -7,10 +7,19 @@
     <script>
         // Daftarkan komponen saat Alpine bersiap
         document.addEventListener('alpine:init', () => {
-            // kameraSelfie(urlFotoLama): kamera depan langsung → jepret → isi input file "foto" → ikut terkirim bersama form
-            window.Alpine.data('kameraSelfie', (urlFotoLama) => {
+            // kameraSelfie(urlFotoLama, portHttps): foto langsung dari kamera, cara dipilih OTOMATIS:
+            //  1) alamat HTTPS / localhost → kamera tampil langsung di halaman (PC & HP)
+            //  2) HP di alamat HTTP → aplikasi kamera HP terbuka langsung (atribut capture, tanpa pengaturan)
+            //  3) PC di alamat HTTP → pindah otomatis ke alamat HTTPS aplikasi yang sama (port portHttps), sesi login tetap
+            window.Alpine.data('kameraSelfie', (urlFotoLama, portHttps) => {
                 // Aliran video kamera disimpan DI LUAR data Alpine (proxy reaktif Alpine ditolak oleh video.srcObject)
                 let aliran = null;
+                // Kamera langsung di halaman bisa dipakai? (browser hanya mengizinkan di HTTPS / localhost)
+                const kameraHalaman = () => window.isSecureContext && !! navigator.mediaDevices?.getUserMedia;
+                // Perangkat layar sentuh (HP / tablet)?
+                const layarSentuh = () => window.matchMedia('(pointer: coarse)').matches;
+                // Alamat HTTPS halaman ini (kosong kalau port HTTPS tidak diatur)
+                const urlAman = () => portHttps ? 'https://' + location.hostname + ':' + portHttps + location.pathname + location.search : '';
                 // Data & fungsi komponen
                 return {
                 // Kamera sedang menyala?
@@ -43,16 +52,22 @@
                     }, true);
                     // Matikan kamera saat meninggalkan halaman
                     window.addEventListener('pagehide', () => this.matikan());
+                    // PC di alamat HTTP: langsung pindah ke alamat HTTPS sebelum form diisi (kamera PC hanya jalan di HTTPS)
+                    if (! kameraHalaman() && ! layarSentuh() && urlAman()) location.replace(urlAman());
                 },
 
                 // Nyalakan kamera depan
                 async buka() {
                     // Hapus error lama
                     this.galat = '';
-                    // Browser hanya mengizinkan kamera di HTTPS atau localhost
-                    if (! window.isSecureContext || ! navigator.mediaDevices?.getUserMedia) {
-                        // Jelaskan penyebab + jalan keluarnya
-                        this.galat = 'Kamera tidak bisa dibuka karena alamat ' + location.origin + ' bukan HTTPS. Buka aplikasi lewat HTTPS, atau di Chrome buka chrome://flags/#unsafely-treat-insecure-origin-as-secure, isi ' + location.origin + ', pilih Enabled, lalu Relaunch.';
+                    // Kamera langsung di halaman tidak diizinkan browser (alamat HTTP)
+                    if (! kameraHalaman()) {
+                        // HP: buka aplikasi kamera HP langsung (kamera depan)
+                        if (layarSentuh()) { this.$refs.kameraHp.click(); return; }
+                        // PC: pindah ke alamat HTTPS aplikasi yang sama
+                        if (urlAman()) { location.href = urlAman(); return; }
+                        // Port HTTPS belum diatur di server
+                        this.galat = 'Kamera PC hanya bisa dibuka lewat alamat HTTPS. Minta admin mengaktifkan HTTPS (HTTPS_PORT di .env).';
                         // Berhenti
                         return;
                     }
@@ -92,16 +107,40 @@
                         // Berhenti
                         return;
                     }
+                    // Perkecil bingkai video saat ini lalu jadikan foto
+                    this.simpanGambar(v, v.videoWidth, v.videoHeight);
+                },
+
+                // Foto dari aplikasi kamera HP (alamat HTTP): perkecil dulu supaya unggahan ringan
+                dariHp(e) {
+                    // Berkas hasil kamera HP
+                    const asli = e.target.files[0];
+                    // Batal memotret
+                    if (! asli) return;
+                    // Muat ke elemen gambar
+                    const img = new Image();
+                    // Setelah termuat: perkecil + simpan, lalu buang alamat sementara
+                    img.onload = () => { this.simpanGambar(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src); };
+                    // Gagal dibaca
+                    img.onerror = () => { this.galat = 'Foto dari kamera HP tidak bisa dibaca, coba lagi.'; };
+                    // Mulai memuat
+                    img.src = URL.createObjectURL(asli);
+                    // Kosongkan input supaya foto ulang tetap memicu perubahan
+                    e.target.value = '';
+                },
+
+                // Gambar (video / foto) → JPEG lebar maks. 1280 px → input file "foto" + pratinjau
+                simpanGambar(sumber, lebar, tinggi) {
                     // Skala supaya lebar maks. 1280 px
-                    const skala = Math.min(1, 1280 / v.videoWidth);
+                    const skala = Math.min(1, 1280 / lebar);
                     // Kanvas seukuran hasil
                     const kanvas = document.createElement('canvas');
                     // Lebar
-                    kanvas.width = Math.round(v.videoWidth * skala);
+                    kanvas.width = Math.round(lebar * skala);
                     // Tinggi
-                    kanvas.height = Math.round(v.videoHeight * skala);
-                    // Gambar bingkai video saat ini
-                    kanvas.getContext('2d').drawImage(v, 0, 0, kanvas.width, kanvas.height);
+                    kanvas.height = Math.round(tinggi * skala);
+                    // Gambar sumber ke kanvas
+                    kanvas.getContext('2d').drawImage(sumber, 0, 0, kanvas.width, kanvas.height);
                     // Ubah ke berkas JPEG kualitas 85%
                     kanvas.toBlob((blob) => {
                         // Gagal membuat gambar
@@ -196,11 +235,13 @@
             </div>
 
             {{-- Foto selfie langsung dari kamera (bukan upload file). Komponen Alpine "kameraSelfie" di bawah --}}
-            <div x-data="kameraSelfie(@js($kasus->url_foto))">
+            <div x-data="kameraSelfie(@js($kasus->url_foto), @js(config('worklog.port_https')))">
                 {{-- Label --}}
                 <x-input-label>Foto selfie pelanggar @unless ($kasus->foto)<span class="text-rusak" aria-hidden="true">*</span>@endunless</x-input-label>
                 {{-- Input file tersembunyi: diisi hasil jepretan kamera, ikut terkirim bersama form --}}
                 <input x-ref="berkas" name="foto" type="file" accept="image/jpeg" class="hidden" tabindex="-1" aria-hidden="true">
+                {{-- Pemicu aplikasi kamera HP (alamat HTTP): capture="user" = langsung kamera depan, tidak ikut terkirim (tanpa name) --}}
+                <input x-ref="kameraHp" type="file" accept="image/*" capture="user" class="hidden" tabindex="-1" aria-hidden="true" @change="dariHp($event)">
 
                 {{-- Layar kamera langsung (kamera depan, dicerminkan supaya seperti cermin) --}}
                 <div x-show="hidup" x-cloak class="mt-2 overflow-hidden rounded-xl border border-garis bg-black">
