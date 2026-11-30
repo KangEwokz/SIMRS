@@ -172,8 +172,16 @@ class PenyalahgunaanInternetTest extends TestCase
         $this->kunci();
         // Kasus
         $kasus = PenyalahgunaanInternet::firstOrFail();
-        // Halaman form tidak membocorkan direktif Blade mentah (x-data pratinjau foto terisi benar)
-        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertDontSee('@js(', false)->assertSee('x-data="{ pratinjau: null, kirim: false }"', false);
+        // Halaman form: tidak membocorkan direktif Blade mentah, foto lewat kamera selfie langsung (bukan pilih file)
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertDontSee('@js(', false)
+            // Komponen kamera terisi tanpa foto lama
+            ->assertSee('x-data="kameraSelfie(null)"', false)
+            // Kamera depan (selfie)
+            ->assertSee("facingMode: 'user'", false)
+            // Input file hanya wadah tersembunyi hasil jepretan, bukan kolom upload terlihat
+            ->assertSee('name="foto" type="file" accept="image/jpeg" class="hidden"', false)
+            // Tidak ada lagi input upload lama (capture kamera belakang)
+            ->assertDontSee('capture="environment"', false);
         // Form kosong → semua error
         $this->actingAs($this->admin)->put("/penyalahgunaan/{$kasus->id}/form", [])->assertSessionHasErrors(['nik', 'nama', 'unit_id', 'keterangan', 'foto']);
         // Unit nonaktif / tidak ada → ditolak

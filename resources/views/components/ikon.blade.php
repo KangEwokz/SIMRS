@@ -74,6 +74,8 @@
         'blokir' => '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
         // Lonceng (peringatan layar)
         'lonceng' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+        // Kamera (foto selfie langsung)
+        'kamera' => '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
         // Petir (scan live)
         'petir' => '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
         // Dokumen log
