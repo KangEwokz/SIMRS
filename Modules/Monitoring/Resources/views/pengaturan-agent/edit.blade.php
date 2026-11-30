@@ -50,8 +50,9 @@
             {{-- Langkah --}}
             <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm">
                 <li>Unduh <strong>ACJNexusAgent.exe</strong> dan <strong>server.txt</strong> di bawah, simpan di <strong>folder yang sama</strong>.</li>
-                <li>Jalankan ACJNexusAgent.exe di PC user (tanpa hak admin). Agent memasang diri, ikut menyala saat Windows login, dan membaca alamat dari server.txt.</li>
+                <li>Jalankan ACJNexusAgent.exe di PC user (tanpa hak admin). Agent memasang diri, ikut menyala saat Windows login, dan membaca alamat dari server.txt. <strong>Berjalan diam tanpa ikon</strong> — tidak muncul di pojok kanan bawah.</li>
                 <li>PC yang sudah terpasang agent lama cukup dijalankan ulang dengan agent baru ini (alamat lama tetap dipakai sampai dikirim alamat baru dari halaman ini).</li>
+                <li><strong>Menghapus agent (khusus IT):</strong> dari folder <code>%LocalAppData%\ACJNexusAgent</code> di PC itu, jalankan <code>ACJNexusAgent.exe --uninstall</code> (lewat Command Prompt / remote admin). Agent berhenti dan terhapus tanpa pesan apa pun ke user. User biasa tidak punya tombol uninstall.</li>
             </ol>
             {{-- Tombol unduh --}}
             <div class="mt-4 flex flex-wrap gap-3">

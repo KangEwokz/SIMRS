@@ -171,6 +171,14 @@ namespace ACJNexusAgent
                 return;
             }
 
+            // Uninstall oleh IT (admin): jalankan "ACJNexusAgent.exe --uninstall" dari folder instalasi.
+            // Tanpa jendela, tanpa konfirmasi: hapus autostart, hentikan agent yang berjalan, lalu hapus foldernya.
+            if (args != null && args.Length > 0 && string.Equals(args[0], "--uninstall", StringComparison.OrdinalIgnoreCase))
+            {
+                RunAdminUninstall();
+                return;
+            }
+
             string currentExe = Assembly.GetExecutingAssembly().Location;
 
             // Alamat dari argumen --server (boleh kosong)
@@ -279,8 +287,11 @@ namespace ACJNexusAgent
                     UseShellExecute = true
                 });
 
+                // Pesan pemasangan hanya untuk IT yang memasang (agent setelah ini berjalan diam tanpa ikon).
+                // Uninstall dilakukan IT dengan menjalankan exe di folder instalasi memakai argumen --uninstall.
                 MessageBox.Show(
-                    "ACJ Nexus Client Agent berhasil dipasang dan aktif di System Tray (pojok kanan bawah).\n\nServer: " + ReadServerConfig()[0] + "\n\nUntuk menghapus nanti: klik kanan ikon perisai di System Tray lalu pilih 'Uninstall Agent'.",
+                    "ACJ Nexus Client Agent terpasang dan berjalan di latar belakang (tanpa ikon).\n\nServer: " + ReadServerConfig()[0]
+                        + "\n\nCara menghapus (khusus IT):\n\"" + InstalledExePath + "\" --uninstall",
                     "ACJ Nexus Agent",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information
@@ -327,6 +338,33 @@ namespace ACJNexusAgent
             catch { }
         }
 
+        // Uninstall oleh IT lewat perintah "--uninstall" (senyap, tanpa konfirmasi, tanpa pesan ke user).
+        // Hentikan semua instance agent yang sedang berjalan, lalu hapus autostart + folder instalasi.
+        internal static void RunAdminUninstall()
+        {
+            // Hentikan agent yang sedang berjalan (instance lain, bukan proses --uninstall ini)
+            try
+            {
+                // PID proses saat ini
+                int myPid = Process.GetCurrentProcess().Id;
+                // Semua proses ACJNexusAgent
+                foreach (Process p in Process.GetProcessesByName("ACJNexusAgent"))
+                {
+                    // Lewati diri sendiri
+                    if (p.Id == myPid)
+                    {
+                        continue;
+                    }
+                    // Paksa tutup
+                    try { p.Kill(); p.WaitForExit(3000); } catch { }
+                }
+            }
+            catch { }
+
+            // Hapus autostart + salin ke temp lalu hapus folder instalasi (senyap)
+            StartSelfUninstall();
+        }
+
         internal static void StartSelfUninstall()
         {
             RemoveStartupRegistry();
@@ -359,13 +397,7 @@ namespace ACJNexusAgent
                 }
             }
             catch { }
-
-            MessageBox.Show(
-                "ACJ Nexus Client Agent berhasil dihapus dari komputer ini.",
-                "Uninstall Selesai",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information
-            );
+            // Tanpa pesan apa pun: uninstall berlangsung senyap supaya tidak terlihat oleh user PC
         }
     }
 
@@ -394,9 +426,8 @@ namespace ACJNexusAgent
         private string _fallbackUrl;
         // Jumlah gagal berturut-turut di alamat aktif
         private int _failCount;
-        // Baris menu tray yang menampilkan alamat server
-        private ToolStripMenuItem _serverItem;
-        private readonly NotifyIcon _trayIcon;
+        // Agent berjalan DIAM tanpa ikon tray (permintaan Mas Rahman 1 Des 2026): supaya keberadaannya tidak
+        // terlihat user PC dan tidak bisa dimatikan sendiri. Uninstall hanya oleh IT lewat "--uninstall".
         private readonly System.Windows.Forms.Timer _pollTimer;
         private AlertLockForm _activeForm;
         private bool _allowFormClose;
@@ -411,30 +442,7 @@ namespace ACJNexusAgent
             // Alamat cadangan
             _fallbackUrl = cfg[1];
 
-            var contextMenu = new ContextMenuStrip();
-            var statusItem = new ToolStripMenuItem("ACJ Nexus Agent (Aktif)") { Enabled = false };
-            var checkNowItem = new ToolStripMenuItem("Cek Peringatan Sekarang", null, (s, e) => PollServer());
-            var uninstallItem = new ToolStripMenuItem("Uninstall Agent", null, (s, e) => UninstallApplication());
-            var exitItem = new ToolStripMenuItem("Keluar Sementara", null, (s, e) => ExitApplication());
-
-            contextMenu.Items.Add(statusItem);
-            // Baris info alamat server (tidak bisa diklik, supaya user tidak mengganti alamat sendiri)
-            _serverItem = new ToolStripMenuItem("Server: " + _baseUrl) { Enabled = false };
-            contextMenu.Items.Add(_serverItem);
-            contextMenu.Items.Add(new ToolStripSeparator());
-            contextMenu.Items.Add(checkNowItem);
-            contextMenu.Items.Add(exitItem);
-            contextMenu.Items.Add(new ToolStripSeparator());
-            contextMenu.Items.Add(uninstallItem);
-
-            _trayIcon = new NotifyIcon
-            {
-                Icon = SystemIcons.Shield,
-                Text = "ACJ Nexus Client Agent",
-                ContextMenuStrip = contextMenu,
-                Visible = true
-            };
-
+            // Tidak ada NotifyIcon / menu tray: agent berjalan tanpa jejak tampilan.
             _pollTimer = new System.Windows.Forms.Timer
             {
                 Interval = 3000
@@ -597,14 +605,8 @@ namespace ACJNexusAgent
             _fallbackUrl = cadangan;
             // Hitungan gagal diulang
             _failCount = 0;
-            // Simpan ke file
+            // Simpan ke file (tidak ada menu tray yang perlu diperbarui)
             Program.WriteServerConfig(_baseUrl, _fallbackUrl);
-            // Perbarui teks menu tray
-            if (_serverItem != null)
-            {
-                // Teks baru
-                _serverItem.Text = "Server: " + _baseUrl;
-            }
         }
 
         private void ShowAlertWindow(AlertItem alert)
@@ -761,32 +763,12 @@ namespace ACJNexusAgent
             return null;
         }
 
-        private void UninstallApplication()
-        {
-            DialogResult confirm = MessageBox.Show(
-                "Hapus ACJ Nexus Client Agent dari komputer ini?",
-                "Konfirmasi Uninstall",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question
-            );
-
-            if (confirm != DialogResult.Yes)
-            {
-                return;
-            }
-
-            Program.StartSelfUninstall();
-            ExitApplication();
-        }
-
         private void ExitApplication()
         {
+            // Hentikan timer cek + tutup pop-up kunci kalau ada, lalu keluar dari message loop
             _pollTimer.Stop();
             _pollTimer.Dispose();
             CloseAlertWindow();
-
-            _trayIcon.Visible = false;
-            _trayIcon.Dispose();
             Application.ExitThread();
         }
     }
