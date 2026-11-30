@@ -42,7 +42,13 @@ use Illuminate\View\View;
 // Controller modul maintenance: daftar, tiket baru, detail, mulai / selesai, foto, cetak bukti
 class TiketMaintenanceController extends Controller
 {
-    // Halaman daftar tiket: filter bulan, unit, cari; tab status; 25 per halaman
+    // Pilihan jumlah baris per halaman di daftar tiket ("semua" = tanpa dipecah halaman)
+    public const PILIHAN_PER_HALAMAN = ['5', '10', '30', '100', 'semua'];
+
+    // Jumlah baris per halaman kalau belum dipilih
+    public const PER_HALAMAN_BAWAAN = 10;
+
+    // Halaman daftar tiket: filter bulan, unit, cari; tab status; jumlah per halaman bisa dipilih
     public function index(Request $request): View
     {
         // Daftar khusus tiket data lama yang belum lengkap?
@@ -80,6 +86,18 @@ class TiketMaintenanceController extends Controller
             // Hasil: ['antri' => 1, 'dikerjakan' => 1, 'selesai' => 16]
             ->pluck('jumlah', 'status');
 
+        // Jumlah baris per halaman dari pilihan "Tampilkan" (5, 10, 30, 100, semua); nilai lain = bawaan
+        $perHalaman = (string) $request->query('per_halaman', (string) self::PER_HALAMAN_BAWAAN);
+        // Nilai yang tidak dikenal dikembalikan ke bawaan
+        if (! in_array($perHalaman, self::PILIHAN_PER_HALAMAN, true)) {
+            // Pakai bawaan
+            $perHalaman = (string) self::PER_HALAMAN_BAWAAN;
+        }
+        // Jumlah tiket di tab aktif (dari hitungan GROUP BY di atas, tanpa query tambahan)
+        $jumlahTab = $status ? (int) ($jumlahStatus[$status] ?? 0) : (int) $jumlahStatus->sum();
+        // "Semua" = satu halaman berisi seluruh tiket hasil filter (minimal 1 supaya paginate valid)
+        $ukuranHalaman = $perHalaman === 'semua' ? max($jumlahTab, 1) : (int) $perHalaman;
+
         // Daftar tiket untuk tabel
         $daftar = (clone $dasar)
             // Ambil relasi sekaligus (hindari query berulang per baris)
@@ -88,8 +106,8 @@ class TiketMaintenanceController extends Controller
             ->when($status, fn ($q) => $q->where('status', $status))
             // Tiket terbaru di atas
             ->orderByDesc('panggil_at')
-            // 25 per halaman
-            ->paginate(25)
+            // Sesuai pilihan "Tampilkan"
+            ->paginate($ukuranHalaman)
             // Pertahankan filter saat pindah halaman
             ->withQueryString();
 
@@ -101,6 +119,10 @@ class TiketMaintenanceController extends Controller
             'jumlahStatus' => $jumlahStatus,
             // Status aktif
             'status' => $status,
+            // Pilihan "Tampilkan" yang aktif
+            'perHalaman' => $perHalaman,
+            // Daftar pilihan "Tampilkan"
+            'pilihanPerHalaman' => self::PILIHAN_PER_HALAMAN,
             // Sedang di daftar khusus "perlu dilengkapi"?
             'lengkapi' => $lengkapi,
             // Jumlah semua tiket yang belum lengkap (untuk peringatan di atas daftar)

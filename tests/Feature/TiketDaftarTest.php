@@ -152,8 +152,8 @@ class TiketDaftarTest extends TestCase
 
         // Berhasil, dengan angka tab: Semua 18, Antri 1, Dikerjakan 1, Selesai 16
         $response->assertOk()->assertSeeText('Semua · 18')->assertSeeText('Antri · 1')->assertSeeText('Dikerjakan · 1')->assertSeeText('Selesai · 16');
-        // Info pagination: 18 tiket dalam satu halaman
-        $response->assertSeeText('1–18');
+        // Info pagination: bawaan 10 per halaman (tiket 1–10 dari 18)
+        $response->assertSeeText('1–10');
     }
 
     // Filter status, unit, dan cari
@@ -175,13 +175,41 @@ class TiketDaftarTest extends TestCase
         $this->actingAs($this->staf)->get('/tiket?bulan=&cari='.$tiket->no_reg)->assertSeeText('Semua · 1')->assertSee($tiket->no_reg);
     }
 
-    // Semua bulan: 150 tiket dibagi per 25
+    // Semua bulan: 150 tiket dibagi per 10 (bawaan)
     public function test_semua_bulan_pagination(): void
     {
         // Pilih semua bulan
-        $this->actingAs($this->staf)->get('/tiket?bulan=')->assertSeeText('Semua · 150')->assertSeeText('1–25');
-        // Halaman 6: tiket 126–150
-        $this->actingAs($this->staf)->get('/tiket?bulan=&page=6')->assertSeeText('126–150');
+        $this->actingAs($this->staf)->get('/tiket?bulan=')->assertSeeText('Semua · 150')->assertSeeText('1–10');
+        // Halaman 15: tiket 141–150
+        $this->actingAs($this->staf)->get('/tiket?bulan=&page=15')->assertSeeText('141–150');
+    }
+
+    // Pilihan "Tampilkan" 5 / 10 / 30 / 100 / Semua; nilai lain kembali ke bawaan 10
+    public function test_pilihan_tampilkan_per_halaman(): void
+    {
+        // Login staf IT
+        $this->actingAs($this->staf);
+        // Setiap pilihan angka: ukuran halaman sesuai
+        foreach ([5, 10, 30, 100] as $n) {
+            // Buka semua bulan dengan pilihan itu
+            $daftar = $this->get("/tiket?bulan=&per_halaman={$n}")->assertOk()->viewData('daftar');
+            // Ukuran halaman sesuai pilihan
+            $this->assertSame($n, $daftar->perPage());
+        }
+        // Semua: 150 tiket dalam satu halaman, tanpa halaman berikutnya
+        $semua = $this->get('/tiket?bulan=&per_halaman=semua')->assertOk()->assertSeeText('1–150')->viewData('daftar');
+        // Satu halaman saja
+        $this->assertSame(1, $semua->lastPage());
+        // Semua + tab status: hanya tiket status itu
+        $antri = $this->get('/tiket?bulan=&status=antri&per_halaman=semua')->viewData('daftar');
+        // Jumlah baris = total tiket antri
+        $this->assertSame(TiketMaintenance::where('status', 'antri')->count(), $antri->count());
+        // Semua pada filter tanpa hasil tetap aman
+        $this->get('/tiket?bulan=&cari=tidak-ada-xyz&per_halaman=semua')->assertOk()->assertSeeText('Tidak ada tiket untuk filter ini.');
+        // Nilai asing (mis. 1000) kembali ke bawaan 10
+        $this->assertSame(10, $this->get('/tiket?bulan=&per_halaman=1000')->viewData('daftar')->perPage());
+        // Pilihan ikut di link halaman berikutnya dan di dropdown
+        $this->get('/tiket?bulan=&per_halaman=30')->assertSee('per_halaman=30', false)->assertSee('<option value="30" selected', false);
     }
 
     // Daftar menampilkan kolom tiket lengkap dan durasi total lintas bulan.
@@ -202,7 +230,7 @@ class TiketDaftarTest extends TestCase
         $petugas = Petugas::findOrFail($tiket->petugas_id);
 
         // Daftar harus menampilkan semua kolom dan durasi kalender total.
-        $this->actingAs($this->staf)->get('/tiket?bulan=2026-11')
+        $this->actingAs($this->staf)->get('/tiket?bulan=2026-11&per_halaman=semua')
             ->assertOk()
             ->assertSeeText('No')
             ->assertSeeText('No. Reg')
@@ -241,7 +269,7 @@ class TiketDaftarTest extends TestCase
         ]);
 
         // Pastikan foto tampil sebagai gambar clickable dan bukan keterangannya.
-        $this->actingAs($this->staf)->get('/tiket?bulan=2026-11')
+        $this->actingAs($this->staf)->get('/tiket?bulan=2026-11&per_halaman=semua')
             ->assertOk()
             ->assertSee('src="'.Storage::disk('public')->url($path).'"', false)
             ->assertSee('alt="Foto bukti '.$tiket->no_reg.'"', false)
@@ -269,8 +297,8 @@ class TiketDaftarTest extends TestCase
         // Mulai catat query
         DB::enableQueryLog();
         // Buka semua bulan (25 baris)
-        $this->actingAs($this->staf)->get('/tiket?bulan=')->assertOk();
-        // Jumlah query tetap kecil (tanpa eager load bisa 100+ query)
+        $this->actingAs($this->staf)->get('/tiket?bulan=&per_halaman=semua')->assertOk();
+        // Jumlah query tetap kecil walaupun 150 baris (tanpa eager load bisa 100+ query)
         $this->assertLessThan(20, count(DB::getQueryLog()));
     }
 

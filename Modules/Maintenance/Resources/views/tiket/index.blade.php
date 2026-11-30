@@ -3,6 +3,17 @@
 @php
     // Daftar tab status: [nilai, label]; null = semua
     $tabStatus = [[null, 'Semua'], ['antri', 'Antri'], ['dikerjakan', 'Dikerjakan'], ['selesai', 'Selesai']];
+    // Class warna badge status (sama dengan komponen x-badge), dihitung sekali untuk semua baris
+    $kelasBadge = [
+        // Hijau
+        'selesai' => 'bg-selesai-latar text-selesai',
+        // Biru
+        'dikerjakan' => 'bg-dikerjakan-latar text-dikerjakan',
+        // Oranye
+        'antri' => 'bg-antri-latar text-antri',
+        // Abu (bawaan)
+        'netral' => 'bg-garis-tipis text-teks-menu',
+    ];
 @endphp
 <x-app-layout>
     {{-- Judul besar di header --}}
@@ -69,6 +80,20 @@
                             <option value="">Semua unit</option>
                             @foreach ($daftarUnit as $unit)
                                 <option value="{{ $unit->id }}" @selected(request('unit_id') == $unit->id)>{{ $unit->nama }}</option>
+                            @endforeach
+                        </x-select>
+                    </label>
+
+                    {{-- Pilihan jumlah baris per halaman (5, 10, 30, 100, Semua); ganti pilihan = kembali ke halaman 1 --}}
+                    <label class="flex items-center gap-2 text-[13px] text-teks-sekunder">
+                        {{-- Label pilihan --}}
+                        Tampilkan
+                        {{-- Kirim form saat pilihan diganti --}}
+                        <x-select name="per_halaman" class="h-10! text-[13px]" onchange="this.form.submit()">
+                            {{-- Satu opsi per pilihan --}}
+                            @foreach ($pilihanPerHalaman as $pilihan)
+                                {{-- "semua" ditampilkan sebagai "Semua", angka apa adanya --}}
+                                <option value="{{ $pilihan }}" @selected($perHalaman === $pilihan)>{{ $pilihan === 'semua' ? 'Semua' : $pilihan }}</option>
                             @endforeach
                         </x-select>
                     </label>
@@ -191,7 +216,8 @@
 
                         {{-- 8. Status --}}
                         <td class="whitespace-nowrap text-right">
-                            <x-badge :warna="$tiket->status->warna()">{{ $tiket->status->label() }}</x-badge>
+                            {{-- Badge ditulis langsung (bukan komponen <x-badge>) supaya cepat saat "Tampilkan: Semua" ratusan baris; class sama dengan komponen badge --}}
+                            <span class="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $kelasBadge[$tiket->status->warna()] ?? $kelasBadge['netral'] }}">{{ $tiket->status->label() }}</span>
                         </td>
 
                         {{-- 9. Foto bukti perbaikan (thumbnail kecil + klik untuk preview besar) --}}
@@ -199,11 +225,13 @@
                             @if ($tiket->foto->isNotEmpty())
                                 <div class="flex flex-wrap justify-center gap-1.5">
                                     @foreach ($tiket->foto as $foto)
+                                        {{-- Alamat foto dihitung sekali per foto (dipakai di tombol dan gambar) --}}
+                                        @php($urlFoto = $foto->url)
                                         <button type="button"
-                                                @click="fotoPreview = '{{ $foto->url }}'"
+                                                @click="fotoPreview = '{{ $urlFoto }}'"
                                                 title="Klik untuk memperbesar foto"
                                                 class="group relative overflow-hidden rounded-md border border-garis focus:outline-none focus:ring-2 focus:ring-aksen">
-                                            <img src="{{ $foto->url }}"
+                                            <img src="{{ $urlFoto }}"
                                                  alt="Foto bukti {{ $tiket->no_reg }}"
                                                  loading="lazy"
                                                  class="h-9 w-9 object-cover transition duration-150 group-hover:scale-110">

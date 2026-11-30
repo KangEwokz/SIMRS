@@ -10,6 +10,9 @@ use Carbon\CarbonInterface;
 // Pemakaian di Blade: @use('App\Support\Format') lalu {{ Format::tanggal($tgl) }}
 class Format
 {
+    // Nama bulan pendek bahasa Indonesia, sama persis dengan translatedFormat('M') locale id
+    private const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
     // Tanggal pendek, mis. "7 Nov 2026"; tanda "—" kalau kosong
     public static function tanggal(?CarbonInterface $waktu): string
     {
@@ -20,8 +23,13 @@ class Format
     // Tanggal + jam, mis. "7 Nov 2026, 09.15"; tanda "—" kalau kosong
     public static function tanggalJam(?CarbonInterface $waktu): string
     {
-        // Format j M Y, H.i
-        return $waktu ? $waktu->translatedFormat('j M Y, H.i') : '—';
+        // Kosong = tanda "—"
+        if (! $waktu) {
+            // Tanpa waktu
+            return '—';
+        }
+        // Format j M Y, H.i dengan nama bulan dari daftar tetap (±5× lebih cepat dari translatedFormat, hasil sama; penting untuk daftar ratusan baris)
+        return $waktu->format('j').' '.self::BULAN_PENDEK[$waktu->month - 1].' '.$waktu->format('Y, H.i');
     }
 
     // Jam saja, mis. "09.15"; tanda "—" kalau kosong
