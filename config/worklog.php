@@ -26,8 +26,4 @@ return [
         'siang' => ['mulai' => '14:00', 'selesai' => '21:00'],
     ],
 
-    // Port HTTPS aplikasi yang sama (mis. 8443 dari "php artisan https:lokal"). Kamera di halaman PC hanya diizinkan browser
-    // lewat HTTPS, jadi form foto selfie otomatis pindah ke https://<host>:<port>. Kosongkan kalau aplikasi sudah dibuka lewat HTTPS
-    'port_https' => env('HTTPS_PORT') ? (int) env('HTTPS_PORT') : null,
-
 ];

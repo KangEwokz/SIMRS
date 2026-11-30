@@ -7,19 +7,16 @@
     <script>
         // Daftarkan komponen saat Alpine bersiap
         document.addEventListener('alpine:init', () => {
-            // kameraSelfie(urlFotoLama, portHttps): foto langsung dari kamera, cara dipilih OTOMATIS:
-            //  1) alamat HTTPS / localhost → kamera tampil langsung di halaman (PC & HP)
-            //  2) HP di alamat HTTP → aplikasi kamera HP terbuka langsung (atribut capture, tanpa pengaturan)
-            //  3) PC di alamat HTTP → pindah otomatis ke alamat HTTPS aplikasi yang sama (port portHttps), sesi login tetap
-            window.Alpine.data('kameraSelfie', (urlFotoLama, portHttps) => {
+            // kameraSelfie(urlFotoLama): 2 cara mengisi foto bukti, hasilnya diperkecil (maks. 1280 px) lalu masuk input "foto":
+            //  - "Foto langsung": HTTPS / localhost → kamera di halaman (PC & HP); HP di HTTP → aplikasi kamera HP (capture)
+            //  - "Upload foto"  : pilih berkas gambar dari PC / galeri HP (jalan di HTTP maupun HTTPS)
+            window.Alpine.data('kameraSelfie', (urlFotoLama) => {
                 // Aliran video kamera disimpan DI LUAR data Alpine (proxy reaktif Alpine ditolak oleh video.srcObject)
                 let aliran = null;
                 // Kamera langsung di halaman bisa dipakai? (browser hanya mengizinkan di HTTPS / localhost)
                 const kameraHalaman = () => window.isSecureContext && !! navigator.mediaDevices?.getUserMedia;
                 // Perangkat layar sentuh (HP / tablet)?
                 const layarSentuh = () => window.matchMedia('(pointer: coarse)').matches;
-                // Alamat HTTPS halaman ini (kosong kalau port HTTPS tidak diatur)
-                const urlAman = () => portHttps ? 'https://' + location.hostname + ':' + portHttps + location.pathname + location.search : '';
                 // Data & fungsi komponen
                 return {
                 // Kamera sedang menyala?
@@ -45,15 +42,23 @@
                             // Jangan jalankan listener lain (tombol tidak berubah jadi "Menyimpan…")
                             e.stopImmediatePropagation();
                             // Pesan
-                            this.galat = 'Foto selfie wajib diambil. Tekan "Buka kamera" lalu "Ambil foto".';
+                            this.galat = 'Foto bukti wajib diisi. Pilih "Foto langsung" atau "Upload foto".';
                             // Gulir ke bagian foto
                             this.$el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
                     }, true);
                     // Matikan kamera saat meninggalkan halaman
                     window.addEventListener('pagehide', () => this.matikan());
-                    // PC di alamat HTTP: langsung pindah ke alamat HTTPS sebelum form diisi (kamera PC hanya jalan di HTTPS)
-                    if (! kameraHalaman() && ! layarSentuh() && urlAman()) location.replace(urlAman());
+                },
+
+                // Tombol "Upload foto": buka jendela pilih berkas gambar
+                pilihBerkas() {
+                    // Hapus error lama
+                    this.galat = '';
+                    // Matikan kamera kalau sedang menyala
+                    this.matikan();
+                    // Buka pemilih berkas
+                    this.$refs.unggah.click();
                 },
 
                 // Nyalakan kamera depan
@@ -64,10 +69,8 @@
                     if (! kameraHalaman()) {
                         // HP: buka aplikasi kamera HP langsung (kamera depan)
                         if (layarSentuh()) { this.$refs.kameraHp.click(); return; }
-                        // PC: pindah ke alamat HTTPS aplikasi yang sama
-                        if (urlAman()) { location.href = urlAman(); return; }
-                        // Port HTTPS belum diatur di server
-                        this.galat = 'Kamera PC hanya bisa dibuka lewat alamat HTTPS. Minta admin mengaktifkan HTTPS (HTTPS_PORT di .env).';
+                        // PC di alamat HTTP: browser memblokir kamera → arahkan ke Upload foto (tanpa pindah alamat)
+                        this.galat = 'Di PC, browser hanya mengizinkan kamera lewat alamat HTTPS. Pakai tombol "Upload foto", atau foto langsung dari HP.';
                         // Berhenti
                         return;
                     }
@@ -111,9 +114,9 @@
                     this.simpanGambar(v, v.videoWidth, v.videoHeight);
                 },
 
-                // Foto dari aplikasi kamera HP (alamat HTTP): perkecil dulu supaya unggahan ringan
-                dariHp(e) {
-                    // Berkas hasil kamera HP
+                // Foto dari aplikasi kamera HP atau dari "Upload foto": perkecil dulu supaya unggahan ringan
+                dariBerkas(e) {
+                    // Berkas hasil kamera HP / berkas yang dipilih
                     const asli = e.target.files[0];
                     // Batal memotret
                     if (! asli) return;
@@ -122,7 +125,7 @@
                     // Setelah termuat: perkecil + simpan, lalu buang alamat sementara
                     img.onload = () => { this.simpanGambar(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src); };
                     // Gagal dibaca
-                    img.onerror = () => { this.galat = 'Foto dari kamera HP tidak bisa dibaca, coba lagi.'; };
+                    img.onerror = () => { this.galat = 'Berkas bukan gambar atau tidak bisa dibaca. Pilih foto JPG / PNG / WebP.'; };
                     // Mulai memuat
                     img.src = URL.createObjectURL(asli);
                     // Kosongkan input supaya foto ulang tetap memicu perubahan
@@ -234,14 +237,16 @@
                 <x-input-error :messages="$errors->get('keterangan')" class="mt-2" />
             </div>
 
-            {{-- Foto selfie langsung dari kamera (bukan upload file). Komponen Alpine "kameraSelfie" di bawah --}}
-            <div x-data="kameraSelfie(@js($kasus->url_foto), @js(config('worklog.port_https')))">
+            {{-- Foto bukti: 2 pilihan "Foto langsung" (kamera) atau "Upload foto" (berkas). Komponen Alpine "kameraSelfie" di atas --}}
+            <div x-data="kameraSelfie(@js($kasus->url_foto))">
                 {{-- Label --}}
-                <x-input-label>Foto selfie pelanggar @unless ($kasus->foto)<span class="text-rusak" aria-hidden="true">*</span>@endunless</x-input-label>
+                <x-input-label>Foto bukti / selfie pelanggar @unless ($kasus->foto)<span class="text-rusak" aria-hidden="true">*</span>@endunless</x-input-label>
                 {{-- Input file tersembunyi: diisi hasil jepretan kamera, ikut terkirim bersama form --}}
                 <input x-ref="berkas" name="foto" type="file" accept="image/jpeg" class="hidden" tabindex="-1" aria-hidden="true">
                 {{-- Pemicu aplikasi kamera HP (alamat HTTP): capture="user" = langsung kamera depan, tidak ikut terkirim (tanpa name) --}}
-                <input x-ref="kameraHp" type="file" accept="image/*" capture="user" class="hidden" tabindex="-1" aria-hidden="true" @change="dariHp($event)">
+                <input x-ref="kameraHp" type="file" accept="image/*" capture="user" class="hidden" tabindex="-1" aria-hidden="true" @change="dariBerkas($event)">
+                {{-- Pemilih berkas untuk "Upload foto" (PC / galeri HP), tidak ikut terkirim (tanpa name) --}}
+                <input x-ref="unggah" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" tabindex="-1" aria-hidden="true" @change="dariBerkas($event)">
 
                 {{-- Layar kamera langsung (kamera depan, dicerminkan supaya seperti cermin) --}}
                 <div x-show="hidup" x-cloak class="mt-2 overflow-hidden rounded-xl border border-garis bg-black">
@@ -254,12 +259,19 @@
 
                 {{-- Tombol kamera --}}
                 <div class="mt-3 flex flex-wrap items-center gap-2">
-                    {{-- Buka kamera (belum hidup) --}}
+                    {{-- Pilihan 1: foto langsung dari kamera (belum hidup) --}}
                     <x-secondary-button type="button" x-show="! hidup" @click="buka()" x-bind:disabled="membuka === true">
                         {{-- Ikon kamera --}}
                         <x-ikon nama="kamera" class="size-4" />
-                        {{-- Teks berubah: pertama kali / foto ulang --}}
-                        <span x-text="membuka ? 'Membuka kamera…' : (pratinjau ? 'Foto ulang' : 'Buka kamera')">Buka kamera</span>
+                        {{-- Teks saat membuka kamera --}}
+                        <span x-text="membuka ? 'Membuka kamera…' : 'Foto langsung'">Foto langsung</span>
+                    </x-secondary-button>
+                    {{-- Pilihan 2: upload berkas foto --}}
+                    <x-secondary-button type="button" x-show="! hidup" @click="pilihBerkas()">
+                        {{-- Ikon unggah --}}
+                        <x-ikon nama="unggah" class="size-4" />
+                        {{-- Teks --}}
+                        Upload foto
                     </x-secondary-button>
                     {{-- Ambil foto (kamera hidup) --}}
                     <x-primary-button type="button" x-show="hidup" x-cloak @click="jepret()">Ambil foto</x-primary-button>
@@ -270,7 +282,7 @@
                 </div>
 
                 {{-- Petunjuk --}}
-                <p class="mt-1 text-xs text-teks-sekunder">Foto diambil langsung dari kamera saat form diisi (tidak bisa memilih file). Otomatis diperkecil ke lebar 1280 px.@if ($kasus->foto) Foto lama tetap dipakai kalau tidak difoto ulang.@endif</p>
+                <p class="mt-1 text-xs text-teks-sekunder">Foto langsung dari kamera, atau upload JPG / PNG / WebP. Otomatis diperkecil ke lebar 1280 px.@if ($kasus->foto) Foto lama tetap dipakai kalau tidak diganti.@endif</p>
                 {{-- Error kamera (izin ditolak, tidak ada kamera, alamat bukan HTTPS) --}}
                 <p x-show="galat" x-cloak role="alert" class="mt-2 rounded-lg bg-rusak-latar px-3 py-2 text-[13px] text-rusak" x-text="galat"></p>
                 {{-- Error dari server --}}

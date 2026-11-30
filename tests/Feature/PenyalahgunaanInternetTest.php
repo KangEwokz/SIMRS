@@ -165,25 +165,23 @@ class PenyalahgunaanInternetTest extends TestCase
         $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertJsonPath('alert.status', 'active');
     }
 
-    // Form: semua isian wajib (NIK, nama, unit dari tabel, keterangan, foto); foto dikompres ≤ 1280 px
-    public function test_kamera_mendukung_http_dan_https(): void
+    // Foto bukti: 2 pilihan (Foto langsung + Upload foto), jalan di HTTP maupun lewat HTTPS lokal, tanpa pindah alamat otomatis
+    public function test_foto_langsung_dan_upload_http_https(): void
     {
         // Kasus terkunci
         $this->kunci();
         // Kasus
         $kasus = PenyalahgunaanInternet::firstOrFail();
-        // HTTP biasa + port HTTPS diatur: form tetap terbuka di HTTP, membawa port HTTPS (PC pindah otomatis) dan pemicu kamera HP
-        config(['worklog.port_https' => 8443]);
-        // Buka lewat HTTP
+        // Buka lewat HTTP biasa
         $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()
-            // Port HTTPS dikirim ke komponen kamera
-            ->assertSee('x-data="kameraSelfie(null, 8443)"', false)
-            // HP di HTTP: aplikasi kamera depan langsung (tanpa HTTPS)
-            ->assertSee('capture="user"', false);
-        // Tanpa port HTTPS (aplikasi sudah HTTPS penuh, atau hanya HTTP): komponen menerima null
-        config(['worklog.port_https' => null]);
-        // Buka lagi
-        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertSee('x-data="kameraSelfie(null, null)"', false);
+            // Komponen tanpa port HTTPS (tidak ada pindah alamat otomatis)
+            ->assertSee('x-data="kameraSelfie(null)"', false)->assertDontSee('location.replace', false)
+            // Dua tombol pilihan
+            ->assertSee('Foto langsung')->assertSee('Upload foto')
+            // HP di HTTP: aplikasi kamera depan langsung
+            ->assertSee('capture="user"', false)
+            // Pemilih berkas upload (JPG / PNG / WebP)
+            ->assertSee('x-ref="unggah" type="file" accept="image/jpeg,image/png,image/webp"', false);
         // Lewat pintu HTTPS lokal (proxy 127.0.0.1): link & form dibuat https:// dengan port 8443
         $this->actingAs($this->admin)->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
             // Header dari scripts/https-lokal.mjs
@@ -207,8 +205,8 @@ class PenyalahgunaanInternetTest extends TestCase
         $kasus = PenyalahgunaanInternet::firstOrFail();
         // Halaman form: tidak membocorkan direktif Blade mentah, foto lewat kamera selfie langsung (bukan pilih file)
         $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/form")->assertOk()->assertDontSee('@js(', false)
-            // Komponen kamera terisi tanpa foto lama (argumen kedua = port HTTPS, diuji di test_kamera_mendukung_http_dan_https)
-            ->assertSee('x-data="kameraSelfie(null, ', false)
+            // Komponen kamera terisi tanpa foto lama
+            ->assertSee('x-data="kameraSelfie(null)"', false)
             // Kamera depan (selfie)
             ->assertSee("facingMode: 'user'", false)
             // Input file hanya wadah tersembunyi hasil jepretan, bukan kolom upload terlihat
