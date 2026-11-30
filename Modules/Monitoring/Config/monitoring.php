@@ -63,5 +63,9 @@ return [
         'trafficmanager.net', 'fastly.net', 'fastly-edge', 'akamaiedge', 'akamaihd', 'azureedge', 'msedge.net', 'wns.notify',
         'notify.windows', 'mozilla.map', 'services.mozilla.com', 'mozilla.net', 'gvt1.com', 'gvt2.com', 'gvt3.com', 'connectivitycheck',
         'detectportal', 'safebrowsing', 'update.googleapis', 'edge.microsoft.com', 'events.data.microsoft.com', 'smartscreen',
+        // Tambahan 1 Des 2026 (temuan uji di modal Aktivitas web): telemetri Azure/Microsoft & deteksi captive portal Firefox
+        'cloudapp.azure.com', 'cloudapp.net', 'core.windows.net', 'oneds', 'onedscol', 'blob.core.windows', 'firefox-portal',
+        'portal-detection', 'mozaws.net', 'getpocket', 'spocs', 'contile', 'dsp.mp.microsoft', 'do.dsp', 'aus5.mozilla',
+        'content-signature', 'firefox.settings', 'push.services.mozilla', 'location.services.mozilla', 'tile-service', 'ampproject',
     ],
 ];

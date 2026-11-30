@@ -334,4 +334,25 @@ class MonitoringJaringanTest extends TestCase
         // Total 2 perintah
         $this->assertCount(2, $this->ssh->perintah);
     }
+
+    // Aktivitas web: domain sampah sistem disembunyikan, domain tak dikenal dirapikan ke domain utama (buang subdomain)
+    public function test_aktivitas_domain_dirapikan_dan_disaring(): void
+    {
+        // 3 koneksi eksternal + DNS: domain tak dikenal (banyak subdomain), telemetri Azure, deteksi captive portal Firefox
+        $this->ssh->jawabBerhasil(
+            " 0 src-address=10.11.12.5:5000 dst-address=2.2.2.2:443\n".
+            " 1 src-address=10.11.12.5:5001 dst-address=3.3.3.3:443\n".
+            " 2 src-address=10.11.12.5:5002 dst-address=4.4.4.4:443\n".
+            "---SPLIT---\n".
+            " 0 name=cdn7.video.beritaunik.net type=A data=2.2.2.2\n".
+            " 1 name=onedsblobvmssprdeus03.eastus.cloudapp.azure.com type=A data=3.3.3.3\n".
+            " 2 name=firefox-portal-detection.com type=A data=4.4.4.4"
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // Domain tak dikenal dirapikan ke domain utama (bukan subdomain penuh)
+        $this->assertSame(['beritaunik.net'], $json['domain_lain']);
+        // Dua domain sampah sistem (Azure telemetry + Firefox portal) disembunyikan
+        $this->assertSame(2, $json['jumlah_latar']);
+    }
 }

@@ -534,8 +534,8 @@ class MikrotikMonitoring
                     // Hitung saja
                     $latar++;
                 } else {
-                    // Domain lain (tanpa www.)
-                    $bersih = preg_replace('/^www\./', '', $domain);
+                    // Domain lain: rapikan ke domain utama (buang subdomain) supaya mudah dibaca & tidak dobel
+                    $bersih = $this->rapikanDomain($domain);
                     // Simpan
                     $lain[$bersih] = $bersih;
                 }
@@ -560,6 +560,34 @@ class MikrotikMonitoring
 
         // Hasil
         return ['berhasil' => true, 'ip' => $ip, 'galat' => null, 'platform' => $daftarPlatform, 'domain_lain' => $daftarLain, 'jumlah_latar' => $latar, 'jumlah_tanpa_nama' => count($tanpaNama), 'ringkasan' => $ringkasan];
+    }
+
+    // Akhiran domain dua tingkat yang umum (public suffix), supaya domain seperti sch.id tidak terpotong jadi "co.id"
+    private const AKHIRAN_GANDA = ['co.id', 'or.id', 'go.id', 'ac.id', 'sch.id', 'web.id', 'my.id', 'biz.id', 'net.id', 'desa.id', 'co.uk', 'com.au', 'co.jp', 'com.sg'];
+
+    // Ambil domain utama (eTLD+1) dari sebuah hostname supaya mudah dibaca petugas:
+    // tv13.lk21official.cc → lk21official.cc, a.b.youtube.com → youtube.com, sub.dinkes.go.id → dinkes.go.id
+    private function rapikanDomain(string $domain): string
+    {
+        // Huruf kecil, buang "www." di depan dan titik di ujung
+        $domain = rtrim(preg_replace('/^www\./', '', strtolower($domain)), '.');
+        // Pecah jadi label (bagian antar titik)
+        $label = explode('.', $domain);
+        // Kurang dari 3 label (mis. "lk21.cc"): sudah ringkas, pakai apa adanya
+        if (count($label) < 3) {
+            // Kembalikan utuh
+            return $domain;
+        }
+        // Dua label terakhir, mis. "azure.com"
+        $dua = implode('.', array_slice($label, -2));
+        // Kalau dua label terakhir termasuk akhiran ganda (go.id dll.) dan masih ada label sebelumnya, ambil tiga label terakhir
+        if (in_array($dua, self::AKHIRAN_GANDA, true) && count($label) >= 3) {
+            // Tiga label terakhir, mis. "dinkes.go.id"
+            return implode('.', array_slice($label, -3));
+        }
+
+        // Selain itu cukup dua label terakhir
+        return $dua;
     }
 
     // IP yang tidak boleh diputus / diblokir: IP router sendiri + gateway utama (config)
