@@ -640,8 +640,8 @@
                             <div class="flex justify-end gap-2" x-show="! modal.pesan">
                                 {{-- Batal --}}
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
-                                {{-- Kunci --}}
-                                <x-danger-button type="button" @click="kirimPeringatan()" x-bind:disabled="modal.memuat || statusIp(modal.ip)?.kunci"><x-ikon nama="lonceng" class="size-4" /><span x-text="modal.memuat ? 'Mengunci…' : 'Kunci layar sekarang'">Kunci layar sekarang</span></x-danger-button>
+                                {{-- Kunci: nonaktif hanya saat memuat atau IP sudah terkunci. Hasil dipaksa true/false: Alpine 3.17 memasang disabled kalau nilainya undefined (null?.kunci) sehingga tombol mati untuk IP yang belum terkunci --}}
+                                <x-danger-button type="button" @click="kirimPeringatan()" x-bind:disabled="modal.memuat === true || statusIp(modal.ip)?.kunci === true"><x-ikon nama="lonceng" class="size-4" /><span x-text="modal.memuat ? 'Mengunci…' : 'Kunci layar sekarang'">Kunci layar sekarang</span></x-danger-button>
                             </div>
                             {{-- Tautan kasus setelah berhasil --}}
                             <a x-show="modal.urlKasus" :href="modal.urlKasus" class="inline-block text-sm font-semibold text-aksen hover:underline">Lihat kasus ›</a>
