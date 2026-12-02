@@ -414,6 +414,25 @@ class MonitoringJaringanTest extends TestCase
         $this->assertTrue($json['platform'][0]['ip_bersama']);
         // Koneksi ke 1.1.1.1:443 = DNS terenkripsi
         $this->assertTrue($json['pakai_doh']);
+        // 1.1.1.1 tidak punya nama di DNS cache & port 443 = 1 koneksi web tanpa nama, tidak ada non-web
+        $this->assertSame(1, $json['jumlah_tanpa_nama']);
+        // Tidak ada koneksi non-web
+        $this->assertSame(0, $json['jumlah_non_web']);
+
+        // Koneksi web tanpa nama dipisah dari non-web (telepon WA / game / P2P di port tinggi)
+        $this->ssh->jawabBerhasil(
+            " 0 src-address=10.11.12.5:5000 dst-address=13.0.0.1:443\n".
+            " 1 src-address=10.11.12.5:5001 dst-address=13.0.0.2:80\n".
+            " 2 src-address=10.11.12.5:5002 dst-address=114.10.81.59:54627\n".
+            " 3 src-address=10.11.12.5:5003 dst-address=18.141.157.153:3478\n".
+            "---SPLIT---\n"
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // 2 koneksi web tanpa nama
+        $this->assertSame(2, $json['jumlah_tanpa_nama']);
+        // 2 koneksi non-web
+        $this->assertSame(2, $json['jumlah_non_web']);
 
         // Satu IP dipakai whatsapp.com & whatsapp.net (+ domain latar belakang) = tetap satu situs (WhatsApp), bukan IP bersama
         $this->ssh->jawabBerhasil(

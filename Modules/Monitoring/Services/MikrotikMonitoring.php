@@ -489,8 +489,10 @@ class MikrotikMonitoring
         $lain = [];
         // Domain latar belakang yang sudah dihitung (unik, supaya tidak dobel per koneksi)
         $latar = [];
-        // IP tujuan tanpa nama domain
+        // IP tujuan WEB (port 80/443/8080/8443) tanpa nama domain
         $tanpaNama = [];
+        // Koneksi non-web tanpa nama (telepon/video WA, game, P2P), dihitung terpisah supaya tidak membingungkan
+        $nonWeb = [];
         // Penanda PC memakai DNS terenkripsi (DoH)
         $pakaiDoh = false;
 
@@ -515,8 +517,14 @@ class MikrotikMonitoring
             }
             // Tidak ada di DNS cache
             if (! isset($dns[$ipTujuan])) {
-                // Catat IP tanpa nama
-                $tanpaNama[$ipTujuan] = ['ip' => $ipTujuan, 'port' => (int) $tujuan[2]];
+                // Port web (HTTP/HTTPS, termasuk QUIC UDP 443): situs yang namanya tidak terbaca
+                if (in_array((int) $tujuan[2], self::PORT_WEB, true)) {
+                    // Catat IP web tanpa nama
+                    $tanpaNama[$ipTujuan] = ['ip' => $ipTujuan, 'port' => (int) $tujuan[2]];
+                } else {
+                    // Port lain (telepon/video WA, game, P2P): memang tidak pernah punya nama DNS, dihitung terpisah
+                    $nonWeb[$ipTujuan.':'.$tujuan[2]] = true;
+                }
 
                 // Lanjut
                 continue;
@@ -623,7 +631,7 @@ class MikrotikMonitoring
             // Ada domain lain
             $daftarLain !== [] => "IP {$ip} sedang membuka: ".implode(', ', array_slice($daftarLain, 0, 4)).'.',
             // Hanya latar belakang
-            $latar !== [] || $tanpaNama !== [] => "IP {$ip} hanya menjalankan koneksi latar belakang sistem (tidak ada web utama terdeteksi).",
+            $latar !== [] || $tanpaNama !== [] || $nonWeb !== [] => "IP {$ip} hanya menjalankan koneksi latar belakang sistem (tidak ada web utama terdeteksi).",
             // Tidak ada sama sekali
             default => "Tidak ada aktivitas internet yang terdeteksi dari IP {$ip} saat ini.",
         };
@@ -646,6 +654,8 @@ class MikrotikMonitoring
             'jumlah_latar' => count($latar),
             // Jumlah IP eksternal yang tidak punya nama di DNS router
             'jumlah_tanpa_nama' => count($tanpaNama),
+            // Jumlah koneksi non-web tanpa nama (telepon/video WA, game, P2P)
+            'jumlah_non_web' => count($nonWeb),
             // PC memakai DNS terenkripsi (DoH): sebagian situs tidak tercatat di DNS router
             'pakai_doh' => $pakaiDoh,
             // Kalimat ringkasan
@@ -731,6 +741,9 @@ class MikrotikMonitoring
         // Rantai melingkar tanpa awal: pakai nama A record itu sendiri
         return [$akar === [] ? [$nama] : $akar, array_keys($dikunjungi)];
     }
+
+    // Port tujuan yang dihitung sebagai "web" di Aktivitas web (HTTP, HTTPS / QUIC, HTTP alternatif)
+    private const PORT_WEB = [80, 443, 8080, 8443];
 
     // Akhiran domain dua tingkat yang umum (public suffix), supaya domain seperti sch.id tidak terpotong jadi "co.id"
     private const AKHIRAN_GANDA = ['co.id', 'or.id', 'go.id', 'ac.id', 'sch.id', 'web.id', 'my.id', 'biz.id', 'net.id', 'desa.id', 'co.uk', 'com.au', 'co.jp', 'com.sg'];

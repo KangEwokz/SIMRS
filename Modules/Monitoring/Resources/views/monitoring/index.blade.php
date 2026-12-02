@@ -551,7 +551,8 @@
                                     {{-- Peringatan DNS terenkripsi --}}
                                     <p x-show="modal.hasil.pakai_doh" class="text-xs text-antri">PC ini memakai <strong>DNS terenkripsi (DoH)</strong>, misalnya "Secure DNS" di Firefox/Chrome. Sebagian situs yang dibuka tidak tercatat di router, sehingga tidak bisa dinamai.</p>
                                     {{-- Catatan yang disembunyikan --}}
-                                    <p x-show="modal.hasil.jumlah_latar || modal.hasil.jumlah_tanpa_nama" class="text-xs text-teks-sekunder" x-text="'Disembunyikan: ' + modal.hasil.jumlah_latar + ' domain latar belakang sistem & ' + modal.hasil.jumlah_tanpa_nama + ' IP eksternal.'"></p>
+                                    {{-- Web tanpa nama = situs yang namanya tidak terbaca; non-web = telepon/video WA, game, P2P (memang tidak punya nama) --}}
+                                    <p x-show="modal.hasil.jumlah_latar || modal.hasil.jumlah_tanpa_nama || modal.hasil.jumlah_non_web" class="text-xs text-teks-sekunder" x-text="'Disembunyikan: ' + modal.hasil.jumlah_latar + ' domain latar belakang sistem · ' + modal.hasil.jumlah_tanpa_nama + ' koneksi web tanpa nama · ' + (modal.hasil.jumlah_non_web || 0) + ' koneksi non-web (telepon/video WA, game, P2P).'"></p>
                                 </div>
                             </template>
                             {{-- Tombol lanjutan --}}
