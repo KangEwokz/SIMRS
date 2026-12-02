@@ -23,6 +23,9 @@ return [
     ],
 
     // Kamus domain → nama aplikasi/website (urutan penting: yang lebih spesifik di atas).
+    // Cara cocok (2 Des 2026, MikrotikMonitoring::cocokKata): kata berbentuk domain ("x.com") harus utuh per bagian domain
+    // (x.com / api.x.com cocok, firefox.com TIDAK); kata tanpa titik ("lk21") harus di awal salah satu bagian (lk21official.cc).
+    // Hindari kata pendek/umum yang bisa cocok dengan alamat CDN acak, karena hasilnya dipakai untuk mengunci layar.
     // warna = warna <x-badge>: selesai (hijau), dikerjakan (biru), antri (oranye), rusak (merah), netral (abu)
     'platform' => [
         // AI & produktivitas
@@ -35,7 +38,7 @@ return [
         ['nama' => 'Kemenkes / SatuSehat', 'kategori' => 'Prioritas RS', 'warna' => 'selesai', 'kata' => ['kemkes.go.id', 'satusehat']],
         // Streaming & video
         ['nama' => 'YouTube', 'kategori' => 'Streaming video', 'warna' => 'antri', 'kata' => ['youtube.com', 'googlevideo.com', 'ytimg.com', 'youtu.be']],
-        ['nama' => 'LK21 / Film ilegal', 'kategori' => 'Risiko tinggi', 'warna' => 'rusak', 'kata' => ['lk21', 'layarkaca', 'd21', 'indoxxi', 'idlix', 'rebahin', 'nonton']],
+        ['nama' => 'LK21 / Film ilegal', 'kategori' => 'Risiko tinggi', 'warna' => 'rusak', 'kata' => ['lk21', 'layarkaca', 'indoxxi', 'idlix', 'rebahin', 'nonton']],
         ['nama' => 'Netflix', 'kategori' => 'Streaming film', 'warna' => 'antri', 'kata' => ['netflix.com', 'nflxvideo.net']],
         ['nama' => 'Vidio / WeTV / Viu', 'kategori' => 'Streaming film', 'warna' => 'antri', 'kata' => ['vidio.com', 'wetv', 'viu.com', 'iq.com', 'disneyplus']],
         // Media sosial & chat
@@ -56,7 +59,7 @@ return [
     // Layanan DNS terenkripsi (DNS over HTTPS / DoH). Kalau PC memakainya (mis. Firefox / Chrome "Secure DNS"),
     // permintaan DNS-nya tidak lewat router, sehingga sebagian situs tidak bisa dinamai oleh Aktivitas web.
     // Dikenali dari nama di DNS cache (mis. mozilla.cloudflare-dns.com) ... (ditambahkan 2 Des 2026)
-    'domain_doh' => ['cloudflare-dns.com', 'dns.google', 'dns.quad9.net', 'dns.adguard', 'nextdns.io', 'doh.opendns.com', 'dns.nextdns'],
+    'domain_doh' => ['cloudflare-dns.com', 'dns.google', 'dns.quad9.net', 'adguard-dns.com', 'dns.adguard.com', 'nextdns.io', 'doh.opendns.com'],
     // ... atau dari koneksi HTTPS (port 443) langsung ke IP layanan DNS publik
     'ip_doh' => ['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '94.140.14.14', '94.140.15.15'],
 
@@ -74,5 +77,7 @@ return [
         'cloudapp.azure.com', 'cloudapp.net', 'core.windows.net', 'oneds', 'onedscol', 'blob.core.windows', 'firefox-portal',
         'portal-detection', 'mozaws.net', 'getpocket', 'spocs', 'contile', 'dsp.mp.microsoft', 'do.dsp', 'aus5.mozilla',
         'content-signature', 'firefox.settings', 'push.services.mozilla', 'location.services.mozilla', 'tile-service', 'ampproject',
+        // Tambahan 2 Des 2026 (temuan PC fo-4): akun & sinkronisasi Firefox (accounts.firefox.com) dulu terbaca "X (Twitter)"
+        'firefox.com',
     ],
 ];

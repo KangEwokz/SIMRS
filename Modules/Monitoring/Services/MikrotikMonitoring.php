@@ -550,7 +550,7 @@ class MikrotikMonitoring
                 // Ubah jadi identitas situs
                 ->map(function ($d) use ($aturan) {
                     // Platform yang cocok dengan domain ini
-                    $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => str_contains($d, $k)));
+                    $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => $this->cocokKata($d, $k)));
 
                     // Nama platform, atau domain utama kalau tidak dikenal
                     return $cocok['nama'] ?? $this->rapikanDomain($d);
@@ -561,7 +561,7 @@ class MikrotikMonitoring
             $ipBersama = $situsDiIp->count() > 1;
 
             // Layanan DoH dikenali dari namanya (mis. mozilla.cloudflare-dns.com)
-            if (collect($rantai)->contains(fn ($d) => collect($domainDoh)->contains(fn ($k) => str_contains($d, $k)))) {
+            if (collect($rantai)->contains(fn ($d) => collect($domainDoh)->contains(fn ($k) => $this->cocokKata($d, $k)))) {
                 // Tandai
                 $pakaiDoh = true;
 
@@ -574,7 +574,7 @@ class MikrotikMonitoring
             // Setiap nama di rantai
             foreach ($rantai as $domain) {
                 // Cari platform yang cocok
-                $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => str_contains($domain, $k)));
+                $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => $this->cocokKata($domain, $k)));
                 // Tidak cocok: nama berikutnya
                 if (! $cocok) {
                     // Lanjut
@@ -758,6 +758,23 @@ class MikrotikMonitoring
 
         // Selain itu cukup dua label terakhir
         return $dua;
+    }
+
+    // Cocokkan satu kata kunci kamus dengan nama domain, per BAGIAN domain (label antar titik), bukan potongan teks bebas.
+    // Dulu memakai str_contains, sehingga "x.com" (Twitter) ikut cocok dengan accounts.firefox.com, netflix.com, adindex.com
+    // dan PC dituduh membuka Twitter (temuan PC fo-4, 2 Des 2026).
+    // - Kata berbentuk domain (ada titik, mis. "x.com", "wa.me"): harus utuh di batas label → x.com, api.x.com cocok; firefox.com tidak
+    // - Kata tanpa titik (mis. "lk21", "shopee"): harus di AWAL salah satu label → lk21official.cc, shopeemobile.com cocok
+    private function cocokKata(string $domain, string $kata): bool
+    {
+        // Kata berbentuk domain
+        if (str_contains($kata, '.')) {
+            // Diawali awal nama atau titik, diakhiri akhir nama atau titik
+            return (bool) preg_match('/(^|\.)'.preg_quote($kata, '/').'(\.|$)/', $domain);
+        }
+
+        // Kata biasa: di awal salah satu label
+        return (bool) preg_match('/(^|\.)'.preg_quote($kata, '/').'/', $domain);
     }
 
     // IP yang tidak boleh diputus / diblokir: IP router sendiri + gateway utama (config)

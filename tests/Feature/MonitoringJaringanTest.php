@@ -431,4 +431,43 @@ class MonitoringJaringanTest extends TestCase
         // Bukan IP bersama
         $this->assertFalse($json['platform'][0]['ip_bersama']);
     }
+
+    // Aktivitas web: kata kunci dicocokkan per bagian domain, bukan potongan teks (temuan PC fo-4, 2 Des 2026:
+    // accounts.firefox.com, netflix.com, adindex.com, tokopediax.com dulu terbaca "X (Twitter)" karena mengandung "x.com")
+    public function test_aktivitas_kata_kunci_tidak_salah_cocok(): void
+    {
+        // 5 koneksi ke domain yang berakhiran "...x.com" tapi bukan Twitter + 1 koneksi ke api.x.com (Twitter sungguhan)
+        $this->ssh->jawabBerhasil(
+            " 0 src-address=10.11.12.5:5000 dst-address=11.0.0.1:443\n".
+            " 1 src-address=10.11.12.5:5001 dst-address=11.0.0.2:443\n".
+            " 2 src-address=10.11.12.5:5002 dst-address=11.0.0.3:443\n".
+            " 3 src-address=10.11.12.5:5003 dst-address=11.0.0.4:443\n".
+            " 4 src-address=10.11.12.5:5004 dst-address=11.0.0.5:443\n".
+            "---SPLIT---\n".
+            " 0 name=accounts.firefox.com type=A data=11.0.0.1 ttl=5m\n".
+            " 1 name=ios.prod.ftl.netflix.com type=A data=11.0.0.2 ttl=5m\n".
+            " 2 name=cdn.adindex.com type=A data=11.0.0.3 ttl=5m\n".
+            " 3 name=d21abc7xyz.cloudfront.net type=A data=11.0.0.4 ttl=5m\n".
+            " 4 name=lk21official.cc type=A data=11.0.0.5 ttl=5m"
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // Nama platform yang terdeteksi
+        $nama = array_column($json['platform'], 'nama');
+        // Bukan Twitter
+        $this->assertNotContains('X (Twitter)', $nama);
+        // Netflix tetap Netflix (bukan Twitter)
+        $this->assertContains('Netflix', $nama);
+        // LK21 asli tetap terdeteksi, dan hanya satu kali (alamat CloudFront "d21..." tidak lagi dianggap LK21)
+        $this->assertSame('lk21official.cc', collect($json['platform'])->firstWhere('nama', 'LK21 / Film ilegal')['domain']);
+        // Akun Firefox = latar belakang sistem, tidak tampil sebagai situs
+        $this->assertNotContains('firefox.com', $json['domain_lain']);
+
+        // Twitter sungguhan tetap terdeteksi
+        $this->ssh->jawabBerhasil(" 0 src-address=10.11.12.5:5000 dst-address=12.0.0.1:443\n---SPLIT---\n 0 name=api.x.com type=A data=12.0.0.1 ttl=5m");
+        // Panggil
+        $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()
+            // X (Twitter)
+            ->assertJsonPath('platform.0.nama', 'X (Twitter)');
+    }
 }
