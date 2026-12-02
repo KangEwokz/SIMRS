@@ -538,6 +538,29 @@
                                 <div class="space-y-2">
                                     {{-- Kalimat --}}
                                     <p class="font-semibold" x-text="modal.hasil.ringkasan"></p>
+
+                                    {{-- ===== Riwayat DNS PC ini (dari log router, bukti per PC) ===== --}}
+                                    <div class="rounded-lg border border-garis p-3">
+                                        {{-- Judul + rentang waktu --}}
+                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-teks-sekunder">Riwayat DNS PC ini <span class="font-normal normal-case" x-show="modal.hasil.riwayat?.aktif && modal.hasil.riwayat?.sejak" x-text="'(sejak ' + modal.hasil.riwayat?.sejak + ' · pasti dari PC ini)'"></span></p>
+                                        {{-- Logging DNS di router belum dinyalakan --}}
+                                        <p x-show="!modal.hasil.riwayat?.aktif" class="text-xs text-teks-sekunder">Belum aktif di router ini. Nyalakan logging DNS (buffer <span class="font-mono">simrsdns</span>) supaya situs yang diminta PC ini tercatat lengkap dengan jamnya.</p>
+                                        {{-- Aktif tapi tidak ada permintaan --}}
+                                        <p x-show="modal.hasil.riwayat?.aktif && !modal.hasil.riwayat.platform.length && !modal.hasil.riwayat.domain_lain.length" class="text-xs text-teks-sekunder">Tidak ada permintaan situs dari PC ini dalam rentang riwayat (atau DNS PC ini tidak lewat router).</p>
+                                        {{-- Platform dikenal dengan jam --}}
+                                        <div x-show="modal.hasil.riwayat?.platform?.length" class="mb-2 flex flex-wrap gap-1.5">
+                                            <template x-for="pl in (modal.hasil.riwayat?.platform || [])" :key="'r' + pl.nama"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="{ selesai: 'bg-selesai-latar text-selesai', dikerjakan: 'bg-dikerjakan-latar text-dikerjakan', antri: 'bg-antri-latar text-antri', rusak: 'bg-rusak-latar text-rusak' }[pl.warna] || 'bg-garis-tipis text-teks-menu'" :title="pl.domain.join(', ') + ' — ' + pl.jumlah + ' kali diminta'" x-text="pl.nama + ' · ' + (pl.pertama === pl.terakhir ? pl.terakhir : pl.pertama + '–' + pl.terakhir)"></span></template>
+                                        </div>
+                                        {{-- Situs lain dengan jam terakhir (terbaru di atas) --}}
+                                        <ul x-show="modal.hasil.riwayat?.domain_lain?.length" class="max-h-32 space-y-0.5 overflow-y-auto text-xs text-teks-sekunder">
+                                            <template x-for="dm in (modal.hasil.riwayat?.domain_lain || [])" :key="'r' + dm.domain"><li class="flex justify-between gap-3"><span class="font-mono text-teks" x-text="dm.domain"></span><span class="tabular-nums" x-text="(dm.pertama === dm.terakhir ? dm.terakhir : dm.pertama + '–' + dm.terakhir) + ' · ' + dm.jumlah + '×'"></span></li></template>
+                                        </ul>
+                                        {{-- Jumlah latar belakang yang disembunyikan --}}
+                                        <p x-show="modal.hasil.riwayat?.jumlah_latar" class="mt-1 text-xs text-teks-sekunder" x-text="'Disembunyikan: ' + modal.hasil.riwayat?.jumlah_latar + ' domain latar belakang sistem.'"></p>
+                                    </div>
+
+                                    {{-- ===== Koneksi saat ini (cara lama: koneksi aktif × DNS cache router, bersifat perkiraan) ===== --}}
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-teks-sekunder">Koneksi saat ini <span class="font-normal normal-case">(perkiraan dari DNS cache router)</span></p>
                                     {{-- Platform + domain --}}
                                     <div class="flex flex-wrap gap-1.5">
                                         {{-- Platform dikenal --}}

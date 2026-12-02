@@ -451,6 +451,54 @@ class MonitoringJaringanTest extends TestCase
         $this->assertFalse($json['platform'][0]['ip_bersama']);
     }
 
+    // Aktivitas web: riwayat DNS PC ini dibaca dari log router (buffer simrsdns), format nyata MikroTik RS 2 Des 2026
+    public function test_aktivitas_riwayat_dns_dari_log_router(): void
+    {
+        // 4 bagian: koneksi (kosong), DNS cache (kosong), status logging, baris log
+        $this->ssh->jawabBerhasil(
+            "---SPLIT---\n".
+            "---SPLIT---\n".
+            "1\naktif=1\ntertua=dec/02 20:55:20\n".
+            "---SPLIT---\n".
+            // Kemarin (diawali tanggal)
+            "dec/01 23:59:58 dns query from 10.11.12.5: #1 www.youtube.com. A \n".
+            // LK21 lewat domain jaringannya
+            "20:55:54 dns query from 10.11.12.5: #2 social.d21.team. A \n".
+            // YouTube lagi (digabung, jam terakhir diperbarui)
+            "20:57:10 dns query from 10.11.12.5: #3 i.ytimg.com. AAAA \n".
+            // Situs lain (dirapikan ke domain utama)
+            "20:58:00 dns query from 10.11.12.5: #4 tv3.situsaneh.net. A \n".
+            // Latar belakang sistem (disembunyikan)
+            "20:58:10 dns query from 10.11.12.5: #5 v10.events.data.microsoft.com. A \n".
+            // Pencarian balik (diabaikan)
+            "20:58:11 dns query from 10.11.12.5: #6 5.12.11.10.in-addr.arpa. PTR \n".
+            // IP lain yang kebetulan lolos pola (dibuang)
+            "20:58:12 dns query from 10.11.12.50: #7 www.tiktok.com. A \n".
+            // Baris jawaban router (bukan permintaan, diabaikan)
+            "20:58:12 dns done query: #7 www.tiktok.com 1.2.3.4 "
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // Perintah membaca buffer log khusus IP ini, dengan batas waktu panjang
+        $this->assertStringContainsString('/log print terse without-paging where buffer=simrsdns and message~"from 10[.]11[.]12[.]5:"', $this->ssh->perintah[0]);
+        // Riwayat aktif + jam catatan tertua
+        $this->assertTrue($json['riwayat']['aktif']);
+        // Jam catatan tertua
+        $this->assertSame('dec/02 20:55:20', $json['riwayat']['sejak']);
+        // Platform terbaru di atas: YouTube (20:57:10) lalu LK21 (20:55:54); TikTok milik IP lain tidak ikut
+        $this->assertSame(['YouTube', 'LK21 / Film ilegal'], array_column($json['riwayat']['platform'], 'nama'));
+        // YouTube: pertama kemarin, terakhir 20:57:10, 2 permintaan
+        $this->assertSame(['dec/01 23:59:58', '20:57:10', 2], [$json['riwayat']['platform'][0]['pertama'], $json['riwayat']['platform'][0]['terakhir'], $json['riwayat']['platform'][0]['jumlah']]);
+        // Domain LK21 yang diminta
+        $this->assertSame(['social.d21.team'], $json['riwayat']['platform'][1]['domain']);
+        // Situs lain dirapikan
+        $this->assertSame('situsaneh.net', $json['riwayat']['domain_lain'][0]['domain']);
+        // Satu domain latar belakang disembunyikan
+        $this->assertSame(1, $json['riwayat']['jumlah_latar']);
+        // Ringkasan memakai riwayat DNS (paling bisa dipercaya)
+        $this->assertSame('IP 10.11.12.5 membuka: YouTube, LK21 / Film ilegal (riwayat DNS PC ini).', $json['ringkasan']);
+    }
+
     // Aktivitas web: kata kunci dicocokkan per bagian domain, bukan potongan teks (temuan PC fo-4, 2 Des 2026:
     // accounts.firefox.com, netflix.com, adindex.com, tokopediax.com dulu terbaca "X (Twitter)" karena mengandung "x.com")
     public function test_aktivitas_kata_kunci_tidak_salah_cocok(): void

@@ -455,21 +455,28 @@ class MikrotikMonitoring
 
         // Titik ditulis [.] supaya aman dari masalah escape backslash di RouterOS v6
         $polaIp = str_replace('.', '[.]', $ip);
-        // Koneksi aktif dari IP ini + DNS cache router
+        // Nama buffer log DNS di router (lihat config monitoring.buffer_log_dns)
+        $buffer = $this->namaBufferAman((string) config('monitoring.buffer_log_dns', 'simrsdns'));
+        // Koneksi aktif dari IP ini + DNS cache router + riwayat DNS PC ini (satu koneksi SSH)
         $hasil = $this->ssh->jalankan($perangkat, implode('; :put "---SPLIT---"; ', [
             // Koneksi aktif
             "/ip firewall connection print terse without-paging where src-address~\"^{$polaIp}:\"",
             // SELURUH DNS cache (A + CNAME). "cache print" biasa hanya berisi A record, sehingga nama asli
             // di awal rantai CNAME (mis. www.youtube.com → ...google.com) hilang dan yang tampil nama CDN-nya
             '/ip dns cache all print terse without-paging',
-        ]));
+            // Status logging DNS + jam catatan tertua di buffer (untuk keterangan "riwayat sejak jam ...")
+            ":put (\"aktif=\" . [/system logging print count-only where action={$buffer} and !disabled]); :local d [/log find where buffer={$buffer}]; :if ([:len \$d] > 0) do={:put (\"tertua=\" . [/log get [:pick \$d 0] time])}",
+            // Riwayat DNS: hanya baris "dns query from <IP ini>:" (disaring di router supaya data yang dikirim kecil)
+            ":do {/log print terse without-paging where buffer={$buffer} and message~\"from {$polaIp}:\"} on-error={}",
+            // Batas 15 detik: tabel koneksi router RS sangat besar (penyaringan per IP ±4 dtk), batas bawaan 5 dtk bisa memotong keluaran
+        ]), 15);
         // Gagal
         if (! $hasil['berhasil']) {
             // Kembalikan error
             return ['berhasil' => false, 'ip' => $ip, 'galat' => $hasil['galat']];
         }
 
-        // Pisah keluaran 2 perintah
+        // Pisah keluaran 4 perintah
         $bagian = array_map('trim', explode('---SPLIT---', $hasil['keluaran']));
 
         // 1. Baca DNS cache jadi 2 peta: IP => [nama A record] dan target CNAME => [nama asal]
@@ -624,8 +631,16 @@ class MikrotikMonitoring
         $daftarLain = $urutLain->take(10)->values()->all();
         // Domain lain yang berasal dari IP bersama (ditampilkan "perlu dicek")
         $domainBersama = $urutLain->take(10)->filter(fn ($d) => $lain[$d])->values()->all();
+
+        // 3. Riwayat DNS PC ini dari log router (bukti per PC, tidak tercampur PC lain & tidak tergantung umur cache)
+        $riwayat = $this->riwayatDns($ip, $bagian[2] ?? '', $bagian[3] ?? '', $aturan, $abaikan, $domainDoh);
+        // Riwayat menunjukkan pemakaian DoH juga
+        $pakaiDoh = $pakaiDoh || $riwayat['pakai_doh'];
+
         // Kalimat ringkasan
         $ringkasan = match (true) {
+            // Riwayat DNS punya platform dikenal: paling bisa dipercaya, didahulukan
+            $riwayat['platform'] !== [] => "IP {$ip} membuka: ".implode(', ', array_column($riwayat['platform'], 'nama')).' (riwayat DNS PC ini).',
             // Ada platform dikenal
             $daftarPlatform !== [] => "IP {$ip} sedang membuka: ".implode(', ', array_column($daftarPlatform, 'nama')).'.',
             // Ada domain lain
@@ -658,8 +673,136 @@ class MikrotikMonitoring
             'jumlah_non_web' => count($nonWeb),
             // PC memakai DNS terenkripsi (DoH): sebagian situs tidak tercatat di DNS router
             'pakai_doh' => $pakaiDoh,
+            // Riwayat DNS PC ini dari log router: aktif, sejak, platform, domain_lain, jumlah_latar
+            'riwayat' => $riwayat,
             // Kalimat ringkasan
             'ringkasan' => $ringkasan,
+        ];
+    }
+
+    // Nama buffer log yang aman dipakai di perintah RouterOS (hanya huruf, angka, _ dan -)
+    private function namaBufferAman(string $nama): string
+    {
+        // Tidak aman / kosong: pakai nama bawaan
+        return preg_match('/^[A-Za-z0-9_-]{1,40}$/', $nama) ? $nama : 'simrsdns';
+    }
+
+    // Riwayat DNS satu PC dari log router (buffer memori "simrsdns", topik dns,!packet).
+    // Baris log: "20:56:43 dns query from 10.11.12.192: #34190394 social.d21.team. A"
+    // (catatan dari hari sebelumnya diawali tanggal, mis. "dec/02 23:59:01 dns query from ...").
+    // Hasil: aktif (logging menyala), sejak (jam catatan tertua di buffer), platform & domain_lain
+    // beserta jam pertama/terakhir diminta dan jumlah permintaan, jumlah_latar, pakai_doh.
+    private function riwayatDns(string $ip, string $teksStatus, string $teksLog, array $aturan, array $abaikan, array $domainDoh): array
+    {
+        // Logging DNS menyala di router (baris "aktif=1")
+        $aktif = preg_match('/aktif=(\d+)/', $teksStatus, $a) === 1 && (int) $a[1] > 0;
+        // Jam catatan tertua di buffer (bisa diawali tanggal)
+        $sejak = preg_match('/tertua=([^\r\n]+)/', $teksStatus, $s) === 1 ? trim($s[1]) : null;
+        // Penampung platform dikenal
+        $platform = [];
+        // Penampung situs lain (domain utama)
+        $lain = [];
+        // Domain latar belakang (unik)
+        $latar = [];
+        // Penanda DoH
+        $pakaiDoh = false;
+        // Nomor urut baris (makin besar = makin baru), untuk mengurutkan hasil
+        $urut = 0;
+
+        // Per baris log
+        foreach (preg_split('/\r\n|\r|\n/', $teksLog) as $baris) {
+            // Ambil [tanggal opsional] jam, IP penanya, nama yang diminta
+            if (! preg_match('/^\s*(?:([a-z]{3}\/\d{2}(?:\/\d{4})?)\s+)?(\d{2}:\d{2}:\d{2})\s+dns query from ([\d\.]+): #\d+ (\S+?)\.?\s+\S+\s*$/i', $baris, $m)) {
+                // Bukan baris permintaan DNS: lewati
+                continue;
+            }
+            // Pastikan benar-benar dari IP ini (bukan IP lain yang kebetulan cocok pola)
+            if ($m[3] !== $ip) {
+                // Lewati
+                continue;
+            }
+            // Nama huruf kecil
+            $nama = strtolower($m[4]);
+            // Pencarian balik (in-addr.arpa) & nama tanpa titik bukan situs
+            if (! str_contains($nama, '.') || str_ends_with($nama, '.arpa')) {
+                // Lewati
+                continue;
+            }
+            // Jam (dengan tanggal kalau ada)
+            $jam = trim(($m[1] ?? '').' '.$m[2]);
+            // Nomor urut naik
+            $urut++;
+
+            // Layanan DNS terenkripsi
+            if (collect($domainDoh)->contains(fn ($k) => $this->cocokKata($nama, $k))) {
+                // Tandai
+                $pakaiDoh = true;
+
+                // Lanjut
+                continue;
+            }
+            // Platform dikenal
+            $cocok = collect($aturan)->first(fn ($x) => collect($x['kata'])->contains(fn ($k) => $this->cocokKata($nama, $k)));
+            // Cocok: gabungkan per platform
+            if ($cocok) {
+                // Data lama platform ini (kalau sudah pernah)
+                $lama = $platform[$cocok['nama']] ?? null;
+                // Simpan
+                $platform[$cocok['nama']] = [
+                    // Nama platform
+                    'nama' => $cocok['nama'],
+                    // Kategori
+                    'kategori' => $cocok['kategori'],
+                    // Warna badge
+                    'warna' => $cocok['warna'],
+                    // Contoh nama yang diminta (maks. 3, unik)
+                    'domain' => array_values(array_slice(array_unique([...($lama['domain'] ?? []), $nama]), 0, 3)),
+                    // Jam pertama diminta
+                    'pertama' => $lama['pertama'] ?? $jam,
+                    // Jam terakhir diminta
+                    'terakhir' => $jam,
+                    // Jumlah permintaan
+                    'jumlah' => ($lama['jumlah'] ?? 0) + 1,
+                    // Urutan (dibuang sebelum dikirim)
+                    'urut' => $urut,
+                ];
+
+                // Lanjut
+                continue;
+            }
+            // Domain latar belakang sistem
+            if (collect($abaikan)->contains(fn ($x) => str_contains($nama, $x))) {
+                // Hitung sekali per nama
+                $latar[$nama] = true;
+
+                // Lanjut
+                continue;
+            }
+            // Situs lain: rapikan ke domain utama
+            $utama = $this->rapikanDomain($nama);
+            // Data lama
+            $lama = $lain[$utama] ?? null;
+            // Simpan
+            $lain[$utama] = ['domain' => $utama, 'pertama' => $lama['pertama'] ?? $jam, 'terakhir' => $jam, 'jumlah' => ($lama['jumlah'] ?? 0) + 1, 'urut' => $urut];
+        }
+
+        // Urutkan terbaru di atas, buang kolom bantu "urut"
+        $rapikan = fn (array $daftar, int $maks) => collect($daftar)->sortByDesc('urut')->take($maks)->map(fn ($x) => collect($x)->except('urut')->all())->values()->all();
+
+        // Hasil
+        return [
+            // Logging DNS menyala di router
+            'aktif' => $aktif,
+            // Jam catatan tertua di buffer router
+            'sejak' => $sejak,
+            // Platform dikenal (terbaru di atas)
+            'platform' => $rapikan($platform, 20),
+            // Situs lain (terbaru di atas, maks. 15)
+            'domain_lain' => $rapikan($lain, 15),
+            // Jumlah nama latar belakang yang disembunyikan
+            'jumlah_latar' => count($latar),
+            // Memakai DoH
+            'pakai_doh' => $pakaiDoh,
         ];
     }
 

@@ -38,7 +38,7 @@ return [
         ['nama' => 'Kemenkes / SatuSehat', 'kategori' => 'Prioritas RS', 'warna' => 'selesai', 'kata' => ['kemkes.go.id', 'satusehat']],
         // Streaming & video
         ['nama' => 'YouTube', 'kategori' => 'Streaming video', 'warna' => 'antri', 'kata' => ['youtube.com', 'googlevideo.com', 'ytimg.com', 'youtu.be']],
-        ['nama' => 'LK21 / Film ilegal', 'kategori' => 'Risiko tinggi', 'warna' => 'rusak', 'kata' => ['lk21', 'layarkaca', 'indoxxi', 'idlix', 'rebahin', 'nonton']],
+        ['nama' => 'LK21 / Film ilegal', 'kategori' => 'Risiko tinggi', 'warna' => 'rusak', 'kata' => ['lk21', 'layarkaca', 'd21.team', 'indoxxi', 'idlix', 'rebahin', 'nonton']],
         ['nama' => 'Netflix', 'kategori' => 'Streaming film', 'warna' => 'antri', 'kata' => ['netflix.com', 'nflxvideo.net']],
         ['nama' => 'Vidio / WeTV / Viu', 'kategori' => 'Streaming film', 'warna' => 'antri', 'kata' => ['vidio.com', 'wetv', 'viu.com', 'iq.com', 'disneyplus']],
         // Media sosial & chat
@@ -55,6 +55,12 @@ return [
         ['nama' => 'Zoom / Google Meet', 'kategori' => 'Meeting', 'warna' => 'dikerjakan', 'kata' => ['zoom.us', 'meet.google.com', 'teams.microsoft.com']],
         ['nama' => 'Spotify', 'kategori' => 'Musik', 'warna' => 'netral', 'kata' => ['spotify.com', 'scdn.co']],
     ],
+
+    // Nama buffer memori log DNS di MikroTik untuk "Riwayat DNS PC ini" di Aktivitas web (2 Des 2026).
+    // Dibuat sekali di router: /system logging action add name=simrsdns target=memory memory-lines=20000
+    //                          /system logging add topics=dns,!packet action=simrsdns
+    // Buffer berputar (yang lama tertimpa), jadi RAM tetap ±2 MB dan isinya ±45 menit terakhir.
+    'buffer_log_dns' => 'simrsdns',
 
     // Layanan DNS terenkripsi (DNS over HTTPS / DoH). Kalau PC memakainya (mis. Firefox / Chrome "Secure DNS"),
     // permintaan DNS-nya tidak lewat router, sehingga sebagian situs tidak bisa dinamai oleh Aktivitas web.
