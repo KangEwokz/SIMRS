@@ -53,6 +53,13 @@ return [
         ['nama' => 'Spotify', 'kategori' => 'Musik', 'warna' => 'netral', 'kata' => ['spotify.com', 'scdn.co']],
     ],
 
+    // Layanan DNS terenkripsi (DNS over HTTPS / DoH). Kalau PC memakainya (mis. Firefox / Chrome "Secure DNS"),
+    // permintaan DNS-nya tidak lewat router, sehingga sebagian situs tidak bisa dinamai oleh Aktivitas web.
+    // Dikenali dari nama di DNS cache (mis. mozilla.cloudflare-dns.com) ... (ditambahkan 2 Des 2026)
+    'domain_doh' => ['cloudflare-dns.com', 'dns.google', 'dns.quad9.net', 'dns.adguard', 'nextdns.io', 'doh.opendns.com', 'dns.nextdns'],
+    // ... atau dari koneksi HTTPS (port 443) langsung ke IP layanan DNS publik
+    'ip_doh' => ['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '94.140.14.14', '94.140.15.15'],
+
     // Domain latar belakang / teknis yang disembunyikan supaya hasil tidak membingungkan
     'abaikan_domain' => [
         'challenges.cloudflare.com', 'stun', 'googleapis.com', 'gstatic.com', 'clients6.google.com', 'clients4.google.com',

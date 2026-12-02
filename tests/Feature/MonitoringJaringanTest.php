@@ -355,4 +355,80 @@ class MonitoringJaringanTest extends TestCase
         // Dua domain sampah sistem (Azure telemetry + Firefox portal) disembunyikan
         $this->assertSame(2, $json['jumlah_latar']);
     }
+
+    // Aktivitas web: rantai CNAME ditelusuri mundur sampai nama asli (kasus nyata DNS cache MikroTik RS, 2 Des 2026).
+    // Sebelumnya YouTube terbaca "google.com", LK21 "cloudflare.net", dan TikTok malah disembunyikan (akamaiedge = latar belakang).
+    public function test_aktivitas_menelusuri_rantai_cname(): void
+    {
+        // 3 koneksi: YouTube (CNAME ke google), TikTok (CNAME berlapis ke akamaiedge), LK21 (CNAME ke cloudflare)
+        $this->ssh->jawabBerhasil(
+            " 0 src-address=10.11.12.5:5000 dst-address=5.5.5.5:443\n".
+            " 1 src-address=10.11.12.5:5001 dst-address=6.6.6.6:443\n".
+            " 2 src-address=10.11.12.5:5002 dst-address=7.7.7.7:443\n".
+            "---SPLIT---\n".
+            // YouTube: www.youtube.com → youtube-ui.l.google.com → 5.5.5.5
+            " 0 name=www.youtube.com type=CNAME data=youtube-ui.l.google.com ttl=5m\n".
+            " 1 name=youtube-ui.l.google.com type=A data=5.5.5.5 ttl=5m\n".
+            // TikTok: api16-normal-c-alisg.tiktokv.com → ...edgekey.net → e28622.a.akamaiedge.net → 6.6.6.6
+            " 2 name=api16-normal-c-alisg.tiktokv.com type=CNAME data=api16-normal-c-alisg.tiktokv.com.edgekey.net ttl=5m\n".
+            " 3 name=api16-normal-c-alisg.tiktokv.com.edgekey.net type=CNAME data=e28622.a.akamaiedge.net ttl=5m\n".
+            " 4 name=e28622.a.akamaiedge.net type=A data=6.6.6.6 ttl=5m\n".
+            // LK21: tv13.lk21official.cc → tv13.lk21official.cc.cdn.cloudflare.net → 7.7.7.7
+            " 5 name=tv13.lk21official.cc type=CNAME data=tv13.lk21official.cc.cdn.cloudflare.net ttl=5m\n".
+            " 6 name=tv13.lk21official.cc.cdn.cloudflare.net type=A data=7.7.7.7 ttl=5m\n".
+            // Baris tipe lain diabaikan tanpa error
+            " 7 name=rr5.sn-hgn7rn7y.googlevideo.com type=(unknown) ttl=17m"
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // Perintah DNS memakai "cache all" (A + CNAME)
+        $this->assertStringContainsString('/ip dns cache all print terse without-paging', $this->ssh->perintah[0]);
+        // Ketiga platform terbaca dengan nama aslinya
+        $this->assertEqualsCanonicalizing(['YouTube', 'TikTok', 'LK21 / Film ilegal'], array_column($json['platform'], 'nama'));
+        // Nama CDN (google.com, cloudflare.net, akamaiedge.net) tidak muncul sebagai situs
+        $this->assertSame([], $json['domain_lain']);
+        // TikTok tidak lagi dihitung sebagai latar belakang
+        $this->assertSame(0, $json['jumlah_latar']);
+        // Tiap IP hanya dipakai satu situs → bukan IP bersama
+        $this->assertFalse(collect($json['platform'])->contains('ip_bersama', true));
+    }
+
+    // Aktivitas web: IP CDN yang dipakai beberapa situs ditandai "ip_bersama" (perlu dicek), dan pemakaian DoH dikenali
+    public function test_aktivitas_ip_bersama_dan_doh(): void
+    {
+        // Koneksi ke 1 IP Cloudflare (dipakai LK21 & situs lain) + koneksi HTTPS ke 1.1.1.1 (DoH)
+        $this->ssh->jawabBerhasil(
+            " 0 src-address=10.11.12.5:5000 dst-address=8.8.1.1:443\n".
+            " 1 src-address=10.11.12.5:5001 dst-address=1.1.1.1:443\n".
+            "---SPLIT---\n".
+            " 0 name=lk21official.cc type=CNAME data=lk21official.cc.cdn.cloudflare.net ttl=5m\n".
+            " 1 name=lk21official.cc.cdn.cloudflare.net type=A data=8.8.1.1 ttl=5m\n".
+            " 2 name=tokoroti.com type=CNAME data=tokoroti.com.cdn.cloudflare.net ttl=5m\n".
+            " 3 name=tokoroti.com.cdn.cloudflare.net type=A data=8.8.1.1 ttl=5m"
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // LK21 tetap tampil, tapi ditandai IP bersama
+        $this->assertSame('LK21 / Film ilegal', $json['platform'][0]['nama']);
+        // Ditandai perlu dicek
+        $this->assertTrue($json['platform'][0]['ip_bersama']);
+        // Koneksi ke 1.1.1.1:443 = DNS terenkripsi
+        $this->assertTrue($json['pakai_doh']);
+
+        // Satu IP dipakai whatsapp.com & whatsapp.net (+ domain latar belakang) = tetap satu situs (WhatsApp), bukan IP bersama
+        $this->ssh->jawabBerhasil(
+            " 0 src-address=10.11.12.5:5000 dst-address=9.9.1.1:443\n".
+            "---SPLIT---\n".
+            " 0 name=web.whatsapp.com type=CNAME data=mmx-ds.cdn.whatsapp.net ttl=5m\n".
+            " 1 name=mmg.whatsapp.net type=CNAME data=mmx-ds.cdn.whatsapp.net ttl=5m\n".
+            " 2 name=mmx-ds.cdn.whatsapp.net type=A data=9.9.1.1 ttl=5m\n".
+            " 3 name=fonts.gstatic.com type=A data=9.9.1.1 ttl=5m"
+        );
+        // Panggil
+        $json = $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/aktivitas?ip=10.11.12.5")->assertOk()->json();
+        // WhatsApp tidak ditandai "perlu dicek"
+        $this->assertSame('WhatsApp', $json['platform'][0]['nama']);
+        // Bukan IP bersama
+        $this->assertFalse($json['platform'][0]['ip_bersama']);
+    }
 }

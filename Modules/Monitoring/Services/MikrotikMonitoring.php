@@ -459,8 +459,9 @@ class MikrotikMonitoring
         $hasil = $this->ssh->jalankan($perangkat, implode('; :put "---SPLIT---"; ', [
             // Koneksi aktif
             "/ip firewall connection print terse without-paging where src-address~\"^{$polaIp}:\"",
-            // DNS cache
-            '/ip dns cache print terse without-paging',
+            // SELURUH DNS cache (A + CNAME). "cache print" biasa hanya berisi A record, sehingga nama asli
+            // di awal rantai CNAME (mis. www.youtube.com → ...google.com) hilang dan yang tampil nama CDN-nya
+            '/ip dns cache all print terse without-paging',
         ]));
         // Gagal
         if (! $hasil['berhasil']) {
@@ -471,29 +472,27 @@ class MikrotikMonitoring
         // Pisah keluaran 2 perintah
         $bagian = array_map('trim', explode('---SPLIT---', $hasil['keluaran']));
 
-        // 1. Peta DNS: IP tujuan => [nama domain]
-        $dns = [];
-        // Per baris DNS cache
-        foreach (preg_split('/\r\n|\r|\n/', $bagian[1] ?? '') as $baris) {
-            // Ambil nama domain + alamat
-            if (preg_match('/name="?([^"\s]+)"?/', $baris, $nama) && preg_match('/(?:address|data)=([\d\.]+)/', $baris, $alamat)) {
-                // Simpan
-                $dns[$alamat[1]][] = strtolower($nama[1]);
-            }
-        }
+        // 1. Baca DNS cache jadi 2 peta: IP => [nama A record] dan target CNAME => [nama asal]
+        [$dns, $cnameMundur] = $this->petaDns($bagian[1] ?? '');
 
         // Kamus platform & domain latar belakang (Modules/Monitoring/Config/monitoring.php)
         $aturan = config('monitoring.platform', []);
         // Domain yang diabaikan
         $abaikan = config('monitoring.abaikan_domain', []);
+        // Domain & IP layanan DNS terenkripsi (DoH): kalau dipakai, sebagian situs tidak tercatat di DNS router
+        $domainDoh = config('monitoring.domain_doh', []);
+        // IP layanan DoH umum
+        $ipDoh = config('monitoring.ip_doh', []);
         // Penampung
         $platform = [];
         // Domain lain yang tidak dikenal
         $lain = [];
-        // Jumlah domain latar belakang
-        $latar = 0;
+        // Domain latar belakang yang sudah dihitung (unik, supaya tidak dobel per koneksi)
+        $latar = [];
         // IP tujuan tanpa nama domain
         $tanpaNama = [];
+        // Penanda PC memakai DNS terenkripsi (DoH)
+        $pakaiDoh = false;
 
         // 2. Cocokkan setiap koneksi aktif
         foreach (preg_split('/\r\n|\r|\n/', $bagian[0] ?? '') as $baris) {
@@ -509,6 +508,11 @@ class MikrotikMonitoring
                 // Lewati
                 continue;
             }
+            // Koneksi HTTPS langsung ke IP layanan DoH (mis. 1.1.1.1:443) = PC memakai DNS terenkripsi
+            if (in_array($ipTujuan, $ipDoh, true) && (int) $tujuan[2] === 443) {
+                // Tandai
+                $pakaiDoh = true;
+            }
             // Tidak ada di DNS cache
             if (! isset($dns[$ipTujuan])) {
                 // Catat IP tanpa nama
@@ -517,35 +521,101 @@ class MikrotikMonitoring
                 // Lanjut
                 continue;
             }
-            // Setiap domain untuk IP ini
-            foreach (array_unique($dns[$ipTujuan]) as $domain) {
+
+            // Nama asli (awal rantai CNAME) dan seluruh nama di rantai untuk IP ini
+            $asal = [];
+            // Seluruh nama di rantai (asal + perantara + nama A record)
+            $rantai = [];
+            // Setiap nama A record yang menunjuk ke IP ini
+            foreach (array_unique($dns[$ipTujuan]) as $namaA) {
+                // Telusuri mundur: nama A → nama yang meminta lewat CNAME → ... → nama yang benar-benar diminta PC
+                [$akar, $semua] = $this->telusuriCname($namaA, $cnameMundur);
+                // Gabungkan
+                $asal = [...$asal, ...$akar];
+                // Gabungkan
+                $rantai = [...$rantai, ...$semua];
+            }
+            // Buang duplikat
+            $asal = array_values(array_unique($asal));
+            // Nama asal diperiksa lebih dulu (paling mewakili situs yang dibuka), baru nama perantara
+            $rantai = array_values(array_unique([...$asal, ...$rantai]));
+
+            // IP bersama: satu IP CDN dipakai beberapa situs berbeda (dari DNS cache seluruh jaringan),
+            // jadi belum tentu situs itu yang dibuka IP ini → hasil ditandai "perlu dicek".
+            // Identitas situs = nama platform kalau dikenal (whatsapp.com & whatsapp.net = sama-sama WhatsApp),
+            // selain itu domain utamanya. Domain latar belakang sistem (gstatic.com, dll.) tidak dihitung.
+            $situsDiIp = collect($asal)
+                // Buang domain latar belakang
+                ->reject(fn ($d) => collect($abaikan)->contains(fn ($a) => str_contains($d, $a)))
+                // Ubah jadi identitas situs
+                ->map(function ($d) use ($aturan) {
+                    // Platform yang cocok dengan domain ini
+                    $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => str_contains($d, $k)));
+
+                    // Nama platform, atau domain utama kalau tidak dikenal
+                    return $cocok['nama'] ?? $this->rapikanDomain($d);
+                })
+                // Unik
+                ->unique();
+            // Lebih dari satu situs berbeda di IP yang sama
+            $ipBersama = $situsDiIp->count() > 1;
+
+            // Layanan DoH dikenali dari namanya (mis. mozilla.cloudflare-dns.com)
+            if (collect($rantai)->contains(fn ($d) => collect($domainDoh)->contains(fn ($k) => str_contains($d, $k)))) {
+                // Tandai
+                $pakaiDoh = true;
+
+                // Bukan situs yang dibuka, lanjut ke koneksi berikutnya
+                continue;
+            }
+
+            // Cari platform dikenal di seluruh rantai (mis. akamaiedge.net → asalnya tiktokv.com → TikTok)
+            $ketemuPlatform = false;
+            // Setiap nama di rantai
+            foreach ($rantai as $domain) {
                 // Cari platform yang cocok
                 $cocok = collect($aturan)->first(fn ($a) => collect($a['kata'])->contains(fn ($k) => str_contains($domain, $k)));
-                // Cocok: catat platform
-                if ($cocok) {
-                    // Satu entri per platform
-                    $platform[$cocok['nama']] = ['nama' => $cocok['nama'], 'kategori' => $cocok['kategori'], 'warna' => $cocok['warna'], 'domain' => $domain];
-
+                // Tidak cocok: nama berikutnya
+                if (! $cocok) {
                     // Lanjut
                     continue;
                 }
+                // Platform ini sudah tercatat dari koneksi lain yang tidak bersama: tetap "tidak bersama" (lebih yakin)
+                $sudahYakin = isset($platform[$cocok['nama']]) && ! $platform[$cocok['nama']]['ip_bersama'];
+                // Satu entri per platform
+                $platform[$cocok['nama']] = ['nama' => $cocok['nama'], 'kategori' => $cocok['kategori'], 'warna' => $cocok['warna'], 'domain' => $domain, 'ip_bersama' => $sudahYakin ? false : $ipBersama];
+                // Tandai ketemu
+                $ketemuPlatform = true;
+            }
+            // Platform ketemu: nama CDN di rantai tidak perlu ditampilkan lagi
+            if ($ketemuPlatform) {
+                // Lanjut
+                continue;
+            }
+
+            // Tidak ada platform dikenal: yang dinilai hanya nama ASAL (bukan nama CDN di ujung rantai)
+            foreach ($asal as $domain) {
                 // Domain latar belakang sistem
                 if (collect($abaikan)->contains(fn ($a) => str_contains($domain, $a))) {
-                    // Hitung saja
-                    $latar++;
+                    // Hitung sekali per domain
+                    $latar[$domain] = true;
                 } else {
                     // Domain lain: rapikan ke domain utama (buang subdomain) supaya mudah dibaca & tidak dobel
                     $bersih = $this->rapikanDomain($domain);
-                    // Simpan
-                    $lain[$bersih] = $bersih;
+                    // Simpan (IP bersama ikut dicatat supaya tampil "perlu dicek")
+                    $lain[$bersih] = ($lain[$bersih] ?? true) && $ipBersama;
                 }
             }
         }
 
-        // Daftar platform
-        $daftarPlatform = array_values($platform);
+        // Daftar platform: yang pasti dari IP sendiri (bukan IP bersama) di depan
+        $daftarPlatform = collect($platform)->sortBy('ip_bersama')->values()->all();
+        // Domain lain: yang bukan dari IP bersama di depan, maksimal 10
+        $urutLain = collect($lain)->sort()->keys();
         // Maksimal 10 domain lain
-        $daftarLain = array_slice(array_values($lain), 0, 10);
+        $daftarLain = $urutLain->take(10)->values()->all();
+        // Domain lain yang berasal dari IP bersama (ditampilkan "perlu dicek")
+        $domainBersama = $urutLain->take(10)->filter(fn ($d) => $lain[$d])->values()->all();
         // Kalimat ringkasan
         $ringkasan = match (true) {
             // Ada platform dikenal
@@ -553,13 +623,113 @@ class MikrotikMonitoring
             // Ada domain lain
             $daftarLain !== [] => "IP {$ip} sedang membuka: ".implode(', ', array_slice($daftarLain, 0, 4)).'.',
             // Hanya latar belakang
-            $latar > 0 || $tanpaNama !== [] => "IP {$ip} hanya menjalankan koneksi latar belakang sistem (tidak ada web utama terdeteksi).",
+            $latar !== [] || $tanpaNama !== [] => "IP {$ip} hanya menjalankan koneksi latar belakang sistem (tidak ada web utama terdeteksi).",
             // Tidak ada sama sekali
             default => "Tidak ada aktivitas internet yang terdeteksi dari IP {$ip} saat ini.",
         };
 
         // Hasil
-        return ['berhasil' => true, 'ip' => $ip, 'galat' => null, 'platform' => $daftarPlatform, 'domain_lain' => $daftarLain, 'jumlah_latar' => $latar, 'jumlah_tanpa_nama' => count($tanpaNama), 'ringkasan' => $ringkasan];
+        return [
+            // Berhasil
+            'berhasil' => true,
+            // IP yang dicek
+            'ip' => $ip,
+            // Tanpa error
+            'galat' => null,
+            // Platform dikenal (YouTube, TikTok, LK21, ...) + penanda ip_bersama
+            'platform' => $daftarPlatform,
+            // Situs lain yang tidak ada di kamus (sudah dirapikan ke domain utama)
+            'domain_lain' => $daftarLain,
+            // Bagian dari domain_lain yang berasal dari IP CDN bersama (perlu dicek)
+            'domain_bersama' => $domainBersama,
+            // Jumlah domain latar belakang sistem yang disembunyikan
+            'jumlah_latar' => count($latar),
+            // Jumlah IP eksternal yang tidak punya nama di DNS router
+            'jumlah_tanpa_nama' => count($tanpaNama),
+            // PC memakai DNS terenkripsi (DoH): sebagian situs tidak tercatat di DNS router
+            'pakai_doh' => $pakaiDoh,
+            // Kalimat ringkasan
+            'ringkasan' => $ringkasan,
+        ];
+    }
+
+    // Baca keluaran "/ip dns cache all print terse" jadi 2 peta:
+    // [0] IP => [nama A record], [1] target CNAME => [nama yang menunjuk ke target itu]
+    private function petaDns(string $teks): array
+    {
+        // IP => daftar nama
+        $alamat = [];
+        // Target CNAME => daftar nama asal
+        $cnameMundur = [];
+        // Per baris DNS cache
+        foreach (preg_split('/\r\n|\r|\n/', $teks) as $baris) {
+            // Tanpa nama: lewati
+            if (! preg_match('/\bname="?([^"\s]+)"?/', $baris, $nama)) {
+                // Lewati
+                continue;
+            }
+            // Nama huruf kecil tanpa titik di ujung
+            $nama = rtrim(strtolower($nama[1]), '.');
+            // Baris CNAME: name=asal type=CNAME data=target
+            if (preg_match('/\btype=CNAME\b/i', $baris) && preg_match('/\bdata="?([^"\s]+)"?/', $baris, $data)) {
+                // Simpan terbalik (target → asal) supaya bisa ditelusuri mundur
+                $cnameMundur[rtrim(strtolower($data[1]), '.')][] = $nama;
+
+                // Lanjut
+                continue;
+            }
+            // Baris A: data=IPv4 (format "cache all"), atau address=IPv4 (format "cache print" lama)
+            if (preg_match('/\b(?:data|address)=(\d{1,3}(?:\.\d{1,3}){3})\b/', $baris, $ipv4)) {
+                // Simpan
+                $alamat[$ipv4[1]][] = $nama;
+            }
+        }
+
+        // Kembalikan kedua peta
+        return [$alamat, $cnameMundur];
+    }
+
+    // Telusuri rantai CNAME mundur dari satu nama A record sampai nama yang benar-benar diminta PC.
+    // Contoh: e28622.a.akamaiedge.net ← api.tiktokv.com.edgekey.net ← api.tiktokv.com
+    // Hasil: [0] nama asal (awal rantai), [1] semua nama yang dilewati. Dibatasi 50 nama supaya aman dari rantai melingkar.
+    private function telusuriCname(string $nama, array $cnameMundur): array
+    {
+        // Nama awal rantai
+        $akar = [];
+        // Nama yang sudah dikunjungi
+        $dikunjungi = [$nama => true];
+        // Antrian penelusuran
+        $antrian = [$nama];
+        // Selama masih ada nama yang belum ditelusuri dan belum melewati batas
+        while ($antrian !== [] && count($dikunjungi) <= 50) {
+            // Ambil satu nama
+            $sekarang = array_shift($antrian);
+            // Nama-nama yang menunjuk ke nama ini lewat CNAME
+            $induk = $cnameMundur[$sekarang] ?? [];
+            // Tidak ada yang menunjuk: inilah nama asal
+            if ($induk === []) {
+                // Simpan
+                $akar[] = $sekarang;
+
+                // Lanjut
+                continue;
+            }
+            // Masukkan induk yang belum dikunjungi ke antrian
+            foreach ($induk as $n) {
+                // Sudah pernah: lewati (cegah rantai melingkar)
+                if (isset($dikunjungi[$n])) {
+                    // Lewati
+                    continue;
+                }
+                // Tandai
+                $dikunjungi[$n] = true;
+                // Antre
+                $antrian[] = $n;
+            }
+        }
+
+        // Rantai melingkar tanpa awal: pakai nama A record itu sendiri
+        return [$akar === [] ? [$nama] : $akar, array_keys($dikunjungi)];
     }
 
     // Akhiran domain dua tingkat yang umum (public suffix), supaya domain seperti sch.id tidak terpotong jadi "co.id"

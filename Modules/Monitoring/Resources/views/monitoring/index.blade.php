@@ -541,10 +541,15 @@
                                     {{-- Platform + domain --}}
                                     <div class="flex flex-wrap gap-1.5">
                                         {{-- Platform dikenal --}}
-                                        <template x-for="pl in modal.hasil.platform" :key="pl.nama"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="{ selesai: 'bg-selesai-latar text-selesai', dikerjakan: 'bg-dikerjakan-latar text-dikerjakan', antri: 'bg-antri-latar text-antri', rusak: 'bg-rusak-latar text-rusak' }[pl.warna] || 'bg-garis-tipis text-teks-menu'" :title="pl.domain" x-text="pl.nama + ' (' + pl.kategori + ')'"></span></template>
-                                        {{-- Domain lain --}}
-                                        <template x-for="dm in modal.hasil.domain_lain" :key="dm"><span class="rounded-full border border-garis px-2.5 py-0.5 text-xs text-teks-sekunder" x-text="dm"></span></template>
+                                        {{-- Platform dari IP bersama (CDN) diberi garis putus-putus + tanda "?" = perlu dicek --}}
+                                        <template x-for="pl in modal.hasil.platform" :key="pl.nama"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="[{ selesai: 'bg-selesai-latar text-selesai', dikerjakan: 'bg-dikerjakan-latar text-dikerjakan', antri: 'bg-antri-latar text-antri', rusak: 'bg-rusak-latar text-rusak' }[pl.warna] || 'bg-garis-tipis text-teks-menu', pl.ip_bersama ? 'border border-dashed border-current' : '']" :title="pl.domain + (pl.ip_bersama ? ' — IP bersama (CDN), perlu dicek' : '')" x-text="pl.nama + ' (' + pl.kategori + ')' + (pl.ip_bersama ? ' ?' : '')"></span></template>
+                                        {{-- Domain lain (yang dari IP bersama diberi tanda "?") --}}
+                                        <template x-for="dm in modal.hasil.domain_lain" :key="dm"><span class="rounded-full border border-garis px-2.5 py-0.5 text-xs text-teks-sekunder" :class="(modal.hasil.domain_bersama || []).includes(dm) ? 'border-dashed' : ''" :title="(modal.hasil.domain_bersama || []).includes(dm) ? 'IP bersama (CDN), perlu dicek' : ''" x-text="dm + ((modal.hasil.domain_bersama || []).includes(dm) ? ' ?' : '')"></span></template>
                                     </div>
+                                    {{-- Penjelasan tanda "?" --}}
+                                    <p x-show="modal.hasil.platform.some(pl => pl.ip_bersama) || (modal.hasil.domain_bersama || []).length" class="text-xs text-antri">Tanda <strong>?</strong> = alamat server dipakai bersama banyak situs (CDN), jadi belum pasti situs itu yang dibuka. Pastikan dengan <strong>Cek ulang</strong> atau torch sebelum mengunci layar.</p>
+                                    {{-- Peringatan DNS terenkripsi --}}
+                                    <p x-show="modal.hasil.pakai_doh" class="text-xs text-antri">PC ini memakai <strong>DNS terenkripsi (DoH)</strong>, misalnya "Secure DNS" di Firefox/Chrome. Sebagian situs yang dibuka tidak tercatat di router, sehingga tidak bisa dinamai.</p>
                                     {{-- Catatan yang disembunyikan --}}
                                     <p x-show="modal.hasil.jumlah_latar || modal.hasil.jumlah_tanpa_nama" class="text-xs text-teks-sekunder" x-text="'Disembunyikan: ' + modal.hasil.jumlah_latar + ' domain latar belakang sistem & ' + modal.hasil.jumlah_tanpa_nama + ' IP eksternal.'"></p>
                                 </div>
