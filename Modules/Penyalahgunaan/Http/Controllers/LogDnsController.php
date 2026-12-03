@@ -26,29 +26,36 @@ class LogDnsController extends Controller
     // Halaman Log DNS
     public function index(LogDnsRequest $request, LogDnsBerkas $berkas): View
     {
-        // Pilihan tanggal: hanya hari ini & kemarin (file yang disimpan)
-        $pilihanTanggal = [now()->toDateString() => 'Hari ini', now()->subDay()->toDateString() => 'Kemarin'];
+        // Pilihan tanggal: hanya kemarin & hari ini (file yang disimpan, opsi B)
+        $pilihanTanggal = [now()->subDay()->toDateString() => 'Kemarin', now()->toDateString() => 'Hari ini'];
         // Isian filter yang lolos validasi (Form Request)
         $data = $request->validated();
 
-        // Tanggal terpilih (bawaan hari ini)
-        $tanggal = $data['tanggal'] ?? now()->toDateString();
-        // Hari ini: bawaan 1 jam terakhir (cepat dibaca); kemarin: bawaan seharian
-        $hariIni = $tanggal === now()->toDateString();
-        // Jam awal
-        $jamAwal = $data['jam_awal'] ?? ($hariIni ? now()->subHour()->format('H:i') : '00:00');
-        // Jam akhir
-        $jamAkhir = $data['jam_akhir'] ?? ($hariIni ? now()->format('H:i') : '23:59');
-        // Kemarin 1 jam terakhir melewati tengah malam: jam awal tidak boleh lebih besar dari jam akhir
-        if ($jamAwal > $jamAkhir) {
+        // Bawaan = 1 jam terakhir (cepat dibaca); kalau melewati tengah malam otomatis mulai dari kemarin
+        $satuJamLalu = now()->subHour();
+        // Tanggal awal (bawaan: tanggal 1 jam lalu)
+        $tanggalAwal = $data['tanggal_awal'] ?? $satuJamLalu->toDateString();
+        // Tanggal akhir (bawaan: hari ini)
+        $tanggalAkhir = $data['tanggal_akhir'] ?? now()->toDateString();
+        // Jam awal (bawaan: jam 1 jam lalu)
+        $jamAwal = $data['jam_awal'] ?? $satuJamLalu->format('H:i');
+        // Jam akhir (bawaan: sekarang)
+        $jamAkhir = $data['jam_akhir'] ?? now()->format('H:i');
+        // Tanggal sama tapi jam terbalik (mis. hanya tanggal yang diisi): jam awal dari tengah malam
+        if ($tanggalAwal === $tanggalAkhir && $jamAwal > $jamAkhir) {
             // Mulai dari tengah malam
             $jamAwal = '00:00';
+        }
+        // Tanggal terbalik (hanya salah satu yang diisi): samakan
+        if ($tanggalAkhir < $tanggalAwal) {
+            // Tanggal akhir = tanggal awal
+            $tanggalAkhir = $tanggalAwal;
         }
         // Halaman yang diminta
         $halaman = max(1, (int) $request->query('page', 1));
 
-        // Cari di file
-        $hasil = $berkas->cari($tanggal, $jamAwal, $jamAkhir, $data['ip'] ?? null, $data['cari'] ?? null, (bool) ($data['berisiko'] ?? false), ($halaman - 1) * self::PER_HALAMAN, self::PER_HALAMAN);
+        // Cari di file (bisa melintasi kemarin → hari ini)
+        $hasil = $berkas->cariRentang($tanggalAwal, $jamAwal, $tanggalAkhir, $jamAkhir, $data['ip'] ?? null, $data['cari'] ?? null, (bool) ($data['berisiko'] ?? false), ($halaman - 1) * self::PER_HALAMAN, self::PER_HALAMAN);
         // Paginator manual (link halaman membawa filter)
         $daftar = new LengthAwarePaginator($hasil['baris'], $hasil['total'], self::PER_HALAMAN, $halaman, ['path' => $request->url(), 'query' => $request->query()]);
 
@@ -65,7 +72,7 @@ class LogDnsController extends Controller
             // Pilihan tanggal
             'pilihanTanggal' => $pilihanTanggal,
             // Nilai filter terpakai (untuk mengisi ulang form)
-            'filter' => ['tanggal' => $tanggal, 'jam_awal' => $jamAwal, 'jam_akhir' => $jamAkhir, 'ip' => $data['ip'] ?? '', 'cari' => $data['cari'] ?? '', 'berisiko' => (bool) ($data['berisiko'] ?? false)],
+            'filter' => ['tanggal_awal' => $tanggalAwal, 'tanggal_akhir' => $tanggalAkhir, 'jam_awal' => $jamAwal, 'jam_akhir' => $jamAkhir, 'ip' => $data['ip'] ?? '', 'cari' => $data['cari'] ?? '', 'berisiko' => (bool) ($data['berisiko'] ?? false)],
         ]);
     }
 }

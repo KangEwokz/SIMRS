@@ -90,12 +90,41 @@
             </dl>
 
             {{-- ===== Bukti log DNS asli MikroTik (diambil otomatis saat Kunci layar / Blokir, 3 Des 2026) ===== --}}
-            <div class="mt-5 border-t border-garis pt-4">
+            <div id="bukti-log" class="mt-5 border-t border-garis pt-4">
                 {{-- Judul + jumlah baris --}}
-                <h3 class="text-sm font-bold">Bukti log DNS <span class="font-normal text-teks-sekunder">(asli dari MikroTik, ikut dicetak sebagai lampiran Surat Pernyataan)</span></h3>
+                <h3 class="text-sm font-bold">Bukti log DNS <span class="font-normal text-teks-sekunder">(asli dari MikroTik, ikut dicetak sebagai lampiran Surat Pernyataan sesuai filter)</span></h3>
                 @if (filled($kasus->log_dns))
-                    {{-- Isi log apa adanya, bisa digulir --}}
-                    <pre class="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-latar p-3 font-mono text-[11px] leading-relaxed text-teks">{{ $kasus->log_dns }}</pre>
+                    {{-- Filter (sama persis dengan halaman Jaringan › Log DNS, tanpa IP karena bukti satu kasus sudah satu IP) --}}
+                    <div class="mt-3 rounded-lg border border-garis p-3">
+                        @include('penyalahgunaan::log-dns._filter', [
+                            // Pilihan tanggal = tanggal yang ada di bukti
+                            'pilihanTanggal' => $bukti['pilihanTanggal'],
+                            // Nilai terpakai
+                            'filter' => $bukti['filter'],
+                            // Tanpa kolom IP
+                            'tampilIp' => false,
+                            // Kembali ke bagian bukti di halaman ini
+                            'aksi' => route('penyalahgunaan.show', $kasus).'#bukti-log',
+                        ])
+                    </div>
+                    {{-- Pesan galat filter --}}
+                    @if ($errors->any())
+                        <p class="mt-2 text-sm text-rusak">{{ $errors->first() }}</p>
+                    @endif
+                    {{-- Jumlah baris tampil --}}
+                    <p class="mt-2 text-xs text-teks-sekunder">
+                        Menampilkan <span class="font-semibold text-teks tabular-nums">{{ $bukti['jumlah'] }}</span> dari {{ $bukti['total'] }} baris
+                        @if ($bukti['tersaring'])
+                            · <span class="text-antri">tersaring: {{ $bukti['keterangan'] }}</span> · <a href="{{ route('penyalahgunaan.show', $kasus) }}#bukti-log" class="font-semibold text-aksen hover:underline">Tampilkan semua</a>
+                        @endif
+                    </p>
+                    {{-- Isi log hasil saringan apa adanya, bisa digulir --}}
+                    @if ($bukti['jumlah'] > 0)
+                        <pre class="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-latar p-3 font-mono text-[11px] leading-relaxed text-teks">{{ $bukti['teks'] }}</pre>
+                    @else
+                        {{-- Tidak ada yang lolos --}}
+                        <p class="mt-2 rounded-lg bg-latar p-3 text-sm text-teks-sekunder">Tidak ada baris yang cocok dengan filter ini.</p>
+                    @endif
                 @else
                     {{-- Belum ada log --}}
                     <p class="mt-1 text-sm text-teks-sekunder">Tidak ada. Log diambil otomatis saat Kunci layar / Blokir; kosong kalau logging DNS router (buffer <span class="font-mono">simrsdns</span>) mati atau DNS PC tidak lewat router.</p>
@@ -152,12 +181,17 @@
             <div class="flex flex-wrap items-start gap-3">
                 {{-- Tombol cetak (izin cetak) --}}
                 @akses('penyalahgunaan', 'cetak')
-                    <x-primary-button :href="route('penyalahgunaan.surat', $kasus)" target="_blank" rel="noopener">
+                    {{-- Alamat cetak membawa filter Bukti log DNS yang sedang dipakai, supaya lampiran = yang tersaring --}}
+                    <x-primary-button :href="route('penyalahgunaan.surat', [$kasus, ...request()->only(['tanggal_awal', 'jam_awal', 'tanggal_akhir', 'jam_akhir', 'cari', 'berisiko'])])" target="_blank" rel="noopener">
                         {{-- Ikon --}}
                         <x-ikon nama="printer" class="size-4" />
                         {{-- Teks --}}
                         Cetak Surat Pernyataan
                     </x-primary-button>
+                    {{-- Keterangan lampiran mengikuti filter --}}
+                    @if (filled($kasus->log_dns))
+                        <p class="basis-full text-xs text-teks-sekunder">Lampiran log DNS mengikuti filter Bukti log DNS di atas{{ $bukti['tersaring'] ? ' ('.$bukti['jumlah'].' dari '.$bukti['total'].' baris)' : ' (semua baris)' }}.</p>
+                    @endif
                 @endakses
 
                 {{-- Berkas TTD yang sudah diunggah --}}

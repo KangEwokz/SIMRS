@@ -446,6 +446,53 @@ class LogDnsBerkas
         return ['ada' => true, 'baris' => $hasil, 'total' => $total, 'terpotong' => $terpotong];
     }
 
+    // Cari dalam rentang waktu yang bisa melintasi beberapa tanggal: dari ($tanggalAwal + $jamAwal) sampai
+    // ($tanggalAkhir + $jamAkhir). Setiap tanggal dibaca dari file-nya sendiri dengan cari(), lalu hasilnya disambung
+    // dengan nomor halaman yang tetap benar di perbatasan antar-file. Hasil sama dengan cari().
+    public function cariRentang(string $tanggalAwal, string $jamAwal, string $tanggalAkhir, string $jamAkhir, ?string $ip, ?string $kata, bool $hanyaBerisiko, int $lewati, int $ambil, int $maks = 10000): array
+    {
+        // Penampung gabungan
+        $gabung = ['ada' => false, 'baris' => [], 'total' => 0, 'terpotong' => false];
+        // Tanggal yang sedang dibaca
+        $tanggal = Carbon::parse($tanggalAwal)->startOfDay();
+        // Batas tanggal
+        $akhirTanggal = Carbon::parse($tanggalAkhir)->startOfDay();
+        // Per tanggal (urut lama → baru)
+        while ($tanggal->lte($akhirTanggal)) {
+            // Teks tanggal
+            $t = $tanggal->toDateString();
+            // Jam awal: hanya hari pertama yang memakai jam awal, hari berikutnya mulai 00:00
+            $dari = $t === $tanggalAwal ? $jamAwal : '00:00';
+            // Jam akhir: hanya hari terakhir yang memakai jam akhir, hari sebelumnya sampai 23:59
+            $sampai = $t === $tanggalAkhir ? $jamAkhir : '23:59';
+            // Baris yang masih perlu dilewati di file ini (halaman sebelumnya)
+            $lewatiDiSini = max(0, $lewati - $gabung['total']);
+            // Baris yang masih perlu diambil untuk halaman ini
+            $ambilDiSini = max(0, $ambil - count($gabung['baris']));
+            // Cari di file tanggal ini (sisa kuota jumlah maksimal)
+            $hasil = $this->cari($t, $dari, $sampai, $ip, $kata, $hanyaBerisiko, $lewatiDiSini, $ambilDiSini, $maks - $gabung['total']);
+            // Ada file
+            $gabung['ada'] = $gabung['ada'] || $hasil['ada'];
+            // Sambung baris
+            $gabung['baris'] = array_merge($gabung['baris'], $hasil['baris']);
+            // Tambah jumlah
+            $gabung['total'] += $hasil['total'];
+            // Kuota habis
+            if ($hasil['terpotong'] || $gabung['total'] >= $maks) {
+                // Tandai
+                $gabung['terpotong'] = true;
+
+                // Berhenti
+                break;
+            }
+            // Tanggal berikutnya
+            $tanggal->addDay();
+        }
+
+        // Hasil
+        return $gabung;
+    }
+
     // Hapus file lama (opsi B): yang disimpan hanya HARI INI dan KEMARIN, file 2 hari lalu dan sebelumnya dihapus.
     // $hariIni bisa diisi untuk uji ("pura-pura" sudah tanggal lain). Hasil: daftar nama file yang dihapus
     public function bersihkan(?Carbon $hariIni = null): array

@@ -203,11 +203,105 @@ class LogDnsBerkasTest extends TestCase
         $this->actingAs($admin)->get('/log-dns?jam_awal=00:00&jam_akhir=23:59&cari=d21')->assertOk()->assertSee('social.d21.team')->assertDontSee('www.youtube.com');
         // Hanya berisiko: YouTube & LK21 tampil, kemkes & pagi.contoh tidak
         $this->actingAs($admin)->get('/log-dns?jam_awal=00:00&jam_akhir=23:59&berisiko=1&page=2')->assertOk()->assertSee('social.d21.team')->assertDontSee('kemkes.go.id');
-        // Tanggal di luar hari ini/kemarin & jam terbalik → galat validasi
-        $this->actingAs($admin)->get('/log-dns?tanggal=2026-11-01')->assertSessionHasErrors('tanggal');
-        $this->actingAs($admin)->get('/log-dns?jam_awal=10:00&jam_akhir=09:00')->assertSessionHasErrors('jam_akhir');
-        // Kemarin belum ada file
-        $this->actingAs($admin)->get('/log-dns?tanggal=2026-12-03')->assertOk()->assertSee('Belum ada file log untuk tanggal ini.');
+        // Tanggal di luar kemarin/hari ini, tanggal terbalik, & jam terbalik di tanggal sama → galat validasi
+        $this->actingAs($admin)->get('/log-dns?tanggal_awal=2026-11-01')->assertSessionHasErrors('tanggal_awal');
+        $this->actingAs($admin)->get('/log-dns?tanggal_awal=2026-12-04&tanggal_akhir=2026-12-03')->assertSessionHasErrors('tanggal_akhir');
+        $this->actingAs($admin)->get('/log-dns?tanggal_awal=2026-12-04&tanggal_akhir=2026-12-04&jam_awal=10:00&jam_akhir=09:00')->assertSessionHasErrors('jam_akhir');
+        // Kemarin saja: belum ada file
+        $this->actingAs($admin)->get('/log-dns?tanggal_awal=2026-12-03&tanggal_akhir=2026-12-03&jam_awal=00:00&jam_akhir=23:59')->assertOk()->assertSee('Belum ada file log untuk tanggal ini.');
+    }
+
+    // Rentang tanggal awal–akhir melintasi tengah malam: kemarin 23:50 s/d hari ini 00:10, halaman tetap benar
+    public function test_rentang_lintas_tanggal(): void
+    {
+        // Sekarang 4 Des 00:20
+        Carbon::setTestNow('2026-12-04 00:20:00');
+        // 20 baris kemarin 23:41–23:59 (1/menit) + 15 baris hari ini 00:00–00:14 + 1 baris jam 00:30 (di luar rentang)
+        $baris = [];
+        // Kemarin
+        for ($m = 41; $m <= 59; $m++) {
+            // Satu per menit
+            $baris[] = ['waktu' => Carbon::parse("2026-12-03 23:{$m}:00"), 'ip' => '10.11.12.5', 'domain' => "kemarin{$m}.contoh.com"];
+        }
+        // Hari ini
+        for ($m = 0; $m < 15; $m++) {
+            // Satu per menit
+            $baris[] = ['waktu' => Carbon::parse('2026-12-04 00:'.str_pad((string) $m, 2, '0', STR_PAD_LEFT).':00'), 'ip' => '10.11.12.5', 'domain' => "hariini{$m}.contoh.com"];
+        }
+        // Tulis
+        $this->berkas->tulis($baris);
+        // Kemarin 23:50 s/d hari ini 00:10 → 10 baris kemarin (23:50–23:59) + 11 baris hari ini (00:00–00:10) = 21
+        $hasil = $this->berkas->cariRentang('2026-12-03', '23:50', '2026-12-04', '00:10', null, null, false, 0, 25);
+        // Jumlah tepat
+        $this->assertSame(21, $hasil['total']);
+        // Urut lama → baru, dimulai dari kemarin 23:50
+        $this->assertSame('kemarin50.contoh.com', $hasil['baris'][0]['domain']);
+        // Diakhiri hari ini 00:10
+        $this->assertSame('hariini10.contoh.com', $hasil['baris'][20]['domain']);
+        // Halaman 2 ukuran 15: baris ke-16 s/d 21 (melintasi perbatasan file dengan benar)
+        $halaman2 = $this->berkas->cariRentang('2026-12-03', '23:50', '2026-12-04', '00:10', null, null, false, 15, 15);
+        // 6 baris
+        $this->assertCount(6, $halaman2['baris']);
+        // Baris pertama halaman 2 = baris ke-16 (hari ini 00:05)
+        $this->assertSame('hariini5.contoh.com', $halaman2['baris'][0]['domain']);
+    }
+
+    // Bukti log DNS di Detail kasus: filter sama dengan Log DNS, dan lampiran surat mencetak hasil saringan yang sama
+    public function test_filter_bukti_log_dan_lampiran(): void
+    {
+        // Admin
+        $admin = User::factory()->create(['grup_id' => Grup::where('is_sistem', true)->value('id')]);
+        // Kasus dengan bukti 2 format: buffer router (tanggal dari baris "# Diambil") & file server
+        $kasus = PenyalahgunaanInternet::create([
+            // Pelaku
+            'alamat_ip' => '10.11.12.5', 'status' => 'terverifikasi', 'ditindak_oleh' => $admin->id, 'ditindak_at' => '2026-12-04 03:03:00',
+            // Form sudah diisi (supaya surat bisa dicetak)
+            'nama' => 'Budi', 'nik' => '123', 'diverifikasi_oleh' => $admin->id, 'diverifikasi_at' => '2026-12-04 03:10:00',
+            // Bukti
+            'log_dns' => "# Diambil 4 Des 2026 02:40:00 dari buffer log MikroTik Utama (10.10.10.1), IP 10.11.12.5, 30 menit terakhir, 2 baris
+".
+                "02:20:00 dns query from 10.11.12.5: #1 mail.google.com. A
+".
+                "02:35:10 dns query from 10.11.12.5: #2 www.youtube.com. A
+".
+                "
+# Diambil 4 Des 2026 03:03:06 dari file log DNS server (syslog MikroTik), IP 10.11.12.5, 30 menit terakhir, 2 baris
+".
+                "2026-12-04 03:01:05 10.11.12.5 tv13.lk21official.cc
+".
+                "2026-12-04 03:02:00 10.11.12.5 kemkes.go.id",
+        ]);
+        // Tanpa filter: semua 4 baris, bawaan rentang = 02:20 s/d 03:02
+        $this->actingAs($admin)->get("/penyalahgunaan/{$kasus->id}")->assertOk()->assertSee('Menampilkan')->assertSee('mail.google.com')->assertSee('kemkes.go.id')->assertSee('value="02:20"', false)->assertSee('value="03:02"', false);
+        // Filter jam 02:30–03:01: buang mail.google (02:20) & kemkes (03:02)
+        $saring = 'tanggal_awal=2026-12-04&jam_awal=02:30&tanggal_akhir=2026-12-04&jam_akhir=03:01';
+        // Detail
+        $this->actingAs($admin)->get("/penyalahgunaan/{$kasus->id}?{$saring}")->assertOk()->assertSee('www.youtube.com')->assertSee('tv13.lk21official.cc')->assertDontSee('mail.google.com')->assertDontSee('kemkes.go.id')
+            // Tombol cetak membawa filter
+            ->assertSee('surat?tanggal_awal=2026-12-04', false);
+        // Hanya berisiko: YouTube & LK21 saja
+        $this->actingAs($admin)->get("/penyalahgunaan/{$kasus->id}?berisiko=1")->assertOk()->assertSee('www.youtube.com')->assertDontSee('kemkes.go.id');
+        // Cari domain
+        $this->actingAs($admin)->get("/penyalahgunaan/{$kasus->id}?cari=lk21")->assertOk()->assertSee('tv13.lk21official.cc')->assertDontSee('www.youtube.com');
+        // Jam terbalik di tanggal sama → galat
+        $this->actingAs($admin)->get("/penyalahgunaan/{$kasus->id}?tanggal_awal=2026-12-04&tanggal_akhir=2026-12-04&jam_awal=03:00&jam_akhir=02:00")->assertSessionHasErrors('jam_akhir');
+
+        // Cetak surat dengan filter yang sama → PDF
+        $this->actingAs($admin)->get("/penyalahgunaan/{$kasus->id}/surat?{$saring}")->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Isi lampiran = hasil saringan + keterangan filter
+        $bukti = app(\Modules\Penyalahgunaan\Services\SaringBuktiLog::class)->siapkan($kasus->log_dns, ['tanggal_awal' => '2026-12-04', 'jam_awal' => '02:30', 'tanggal_akhir' => '2026-12-04', 'jam_akhir' => '03:01']);
+        // Render lampiran
+        $html = view('penyalahgunaan::pdf.surat-pernyataan', ['kasus' => $kasus->fresh()->load('unit'), 'bukti' => $bukti])->render();
+        // Baris lolos tercetak
+        $this->assertStringContainsString('www.youtube.com', $html);
+        $this->assertStringContainsString('tv13.lk21official.cc', $html);
+        // Baris tersaring tidak tercetak
+        $this->assertStringNotContainsString('mail.google.com', $html);
+        $this->assertStringNotContainsString('kemkes.go.id', $html);
+        // Keterangan filter tercetak
+        $this->assertStringContainsString('2 dari 4 baris', $html);
+        // Kedua baris "# Diambil" tetap ada (masing-masing bloknya punya baris lolos)
+        $this->assertSame(2, substr_count($html, '# Diambil'));
     }
 
     // Pencarian biner: file besar dibaca mulai jam awal, hasil tepat di batas jam

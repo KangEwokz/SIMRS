@@ -21,6 +21,10 @@ use Modules\Penyalahgunaan\Http\Requests\SuratRequest;
 use Illuminate\Support\Facades\Storage;
 // Model kasus
 use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
+// Validasi filter Bukti log DNS
+use Modules\Penyalahgunaan\Http\Requests\FilterBuktiLogRequest;
+// Penyaring Bukti log DNS (dipakai Detail & lampiran surat)
+use Modules\Penyalahgunaan\Services\SaringBuktiLog;
 // Service alur kasus
 use Modules\Penyalahgunaan\Services\Penindakan;
 // Pembuat PDF
@@ -81,13 +85,13 @@ class PenyalahgunaanController extends Controller
     }
 
     // Detail kasus + tombol buka (aktif hanya kalau form sudah diisi)
-    public function show(PenyalahgunaanInternet $kasus): View
+    public function show(FilterBuktiLogRequest $request, PenyalahgunaanInternet $kasus, SaringBuktiLog $saring): View
     {
         // Muat relasi
         $kasus->load([...self::RELASI, 'peringatan:id,judul,pesan,status']);
 
-        // Tampilkan view
-        return view('penyalahgunaan::penyalahgunaan.show', ['kasus' => $kasus]);
+        // Tampilkan view + Bukti log DNS yang sudah disaring (filter sama dengan halaman Log DNS, 4 Des 2026)
+        return view('penyalahgunaan::penyalahgunaan.show', ['kasus' => $kasus, 'bukti' => $saring->siapkan($kasus->log_dns, $request->validated())]);
     }
 
     // Form Penyalahgunaan Internet (izin ubah). Kasus yang sudah dibuka tidak bisa diubah
@@ -205,7 +209,7 @@ class PenyalahgunaanController extends Controller
 
     // Cetak Surat Pernyataan untuk satu kasus (izin cetak). Hanya bisa kalau Form sudah diisi (butuh Nama/NIK/Unit).
     // Nomor surat dibuat sekali lalu disimpan (reset ke 001 tiap bulan), jadi cetak ulang tetap bernomor sama.
-    public function suratPdf(PenyalahgunaanInternet $kasus): Response|RedirectResponse
+    public function suratPdf(FilterBuktiLogRequest $request, PenyalahgunaanInternet $kasus, SaringBuktiLog $saring): Response|RedirectResponse
     {
         // Form belum diisi: surat tidak bisa dibuat
         if (! $kasus->diverifikasi_at) {
@@ -219,7 +223,8 @@ class PenyalahgunaanController extends Controller
         $kasus->load('unit:id,nama');
 
         // PDF A4 tegak, aliran di browser (nama berkas memuat nomor surat yang aman untuk nama file)
-        return Pdf::loadView('penyalahgunaan::pdf.surat-pernyataan', ['kasus' => $kasus])
+        // Lampiran log DNS mengikuti filter Bukti log DNS di Detail kasus (dikirim lewat alamat tombol cetak)
+        return Pdf::loadView('penyalahgunaan::pdf.surat-pernyataan', ['kasus' => $kasus, 'bukti' => $saring->siapkan($kasus->log_dns, $request->validated())])
             ->setPaper('a4', 'portrait')
             ->stream('surat-pernyataan-'.str_replace('/', '-', (string) $kasus->nomor_surat).'.pdf');
     }

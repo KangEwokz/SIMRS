@@ -193,7 +193,11 @@
 
     {{-- ===== Lampiran: Log DNS asli MikroTik (halaman terpisah, hanya kalau kasus punya log) — 3 Des 2026 =====
          Dipisah ke halaman sendiri supaya halaman Surat Pernyataan tetap rapi. Isi log ditulis APA ADANYA dari router. --}}
-    @if (filled($kasus->log_dns))
+    @php
+        // Bukti log hasil saringan (dikirim controller sesuai filter di Detail kasus, 4 Des 2026); tanpa $bukti = seluruh isi
+        $buktiLog = $bukti ?? ['teks' => (string) $kasus->log_dns, 'tersaring' => false, 'keterangan' => null, 'jumlah' => null, 'total' => null];
+    @endphp
+    @if (filled($buktiLog['teks']))
         {{-- Mulai di halaman baru --}}
         <div style="page-break-before: always;">
             {{-- Judul lampiran --}}
@@ -210,11 +214,15 @@
                 <tr><td class="label">Perangkat</td><td class="pisah">:</td><td>{{ $kasus->alamat_ip }}{{ $kasus->nama_perangkat ? ' · '.$kasus->nama_perangkat : '' }}{{ $kasus->mac ? ' · MAC '.$kasus->mac : '' }}</td></tr>
                 {{-- Waktu ditindak --}}
                 <tr><td class="label">Ditindak</td><td class="pisah">:</td><td>{{ $kasus->ditindak_at->translatedFormat('l, j F Y H.i') }}</td></tr>
+                {{-- Filter yang dipakai (kalau bukti disaring) --}}
+                @if ($buktiLog['tersaring'])
+                    <tr><td class="label">Filter</td><td class="pisah">:</td><td>{{ $buktiLog['keterangan'] }} ({{ $buktiLog['jumlah'] }} dari {{ $buktiLog['total'] }} baris)</td></tr>
+                @endif
             </table>
             {{-- Penjelasan cara membaca --}}
             <p style="margin: 8px 0 6px; font-size: 9.5pt; text-align: justify;">Setiap baris adalah satu permintaan alamat situs dari perangkat di atas ke server DNS router, dicatat otomatis oleh MikroTik (tanggal/jam · IP perangkat · nama situs). Baris diawali tanda <strong>#</strong> menunjukkan waktu pengambilan bukti oleh sistem beserta sumbernya.</p>
             {{-- Isi log apa adanya (huruf mono, baris panjang dipatahkan) --}}
-            <pre style="font-family: 'DejaVu Sans Mono', monospace; font-size: 7.5pt; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; border: 1px solid #999; padding: 6px; margin: 0;">{{ $kasus->log_dns }}</pre>
+            <pre style="font-family: 'DejaVu Sans Mono', monospace; font-size: 7.5pt; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; border: 1px solid #999; padding: 6px; margin: 0;">{{ $buktiLog['teks'] }}</pre>
         </div>
     @endif
 </body>

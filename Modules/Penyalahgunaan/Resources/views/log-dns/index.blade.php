@@ -24,57 +24,19 @@
 
     {{-- Kartu filter + tabel --}}
     <x-kartu :padding="false" class="kartu-3d">
-        {{-- Filter --}}
-        <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-garis p-4">
-            {{-- Tanggal (hari ini / kemarin) --}}
-            <div class="min-w-[150px]">
-                {{-- Label --}}
-                <span class="text-[13px] text-teks-sekunder">Tanggal</span>
-                {{-- Pilihan --}}
-                <x-select name="tanggal" aria-label="Tanggal" class="mt-1">
-                    @foreach ($pilihanTanggal as $nilai => $label)
-                        <option value="{{ $nilai }}" @selected($filter['tanggal'] === $nilai)>{{ $label }} ({{ \Illuminate\Support\Carbon::parse($nilai)->translatedFormat('j M') }})</option>
-                    @endforeach
-                </x-select>
-            </div>
-            {{-- Jam awal --}}
-            <div>
-                {{-- Label --}}
-                <label for="jam_awal" class="text-[13px] text-teks-sekunder">Jam awal</label>
-                {{-- Input --}}
-                <x-text-input id="jam_awal" name="jam_awal" type="time" :value="$filter['jam_awal']" class="mt-1 block" />
-            </div>
-            {{-- Jam akhir --}}
-            <div>
-                {{-- Label --}}
-                <label for="jam_akhir" class="text-[13px] text-teks-sekunder">Jam akhir</label>
-                {{-- Input --}}
-                <x-text-input id="jam_akhir" name="jam_akhir" type="time" :value="$filter['jam_akhir']" class="mt-1 block" />
-            </div>
-            {{-- IP PC --}}
-            <div class="min-w-[150px]">
-                {{-- Label --}}
-                <label for="ip" class="text-[13px] text-teks-sekunder">IP PC</label>
-                {{-- Input --}}
-                <x-text-input id="ip" name="ip" type="text" :value="$filter['ip']" placeholder="mis. 10.11.12.192" class="mt-1 w-full font-mono" />
-            </div>
-            {{-- Cari domain --}}
-            <div class="min-w-[180px] flex-1">
-                {{-- Label --}}
-                <label for="cari" class="text-[13px] text-teks-sekunder">Cari domain</label>
-                {{-- Input --}}
-                <x-text-input id="cari" name="cari" type="search" :value="$filter['cari']" placeholder="mis. lk21, shopee" class="mt-1 w-full" />
-            </div>
-            {{-- Hanya berisiko --}}
-            <label class="mb-2.5 inline-flex items-center gap-2 text-sm">
-                {{-- Centang --}}
-                <input type="checkbox" name="berisiko" value="1" @checked($filter['berisiko']) class="rounded border-garis-input text-aksen focus:ring-aksen">
-                {{-- Label --}}
-                Hanya platform berisiko
-            </label>
-            {{-- Terapkan --}}
-            <x-secondary-button type="submit">Terapkan</x-secondary-button>
-        </form>
+        {{-- Filter (bagian bersama, sama persis dengan Bukti log DNS di Detail kasus) --}}
+        <div class="border-b border-garis p-4">
+            @include('penyalahgunaan::log-dns._filter', [
+                // Pilihan tanggal: kemarin & hari ini, dengan tanggalnya
+                'pilihanTanggal' => collect($pilihanTanggal)->mapWithKeys(fn ($label, $nilai) => [$nilai => $label.' ('.\Illuminate\Support\Carbon::parse($nilai)->translatedFormat('j M').')'])->all(),
+                // Nilai terpakai
+                'filter' => $filter,
+                // Ada kolom IP
+                'tampilIp' => true,
+                // Tujuan form = halaman ini
+                'aksi' => route('log-dns.index'),
+            ])
+        </div>
 
         {{-- Pesan galat filter --}}
         @if ($errors->any())
@@ -85,7 +47,7 @@
         <div class="border-b border-garis px-4 py-3 text-sm text-teks-sekunder">
             {{-- Jumlah + rentang --}}
             <span class="font-semibold text-teks tabular-nums">{{ number_format($daftar->total(), 0, ',', '.') }}</span> permintaan ·
-            {{ \Illuminate\Support\Carbon::parse($filter['tanggal'])->translatedFormat('j F Y') }}, {{ $filter['jam_awal'] }}–{{ $filter['jam_akhir'] }}
+            {{ \Illuminate\Support\Carbon::parse($filter['tanggal_awal'])->translatedFormat('j M Y') }} {{ $filter['jam_awal'] }} – {{ \Illuminate\Support\Carbon::parse($filter['tanggal_akhir'])->translatedFormat('j M Y') }} {{ $filter['jam_akhir'] }}
             {{-- Dibatasi --}}
             @if ($terpotong)
                 <span class="text-antri">· dibatasi 10.000 baris pertama, persempit jam atau isi IP / domain</span>

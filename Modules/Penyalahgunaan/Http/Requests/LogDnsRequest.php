@@ -7,8 +7,12 @@ namespace Modules\Penyalahgunaan\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 // Validasi filter halaman Log DNS (4 Des 2026). Semua isian opsional; yang kosong memakai bawaan di controller.
+// Rentang = (tanggal_awal + jam_awal) s/d (tanggal_akhir + jam_akhir), tanggal hanya kemarin / hari ini (opsi B).
 class LogDnsRequest extends FormRequest
 {
+    // Aturan urutan tanggal & jam (dipakai bersama Bukti log DNS di Detail kasus)
+    use AturanRentangWaktu;
+
     // Hak akses sudah dijaga middleware akses:log_dns,lihat
     public function authorize(): bool
     {
@@ -19,14 +23,19 @@ class LogDnsRequest extends FormRequest
     // Aturan validasi
     public function rules(): array
     {
+        // Tanggal yang filenya disimpan: kemarin & hari ini
+        $tanggal = 'in:'.now()->subDay()->toDateString().','.now()->toDateString();
+
         // Aturan per isian
         return [
-            // Tanggal hanya hari ini atau kemarin (file yang disimpan, opsi B)
-            'tanggal' => ['nullable', 'in:'.now()->toDateString().','.now()->subDay()->toDateString()],
+            // Tanggal awal
+            'tanggal_awal' => ['nullable', $tanggal],
+            // Tanggal akhir
+            'tanggal_akhir' => ['nullable', $tanggal],
             // Jam awal HH:MM
             'jam_awal' => ['nullable', 'date_format:H:i'],
-            // Jam akhir HH:MM, tidak sebelum jam awal
-            'jam_akhir' => ['nullable', 'date_format:H:i', 'after_or_equal:jam_awal'],
+            // Jam akhir HH:MM
+            'jam_akhir' => ['nullable', 'date_format:H:i'],
             // IP PC (opsional)
             'ip' => ['nullable', 'ipv4'],
             // Cari domain (opsional, hanya karakter nama domain)
@@ -42,9 +51,9 @@ class LogDnsRequest extends FormRequest
         // Pesan per aturan
         return [
             // Tanggal di luar pilihan
-            'tanggal.in' => 'Tanggal hanya bisa hari ini atau kemarin (log disimpan 2 hari).',
-            // Jam terbalik
-            'jam_akhir.after_or_equal' => 'Jam akhir tidak boleh sebelum jam awal.',
+            'tanggal_awal.in' => 'Tanggal hanya bisa kemarin atau hari ini (log disimpan 2 hari).',
+            // Tanggal di luar pilihan
+            'tanggal_akhir.in' => 'Tanggal hanya bisa kemarin atau hari ini (log disimpan 2 hari).',
             // Karakter aneh di pencarian
             'cari.regex' => 'Cari domain hanya boleh huruf, angka, titik, garis bawah, dan tanda hubung.',
         ];
@@ -54,6 +63,6 @@ class LogDnsRequest extends FormRequest
     public function attributes(): array
     {
         // Nama ramah
-        return ['jam_awal' => 'jam awal', 'jam_akhir' => 'jam akhir', 'ip' => 'IP PC', 'cari' => 'cari domain'];
+        return ['tanggal_awal' => 'tanggal awal', 'tanggal_akhir' => 'tanggal akhir', 'jam_awal' => 'jam awal', 'jam_akhir' => 'jam akhir', 'ip' => 'IP PC', 'cari' => 'cari domain'];
     }
 }
