@@ -218,8 +218,14 @@ class Penindakan
                 // Selesai
                 return;
             }
+            // Asal bukti
+            $asal = ($hasil['sumber'] ?? 'router') === 'berkas'
+                // File harian server (syslog remote MikroTik): baris "tanggal jam IP domain"
+                ? 'file log DNS server (syslog MikroTik)'
+                // Buffer memori router: baris asli RouterOS
+                : "buffer log {$perangkat->nama} ({$perangkat->alamat_ip})";
             // Baris keterangan pengambilan
-            $judul = '# Diambil '.now()->translatedFormat('j M Y H:i:s')." dari {$perangkat->nama} ({$perangkat->alamat_ip}), IP {$kasus->alamat_ip}, {$menit} menit terakhir, ".count($baru).' baris';
+            $judul = '# Diambil '.now()->translatedFormat('j M Y H:i:s')." dari {$asal}, IP {$kasus->alamat_ip}, {$menit} menit terakhir, ".count($baru).' baris';
             // Tambahkan di bawah isi lama
             $kasus->forceFill(['log_dns' => trim($lama."\n\n".$judul."\n".implode("\n", $baru))])->saveQuietly();
         } catch (\Throwable $e) {

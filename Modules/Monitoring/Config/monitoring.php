@@ -62,6 +62,28 @@ return [
     // Buffer berputar (yang lama tertimpa), jadi RAM tetap ±2 MB dan isinya ±45 menit terakhir.
     'buffer_log_dns' => 'simrsdns',
 
+    // File log DNS harian dari syslog remote MikroTik (keputusan 4 Des 2026). Sumber UTAMA Riwayat DNS & bukti kasus;
+    // buffer "simrsdns" di atas jadi cadangan kalau penerima mati / file belum ada.
+    // Di MikroTik: /system logging action add name=simrsdnsremote target=remote remote=<IP server> remote-port=514
+    //              /system logging add topics=dns,!packet action=simrsdnsremote
+    // Penerima: php artisan log-dns:terima (jalan terus). Isi file hanya baris permintaan: "tanggal jam IP domain".
+    'log_dns' => [
+        // (Nilai kosong di .env otomatis kembali ke bawaan, karena env() mengembalikan teks kosong, bukan null)
+        // Folder file harian. Server: di LUAR folder project, mis. D:/worklog/log-dns. Bawaan: storage/app/log-dns (tidak ikut Git)
+        'path' => env('LOG_DNS_PATH') ?: storage_path('app/log-dns'),
+        // Alamat & port UDP penerima syslog (port syslog standar 514; ganti di sini DAN di MikroTik kalau bentrok)
+        'host' => env('LOG_DNS_HOST') ?: '0.0.0.0',
+        // Port UDP
+        'port' => (int) (env('LOG_DNS_PORT') ?: 514),
+        // IP pengirim yang diterima, dipisah koma (paket dari IP lain dibuang supaya log tidak bisa dipalsukan PC user).
+        // Kosong = hanya IP MikroTik yang terdaftar di menu Perangkat Jaringan. Uji lewat VPN: paket datang dari 21.22.23.1
+        'pengirim' => array_values(array_filter(array_map('trim', explode(',', (string) env('LOG_DNS_PENGIRIM', ''))))),
+        // Penerima dianggap mati kalau file hari ini tidak berubah selama sekian detik (lalu pakai buffer router)
+        'basi_detik' => 180,
+        // Rentang Riwayat DNS di Aktivitas web kalau sumbernya file (menit ke belakang)
+        'riwayat_menit' => (int) (env('LOG_DNS_RIWAYAT_MENIT') ?: 120),
+    ],
+
     // Layanan DNS terenkripsi (DNS over HTTPS / DoH). Kalau PC memakainya (mis. Firefox / Chrome "Secure DNS"),
     // permintaan DNS-nya tidak lewat router, sehingga sebagian situs tidak bisa dinamai oleh Aktivitas web.
     // Dikenali dari nama di DNS cache (mis. mozilla.cloudflare-dns.com) ... (ditambahkan 2 Des 2026)

@@ -29,6 +29,8 @@
         <!-- Nama database khusus test; isinya dikosongkan otomatis setiap test berjalan -->
         <env name="DB_DATABASE" value="worklog_test" force="true"/>
         <env name="DB_URL" value=""/>
+        <!-- File log DNS harian saat test: folder terpisah, supaya tidak tercampur file penerima syslog sungguhan (force = mengalahkan .env) -->
+        <env name="LOG_DNS_PATH" value="storage/framework/testing/log-dns" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

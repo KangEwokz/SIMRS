@@ -542,7 +542,7 @@
                                     {{-- ===== Riwayat DNS PC ini (dari log router, bukti per PC) ===== --}}
                                     <div class="rounded-lg border border-garis p-3">
                                         {{-- Judul + rentang waktu --}}
-                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-teks-sekunder">Riwayat DNS PC ini <span class="font-normal normal-case" x-show="modal.hasil.riwayat?.aktif && modal.hasil.riwayat?.sejak" x-text="'(sejak ' + modal.hasil.riwayat?.sejak + ' · pasti dari PC ini)'"></span></p>
+                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-teks-sekunder">Riwayat DNS PC ini <span class="font-normal normal-case" x-show="modal.hasil.riwayat?.aktif && modal.hasil.riwayat?.sejak" x-text="'(sejak ' + modal.hasil.riwayat?.sejak + ' · pasti dari PC ini · ' + (modal.hasil.riwayat?.sumber === 'berkas' ? 'file log server' : 'buffer router') + ')'"></span></p>
                                         {{-- Logging DNS di router belum dinyalakan --}}
                                         <p x-show="!modal.hasil.riwayat?.aktif" class="text-xs text-teks-sekunder">Belum aktif di router ini. Nyalakan logging DNS (buffer <span class="font-mono">simrsdns</span>) supaya situs yang diminta PC ini tercatat lengkap dengan jamnya.</p>
                                         {{-- Aktif tapi tidak ada permintaan --}}

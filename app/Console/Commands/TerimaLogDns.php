@@ -1,0 +1,158 @@
+<?php
+
+// Lokasi command di dalam aplikasi
+namespace App\Console\Commands;
+
+// Model perangkat jaringan (daftar IP MikroTik yang boleh mengirim)
+use Modules\Monitoring\Models\PerangkatJaringan;
+// Service file log DNS harian
+use Modules\Monitoring\Services\LogDnsBerkas;
+// Class dasar command Artisan
+use Illuminate\Console\Command;
+
+// Penerima syslog remote MikroTik untuk log DNS (keputusan Mas Rahman 4 Des 2026).
+// Jalan TERUS (di server: Windows Service / Task Scheduler saat menyala). Mendengarkan UDP (bawaan 0.0.0.0:514),
+// menerima paket hanya dari IP pengirim yang diizinkan, menyimpan HANYA baris "dns query from <IP>: ..." ke
+// file harian (LogDnsBerkas), dan setiap lewat 00.00 WIB menghapus file 2 hari lalu (simpan hari ini + kemarin).
+// Kalau penerima mati, router tidak terganggu (paket UDP hanya terbuang) dan SIMRS memakai buffer router "simrsdns".
+class TerimaLogDns extends Command
+{
+    // Nama perintah. --detik dipakai untuk uji (berhenti sendiri setelah N detik); 0 = jalan terus
+    protected $signature = 'log-dns:terima {--detik=0 : Berhenti setelah sekian detik (untuk uji), 0 = jalan terus}';
+
+    // Keterangan di daftar php artisan
+    protected $description = 'Terima log DNS MikroTik lewat syslog UDP dan simpan ke file harian (tanpa database)';
+
+    // Isi perintah
+    public function handle(LogDnsBerkas $berkas): int
+    {
+        // Alamat dengar, mis. udp://0.0.0.0:514
+        $alamat = 'udp://'.config('monitoring.log_dns.host', '0.0.0.0').':'.config('monitoring.log_dns.port', 514);
+        // IP pengirim yang diizinkan: dari .env, kalau kosong IP MikroTik yang terdaftar
+        $pengirim = config('monitoring.log_dns.pengirim') ?: PerangkatJaringan::where('kategori', 'mikrotik')->pluck('alamat_ip')->all();
+        // Buka soket UDP
+        $soket = @stream_socket_server($alamat, $kodeGalat, $pesanGalat, STREAM_SERVER_BIND);
+        // Gagal (port dipakai program lain / izin)
+        if (! $soket) {
+            // Tampilkan sebab
+            $this->error("Tidak bisa membuka {$alamat}: {$pesanGalat}. Pastikan port tidak dipakai program lain (atau ganti LOG_DNS_PORT di .env DAN remote-port di MikroTik).");
+
+            // Gagal
+            return self::FAILURE;
+        }
+
+        // Hapus file lama saat mulai (kalau penerima sempat mati melewati tengah malam)
+        $this->hapusLama($berkas);
+        // Info awal
+        $this->info("Mendengarkan {$alamat} → ".$berkas->folder());
+        // Info pengirim yang diizinkan
+        $this->line('Pengirim diizinkan: '.($pengirim ? implode(', ', $pengirim) : '(belum ada, semua paket ditolak)'));
+
+        // Baris menunggu ditulis
+        $antrian = [];
+        // Waktu tulis terakhir
+        $terakhirTulis = microtime(true);
+        // Waktu laporan terakhir
+        $terakhirLapor = microtime(true);
+        // Tanggal berjalan (untuk deteksi lewat tengah malam)
+        $tanggal = now()->toDateString();
+        // Penghitung
+        $statistik = ['diterima' => 0, 'disimpan' => 0, 'ditolak' => 0];
+        // Batas waktu jalan (uji)
+        $berhentiPada = (int) $this->option('detik') > 0 ? microtime(true) + (int) $this->option('detik') : null;
+
+        // Putaran utama
+        while ($berhentiPada === null || microtime(true) < $berhentiPada) {
+            // Tunggu paket maks. 1 detik (supaya tetap bisa menulis berkala & cek tengah malam)
+            $baca = [$soket];
+            // Lainnya tidak dipakai
+            $tulis = $kecuali = null;
+            // Ada paket?
+            if (@stream_select($baca, $tulis, $kecuali, 1) > 0) {
+                // Ambil semua paket yang sedang antre (maks. 2000 sekali putar)
+                for ($i = 0; $i < 2000; $i++) {
+                    // Satu paket
+                    $paket = @stream_socket_recvfrom($soket, 4096, 0, $dari);
+                    // Tidak ada lagi
+                    if ($paket === false || $paket === '') {
+                        // Selesai menyedot
+                        break;
+                    }
+                    // Hitung
+                    $statistik['diterima']++;
+                    // IP pengirim (tanpa port)
+                    $ipPengirim = preg_replace('/:\d+$/', '', (string) $dari);
+                    // Bukan pengirim yang diizinkan: buang
+                    if (! in_array($ipPengirim, $pengirim, true)) {
+                        // Hitung
+                        $statistik['ditolak']++;
+
+                        // Lanjut
+                        continue;
+                    }
+                    // Urai: hanya permintaan DNS dari client
+                    $isi = $berkas->uraiPaket($paket);
+                    // Bukan permintaan (done / local query, dsb.)
+                    if ($isi === null) {
+                        // Lanjut
+                        continue;
+                    }
+                    // Antre dengan jam terima (paket syslog MikroTik tidak membawa jam)
+                    $antrian[] = ['waktu' => now(), ...$isi];
+                    // Jangan biarkan soket nonblok terus: kembali ke select kalau soket kosong
+                    stream_set_blocking($soket, false);
+                }
+                // Kembali mode blok untuk select berikutnya
+                stream_set_blocking($soket, true);
+            }
+
+            // Tulis ke file tiap 1 detik atau kalau antrean sudah banyak
+            if ($antrian !== [] && (count($antrian) >= 500 || microtime(true) - $terakhirTulis >= 1)) {
+                // Tulis
+                $statistik['disimpan'] += $berkas->tulis($antrian);
+                // Kosongkan antrean
+                $antrian = [];
+                // Catat waktu
+                $terakhirTulis = microtime(true);
+            }
+
+            // Lewat tengah malam: hapus file 2 hari lalu (opsi B)
+            if (now()->toDateString() !== $tanggal) {
+                // Tanggal baru
+                $tanggal = now()->toDateString();
+                // Hapus
+                $this->hapusLama($berkas);
+            }
+
+            // Laporan singkat tiap 60 detik
+            if (microtime(true) - $terakhirLapor >= 60) {
+                // Cetak
+                $this->line(now()->format('H:i:s')." diterima {$statistik['diterima']} · disimpan {$statistik['disimpan']} · ditolak {$statistik['ditolak']}");
+                // Catat waktu
+                $terakhirLapor = microtime(true);
+            }
+        }
+
+        // Sisa antrean (saat berhenti karena --detik)
+        $statistik['disimpan'] += $berkas->tulis($antrian);
+        // Tutup soket
+        fclose($soket);
+        // Ringkasan akhir
+        $this->info("Selesai: diterima {$statistik['diterima']} · disimpan {$statistik['disimpan']} · ditolak {$statistik['ditolak']}");
+
+        // Berhasil
+        return self::SUCCESS;
+    }
+
+    // Hapus file lama + tampilkan nama file yang dihapus
+    private function hapusLama(LogDnsBerkas $berkas): void
+    {
+        // Hapus
+        $dihapus = $berkas->bersihkan();
+        // Ada yang dihapus
+        if ($dihapus !== []) {
+            // Tampilkan
+            $this->line('Dihapus (lebih dari kemarin): '.implode(', ', $dihapus));
+        }
+    }
+}

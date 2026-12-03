@@ -11,7 +11,12 @@ use Modules\Monitoring\Models\PerangkatJaringan;
 class MikrotikMonitoring
 {
     // Penghubung SSH disuntik otomatis oleh Laravel
-    public function __construct(protected SshConnector $ssh) {}
+    public function __construct(
+        // Penghubung SSH ke router
+        protected SshConnector $ssh,
+        // File log DNS harian dari syslog remote (sumber utama Riwayat DNS & bukti kasus, 4 Des 2026)
+        protected LogDnsBerkas $berkasDns,
+    ) {}
 
     // Ambil semua data router dalam SATU koneksi SSH (ringan): resource, interface, user hotspot,
     // client DHCP, tabel ARP, dan nama perangkat dari firewall address-list
@@ -457,19 +462,26 @@ class MikrotikMonitoring
         $polaIp = str_replace('.', '[.]', $ip);
         // Nama buffer log DNS di router (lihat config monitoring.buffer_log_dns)
         $buffer = $this->namaBufferAman((string) config('monitoring.buffer_log_dns', 'simrsdns'));
-        // Koneksi aktif dari IP ini + DNS cache router + riwayat DNS PC ini (satu koneksi SSH)
-        $hasil = $this->ssh->jalankan($perangkat, implode('; :put "---SPLIT---"; ', [
+        // Sumber Riwayat DNS: file harian syslog di server (utama, riwayat lebih panjang) kalau penerimanya hidup,
+        // kalau tidak buffer memori router (cadangan). Dengan file, router tidak perlu menyaring buffer log.
+        $pakaiBerkas = $this->berkasDns->tersedia();
+        // Perintah ke router (satu koneksi SSH)
+        $perintah = [
             // Koneksi aktif
             "/ip firewall connection print terse without-paging where src-address~\"^{$polaIp}:\"",
             // SELURUH DNS cache (A + CNAME). "cache print" biasa hanya berisi A record, sehingga nama asli
             // di awal rantai CNAME (mis. www.youtube.com → ...google.com) hilang dan yang tampil nama CDN-nya
             '/ip dns cache all print terse without-paging',
+        ];
+        // Cadangan: riwayat dari buffer router
+        if (! $pakaiBerkas) {
             // Status logging DNS + jam catatan tertua di buffer (untuk keterangan "riwayat sejak jam ...")
-            ":put (\"aktif=\" . [/system logging print count-only where action={$buffer} and !disabled]); :local d [/log find where buffer={$buffer}]; :if ([:len \$d] > 0) do={:put (\"tertua=\" . [/log get [:pick \$d 0] time])}",
+            $perintah[] = ":put (\"aktif=\" . [/system logging print count-only where action={$buffer} and !disabled]); :local d [/log find where buffer={$buffer}]; :if ([:len \$d] > 0) do={:put (\"tertua=\" . [/log get [:pick \$d 0] time])}";
             // Riwayat DNS: hanya baris "dns query from <IP ini>:" (disaring di router supaya data yang dikirim kecil)
-            ":do {/log print terse without-paging where buffer={$buffer} and message~\"from {$polaIp}:\"} on-error={}",
-            // Batas 15 detik: tabel koneksi router RS sangat besar (penyaringan per IP ±4 dtk), batas bawaan 5 dtk bisa memotong keluaran
-        ]), 15);
+            $perintah[] = ":do {/log print terse without-paging where buffer={$buffer} and message~\"from {$polaIp}:\"} on-error={}";
+        }
+        // Batas 15 detik: tabel koneksi router RS sangat besar (penyaringan per IP ±4 dtk), batas bawaan 5 dtk bisa memotong keluaran
+        $hasil = $this->ssh->jalankan($perangkat, implode('; :put "---SPLIT---"; ', $perintah), 15);
         // Gagal
         if (! $hasil['berhasil']) {
             // Kembalikan error
@@ -632,8 +644,22 @@ class MikrotikMonitoring
         // Domain lain yang berasal dari IP bersama (ditampilkan "perlu dicek")
         $domainBersama = $urutLain->take(10)->filter(fn ($d) => $lain[$d])->values()->all();
 
-        // 3. Riwayat DNS PC ini dari log router (bukti per PC, tidak tercampur PC lain & tidak tergantung umur cache)
-        $riwayat = $this->riwayatDns($ip, $bagian[2] ?? '', $bagian[3] ?? '', $aturan, $abaikan, $domainDoh);
+        // 3. Riwayat DNS PC ini (bukti per PC, tidak tercampur PC lain & tidak tergantung umur cache)
+        if ($pakaiBerkas) {
+            // Dari file harian server: N menit terakhir (config log_dns.riwayat_menit, bawaan 120)
+            $entri = $this->entriDariBerkas($ip, now()->subMinutes((int) config('monitoring.log_dns.riwayat_menit', 120)));
+            // Hitung riwayat (selalu aktif karena penerima hidup)
+            $riwayat = $this->riwayatDns($entri, true, $this->labelSejakBerkas(), 'berkas', $aturan, $abaikan, $domainDoh);
+        } else {
+            // Status logging router ("aktif=1") + jam catatan tertua
+            $teksStatus = $bagian[2] ?? '';
+            // Logging DNS menyala di router
+            $aktif = preg_match('/aktif=(\d+)/', $teksStatus, $a) === 1 && (int) $a[1] > 0;
+            // Jam catatan tertua di buffer router
+            $sejak = preg_match('/tertua=([^\r\n]+)/', $teksStatus, $s) === 1 ? trim($s[1]) : null;
+            // Dari buffer memori router (cadangan)
+            $riwayat = $this->riwayatDns($this->entriDariRouter($ip, $bagian[3] ?? ''), $aktif, $sejak, 'router', $aturan, $abaikan, $domainDoh);
+        }
         // Riwayat menunjukkan pemakaian DoH juga
         $pakaiDoh = $pakaiDoh || $riwayat['pakai_doh'];
 
@@ -680,15 +706,25 @@ class MikrotikMonitoring
         ];
     }
 
-    // Ambil log DNS ASLI (baris apa adanya dari MikroTik) milik satu IP, N menit terakhir, dari buffer memori "simrsdns".
-    // Dipakai sebagai bukti kasus Penyalahgunaan Internet (disimpan di kolom log_dns saat Kunci layar / Blokir).
-    // Hasil: ['berhasil' => bool, 'baris' => [baris log asli, urut lama → baru], 'galat' => ?string]
+    // Ambil log DNS milik satu IP, N menit terakhir. Dipakai sebagai bukti kasus Penyalahgunaan Internet
+    // (disimpan di kolom log_dns saat Kunci layar / Blokir). Sumber (4 Des 2026): file harian server (syslog)
+    // kalau penerimanya hidup → baris "tanggal jam IP domain"; kalau tidak, buffer memori router "simrsdns"
+    // → baris asli RouterOS apa adanya.
+    // Hasil: ['berhasil' => bool, 'baris' => [baris, urut lama → baru], 'galat' => ?string, 'sumber' => 'berkas'|'router']
     public function logDns(PerangkatJaringan $perangkat, string $ip, int $menit = 30): array
     {
-        // Wajib IPv4 yang valid (dipakai di perintah RouterOS)
+        // Wajib IPv4 yang valid (dipakai di perintah RouterOS & pencarian file)
         if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
             // Gagal
-            return ['berhasil' => false, 'baris' => [], 'galat' => 'Format IP tidak valid.'];
+            return ['berhasil' => false, 'baris' => [], 'galat' => 'Format IP tidak valid.', 'sumber' => null];
+        }
+        // Sumber utama: file harian server (tanpa SSH ke router)
+        if ($this->berkasDns->tersedia()) {
+            // Baris milik IP ini, N menit terakhir, maks. 500 baris terbaru
+            $baris = array_column($this->berkasDns->baca($ip, now()->subMinutes($menit)), 'baris');
+
+            // Hasil
+            return ['berhasil' => true, 'baris' => array_slice($baris, -500), 'galat' => null, 'sumber' => 'berkas'];
         }
         // Nama buffer aman
         $buffer = $this->namaBufferAman((string) config('monitoring.buffer_log_dns', 'simrsdns'));
@@ -699,7 +735,7 @@ class MikrotikMonitoring
         // SSH gagal
         if (! $hasil['berhasil']) {
             // Kembalikan error
-            return ['berhasil' => false, 'baris' => [], 'galat' => $hasil['galat']];
+            return ['berhasil' => false, 'baris' => [], 'galat' => $hasil['galat'], 'sumber' => 'router'];
         }
 
         // Batas waktu paling lama yang diambil
@@ -727,7 +763,7 @@ class MikrotikMonitoring
         }
 
         // Maksimal 500 baris terbaru, supaya kolom tidak membengkak
-        return ['berhasil' => true, 'baris' => array_slice($baris, -500), 'galat' => null];
+        return ['berhasil' => true, 'baris' => array_slice($baris, -500), 'galat' => null, 'sumber' => 'router'];
     }
 
     // Ubah tanggal + jam di log RouterOS jadi waktu. Tanggal kosong = hari ini; "dec/02" = tahun berjalan; "dec/02/2025" = lengkap
@@ -768,28 +804,14 @@ class MikrotikMonitoring
         return preg_match('/^[A-Za-z0-9_-]{1,40}$/', $nama) ? $nama : 'simrsdns';
     }
 
-    // Riwayat DNS satu PC dari log router (buffer memori "simrsdns", topik dns,!packet).
+    // Ubah baris log router (buffer memori "simrsdns", topik dns,!packet) jadi daftar entri riwayat.
     // Baris log: "20:56:43 dns query from 10.11.12.192: #34190394 social.d21.team. A"
     // (catatan dari hari sebelumnya diawali tanggal, mis. "dec/02 23:59:01 dns query from ...").
-    // Hasil: aktif (logging menyala), sejak (jam catatan tertua di buffer), platform & domain_lain
-    // beserta jam pertama/terakhir diminta dan jumlah permintaan, jumlah_latar, pakai_doh.
-    private function riwayatDns(string $ip, string $teksStatus, string $teksLog, array $aturan, array $abaikan, array $domainDoh): array
+    // Hasil: [['jam' => label jam, 'domain' => nama yang diminta], ...] urut lama → baru, hanya milik IP ini
+    private function entriDariRouter(string $ip, string $teksLog): array
     {
-        // Logging DNS menyala di router (baris "aktif=1")
-        $aktif = preg_match('/aktif=(\d+)/', $teksStatus, $a) === 1 && (int) $a[1] > 0;
-        // Jam catatan tertua di buffer (bisa diawali tanggal)
-        $sejak = preg_match('/tertua=([^\r\n]+)/', $teksStatus, $s) === 1 ? trim($s[1]) : null;
-        // Penampung platform dikenal
-        $platform = [];
-        // Penampung situs lain (domain utama)
-        $lain = [];
-        // Domain latar belakang (unik)
-        $latar = [];
-        // Penanda DoH
-        $pakaiDoh = false;
-        // Nomor urut baris (makin besar = makin baru), untuk mengurutkan hasil
-        $urut = 0;
-
+        // Penampung
+        $entri = [];
         // Per baris log
         foreach (preg_split('/\r\n|\r|\n/', $teksLog) as $baris) {
             // Ambil [tanggal opsional] jam, IP penanya, nama yang diminta. Jenis di ujung bisa berspasi, mis. "UNKNOWN (65)"
@@ -803,15 +825,72 @@ class MikrotikMonitoring
                 // Lewati
                 continue;
             }
+            // Simpan (jam dengan tanggal kalau ada)
+            $entri[] = ['jam' => trim(($m[1] ?? '').' '.$m[2]), 'domain' => strtolower($m[4])];
+        }
+
+        // Daftar entri
+        return $entri;
+    }
+
+    // Ambil entri riwayat satu IP dari file harian server sejak waktu tertentu.
+    // Label jam: hari ini "20:56:43", hari sebelumnya "3 Des 23:59:58"
+    private function entriDariBerkas(string $ip, \Illuminate\Support\Carbon $dari): array
+    {
+        // Tanggal hari ini (untuk membedakan label)
+        $hariIni = now()->toDateString();
+
+        // Ubah setiap baris file jadi entri
+        return array_map(function (array $b) use ($hariIni) {
+            // Waktu baris
+            $waktu = \Illuminate\Support\Carbon::parse($b['waktu']);
+
+            // Label jam + domain
+            return ['jam' => $waktu->toDateString() === $hariIni ? $waktu->format('H:i:s') : $waktu->translatedFormat('j M H:i:s'), 'domain' => $b['domain']];
+        }, $this->berkasDns->baca($ip, $dari));
+    }
+
+    // Keterangan "sejak" untuk riwayat dari file: catatan paling awal yang tersimpan, dibatasi rentang riwayat
+    private function labelSejakBerkas(): string
+    {
+        // Awal rentang riwayat
+        $awal = now()->subMinutes((int) config('monitoring.log_dns.riwayat_menit', 120));
+        // Catatan paling awal di file
+        $pertama = $this->berkasDns->sejak();
+        // Yang lebih baru dari keduanya
+        $sejak = $pertama && \Illuminate\Support\Carbon::parse($pertama)->gt($awal) ? \Illuminate\Support\Carbon::parse($pertama) : $awal;
+
+        // Hari ini cukup jam, hari lain dengan tanggal
+        return $sejak->isToday() ? $sejak->format('H:i:s') : $sejak->translatedFormat('j M H:i:s');
+    }
+
+    // Olah daftar entri riwayat DNS satu PC (dari router ATAU file server) menjadi ringkasan:
+    // platform & domain_lain beserta jam pertama/terakhir diminta dan jumlah permintaan, jumlah_latar, pakai_doh.
+    // $aktif = sumber menyala; $sejak = jam catatan tertua; $sumber = 'berkas' (file server) / 'router' (buffer router)
+    private function riwayatDns(array $entri, bool $aktif, ?string $sejak, string $sumber, array $aturan, array $abaikan, array $domainDoh): array
+    {
+        // Penampung platform dikenal
+        $platform = [];
+        // Penampung situs lain (domain utama)
+        $lain = [];
+        // Domain latar belakang (unik)
+        $latar = [];
+        // Penanda DoH
+        $pakaiDoh = false;
+        // Nomor urut baris (makin besar = makin baru), untuk mengurutkan hasil
+        $urut = 0;
+
+        // Per entri
+        foreach ($entri as $e) {
             // Nama huruf kecil
-            $nama = strtolower($m[4]);
+            $nama = strtolower($e['domain']);
             // Pencarian balik (in-addr.arpa) & nama tanpa titik bukan situs
             if (! str_contains($nama, '.') || str_ends_with($nama, '.arpa')) {
                 // Lewati
                 continue;
             }
-            // Jam (dengan tanggal kalau ada)
-            $jam = trim(($m[1] ?? '').' '.$m[2]);
+            // Label jam
+            $jam = $e['jam'];
             // Nomor urut naik
             $urut++;
 
@@ -873,10 +952,12 @@ class MikrotikMonitoring
 
         // Hasil
         return [
-            // Logging DNS menyala di router
+            // Sumber riwayat menyala (file server hidup / logging router menyala)
             'aktif' => $aktif,
-            // Jam catatan tertua di buffer router
+            // Jam catatan tertua yang dipakai
             'sejak' => $sejak,
+            // Asal data: 'berkas' = file harian server (syslog), 'router' = buffer memori router (cadangan)
+            'sumber' => $sumber,
             // Platform dikenal (terbaru di atas)
             'platform' => $rapikan($platform, 20),
             // Situs lain (terbaru di atas, maks. 15)
