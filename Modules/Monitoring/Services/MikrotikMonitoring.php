@@ -680,6 +680,87 @@ class MikrotikMonitoring
         ];
     }
 
+    // Ambil log DNS ASLI (baris apa adanya dari MikroTik) milik satu IP, N menit terakhir, dari buffer memori "simrsdns".
+    // Dipakai sebagai bukti kasus Penyalahgunaan Internet (disimpan di kolom log_dns saat Kunci layar / Blokir).
+    // Hasil: ['berhasil' => bool, 'baris' => [baris log asli, urut lama → baru], 'galat' => ?string]
+    public function logDns(PerangkatJaringan $perangkat, string $ip, int $menit = 30): array
+    {
+        // Wajib IPv4 yang valid (dipakai di perintah RouterOS)
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // Gagal
+            return ['berhasil' => false, 'baris' => [], 'galat' => 'Format IP tidak valid.'];
+        }
+        // Nama buffer aman
+        $buffer = $this->namaBufferAman((string) config('monitoring.buffer_log_dns', 'simrsdns'));
+        // Titik ditulis [.] supaya aman dari escape backslash di RouterOS v6
+        $polaIp = str_replace('.', '[.]', $ip);
+        // Hanya baris "dns query from <IP>:" (disaring di router supaya data kecil)
+        $hasil = $this->ssh->jalankan($perangkat, ":do {/log print terse without-paging where buffer={$buffer} and message~\"from {$polaIp}:\"} on-error={}", 10);
+        // SSH gagal
+        if (! $hasil['berhasil']) {
+            // Kembalikan error
+            return ['berhasil' => false, 'baris' => [], 'galat' => $hasil['galat']];
+        }
+
+        // Batas waktu paling lama yang diambil
+        $batas = now()->subMinutes($menit);
+        // Penampung baris yang lolos
+        $baris = [];
+        // Per baris keluaran
+        foreach (preg_split('/\r\n|\r|\n/', $hasil['keluaran']) as $teks) {
+            // Buang spasi di ujung
+            $teks = trim($teks);
+            // Ambil [tanggal opsional] + jam, dan pastikan memang permintaan DNS dari IP ini
+            if (! preg_match('/^(?:([a-z]{3}\/\d{2}(?:\/\d{4})?)\s+)?(\d{2}:\d{2}:\d{2})\s+dns query from ([\d\.]+):/i', $teks, $m) || $m[3] !== $ip) {
+                // Lewati
+                continue;
+            }
+            // Waktu baris (tanpa tanggal = hari ini)
+            $waktu = $this->waktuLog($m[1] ?? '', $m[2]);
+            // Di luar rentang N menit terakhir
+            if ($waktu === null || $waktu->lt($batas)) {
+                // Lewati
+                continue;
+            }
+            // Simpan baris asli
+            $baris[] = $teks;
+        }
+
+        // Maksimal 500 baris terbaru, supaya kolom tidak membengkak
+        return ['berhasil' => true, 'baris' => array_slice($baris, -500), 'galat' => null];
+    }
+
+    // Ubah tanggal + jam di log RouterOS jadi waktu. Tanggal kosong = hari ini; "dec/02" = tahun berjalan; "dec/02/2025" = lengkap
+    private function waktuLog(string $tanggal, string $jam): ?\Illuminate\Support\Carbon
+    {
+        // Tangkap tanggal yang salah format
+        try {
+            // Tanpa tanggal: hari ini
+            if ($tanggal === '') {
+                // Hari ini + jam
+                $waktu = \Illuminate\Support\Carbon::parse(now()->toDateString().' '.$jam);
+
+                // Jam "di masa depan" (lewat tengah malam) = kemarin
+                return $waktu->gt(now()->addMinute()) ? $waktu->subDay() : $waktu;
+            }
+            // Pecah bulan/tanggal/tahun
+            $bagian = explode('/', strtolower($tanggal));
+            // Nomor bulan dari singkatan Inggris RouterOS
+            $bulan = array_search($bagian[0], ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], true);
+            // Bulan tidak dikenal
+            if ($bulan === false) {
+                // Tidak bisa dibaca
+                return null;
+            }
+
+            // Susun waktu lengkap (tahun berjalan kalau tidak ditulis)
+            return \Illuminate\Support\Carbon::create((int) ($bagian[2] ?? now()->year), $bulan + 1, (int) $bagian[1])->setTimeFromTimeString($jam);
+        } catch (\Throwable) {
+            // Tidak bisa dibaca
+            return null;
+        }
+    }
+
     // Nama buffer log yang aman dipakai di perintah RouterOS (hanya huruf, angka, _ dan -)
     private function namaBufferAman(string $nama): string
     {
@@ -711,8 +792,9 @@ class MikrotikMonitoring
 
         // Per baris log
         foreach (preg_split('/\r\n|\r|\n/', $teksLog) as $baris) {
-            // Ambil [tanggal opsional] jam, IP penanya, nama yang diminta
-            if (! preg_match('/^\s*(?:([a-z]{3}\/\d{2}(?:\/\d{4})?)\s+)?(\d{2}:\d{2}:\d{2})\s+dns query from ([\d\.]+): #\d+ (\S+?)\.?\s+\S+\s*$/i', $baris, $m)) {
+            // Ambil [tanggal opsional] jam, IP penanya, nama yang diminta. Jenis di ujung bisa berspasi, mis. "UNKNOWN (65)"
+            // (permintaan HTTPS record, tanda PC mencari DNS terenkripsi), jadi ujung baris dibaca bebas
+            if (! preg_match('/^\s*(?:([a-z]{3}\/\d{2}(?:\/\d{4})?)\s+)?(\d{2}:\d{2}:\d{2})\s+dns query from ([\d\.]+): #\d+ (\S+?)\.?\s+.*$/i', $baris, $m)) {
                 // Bukan baris permintaan DNS: lewati
                 continue;
             }

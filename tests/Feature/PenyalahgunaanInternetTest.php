@@ -111,8 +111,12 @@ class PenyalahgunaanInternetTest extends TestCase
         // Kunci lagi IP yang sama → ditolak, tidak dobel
         $this->kunci()->assertStatus(422)->assertJsonPath('berhasil', false);
         $this->assertSame(1, PeringatanKlien::count());
-        // Tidak ada SSH untuk kunci layar
-        $this->assertSame([], $this->ssh->perintah);
+        // Kunci layar hanya 1 SSH: membaca bukti log DNS PC itu (buffer simrsdns), tidak mengubah apa pun di router
+        $this->assertCount(1, $this->ssh->perintah);
+        // Perintah baca log milik IP ini saja
+        $this->assertStringContainsString('/log print terse without-paging where buffer=simrsdns and message~"from 10[.]11[.]12[.]5:"', $this->ssh->perintah[0]);
+        // Router tidak mengirim baris log → kolom bukti kosong
+        $this->assertNull($kasus->log_dns);
     }
 
     // Blokir: MikroTik dulu (comment unik), lalu kasus. Kunci + blokir IP yang sama = 1 kasus
@@ -126,8 +130,10 @@ class PenyalahgunaanInternetTest extends TestCase
             ->assertOk()->json();
         // IP ditandai terkunci + diblokir
         $this->assertSame(['id' => $json['kasus_aktif']['10.11.12.5']['id'], 'kunci' => true, 'blokir' => 'ip'], $json['kasus_aktif']['10.11.12.5']);
-        // Perintah address-list + timeout + comment unik SIMRS-IP-...
-        $this->assertMatchesRegularExpression('/^\/ip firewall address-list add address=10\.11\.12\.5 list="PENYUSUP" comment="SIMRS-IP-\d{8}-\d{6}-[A-Z0-9]{4}" timeout=1d$/', $this->ssh->perintah[0]);
+        // Perintah address-list + timeout + comment unik SIMRS-IP-... ([0] = baca log saat kunci layar)
+        $this->assertMatchesRegularExpression('/^\/ip firewall address-list add address=10\.11\.12\.5 list="PENYUSUP" comment="SIMRS-IP-\d{8}-\d{6}-[A-Z0-9]{4}" timeout=1d$/', $this->ssh->perintah[1]);
+        // Setelah blokir berhasil: baca bukti log DNS
+        $this->assertStringContainsString('buffer=simrsdns', $this->ssh->perintah[2]);
         // Tetap 1 kasus berisi kunci + blokir, temuan digabung
         $this->assertSame(1, PenyalahgunaanInternet::count());
         $kasus = PenyalahgunaanInternet::firstOrFail();
@@ -145,8 +151,8 @@ class PenyalahgunaanInternetTest extends TestCase
         $this->actingAs($this->admin)->postJson('/penyalahgunaan/blokir', ['perangkat_jaringan_id' => $this->mikrotik->id, 'ip' => '10.11.12.5', 'daftar' => 'A" ; /system reboot'])->assertStatus(422);
         // IP dilindungi (router sendiri) ditolak
         $this->actingAs($this->admin)->postJson('/penyalahgunaan/blokir', ['perangkat_jaringan_id' => $this->mikrotik->id, 'ip' => '10.10.10.1'])->assertStatus(422);
-        // Total perintah SSH: blokir pertama + MAC yang ditolak
-        $this->assertCount(2, $this->ssh->perintah);
+        // Total perintah SSH: log (kunci) + blokir + log (blokir) + MAC yang ditolak (gagal = tanpa baca log)
+        $this->assertCount(4, $this->ssh->perintah);
     }
 
     // Tombol buka TIDAK aktif sebelum form diisi; server juga menolak
@@ -316,6 +322,71 @@ class PenyalahgunaanInternetTest extends TestCase
     }
 
     // Surat Pernyataan: butuh form diisi, nomor otomatis berurut (reset per bulan), cetak ulang nomor sama
+    // Bukti log DNS asli: diambil otomatis saat Kunci layar & Blokir (30 menit terakhir, IP itu saja, tanpa dobel),
+    // tampil di Detail, dan dicetak sebagai lampiran halaman terpisah Surat Pernyataan (3 Des 2026)
+    public function test_bukti_log_dns_saat_kunci_dan_blokir(): void
+    {
+        // Waktu tetap supaya batas "30 menit terakhir" bisa diuji
+        $this->travelTo(now()->setTime(21, 0, 0));
+        // Isi buffer simrsdns di router (format nyata RouterOS 6.45)
+        $this->ssh->jawabBerhasil(
+            // Lebih dari 30 menit lalu → tidak diambil
+            "20:20:00 dns query from 10.11.12.5: #1 lama.contoh.com. A \n".
+            // Dalam 30 menit → diambil
+            "20:45:10 dns query from 10.11.12.5: #2 social.d21.team. A \n".
+            // Baris jawaban router (bukan permintaan) → tidak diambil
+            "20:45:10 dns done query: #2 social.d21.team 104.21.8.177 \n".
+            // IP lain yang kebetulan lolos pola → tidak diambil
+            "20:50:00 dns query from 10.11.12.50: #3 www.tiktok.com. A \n".
+            // Dalam 30 menit → diambil
+            "20:55:54 dns query from 10.11.12.5: #4 shopee.co.id. A "
+        );
+        // Kunci layar
+        $this->kunci()->assertOk();
+        // Kasus
+        $kasus = PenyalahgunaanInternet::firstOrFail();
+        // Baris keterangan pengambilan + 2 baris asli
+        $this->assertStringStartsWith('# Diambil ', $kasus->log_dns);
+        // Baris asli tersimpan apa adanya
+        $this->assertStringContainsString('20:45:10 dns query from 10.11.12.5: #2 social.d21.team. A', $kasus->log_dns);
+        // Baris kedua
+        $this->assertStringContainsString('20:55:54 dns query from 10.11.12.5: #4 shopee.co.id. A', $kasus->log_dns);
+        // Yang tidak boleh ikut
+        $this->assertStringNotContainsString('lama.contoh.com', $kasus->log_dns);
+        $this->assertStringNotContainsString('done query', $kasus->log_dns);
+        $this->assertStringNotContainsString('10.11.12.50', $kasus->log_dns);
+
+        // Blokir IP yang sama 3 menit kemudian: address-list berhasil, lalu log berisi baris lama + 1 baris baru
+        $this->travelTo(now()->setTime(21, 3, 0));
+        $this->ssh->jawabBerhasil('');
+        $this->ssh->jawabBerhasil("20:55:54 dns query from 10.11.12.5: #4 shopee.co.id. A \n21:02:30 dns query from 10.11.12.5: #9 tv8.lk21official.cc. A ");
+        $this->actingAs($this->admin)->postJson('/penyalahgunaan/blokir', ['perangkat_jaringan_id' => $this->mikrotik->id, 'ip' => '10.11.12.5'])->assertOk();
+        // Isi terbaru
+        $log = $kasus->fresh()->log_dns;
+        // Baris lama tidak ditulis dua kali
+        $this->assertSame(1, substr_count($log, 'shopee.co.id'));
+        // Baris baru ditambahkan di bawah keterangan pengambilan kedua
+        $this->assertSame(2, substr_count($log, '# Diambil '));
+        $this->assertStringContainsString('tv8.lk21official.cc', $log);
+
+        // Halaman Detail menampilkan bukti log
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}")->assertOk()->assertSee('Bukti log DNS')->assertSee('social.d21.team');
+        // Isi form lalu cetak Surat Pernyataan (PDF)
+        $this->isiForm($kasus);
+        $this->actingAs($this->admin)->get("/penyalahgunaan/{$kasus->id}/surat")->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Isi PDF: lampiran halaman terpisah berisi log asli
+        $html = view('penyalahgunaan::pdf.surat-pernyataan', ['kasus' => $kasus->fresh()->load('unit')])->render();
+        // Halaman baru
+        $this->assertStringContainsString('page-break-before: always', $html);
+        // Judul lampiran + baris log
+        $this->assertStringContainsString('LAMPIRAN SURAT PERNYATAAN', $html);
+        $this->assertStringContainsString('#2 social.d21.team. A', $html);
+
+        // Kasus tanpa log: tidak ada halaman lampiran
+        $kasus->forceFill(['log_dns' => null])->saveQuietly();
+        $this->assertStringNotContainsString('LAMPIRAN SURAT PERNYATAAN', view('penyalahgunaan::pdf.surat-pernyataan', ['kasus' => $kasus->fresh()->load('unit')])->render());
+    }
+
     public function test_surat_pernyataan_cetak_dan_nomor(): void
     {
         // Kunci + isi form kasus pertama

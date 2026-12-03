@@ -87,6 +87,9 @@ class Penindakan
             return $kasus;
         });
 
+        // Simpan bukti log DNS asli PC ini dari MikroTik (gagal tidak membatalkan kunci layar)
+        $this->simpanLogDns($kasus);
+
         // Berhasil
         return ['berhasil' => true, 'kasus' => $kasus, 'pesan' => "Layar {$data['alamat_ip']} dikunci. Pop-up muncul di PC itu dalam ±3 detik dan hanya bisa dibuka lewat menu Penyalahgunaan Internet."];
     }
@@ -139,6 +142,8 @@ class Penindakan
         });
         // Data monitoring berubah
         Cache::forget("monitoring:perangkat:{$perangkat->id}:resource");
+        // Simpan bukti log DNS asli PC ini dari MikroTik (gagal tidak membatalkan blokir)
+        $this->simpanLogDns($kasus);
 
         // Berhasil
         return ['berhasil' => true, 'kasus' => $kasus, 'pesan' => $hasil['pesan'].' Tercatat di menu Penyalahgunaan Internet.'];
@@ -186,6 +191,41 @@ class Penindakan
 
         // Berhasil
         return ['berhasil' => true, 'pesan' => "Kasus {$kasus->alamat_ip} dibuka.".($kasus->peringatan_klien_id ? ' Layar PC terbuka dalam ±3 detik.' : '').($kasus->blokir_jenis ? ' Blokir di MikroTik sudah dihapus.' : '')];
+    }
+
+    // Ambil log DNS asli PC ini (30 menit terakhir) dari buffer "simrsdns" MikroTik kasus, lalu tambahkan ke kolom log_dns.
+    // Setiap pengambilan diawali baris keterangan "# Diambil ..."; baris yang sudah tersimpan tidak ditulis dua kali.
+    // Dijalankan SETELAH tindakan tersimpan dan di luar transaksi, jadi SSH lambat / gagal tidak membatalkan tindakan.
+    public function simpanLogDns(PenyalahgunaanInternet $kasus, int $menit = 30): void
+    {
+        // Tangkap semua error: bukti log hanya pelengkap
+        try {
+            // MikroTik kasus (log DNS hanya ada di MikroTik)
+            $perangkat = $kasus->perangkat_jaringan_id ? PerangkatJaringan::find($kasus->perangkat_jaringan_id) : null;
+            // Tidak ada / bukan MikroTik
+            if (! $perangkat || ! $perangkat->isMikrotik()) {
+                // Selesai tanpa log
+                return;
+            }
+            // Ambil baris log
+            $hasil = $this->mikrotik->logDns($perangkat, $kasus->alamat_ip, $menit);
+            // Baris yang sudah pernah disimpan (supaya tidak dobel saat kunci + blokir berurutan)
+            $lama = (string) $kasus->log_dns;
+            // Hanya baris baru
+            $baru = array_values(array_filter($hasil['baris'], fn ($b) => ! str_contains($lama, $b)));
+            // Tidak ada baris baru (logging mati / PC tidak meminta DNS / SSH gagal)
+            if ($baru === []) {
+                // Selesai
+                return;
+            }
+            // Baris keterangan pengambilan
+            $judul = '# Diambil '.now()->translatedFormat('j M Y H:i:s')." dari {$perangkat->nama} ({$perangkat->alamat_ip}), IP {$kasus->alamat_ip}, {$menit} menit terakhir, ".count($baru).' baris';
+            // Tambahkan di bawah isi lama
+            $kasus->forceFill(['log_dns' => trim($lama."\n\n".$judul."\n".implode("\n", $baru))])->saveQuietly();
+        } catch (\Throwable $e) {
+            // Catat di log aplikasi saja
+            report($e);
+        }
     }
 
     // Gabungkan temuan lama + baru tanpa dobel

@@ -470,6 +470,8 @@ class MonitoringJaringanTest extends TestCase
             "20:58:00 dns query from 10.11.12.5: #4 tv3.situsaneh.net. A \n".
             // Latar belakang sistem (disembunyikan)
             "20:58:10 dns query from 10.11.12.5: #5 v10.events.data.microsoft.com. A \n".
+            // Jenis berspasi (HTTPS record) tetap terbaca: dns.google = DNS terenkripsi
+            "20:58:10 dns query from 10.11.12.5: #8 dns.google. UNKNOWN (65) \n".
             // Pencarian balik (diabaikan)
             "20:58:11 dns query from 10.11.12.5: #6 5.12.11.10.in-addr.arpa. PTR \n".
             // IP lain yang kebetulan lolos pola (dibuang)
@@ -495,6 +497,8 @@ class MonitoringJaringanTest extends TestCase
         $this->assertSame('situsaneh.net', $json['riwayat']['domain_lain'][0]['domain']);
         // Satu domain latar belakang disembunyikan
         $this->assertSame(1, $json['riwayat']['jumlah_latar']);
+        // Permintaan dns.google berjenis "UNKNOWN (65)" terbaca → PC mencari DNS terenkripsi
+        $this->assertTrue($json['pakai_doh']);
         // Ringkasan memakai riwayat DNS (paling bisa dipercaya)
         $this->assertSame('IP 10.11.12.5 membuka: YouTube, LK21 / Film ilegal (riwayat DNS PC ini).', $json['ringkasan']);
     }

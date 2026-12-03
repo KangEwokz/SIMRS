@@ -190,5 +190,32 @@
             <li>Kepala Bidang………………</li>
         </ol>
     </div>
+
+    {{-- ===== Lampiran: Log DNS asli MikroTik (halaman terpisah, hanya kalau kasus punya log) — 3 Des 2026 =====
+         Dipisah ke halaman sendiri supaya halaman Surat Pernyataan tetap rapi. Isi log ditulis APA ADANYA dari router. --}}
+    @if (filled($kasus->log_dns))
+        {{-- Mulai di halaman baru --}}
+        <div style="page-break-before: always;">
+            {{-- Judul lampiran --}}
+            <p style="margin: 0; font-weight: bold; text-align: center; font-size: 12pt;">LAMPIRAN SURAT PERNYATAAN</p>
+            {{-- Subjudul --}}
+            <p style="margin: 0 0 10px; text-align: center; font-size: 10.5pt;">Bukti Log DNS Perangkat dari Router MikroTik</p>
+            {{-- Rincian kasus --}}
+            <table class="rincian" style="font-size: 10pt;">
+                {{-- Nomor surat yang dilampiri --}}
+                <tr><td class="label">Nomor Surat</td><td class="pisah">:</td><td>{{ $kasus->nomor_surat }}</td></tr>
+                {{-- Nama pelaku --}}
+                <tr><td class="label">Nama</td><td class="pisah">:</td><td>{{ $kasus->nama }}</td></tr>
+                {{-- IP + nama perangkat --}}
+                <tr><td class="label">Perangkat</td><td class="pisah">:</td><td>{{ $kasus->alamat_ip }}{{ $kasus->nama_perangkat ? ' · '.$kasus->nama_perangkat : '' }}{{ $kasus->mac ? ' · MAC '.$kasus->mac : '' }}</td></tr>
+                {{-- Waktu ditindak --}}
+                <tr><td class="label">Ditindak</td><td class="pisah">:</td><td>{{ $kasus->ditindak_at->translatedFormat('l, j F Y H.i') }}</td></tr>
+            </table>
+            {{-- Penjelasan cara membaca --}}
+            <p style="margin: 8px 0 6px; font-size: 9.5pt; text-align: justify;">Setiap baris adalah satu permintaan alamat situs dari perangkat di atas ke server DNS router, dicatat otomatis oleh MikroTik (jam · IP perangkat · nomor permintaan · nama situs · jenis). Baris diawali tanda <strong>#</strong> menunjukkan waktu pengambilan bukti oleh sistem.</p>
+            {{-- Isi log apa adanya (huruf mono, baris panjang dipatahkan) --}}
+            <pre style="font-family: 'DejaVu Sans Mono', monospace; font-size: 7.5pt; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; border: 1px solid #999; padding: 6px; margin: 0;">{{ $kasus->log_dns }}</pre>
+        </div>
+    @endif
 </body>
 </html>

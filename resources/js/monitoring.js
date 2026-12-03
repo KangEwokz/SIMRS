@@ -526,10 +526,18 @@ document.addEventListener('alpine:init', () => {
             Object.assign(this.modal, { memuat: false, hasil: json, galat: json.ok && json.berhasil ? '' : (json.galat || 'Gagal memeriksa aktivitas.') });
             // Ingat temuan IP ini (dipakai mengisi otomatis kolom "Temuan" saat kunci layar / blokir)
             if (json.ok && json.berhasil) {
-                // Nama platform, atau domain lain
-                const nama = (json.platform || []).map((x) => x.nama).concat(json.domain_lain || []).slice(0, 6);
-                // Simpan
-                this.temuanIp[ip] = nama.length ? nama.join(', ') : '';
+                // Jam singkat "HH:MM" dari jam log ("20:55:54" atau "dec/01 23:59:58")
+                const jam = (t) => String(t || '').split(' ').pop().slice(0, 5);
+                // Riwayat DNS PC ini (bukti dari log router) didahulukan, lengkap dengan domain + jam (3 Des 2026)
+                const r = json.riwayat || {};
+                // Platform dikenal: "LK21 / Film ilegal (social.d21.team, 20:55)"
+                let nama = (r.platform || []).map((x) => `${x.nama} (${(x.domain || [])[0] || '-'}, ${jam(x.terakhir)})`);
+                // Tidak ada platform dikenal: situs lain dari riwayat, maks. 4
+                if (! nama.length) nama = (r.domain_lain || []).slice(0, 4).map((x) => `${x.domain} (${jam(x.terakhir)})`);
+                // Riwayat kosong (logging mati / DNS PC tidak lewat router): cara lama (koneksi aktif × DNS cache)
+                if (! nama.length) nama = (json.platform || []).map((x) => x.nama).concat(json.domain_lain || []).slice(0, 6);
+                // Simpan (kolom Temuan maks. 1000 karakter)
+                this.temuanIp[ip] = nama.length ? nama.join(', ').slice(0, 1000) : '';
             }
         },
 

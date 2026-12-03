@@ -88,6 +88,19 @@
                 {{-- Waktu + petugas --}}
                 <dt class="text-teks-sekunder">Ditindak</dt><dd>{{ Format::tanggal($kasus->ditindak_at) }} {{ $kasus->ditindak_at->format('H.i') }} oleh {{ $kasus->penindak?->name ?? '—' }}</dd>
             </dl>
+
+            {{-- ===== Bukti log DNS asli MikroTik (diambil otomatis saat Kunci layar / Blokir, 3 Des 2026) ===== --}}
+            <div class="mt-5 border-t border-garis pt-4">
+                {{-- Judul + jumlah baris --}}
+                <h3 class="text-sm font-bold">Bukti log DNS <span class="font-normal text-teks-sekunder">(asli dari MikroTik, ikut dicetak sebagai lampiran Surat Pernyataan)</span></h3>
+                @if (filled($kasus->log_dns))
+                    {{-- Isi log apa adanya, bisa digulir --}}
+                    <pre class="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-latar p-3 font-mono text-[11px] leading-relaxed text-teks">{{ $kasus->log_dns }}</pre>
+                @else
+                    {{-- Belum ada log --}}
+                    <p class="mt-1 text-sm text-teks-sekunder">Tidak ada. Log diambil otomatis saat Kunci layar / Blokir; kosong kalau logging DNS router (buffer <span class="font-mono">simrsdns</span>) mati atau DNS PC tidak lewat router.</p>
+                @endif
+            </div>
         </x-kartu>
 
         {{-- Form Penyalahgunaan Internet --}}

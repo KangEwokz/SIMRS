@@ -36,6 +36,8 @@ class PenyalahgunaanInternet extends Model
     protected $fillable = [
         // Pelaku
         'alamat_ip', 'mac', 'nama_perangkat', 'temuan',
+        // Bukti log DNS asli MikroTik (3 Des 2026)
+        'log_dns',
         // Tindakan
         'perangkat_jaringan_id', 'peringatan_klien_id', 'blokir_jenis', 'blokir_daftar', 'blokir_komentar', 'blokir_batas_waktu', 'ditindak_oleh', 'ditindak_at',
         // Status
