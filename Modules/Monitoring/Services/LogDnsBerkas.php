@@ -24,7 +24,7 @@ class LogDnsBerkas
     }
 
     // Path file log untuk satu tanggal
-    public function berkas(Carbon $tanggal): string
+    public function berkas(\Carbon\CarbonInterface $tanggal): string
     {
         // Nama file = tanggal (YYYY-MM-DD.log)
         return $this->folder().DIRECTORY_SEPARATOR.$tanggal->format('Y-m-d').'.log';
@@ -136,7 +136,7 @@ class LogDnsBerkas
     // Baca baris milik satu IP dalam rentang waktu [$dari, sekarang], urut lama → baru.
     // File dibaca MUNDUR dari akhir (bagian terbaru) dan berhenti begitu melewati $dari, jadi tetap cepat
     // walaupun file harian puluhan MB. Hasil: [['waktu' => 'YYYY-MM-DD HH:MM:SS', 'ip', 'domain', 'baris'], ...]
-    public function baca(string $ip, Carbon $dari, int $maks = 5000): array
+    public function baca(string $ip, \Carbon\CarbonInterface $dari, int $maks = 5000): array
     {
         // Batas bawah dalam bentuk teks (bisa dibandingkan langsung karena formatnya tetap)
         $batas = $dari->format('Y-m-d H:i:s');
@@ -239,6 +239,211 @@ class LogDnsBerkas
 
         // Belum melewati batas: lanjut ke file hari sebelumnya
         return false;
+    }
+
+    // Platform kamus (config monitoring.platform) yang cocok dengan satu domain, atau null.
+    // Memakai aturan cocok yang sama dengan Aktivitas web (per bagian domain, MikrotikMonitoring::cocokKata)
+    public function platform(string $domain): ?array
+    {
+        // Platform pertama yang salah satu kata kuncinya cocok
+        return collect(config('monitoring.platform', []))->first(fn ($p) => collect($p['kata'])->contains(fn ($k) => MikrotikMonitoring::cocokKata($domain, $k)));
+    }
+
+    // Platform berisiko = warna kamus "rusak" (LK21, game) atau "antri" (YouTube, TikTok, medsos, streaming)
+    public function berisiko(?array $platform): bool
+    {
+        // Tidak dikenal = tidak berisiko
+        return $platform !== null && in_array($platform['warna'] ?? '', ['rusak', 'antri'], true);
+    }
+
+    // Cari baris di file SATU tanggal dalam rentang jam, dengan filter opsional. Dipakai halaman Log DNS.
+    // File urut waktu, jadi posisi jam awal dicari dengan pencarian biner (tidak membaca dari awal file).
+    // $tanggal 'YYYY-MM-DD', $jamAwal/$jamAkhir 'HH:MM'. Hanya baris ke-[$lewati+1 .. $lewati+$ambil] yang dikembalikan,
+    // tapi semua baris cocok tetap dihitung (maks. $maks, lebih dari itu ditandai "terpotong").
+    // Hasil: ['ada' => file ada?, 'baris' => [['waktu','ip','domain','platform'], ...], 'total' => int, 'terpotong' => bool]
+    public function cari(string $tanggal, string $jamAwal, string $jamAkhir, ?string $ip, ?string $kata, bool $hanyaBerisiko, int $lewati, int $ambil, int $maks = 10000): array
+    {
+        // Path file tanggal itu
+        $berkas = $this->folder().DIRECTORY_SEPARATOR.$tanggal.'.log';
+        // Hasil kosong bawaan
+        $kosong = ['ada' => false, 'baris' => [], 'total' => 0, 'terpotong' => false];
+        // File tidak ada
+        if (! is_file($berkas) || ! ($h = fopen($berkas, 'r'))) {
+            // Kosong
+            return $kosong;
+        }
+        // Batas bawah & atas dalam teks yang bisa dibandingkan langsung
+        $awal = "{$tanggal} {$jamAwal}:00";
+        // Detik terakhir menit jam akhir
+        $akhir = "{$tanggal} {$jamAkhir}:59";
+        // Kata dicari huruf kecil
+        $kata = $kata !== null && $kata !== '' ? strtolower($kata) : null;
+        // Penanda IP untuk saring cepat (" 10.11.12.5 ")
+        $ipCepat = $ip !== null && $ip !== '' ? ' '.$ip.' ' : null;
+        // Cache platform per domain (domain yang sama muncul berulang kali)
+        $cache = [];
+
+        // ===== Pencarian biner: posisi byte pertama yang barisnya >= jam awal =====
+        $bawah = 0;
+        // Batas atas = ukuran file
+        $atas = filesize($berkas);
+        // Persempit sampai tinggal ±4 KB, sisanya dibaca biasa
+        while ($atas - $bawah > 4096) {
+            // Titik tengah
+            $tengah = intdiv($bawah + $atas, 2);
+            // Lompat
+            fseek($h, $tengah);
+            // Buang sisa baris yang terpotong
+            fgets($h);
+            // Baris utuh berikutnya
+            $b = fgets($h);
+            // Sudah sampai akhir file, atau baris ini >= jam awal: cari di separuh bawah
+            if ($b === false || strncmp($b, $awal, 19) >= 0) {
+                // Separuh bawah
+                $atas = $tengah;
+            } else {
+                // Separuh atas
+                $bawah = $tengah;
+            }
+        }
+        // Mulai baca dari batas bawah
+        fseek($h, $bawah);
+        // Kalau bukan awal file, buang baris yang mungkin terpotong
+        if ($bawah > 0) {
+            // Buang
+            fgets($h);
+        }
+
+        // ===== Baca maju sampai lewat jam akhir =====
+        $hasil = [];
+        // Jumlah baris cocok
+        $total = 0;
+        // Tanda melewati batas jumlah
+        $terpotong = false;
+
+        // Periksa satu baris. Kembali: 'henti' (lewat jam akhir / batas jumlah), atau 'lanjut'
+        $periksa = function (string $b) use ($awal, $akhir, $ip, $kata, $hanyaBerisiko, $lewati, $ambil, $maks, &$hasil, &$total, &$terpotong, &$cache): string {
+            // Belum sampai jam awal
+            if (strncmp($b, $awal, 19) < 0) {
+                // Lewati
+                return 'lanjut';
+            }
+            // Sudah lewat jam akhir: selesai
+            if (strncmp($b, $akhir, 19) > 0) {
+                // Berhenti
+                return 'henti';
+            }
+            // Pecah: tanggal, jam, IP, domain
+            $kol = explode(' ', rtrim($b, "\r\n"));
+            // Format tidak sesuai
+            if (count($kol) < 4) {
+                // Lewati
+                return 'lanjut';
+            }
+            // Filter IP (persis)
+            if ($ip !== null && $ip !== '' && $kol[2] !== $ip) {
+                // Lewati
+                return 'lanjut';
+            }
+            // Filter kata pada domain
+            if ($kata !== null && ! str_contains($kol[3], $kata)) {
+                // Lewati
+                return 'lanjut';
+            }
+            // Platform domain ini (dari cache)
+            $platform = $cache[$kol[3]] ??= ($this->platform($kol[3]) ?? false);
+            // Filter hanya berisiko
+            if ($hanyaBerisiko && ! $this->berisiko($platform ?: null)) {
+                // Lewati
+                return 'lanjut';
+            }
+            // Cocok: hitung
+            $total++;
+            // Masuk halaman yang diminta
+            if ($total > $lewati && count($hasil) < $ambil) {
+                // Simpan
+                $hasil[] = ['waktu' => $kol[0].' '.$kol[1], 'ip' => $kol[2], 'domain' => $kol[3], 'platform' => $platform ?: null];
+            }
+            // Batas jumlah tercapai
+            if ($total >= $maks) {
+                // Tandai
+                $terpotong = true;
+
+                // Berhenti
+                return 'henti';
+            }
+
+            // Lanjut
+            return 'lanjut';
+        };
+
+        // Teks yang pasti ada di baris yang dicari: " IP " (diapit spasi supaya .19 ≠ .192), atau kata domain
+        $jarum = $ipCepat ?? $kata;
+        // Ada IP / kata: CARA CEPAT — baca per blok 1 MB dan lompat langsung ke kemunculan teks itu
+        if ($jarum !== null) {
+            // Sisa baris terpotong di akhir blok sebelumnya
+            $sisa = '';
+            // Per blok
+            while (! feof($h)) {
+                // Blok berikutnya, disambung sisa
+                $blok = $sisa.fread($h, 1048576);
+                // Baris utuh terakhir berakhir di "\n" terakhir
+                $ujung = strrpos($blok, "\n");
+                // Belum ada baris utuh (sangat jarang)
+                if ($ujung === false) {
+                    // Simpan semuanya sebagai sisa
+                    $sisa = $blok;
+
+                    // Lanjut baca
+                    continue;
+                }
+                // Simpan potongan setelah baris utuh terakhir
+                $sisa = substr($blok, $ujung + 1);
+                // Hanya bagian berisi baris utuh
+                $blok = substr($blok, 0, $ujung + 1);
+                // Baris terakhir blok ini sudah lewat jam akhir → ini blok terakhir yang perlu diperiksa
+                $awalBarisAkhir = strrpos($blok, "\n", -2);
+                // Tanda blok terakhir
+                $blokTerakhir = strncmp(substr($blok, $awalBarisAkhir === false ? 0 : $awalBarisAkhir + 1, 19), $akhir, 19) > 0;
+                // Cari setiap kemunculan teks di blok
+                $o = 0;
+                // Per kemunculan
+                while (($p = strpos($blok, $jarum, $o)) !== false) {
+                    // Awal baris tempat kemunculan
+                    $mulai = strrpos($blok, "\n", $p - strlen($blok));
+                    // Posisi awal baris
+                    $mulai = $mulai === false ? 0 : $mulai + 1;
+                    // Akhir baris
+                    $selesai = strpos($blok, "\n", $p);
+                    // Periksa baris itu
+                    if ($periksa(substr($blok, $mulai, $selesai - $mulai)) === 'henti') {
+                        // Selesai semua
+                        break 2;
+                    }
+                    // Lanjut setelah baris ini
+                    $o = $selesai + 1;
+                }
+                // Blok terakhir yang perlu diperiksa
+                if ($blokTerakhir) {
+                    // Selesai
+                    break;
+                }
+            }
+        } else {
+            // Tanpa IP / kata: baca baris demi baris (rentang jam biasanya pendek, dan berhenti di batas jumlah)
+            while (($b = fgets($h)) !== false) {
+                // Periksa
+                if ($periksa($b) === 'henti') {
+                    // Selesai
+                    break;
+                }
+            }
+        }
+        // Tutup
+        fclose($h);
+
+        // Hasil
+        return ['ada' => true, 'baris' => $hasil, 'total' => $total, 'terpotong' => $terpotong];
     }
 
     // Hapus file lama (opsi B): yang disimpan hanya HARI INI dan KEMARIN, file 2 hari lalu dan sebelumnya dihapus.

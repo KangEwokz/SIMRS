@@ -17,8 +17,9 @@ use Illuminate\Console\Command;
 // Kalau penerima mati, router tidak terganggu (paket UDP hanya terbuang) dan SIMRS memakai buffer router "simrsdns".
 class TerimaLogDns extends Command
 {
-    // Nama perintah. --detik dipakai untuk uji (berhenti sendiri setelah N detik); 0 = jalan terus
-    protected $signature = 'log-dns:terima {--detik=0 : Berhenti setelah sekian detik (untuk uji), 0 = jalan terus}';
+    // Nama perintah. --detik dipakai untuk uji (berhenti sendiri setelah N detik); 0 = jalan terus.
+    // --tampil = cetak setiap baris tersimpan secara live (dipakai SIMRS-LogDNS.exe), platform berisiko berwarna merah
+    protected $signature = 'log-dns:terima {--detik=0 : Berhenti setelah sekian detik (untuk uji), 0 = jalan terus} {--tampil : Tampilkan setiap baris yang disimpan secara live (berisiko = merah)}';
 
     // Keterangan di daftar php artisan
     protected $description = 'Terima log DNS MikroTik lewat syslog UDP dan simpan ke file harian (tanpa database)';
@@ -108,6 +109,11 @@ class TerimaLogDns extends Command
 
             // Tulis ke file tiap 1 detik atau kalau antrean sudah banyak
             if ($antrian !== [] && (count($antrian) >= 500 || microtime(true) - $terakhirTulis >= 1)) {
+                // Tampilkan live (kalau diminta) sebelum ditulis
+                if ($this->option('tampil')) {
+                    // Cetak per baris
+                    $this->tampilkan($berkas, $antrian);
+                }
                 // Tulis
                 $statistik['disimpan'] += $berkas->tulis($antrian);
                 // Kosongkan antrean
@@ -142,6 +148,37 @@ class TerimaLogDns extends Command
 
         // Berhasil
         return self::SUCCESS;
+    }
+
+    // Cetak baris live: "HH:MM:SS  IP  domain  [Platform]". Berisiko (LK21, game, streaming, medsos) merah,
+    // platform lain biru muda, sisanya putih biasa. Platform per domain disimpan sementara supaya cepat
+    private function tampilkan(LogDnsBerkas $berkas, array $antrian): void
+    {
+        // Cache platform per domain selama proses berjalan
+        static $cache = [];
+        // Setiap baris
+        foreach ($antrian as $b) {
+            // Platform domain ini
+            $platform = $cache[$b['domain']] ??= ($berkas->platform($b['domain']) ?? false);
+            // Teks dasar (IP diratakan supaya rapi)
+            $teks = $b['waktu']->format('H:i:s').'  '.str_pad($b['ip'], 15).'  '.$b['domain'];
+            // Tidak dikenal: biasa
+            if (! $platform) {
+                // Cetak
+                $this->line($teks);
+            } elseif ($berkas->berisiko($platform)) {
+                // Berisiko: merah tebal + nama platform
+                $this->line("<fg=red;options=bold>{$teks}  [{$platform['nama']}]</>");
+            } else {
+                // Platform lain (WhatsApp, Gmail, BPJS, ...): biru muda
+                $this->line("<fg=cyan>{$teks}  [{$platform['nama']}]</>");
+            }
+            // Kosongkan cache kalau terlalu besar (jalan berhari-hari)
+            if (count($cache) > 50000) {
+                // Reset
+                $cache = [];
+            }
+        }
     }
 
     // Hapus file lama + tampilkan nama file yang dihapus

@@ -9,6 +9,8 @@
 use Modules\Penyalahgunaan\Http\Controllers\PenyalahgunaanController;
 // Controller tindakan dari Monitoring (AJAX)
 use Modules\Penyalahgunaan\Http\Controllers\TindakanController;
+// Controller halaman Log DNS (file harian syslog MikroTik)
+use Modules\Penyalahgunaan\Http\Controllers\LogDnsController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -38,4 +40,10 @@ Route::middleware('auth')->prefix('penyalahgunaan')->name('penyalahgunaan.')->gr
     Route::get('{kasus}/surat', [PenyalahgunaanController::class, 'suratPdf'])->name('surat')->whereNumber('kasus')->middleware('akses:penyalahgunaan,cetak');
     // Unggah surat yang sudah TTD basah (= ubah)
     Route::post('{kasus}/surat', [PenyalahgunaanController::class, 'unggahSurat'])->name('surat.unggah')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
+});
+
+// ===== Log DNS (4 Des 2026): file harian syslog MikroTik, filter tanggal/jam/IP/domain. Hak akses tersendiri log_dns:lihat =====
+Route::middleware('auth')->prefix('log-dns')->name('log-dns.')->group(function () {
+    // Halaman Log DNS
+    Route::get('/', [LogDnsController::class, 'index'])->name('index')->middleware('akses:log_dns,lihat');
 });

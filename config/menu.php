@@ -68,6 +68,8 @@ return [
             ['label' => 'Perangkat Jaringan', 'ikon' => 'server', 'route' => 'perangkat-jaringan.index', 'aktif' => 'perangkat-jaringan.*', 'modul' => 'perangkat_jaringan'],
             // Kasus penyalahgunaan internet: kunci layar / blokir + form sebelum dibuka (9.3)
             ['label' => 'Penyalahgunaan Internet', 'ikon' => 'blokir', 'route' => 'penyalahgunaan.index', 'aktif' => 'penyalahgunaan.*', 'modul' => 'penyalahgunaan'],
+            // Log DNS: file harian syslog MikroTik (hari ini + kemarin) dengan filter tanggal, jam, IP, domain (4 Des 2026)
+            ['label' => 'Log DNS', 'ikon' => 'log', 'route' => 'log-dns.index', 'aktif' => 'log-dns.*', 'modul' => 'log_dns'],
             // Voucher hotspot (9.4)
             ['label' => 'Voucher Hotspot', 'ikon' => 'voucher', 'route' => 'voucher.index', 'aktif' => 'voucher.*', 'modul' => 'voucher'],
             // Pengaturan agent PC user: alamat server dinamis + unduh agent

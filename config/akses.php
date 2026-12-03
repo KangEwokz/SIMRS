@@ -58,6 +58,9 @@ return [
         'perangkat_jaringan' => ['label' => 'Perangkat jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk uji koneksi SSH', 'hapus' => 'nonaktifkan & hapus']],
         // Penyalahgunaan Internet: tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka kunci/blokir
         'penyalahgunaan' => ['label' => 'Penyalahgunaan internet', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'cetak', 'ekspor'], 'catatan' => ['tambah' => 'kunci layar & blokir IP/MAC', 'ubah' => 'isi form & buka', 'cetak' => 'rekap PDF']],
+        // Log DNS (4 Des 2026): lihat file log DNS harian dari syslog MikroTik dengan filter tanggal/jam/IP/domain.
+        // Hak TERSENDIRI karena isinya kebiasaan internet seluruh pegawai; awalnya hanya Administrator (atur di Privilege)
+        'log_dns' => ['label' => 'Log DNS', 'kelompok' => 'Jaringan', 'aksi' => ['lihat'], 'catatan' => ['lihat' => 'riwayat situs semua PC (data pribadi)']],
         // Pengaturan agent PC user: alamat server yang dicek agent + jeda cek, unduh agent
         'pengaturan_agent' => ['label' => 'Pengaturan agent', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['lihat' => 'termasuk unduh agent', 'ubah' => 'ganti alamat server agent']],
         // Voucher hotspot pasien / tamu

@@ -1084,7 +1084,7 @@ class MikrotikMonitoring
     // dan PC dituduh membuka Twitter (temuan PC fo-4, 2 Des 2026).
     // - Kata berbentuk domain (ada titik, mis. "x.com", "wa.me"): harus utuh di batas label → x.com, api.x.com cocok; firefox.com tidak
     // - Kata tanpa titik (mis. "lk21", "shopee"): harus di AWAL salah satu label → lk21official.cc, shopeemobile.com cocok
-    private function cocokKata(string $domain, string $kata): bool
+    public static function cocokKata(string $domain, string $kata): bool
     {
         // Kata berbentuk domain
         if (str_contains($kata, '.')) {
