@@ -8,6 +8,8 @@
 use Modules\Laporan\Http\Controllers\LaporanController;
 // Controller halaman induk menu Laporan
 use Modules\Laporan\Http\Controllers\LaporanIndukController;
+// Controller Laporan Pekerjaan Rutin
+use Modules\Laporan\Http\Controllers\LaporanRutinController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -23,4 +25,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/maintenance/excel', [LaporanController::class, 'excel'])->name('laporan.maintenance.excel')->middleware('akses:laporan,ekspor');
     // Cetak PDF
     Route::get('/laporan/maintenance/pdf', [LaporanController::class, 'pdf'])->name('laporan.maintenance.pdf')->middleware('akses:laporan,cetak');
+
+    // ===== Laporan Pekerjaan Rutin (langkah 10.4) =====
+    // Halaman laporan
+    Route::get('/laporan/rutin', [LaporanRutinController::class, 'index'])->name('laporan.rutin')->middleware('akses:laporan_rutin,lihat');
+    // Ekspor Excel
+    Route::get('/laporan/rutin/excel', [LaporanRutinController::class, 'excel'])->name('laporan.rutin.excel')->middleware('akses:laporan_rutin,ekspor');
+    // Cetak PDF
+    Route::get('/laporan/rutin/pdf', [LaporanRutinController::class, 'pdf'])->name('laporan.rutin.pdf')->middleware('akses:laporan_rutin,cetak');
 });
