@@ -42,7 +42,7 @@ Modul:
 | Masa dukungan | Perbaikan keamanan PHP 8.2 berakhir 31 Des 2026, Laravel 12 berakhir 24 Feb 2027. Kenaikan versi direncanakan bersama sistem lain di RS |
 | Server | Server RS, bersama sistem lain (PHP 8.2). Server RS **bisa dipasang PostgreSQL** (29 Nov 2026), butuh ekstensi PHP `pdo_pgsql`. Cara deploy dipastikan di langkah 8.3. Asset di-build lokal (`npm run build`), lalu `public/build` ikut diunggah |
 | Integrasi acj_nexus | **Cara A** (keputusan 29 Nov 2026): kode acj_nexus (Monitoring, Client Alert, Voucher hotspot) **dipindah ke SIMRS**, satu login, satu RBAC, satu database, satu laporan. Aplikasi acj_nexus terpisah tidak dipakai lagi. **Dikerjakan SEBELUM go-live** (koreksi Mas Rahman 29 Nov 2026: go-live = setelah SEMUA selesai, tanpa bug, setiap halaman < 500 ms). Rincian di bagian 13 |
-| Go-live | Dilakukan **paling akhir**, setelah Tahap 9 (acj_nexus) selesai dan semua halaman lulus uji (tanpa bug, < 500 ms). Urutan: Tahap 9 → 8.1–8.4 → R8 |
+| Go-live | Dilakukan **paling akhir**, setelah Tahap 9 (acj_nexus) dan Tahap 10 (Catatan Backup & Master Laporan) selesai dan semua halaman lulus uji (tanpa bug, < 500 ms). Urutan: Tahap 9 → Tahap 10 → 8.1–8.4 → R8 |
 | Database | **PostgreSQL 15**, bukan MySQL (keputusan 29 Nov 2026, dikerjakan **sebelum go-live** di langkah 8.0). Database data asli **`worklog`**, database test **`worklog_test`**, user `postgres`. Perbandingan teks di PostgreSQL membedakan huruf besar/kecil, jadi: pencarian memakai `ilike`, aturan `unique`/`exists` memakai `App\Validation\PemeriksaTanpaBedaHuruf` (didaftarkan di `AppServiceProvider`), login mencari nama dengan `LOWER(name)`. Query mentah wajib sintaks PostgreSQL (`EXTRACT`, `TO_CHAR`, pengurangan tanggal, `!~`), **jangan** fungsi MySQL (`MONTH`, `TIMESTAMPDIFF`, `DATEDIFF`, `DATE_FORMAT`, `regexp`). Rincian bagian 13 |
 | Struktur Modules | **Keputusan** (29 Nov 2026): kode domain SIMRS memakai skema `Modules/` seperti acj_nexus. Atas permintaan Mas Rahman dikerjakan **sebelum go-live** (langkah 8.0b, selesai 29 Nov 2026). Aturan penempatan file di bagian 4 dan 13 |
 | Migration | Semua tabel wajib punya migration (sudah: 26 migration untuk 24 tabel + bawaan Laravel). Tabel dari acj_nexus juga dibuatkan migration di SIMRS, supaya database bisa dibangun ulang / dipindah ke server atau mesin database lain cukup dengan `php artisan migrate` |
@@ -443,6 +443,21 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 > 6. Semua test lulus (modul Penyalahgunaan 11, Monitoring aktivitas 2). Catatan: `MigrasiWorklogTest` perlu MySQL (XAMPP) hidup; di sesi ini MySQL mati jadi 4 test itu tidak dijalankan (bukan regresi).
 > 7. Sisa pekerjaan Tahap 9 tetap: **uji alur agent di PC kantor** (langkah di catatan 30 Nov) → review R9 → 8.1–8.4 → R8.
 
+### Tahap 10 — Catatan Backup & Master Laporan (SEBELUM go-live, keputusan 5 Des 2026, rincian bagian 14)
+- [ ] 10.1 Catatan Backup: tabel `catatan_backup`, menu Pekerjaan › Catatan Backup, hak akses `backup`
+- [ ] 10.2 Master data IP per Unit: tabel `ip_unit` (rentang IP → unit), hak akses `master_ip_unit`
+- [ ] 10.3 Menu Laporan (halaman induk berisi kartu laporan) + Laporan Bulanan lama menjadi **Laporan Maintenance**
+- [ ] 10.4 Laporan Pekerjaan Rutin
+- [ ] 10.5 Laporan Mutasi Asset
+- [ ] 10.6 Laporan Asset Care
+- [ ] 10.7 Laporan Voucher Hotspot
+- [ ] 10.8 Laporan Catatan Backup
+- [ ] 10.9 Laporan Jaringan & Server: Penyalahgunaan Internet + inventaris perangkat jaringan
+- [ ] 10.10 Ringkasan DNS harian (tabel `log_dns_ringkasan`, command `log-dns:ringkas`) + laporan platform terbanyak per unit
+- [ ] 10.11 Laporan Bulanan gabungan (muara semua laporan modul)
+- [ ] 10.12 Laporan Tahunan gabungan (Jan–Des semua modul + asset per unit + total per kategori aset aktif/rusak)
+- [ ] **R10** Review laporan
+
 ## 11. Migrasi data lama (Tahap 8)
 
 ### Data asli di PostgreSQL (langkah 8.0, 29 Nov 2026) — cara yang dipakai sekarang
@@ -659,3 +674,38 @@ _None found (or no workspace open)._
 _None found._
 
 <!-- cloude-code-toolbox:mcp-skills-awareness-end -->
+
+## 14. Catatan Backup & Master Laporan (keputusan 5 Des 2026)
+
+**Tidak dibuat:** monitoring otomatis (ping/SSH berkala ke perangkat jaringan + notifikasi). Mas Rahman tidak mau mengambil risiko beban ke sistem/MikroTik. Pengecekan perangkat tetap hanya lewat tombol. Karena itu tidak ada laporan uptime %. Juga belum dibuat: target waktu/SLA & prioritas tiket, durasi/penyebab downtime terpisah (cukup waktu panggil/mulai/selesai tiket), penilaian per petugas.
+
+### Catatan Backup (10.1)
+Tabel **`catatan_backup`** (modul `Modules/Backup`, softDeletes):
+- nama_file string(200), tanggal date, jam time
+- ukuran_mb decimal(12,2) (kapasitas file backup)
+- hasil_restore enum(`berhasil`, `tidak`, `belum_diuji`) default `belum_diuji` (backup harian dicatat dulu, diubah setelah test restore)
+- petugas_id FK petugas (bawaan = petugas akun yang login, bisa diganti), created_by FK users
+- index tanggal
+
+Daftar menampilkan **No. urut** (nomor baris, bukan kolom), nama file, tanggal, waktu, kapasitas, hasil test restore, petugas. Hak akses `backup` (lihat/tambah/ubah/hapus). Menu kelompok Pekerjaan › Catatan Backup.
+
+### Master data IP per Unit (10.2)
+Tabel **`ip_unit`** (inti, `app/`, softDeletes): unit_id FK units restrictOnDelete, ip_awal & ip_akhir (rentang, satu IP = awal sama dengan akhir), keterangan null, is_active. Dipakai untuk merekap ringkasan DNS per unit (unit dicari saat laporan dibuka, jadi perubahan master langsung berlaku). IP yang tidak masuk rentang mana pun tampil sebagai "Tidak diketahui". Hak akses `master_ip_unit` (master data jadi 7 tabel).
+
+### Menu Laporan (10.3–10.12)
+Sidebar kelompok Laporan: menu **Laporan** → halaman induk berisi kartu per laporan (tampil sesuai hak akses). Laporan modul adalah sumber; **Laporan Bulanan** dan **Laporan Tahunan** adalah muara yang mengambil ringkasan dari semua laporan modul. Setiap laporan: filter periode, ekspor **PDF ber-kop** (kolom tanda tangan *Dibuat oleh* / *Diketahui oleh*) dan **Excel**, hak akses tersendiri (lihat/cetak/ekspor) di `config/akses.php`. Rekap selalu `GROUP BY` di database.
+
+| Laporan | Isi | Sumber |
+| --- | --- | --- |
+| Maintenance | laporan bulanan maintenance yang sudah ada (bagian 7) | `tiket_maintenance` |
+| Pekerjaan Rutin | kepatuhan %, grid shift × hari, shift terlewat, per petugas, temuan + yang jadi tiket | `morning_check`, `morning_check_temuan` |
+| Mutasi Asset | daftar mutasi (dari → ke titik, tanggal, petugas, alasan), rekap per unit, aset rusak/tidak aktif | `asset_mutasi`, `assets` |
+| Asset Care | perawatan per titik/unit, mingguan vs bulanan, titik belum dirawat, persetujuan | `asset_care`, `persetujuan` |
+| Voucher Hotspot | per profil, per petugas pembuat, terpakai vs belum, per hari/bulan | `voucher_hotspot` |
+| Catatan Backup | jumlah backup, total kapasitas, hasil test restore | `catatan_backup` |
+| Jaringan & Server | (1) Penyalahgunaan Internet: kasus per bulan/unit/platform, terkunci vs dibuka, pelaku berulang; (2) inventaris perangkat jaringan; (3) voucher (ringkasan); (5) platform internet terbanyak per unit | `penyalahgunaan_internet`, `perangkat_jaringan`, `voucher_hotspot`, `log_dns_ringkasan` + `ip_unit` |
+| Bulanan | ringkasan semua laporan di atas untuk satu bulan | gabungan |
+| Tahunan | rekap Jan–Des semua laporan + asset per unit + total per kategori aset (aktif, cadangan, rusak, tidak aktif) | gabungan + `assets` |
+
+### Ringkasan DNS harian (10.10)
+Log DNS mentah hanya disimpan 2 hari (bagian 13), jadi laporan bulanan/tahunan memakai tabel kecil **`log_dns_ringkasan`**: tanggal date, ip, platform string(60) (nama dari kamus platform `config/monitoring.php`, domain di luar kamus tidak disimpan), jumlah int; unique(tanggal, ip, platform), index tanggal. Diisi command **`php artisan log-dns:ringkas --tanggal=`** (bawaan kemarin) yang membaca file harian sekali. `log-dns:terima` menjalankannya sebagai **proses terpisah** setelah lewat 00.00 (sebelum file kemarin dihapus), supaya penerimaan UDP tidak terganggu. Syarat performa: ringkasan tidak dihitung saat halaman dibuka, laporan hanya `GROUP BY` di tabel ringkasan.
