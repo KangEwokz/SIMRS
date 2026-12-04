@@ -71,13 +71,15 @@ return [
         // ===== Laporan =====
         'laporan' => ['label' => 'Laporan maintenance', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
 
-        // ===== Master data (6 tabel terpisah) =====
+        // ===== Master data (7 tabel terpisah) =====
         'master_unit' => ['label' => 'Unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_titik_lokasi' => ['label' => 'Titik lokasi', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_petugas' => ['label' => 'Petugas', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_perangkat' => ['label' => 'Perangkat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_kategori' => ['label' => 'Kategori perbaikan', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_checklist' => ['label' => 'Item checklist', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Rentang IP → unit (langkah 10.2), untuk laporan DNS per unit
+        'master_ip_unit' => ['label' => 'IP per unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
 
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
@@ -98,6 +100,8 @@ return [
         'master.kategori-perbaikan' => ['Kategori perbaikan', 'master_kategori'],
         // Tab item checklist
         'master.checklist-item' => ['Item checklist', 'master_checklist'],
+        // Tab IP per unit
+        'master.ip-unit' => ['IP per unit', 'master_ip_unit'],
     ],
 
 ];

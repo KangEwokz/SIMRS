@@ -445,7 +445,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 
 ### Tahap 10 — Catatan Backup & Master Laporan (SEBELUM go-live, keputusan 5 Des 2026, rincian bagian 14)
 - [ ] 10.1 Catatan Backup: tabel `catatan_backup` (migration `2026_12_05_000001`, sudah jalan di `worklog`), `Modules/Backup`, route `/catatan-backup`, menu Pekerjaan › Catatan Backup, hak akses `backup` (Staf IT lihat/tambah/ubah), enum `App\Enums\HasilRestore`, seeder 30 hari → 199 test lulus (tanpa `MigrasiWorklogTest` yang butuh MySQL) → dibuat 5 Des 2026, menunggu review
-- [ ] 10.2 Master data IP per Unit: tabel `ip_unit` (rentang IP → unit), hak akses `master_ip_unit`
+- [ ] 10.2 Master data IP per Unit: tabel `ip_unit` (rentang IP → unit, kolom `inet`, migration `2026_12_05_000002`, sudah jalan di `worklog`), tab Master Data › IP per unit (`/master/ip-unit`), hak akses `master_ip_unit` (hanya Administrator). IP awal boleh CIDR (`10.10.10.0/24`), IP akhir kosong = satu IP, rentang aktif tidak boleh bertumpuk, cari dengan IP menemukan rentang yang memuatnya, scope `IpUnit::memuat($ip)` untuk 10.10 → 203 test lulus → dibuat 5 Des 2026, menunggu review
 - [ ] 10.3 Menu Laporan (halaman induk berisi kartu laporan) + Laporan Bulanan lama menjadi **Laporan Maintenance**
 - [ ] 10.4 Laporan Pekerjaan Rutin
 - [ ] 10.5 Laporan Mutasi Asset
@@ -690,7 +690,7 @@ Tabel **`catatan_backup`** (modul `Modules/Backup`, softDeletes):
 Daftar menampilkan **No. urut** (nomor baris, bukan kolom), nama file, tanggal, waktu, kapasitas, hasil test restore, petugas. Hak akses `backup` (lihat/tambah/ubah/hapus). Menu kelompok Pekerjaan › Catatan Backup.
 
 ### Master data IP per Unit (10.2)
-Tabel **`ip_unit`** (inti, `app/`, softDeletes): unit_id FK units restrictOnDelete, ip_awal & ip_akhir (rentang, satu IP = awal sama dengan akhir), keterangan null, is_active. Dipakai untuk merekap ringkasan DNS per unit (unit dicari saat laporan dibuka, jadi perubahan master langsung berlaku). IP yang tidak masuk rentang mana pun tampil sebagai "Tidak diketahui". Hak akses `master_ip_unit` (master data jadi 7 tabel).
+Tabel **`ip_unit`** (inti, `app/`, softDeletes): unit_id FK units restrictOnDelete, ip_awal & ip_akhir (rentang, satu IP = awal sama dengan akhir), keterangan null, is_active. Dipakai untuk merekap ringkasan DNS per unit (unit dicari saat laporan dibuka, jadi perubahan master langsung berlaku). IP yang tidak masuk rentang mana pun tampil sebagai "Tidak diketahui". Hak akses `master_ip_unit` (master data jadi 7 tabel). Input IP awal boleh CIDR (/16–/32) dengan IP akhir kosong; IP akhir kosong tanpa CIDR = satu IP; rentang aktif tidak boleh bertumpuk (cek juga saat diaktifkan kembali).
 
 ### Menu Laporan (10.3–10.12)
 Sidebar kelompok Laporan: menu **Laporan** → halaman induk berisi kartu per laporan (tampil sesuai hak akses). Laporan modul adalah sumber; **Laporan Bulanan** dan **Laporan Tahunan** adalah muara yang mengambil ringkasan dari semua laporan modul. Setiap laporan: filter periode, ekspor **PDF ber-kop** (kolom tanda tangan *Dibuat oleh* / *Diketahui oleh*) dan **Excel**, hak akses tersendiri (lihat/cetak/ekspor) di `config/akses.php`. Rekap selalu `GROUP BY` di database.

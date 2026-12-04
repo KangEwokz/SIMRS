@@ -38,6 +38,8 @@ class DatabaseSeeder extends Seeder
             AgendaSeeder::class,
             // Catatan backup harian 30 hari terakhir (langkah 10.1)
             CatatanBackupSeeder::class,
+            // Rentang IP per unit (langkah 10.2)
+            IpUnitSeeder::class,
         ]);
     }
 }

@@ -2,6 +2,8 @@
 
 // Controller master item checklist
 use App\Http\Controllers\Master\ChecklistItemController;
+// Controller master IP per unit
+use App\Http\Controllers\Master\IpUnitController;
 // Controller master kategori perbaikan
 use App\Http\Controllers\Master\KategoriPerbaikanController;
 // Controller master perangkat
@@ -60,6 +62,8 @@ Route::middleware('auth')->group(function () {
             'kategori-perbaikan' => [KategoriPerbaikanController::class, 'kategori_perbaikan', 'master_kategori'],
             // /master/checklist-item
             'checklist-item' => [ChecklistItemController::class, 'checklist_item', 'master_checklist'],
+            // /master/ip-unit (langkah 10.2)
+            'ip-unit' => [IpUnitController::class, 'ip_unit', 'master_ip_unit'],
         ];
 
         // Daftarkan route yang sama untuk setiap master
