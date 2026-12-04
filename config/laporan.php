@@ -21,7 +21,7 @@ return [
         // Mutasi asset
         'mutasi' => ['judul' => 'Laporan Mutasi Asset', 'keterangan' => 'Perpindahan aset antar titik lokasi, rekap per unit, aset rusak & tidak aktif.', 'ikon' => 'asset', 'kelompok' => 'modul', 'route' => 'laporan.mutasi', 'modul' => 'laporan_mutasi', 'langkah' => '10.5'],
         // Asset care
-        'asset_care' => ['judul' => 'Laporan Asset Care', 'keterangan' => 'Perawatan per titik & unit, mingguan vs bulanan, titik belum dirawat, persetujuan.', 'ikon' => 'care', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.6'],
+        'asset_care' => ['judul' => 'Laporan Asset Care', 'keterangan' => 'Perawatan per titik & unit, mingguan vs bulanan, titik belum dirawat, persetujuan.', 'ikon' => 'care', 'kelompok' => 'modul', 'route' => 'laporan.asset-care', 'modul' => 'laporan_asset_care', 'langkah' => '10.6'],
         // Voucher hotspot
         'voucher' => ['judul' => 'Laporan Voucher Hotspot', 'keterangan' => 'Voucher per profil & petugas pembuat, terpakai vs belum, per hari / bulan.', 'ikon' => 'voucher', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.7'],
         // Catatan backup

@@ -74,6 +74,8 @@ return [
         'laporan_rutin' => ['label' => 'Laporan pekerjaan rutin', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan mutasi asset (langkah 10.5)
         'laporan_mutasi' => ['label' => 'Laporan mutasi asset', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+        // Laporan asset care (langkah 10.6)
+        'laporan_asset_care' => ['label' => 'Laporan asset care', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
 
         // ===== Master data (7 tabel terpisah) =====
         'master_unit' => ['label' => 'Unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
