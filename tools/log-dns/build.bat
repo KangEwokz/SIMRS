@@ -1,5 +1,5 @@
 @echo off
-rem Build SIMRS-LogDNS.exe (penampil + penjalan penerima log DNS MikroTik) memakai compiler C# bawaan Windows
+rem Build SIMRS-LogDNS.exe (ikon tray Start/Stop penerima log DNS MikroTik) memakai compiler C# bawaan Windows
 rem (.NET Framework 4, tanpa Visual Studio). Hasil: tools\log-dns\dist\SIMRS-LogDNS.exe
 setlocal
 rem Pindah ke folder skrip ini
@@ -13,8 +13,8 @@ if not exist "%CSC%" (
 )
 rem Buat folder hasil
 if not exist dist mkdir dist
-rem Compile: aplikasi konsol (jendela terminal tampil), dioptimasi
-"%CSC%" /nologo /target:exe /optimize+ /out:dist\SIMRS-LogDNS.exe Program.cs
+rem Compile: aplikasi Windows tanpa jendela konsol (ikon tray), pustaka WinForms + Drawing, dioptimasi
+"%CSC%" /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:dist\SIMRS-LogDNS.exe Program.cs
 rem Gagal compile
 if errorlevel 1 (
     echo [ERROR] Build gagal.

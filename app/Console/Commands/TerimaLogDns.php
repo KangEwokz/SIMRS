@@ -18,7 +18,7 @@ use Illuminate\Console\Command;
 class TerimaLogDns extends Command
 {
     // Nama perintah. --detik dipakai untuk uji (berhenti sendiri setelah N detik); 0 = jalan terus.
-    // --tampil = cetak setiap baris tersimpan secara live (dipakai SIMRS-LogDNS.exe), platform berisiko berwarna merah
+    // --tampil = cetak setiap baris tersimpan secara live (dipakai SIMRS-LogDNS.exe ikon tray, dengan --ansi), platform berisiko berwarna merah
     protected $signature = 'log-dns:terima {--detik=0 : Berhenti setelah sekian detik (untuk uji), 0 = jalan terus} {--tampil : Tampilkan setiap baris yang disimpan secara live (berisiko = merah)}';
 
     // Keterangan di daftar php artisan
