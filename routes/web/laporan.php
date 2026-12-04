@@ -10,6 +10,8 @@ use Modules\Laporan\Http\Controllers\LaporanController;
 use Modules\Laporan\Http\Controllers\LaporanIndukController;
 // Controller Laporan Pekerjaan Rutin
 use Modules\Laporan\Http\Controllers\LaporanRutinController;
+// Controller Laporan Mutasi Asset
+use Modules\Laporan\Http\Controllers\LaporanMutasiController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -33,4 +35,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/rutin/excel', [LaporanRutinController::class, 'excel'])->name('laporan.rutin.excel')->middleware('akses:laporan_rutin,ekspor');
     // Cetak PDF
     Route::get('/laporan/rutin/pdf', [LaporanRutinController::class, 'pdf'])->name('laporan.rutin.pdf')->middleware('akses:laporan_rutin,cetak');
+
+    // ===== Laporan Mutasi Asset (langkah 10.5) =====
+    // Halaman laporan
+    Route::get('/laporan/mutasi', [LaporanMutasiController::class, 'index'])->name('laporan.mutasi')->middleware('akses:laporan_mutasi,lihat');
+    // Ekspor Excel
+    Route::get('/laporan/mutasi/excel', [LaporanMutasiController::class, 'excel'])->name('laporan.mutasi.excel')->middleware('akses:laporan_mutasi,ekspor');
+    // Cetak PDF
+    Route::get('/laporan/mutasi/pdf', [LaporanMutasiController::class, 'pdf'])->name('laporan.mutasi.pdf')->middleware('akses:laporan_mutasi,cetak');
 });
