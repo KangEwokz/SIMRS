@@ -1,4 +1,4 @@
-{{-- Halaman laporan bulanan maintenance (sesuai mockup Laporan). Semua rekap memakai filter bulan yang sama --}}
+{{-- Halaman Laporan Maintenance (dulu "laporan bulanan", sesuai mockup Laporan). Semua rekap memakai filter bulan yang sama --}}
 @use('App\Support\Format')
 @php
     // Total tiket bulan ini (dipakai di beberapa kartu)
@@ -86,10 +86,10 @@
     ];
 @endphp
 <x-app-layout>
-    {{-- Judul: "Laporan Oktober 2026" --}}
-    <x-slot name="judul">Laporan {{ $laporan->namaPeriode() }}</x-slot>
+    {{-- Judul: "Laporan Maintenance Oktober 2026" --}}
+    <x-slot name="judul">Laporan Maintenance {{ $laporan->namaPeriode() }}</x-slot>
     {{-- Breadcrumb --}}
-    <x-slot name="breadcrumb">Laporan › Rekap bulanan maintenance</x-slot>
+    <x-slot name="breadcrumb"><a href="{{ route('laporan.index') }}" class="hover:text-aksen hover:underline">Laporan</a> › Maintenance</x-slot>
     {{-- Aksi: pilih bulan + tahun, ekspor Excel, cetak PDF --}}
     <x-slot name="aksi">
         {{-- Form pilih periode, langsung dikirim saat pilihan berubah --}}
@@ -123,11 +123,11 @@
         </form>
         {{-- Ekspor Excel (langkah 3.3) --}}
         @akses('laporan', 'ekspor')
-            <x-secondary-button :href="Route::has('laporan.excel') ? route('laporan.excel', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'">Ekspor Excel</x-secondary-button>
+            <x-secondary-button :href="Route::has('laporan.maintenance.excel') ? route('laporan.maintenance.excel', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'">Ekspor Excel</x-secondary-button>
         @endakses
         {{-- Cetak PDF (langkah 3.4) --}}
         @akses('laporan', 'cetak')
-            <x-primary-button :href="Route::has('laporan.pdf') ? route('laporan.pdf', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'" target="_blank">Cetak PDF</x-primary-button>
+            <x-primary-button :href="Route::has('laporan.maintenance.pdf') ? route('laporan.maintenance.pdf', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) : '#'" target="_blank">Cetak PDF</x-primary-button>
         @endakses
     </x-slot>
 

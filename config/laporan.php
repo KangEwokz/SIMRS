@@ -1,0 +1,39 @@
+<?php
+
+// Daftar kartu di halaman induk menu Laporan (langkah 10.3, CLAUDE.md bagian 14).
+// Laporan modul = sumber; Laporan Bulanan & Tahunan = muara yang mengambil ringkasan semua laporan modul.
+// Setiap kartu:
+//   'judul'      = judul kartu
+//   'keterangan' = isi singkat laporan
+//   'ikon'       = nama ikon (resources/views/components/ikon.blade.php)
+//   'kelompok'   = 'modul' (laporan per modul) atau 'rekap' (muara: bulanan / tahunan)
+//   'route'      = nama route laporan; null = belum dibuat (kartu tampil redup khusus Administrator)
+//   'modul'      = modul hak akses (config/akses.php); kartu tampil kalau grup boleh "lihat"
+//   'langkah'    = nomor langkah pengerjaan (ditampilkan selama laporan belum dibuat)
+return [
+
+    // Urutan kartu = urutan tampil
+    'kartu' => [
+        // Laporan maintenance (laporan bulanan lama, bagian 7)
+        'maintenance' => ['judul' => 'Laporan Maintenance', 'keterangan' => 'Rekap tiket per unit, perangkat, kategori, status, petugas, waktu respon & penyelesaian, top 10 aset.', 'ikon' => 'tiket', 'kelompok' => 'modul', 'route' => 'laporan.maintenance', 'modul' => 'laporan'],
+        // Pekerjaan rutin
+        'rutin' => ['judul' => 'Laporan Pekerjaan Rutin', 'keterangan' => 'Kepatuhan checklist per shift, shift terlewat, per petugas, temuan & yang jadi tiket.', 'ikon' => 'rutin', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.4'],
+        // Mutasi asset
+        'mutasi' => ['judul' => 'Laporan Mutasi Asset', 'keterangan' => 'Perpindahan aset antar titik lokasi, rekap per unit, aset rusak & tidak aktif.', 'ikon' => 'asset', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.5'],
+        // Asset care
+        'asset_care' => ['judul' => 'Laporan Asset Care', 'keterangan' => 'Perawatan per titik & unit, mingguan vs bulanan, titik belum dirawat, persetujuan.', 'ikon' => 'care', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.6'],
+        // Voucher hotspot
+        'voucher' => ['judul' => 'Laporan Voucher Hotspot', 'keterangan' => 'Voucher per profil & petugas pembuat, terpakai vs belum, per hari / bulan.', 'ikon' => 'voucher', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.7'],
+        // Catatan backup
+        'backup' => ['judul' => 'Laporan Catatan Backup', 'keterangan' => 'Jumlah backup, total kapasitas, hasil test restore.', 'ikon' => 'backup', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.8'],
+        // Jaringan & server
+        'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.9'],
+        // Platform internet per unit (ringkasan DNS harian)
+        'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.10'],
+        // Laporan bulanan gabungan (muara)
+        'bulanan' => ['judul' => 'Laporan Bulanan', 'keterangan' => 'Ringkasan semua laporan modul untuk satu bulan dalam satu dokumen.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.11'],
+        // Laporan tahunan gabungan (muara)
+        'tahunan' => ['judul' => 'Laporan Tahunan', 'keterangan' => 'Rekap Jan–Des semua laporan + asset per unit + total per kategori aset (aktif / rusak).', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.12'],
+    ],
+
+];

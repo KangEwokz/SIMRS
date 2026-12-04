@@ -93,7 +93,7 @@ class AksesTest extends TestCase
 
         // Staf IT: tanpa menu Pengaturan
         $this->actingAs($this->staf)->get('/dashboard')->assertOk()
-            ->assertSee('Maintenance')->assertSee('Laporan Bulanan')->assertSee('Staf IT')
+            ->assertSee('Maintenance')->assertSee(route('laporan.index'))->assertSee('Staf IT')
             ->assertDontSee('Master Data')->assertDontSee('Privilege');
     }
 
@@ -147,11 +147,11 @@ class AksesTest extends TestCase
         $this->assertFalse((bool) $grup->privilege()->where('modul', 'dashboard')->value('hapus'));
 
         // Halaman yang boleh
-        $this->actingAs($kepala)->get('/laporan')->assertOk()->assertSee('Cetak PDF')->assertDontSee('Ekspor Excel');
+        $this->actingAs($kepala)->get('/laporan/maintenance')->assertOk()->assertSee('Cetak PDF')->assertDontSee('Ekspor Excel');
         // PDF boleh
-        $this->actingAs($kepala)->get('/laporan/pdf')->assertOk();
+        $this->actingAs($kepala)->get('/laporan/maintenance/pdf')->assertOk();
         // Excel ditolak
-        $this->actingAs($kepala)->get('/laporan/excel')->assertForbidden();
+        $this->actingAs($kepala)->get('/laporan/maintenance/excel')->assertForbidden();
         // Maintenance ditolak
         $this->actingAs($kepala)->get('/tiket')->assertForbidden();
         // /master dibawa ke tab yang boleh (unit)
@@ -165,7 +165,7 @@ class AksesTest extends TestCase
 
         // Dashboard tanpa izin: halaman sambutan, menu hanya yang boleh
         $this->actingAs($kepala)->get('/dashboard')->assertOk()->assertSee('tidak punya akses ke ringkasan Dashboard')
-            ->assertSee('Laporan Bulanan')->assertSee('Master Data')->assertDontSee('Maintenance')->assertDontSee('Pengguna');
+            ->assertSee(route('laporan.index'))->assertSee('Master Data')->assertDontSee('Maintenance')->assertDontSee('Pengguna');
     }
 
     // Privilege bisa diubah kapan saja dan langsung berlaku; centang dicabut = akses hilang

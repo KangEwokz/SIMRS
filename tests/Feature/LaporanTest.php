@@ -118,7 +118,7 @@ class LaporanTest extends TestCase
         $total = TiketMaintenance::bulan('2026-10')->count();
 
         // Unduh Excel Oktober 2026
-        $response = $this->actingAs($staf)->get('/laporan/excel?bulan=10&tahun=2026');
+        $response = $this->actingAs($staf)->get('/laporan/maintenance/excel?bulan=10&tahun=2026');
         // Berhasil, nama file sesuai periode
         $response->assertOk()->assertDownload('laporan-maintenance-2026-10.xlsx');
 
@@ -144,7 +144,7 @@ class LaporanTest extends TestCase
         $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
 
         // Buka PDF Oktober 2026
-        $response = $this->actingAs($admin)->get('/laporan/pdf?bulan=10&tahun=2026');
+        $response = $this->actingAs($admin)->get('/laporan/maintenance/pdf?bulan=10&tahun=2026');
 
         // Berhasil, tipe PDF, nama file sesuai periode
         $response->assertOk()->assertHeader('content-type', 'application/pdf');
@@ -165,12 +165,12 @@ class LaporanTest extends TestCase
         $total = TiketMaintenance::bulan('2026-10')->count();
 
         // Buka laporan Oktober 2026
-        $this->actingAs($staf)->get('/laporan?bulan=10&tahun=2026')
+        $this->actingAs($staf)->get('/laporan/maintenance?bulan=10&tahun=2026')
             // Judul, rekap, dan total tampil
-            ->assertOk()->assertSee('Laporan Oktober 2026')->assertSee('Per unit pemanggil')->assertSee('Top 10 aset')->assertSeeText("Total sama dengan rekap lain: {$total}");
+            ->assertOk()->assertSee('Laporan Maintenance Oktober 2026')->assertSee('Per unit pemanggil')->assertSee('Top 10 aset')->assertSeeText("Total sama dengan rekap lain: {$total}");
 
         // Tanpa parameter: bulan ini (November 2026)
-        $this->actingAs($staf)->get('/laporan')->assertSee('Laporan November 2026')
+        $this->actingAs($staf)->get('/laporan/maintenance')->assertSee('Laporan Maintenance November 2026')
             // Dua grafik Chart.js (komponen Alpine "grafik") ada di halaman (langkah 3.2)
             ->assertSee('x-data="grafik(', false)->assertSee('labelNilai', false);
     }

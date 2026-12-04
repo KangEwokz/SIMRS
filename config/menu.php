@@ -85,8 +85,8 @@ return [
         'judul' => 'Laporan',
         // Isi kelompok
         'item' => [
-            // Laporan bulanan maintenance (Tahap 3)
-            ['label' => 'Laporan Bulanan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => 'laporan'],
+            // Halaman induk Laporan (langkah 10.3). Daftar modul = semua modul laporan; menu tampil kalau salah satunya boleh dilihat
+            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan']],
         ],
     ],
 
