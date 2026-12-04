@@ -48,6 +48,8 @@
         'tablet' => '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>',
         // Server: dua rak
         'server' => '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+        // Backup: tabung database
+        'backup' => '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
         // Mini PC: kotak kecil pipih
         'minipc' => '<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 12h.01M12 12h4"/>',
         // Handphone

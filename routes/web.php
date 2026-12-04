@@ -127,6 +127,8 @@ require __DIR__.'/web/rutin.php';
 require __DIR__.'/web/program-kerja.php';
 // Agenda rapat
 require __DIR__.'/web/agenda.php';
+// Catatan backup (langkah 10.1)
+require __DIR__.'/web/backup.php';
 // Laporan bulanan
 require __DIR__.'/web/laporan.php';
 // Monitoring jaringan, perangkat jaringan, peringatan layar (dari acj_nexus)

@@ -36,6 +36,8 @@ return [
             ['label' => 'Program Kerja', 'ikon' => 'program', 'route' => 'program-kerja.index', 'aktif' => 'program-kerja.*', 'modul' => 'program_kerja'],
             // Agenda rapat (Tahap 6)
             ['label' => 'Agenda Rapat', 'ikon' => 'agenda', 'route' => 'agenda.index', 'aktif' => 'agenda.*', 'modul' => 'agenda'],
+            // Catatan backup + hasil test restore (langkah 10.1)
+            ['label' => 'Catatan Backup', 'ikon' => 'backup', 'route' => 'catatan-backup.index', 'aktif' => 'catatan-backup.*', 'modul' => 'backup'],
         ],
     ],
 

@@ -444,7 +444,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 > 7. Sisa pekerjaan Tahap 9 tetap: **uji alur agent di PC kantor** (langkah di catatan 30 Nov) → review R9 → 8.1–8.4 → R8.
 
 ### Tahap 10 — Catatan Backup & Master Laporan (SEBELUM go-live, keputusan 5 Des 2026, rincian bagian 14)
-- [ ] 10.1 Catatan Backup: tabel `catatan_backup`, menu Pekerjaan › Catatan Backup, hak akses `backup`
+- [ ] 10.1 Catatan Backup: tabel `catatan_backup` (migration `2026_12_05_000001`, sudah jalan di `worklog`), `Modules/Backup`, route `/catatan-backup`, menu Pekerjaan › Catatan Backup, hak akses `backup` (Staf IT lihat/tambah/ubah), enum `App\Enums\HasilRestore`, seeder 30 hari → 199 test lulus (tanpa `MigrasiWorklogTest` yang butuh MySQL) → dibuat 5 Des 2026, menunggu review
 - [ ] 10.2 Master data IP per Unit: tabel `ip_unit` (rentang IP → unit), hak akses `master_ip_unit`
 - [ ] 10.3 Menu Laporan (halaman induk berisi kartu laporan) + Laporan Bulanan lama menjadi **Laporan Maintenance**
 - [ ] 10.4 Laporan Pekerjaan Rutin

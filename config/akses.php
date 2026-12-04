@@ -44,6 +44,8 @@ return [
         // Sub-fungsi: update progres kegiatan + persetujuan program
         'progres_kegiatan' => ['label' => '└ Progres kegiatan', 'kelompok' => 'Pekerjaan', 'aksi' => ['ubah'], 'catatan' => ['ubah' => 'update progres & persetujuan']],
         'agenda' => ['label' => 'Agenda rapat', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'notulen PDF', 'ubah' => 'termasuk notulen & tindak lanjut']],
+        // Catatan backup (langkah 10.1): nama file, tanggal, waktu, kapasitas, hasil test restore, petugas
+        'backup' => ['label' => 'Catatan backup', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk isi hasil test restore']],
 
         // ===== Aset =====
         'asset' => ['label' => 'Asset IT', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'label kode', 'ubah' => 'termasuk status & mutasi']],

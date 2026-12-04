@@ -36,6 +36,8 @@ class DatabaseSeeder extends Seeder
             ProgramKerjaSeeder::class,
             // 3 agenda rapat / kegiatan
             AgendaSeeder::class,
+            // Catatan backup harian 30 hari terakhir (langkah 10.1)
+            CatatanBackupSeeder::class,
         ]);
     }
 }

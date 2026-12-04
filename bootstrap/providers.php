@@ -26,6 +26,8 @@ use Modules\Monitoring\Providers\MonitoringServiceProvider;
 use Modules\Voucher\Providers\VoucherServiceProvider;
 // Provider modul Penyalahgunaan Internet (Modules/Penyalahgunaan)
 use Modules\Penyalahgunaan\Providers\PenyalahgunaanServiceProvider;
+// Provider modul Catatan Backup (Modules/Backup)
+use Modules\Backup\Providers\BackupServiceProvider;
 
 // Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
@@ -55,4 +57,6 @@ return [
     VoucherServiceProvider::class,
     // Modul Penyalahgunaan Internet
     PenyalahgunaanServiceProvider::class,
+    // Modul Catatan Backup
+    BackupServiceProvider::class,
 ];
