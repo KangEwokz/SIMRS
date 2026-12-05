@@ -36,8 +36,8 @@
             'options' => [
                 // Tinggi mengikuti wadah
                 'maintainAspectRatio' => false,
-                // Legenda hanya kalau ada 2 data; angka di atas batang kalau kelompok sedikit
-                'plugins' => ['legend' => ['display' => (bool) $tren['nama2'], 'position' => 'bottom'], 'labelNilai' => ['tampil' => ! $tren['nama2'] && count($tren['baris']) <= 31]],
+                // Legenda hanya kalau ada 2 data; angka di ujung batang kalau mendatar atau kelompok sedikit
+                'plugins' => ['legend' => ['display' => (bool) $tren['nama2'], 'position' => 'bottom'], 'labelNilai' => ['tampil' => ! $tren['nama2'] && ($mendatar || count($tren['baris']) <= 31)]],
                 // Mendatar: nama kategori di sumbu Y
                 'indexAxis' => $mendatar ? 'y' : 'x',
                 // Ruang angka di atas batang (tegak) / di kanan batang (mendatar)
@@ -77,7 +77,7 @@
                     {{-- Angka --}}
                     <p class="text-2xl font-bold tabular-nums">{{ number_format($b['utama']['nilai'], 0, ',', '.') }}{{ $b['utama']['satuan'] }}</p>
                     {{-- Perubahan: hijau = membaik, merah = memburuk --}}
-                    <p class="text-xs {{ $banding['baik'] === true ? 'text-selesai' : ($banding['baik'] === false ? 'text-rusak' : 'text-teks-sekunder') }}">{{ $banding['teks'] }} <span class="text-teks-sekunder">dari {{ $namaSebelumnya }} ({{ number_format($b['utama']['sebelumnya'], 0, ',', '.') }}{{ $b['utama']['satuan'] }})</span></p>
+                    <p class="text-xs {{ $banding['baik'] === true ? 'text-selesai' : ($banding['baik'] === false ? 'text-rusak' : 'text-teks-sekunder') }}">{{ $banding['teks'] }} <span class="text-teks-sekunder">dari {{ $namaSebelumnya }} ({{ $b['utama']['sebelumnya'] === null ? '–' : number_format($b['utama']['sebelumnya'], 0, ',', '.').$b['utama']['satuan'] }})</span></p>
                 </a>
             @endforeach
         </section>
@@ -127,13 +127,13 @@
                                 </div>
                             </div>
                             @endif
-                            {{-- Grafik kategori, mis. tiket per unit / perangkat / kategori --}}
+                            {{-- Grafik tambahan: kategori (batang mendatar, mis. tiket per unit) atau tren (batang tegak, mis. kasus per hari) --}}
                             @foreach ($b['grafik'] as $g)
                                 <div>
                                     {{-- Judul grafik --}}
                                     <h3 class="mb-2 text-sm font-semibold">{{ $g['judul'] }}</h3>
-                                    {{-- Tinggi mengikuti banyak batang (±28 px per batang) --}}
-                                    <div x-data="grafik(@js($grafik($g)))" class="relative" style="height: {{ count($g['baris']) * 28 + 40 }}px">
+                                    {{-- Tinggi: mendatar mengikuti banyak batang (±28 px per batang), tegak tetap 208 px --}}
+                                    <div x-data="grafik(@js($grafik($g)))" class="relative" style="height: {{ $g['arah'] === 'mendatar' ? count($g['baris']) * 28 + 40 : 208 }}px">
                                         {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
                                         <canvas x-ref="kanvas" role="img" aria-label="{{ $g['judul'] }}: {{ collect($g['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
                                     </div>

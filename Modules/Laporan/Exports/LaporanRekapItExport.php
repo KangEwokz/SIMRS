@@ -37,7 +37,7 @@ class LaporanRekapItExport implements WithMultipleSheets
                 continue;
             }
             // Baris: bagian, angka, periode ini, sebelumnya, perubahan
-            $ringkasan[] = [$b['judul'], $b['utama']['label'].($b['utama']['satuan'] ? ' ('.$b['utama']['satuan'].')' : ''), $b['utama']['nilai'], $b['utama']['sebelumnya'], LaporanRekapIt::pembanding($b['utama'])['teks']];
+            $ringkasan[] = [$b['judul'], $b['utama']['label'].($b['utama']['satuan'] ? ' ('.$b['utama']['satuan'].')' : ''), $b['utama']['nilai'], $b['utama']['sebelumnya'] ?? '–', LaporanRekapIt::pembanding($b['utama'])['teks']];
         }
         // Sheet ringkasan
         $sheet = [new TabelSheet('Ringkasan', ['Bagian', 'Angka', 'Periode ini', 'Periode sebelumnya', 'Perubahan'], $ringkasan)];
@@ -46,12 +46,12 @@ class LaporanRekapItExport implements WithMultipleSheets
         foreach ($l->bagian() as $b) {
             // Kotak angka
             $baris = array_map(fn ($a) => [$a['label'], $a['nilai'], $a['keterangan']], $b['angka']);
-            // Tren
-            if ($b['tren']) {
-                // Pemisah + judul tren + judul kolom
-                array_push($baris, ['', '', ''], [$b['tren']['judul'], '', ''], ['Kelompok', $b['tren']['nama1'], $b['tren']['nama2'] ?? '']);
+            // Tren + grafik tambahan (data lengkap setiap grafik, mis. tiket per unit, kasus per platform)
+            foreach (array_filter([$b['tren'], ...$b['grafik']]) as $g) {
+                // Pemisah + judul grafik + judul kolom
+                array_push($baris, ['', '', ''], [$g['judul'], '', ''], ['Kelompok', $g['nama1'], $g['nama2'] ?? '']);
                 // Satu baris per kelompok
-                foreach ($b['tren']['baris'] as $k) {
+                foreach ($g['baris'] as $k) {
                     // Nama, nilai, nilai kedua
                     $baris[] = [$k['nama'], $k['nilai'], $k['nilai2'] ?? ''];
                 }

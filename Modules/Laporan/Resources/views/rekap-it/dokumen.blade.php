@@ -87,7 +87,8 @@
                 {{-- Periode ini --}}
                 <td class="kanan"><strong>{{ $n($b['utama']['nilai']) }}{{ $b['utama']['satuan'] }}</strong></td>
                 {{-- Sebelumnya --}}
-                <td class="kanan">{{ $n($b['utama']['sebelumnya']) }}{{ $b['utama']['satuan'] }}</td>
+                {{-- Periode sebelumnya belum ada data (mis. performa server): strip --}}
+                <td class="kanan">{{ $b['utama']['sebelumnya'] === null ? '–' : $n($b['utama']['sebelumnya']).$b['utama']['satuan'] }}</td>
                 {{-- Perubahan: hijau membaik, merah memburuk --}}
                 <td class="{{ $banding['baik'] === true ? 'hijau' : ($banding['baik'] === false ? 'merah' : '') }}">{{ $banding['teks'] }}</td>
             </tr>
@@ -120,9 +121,15 @@
                 @include('laporan::pdf._tren', ['tren' => $b['tren']['baris'], 'nilai' => 'nilai', 'judul' => $b['tren']['judul'], 'berisiko' => $b['tren']['merah'] ? 'nilai2' : null])
             @endif
 
-            {{-- Grafik kategori (batang mendatar), mis. tiket per unit / perangkat / kategori --}}
+            {{-- Grafik tambahan: kategori (batang mendatar) atau tren (batang tegak) --}}
             @foreach ($b['grafik'] as $g)
-                @include('laporan::pdf._kategori', ['g' => $g])
+                @if ($g['arah'] === 'mendatar')
+                    {{-- Mis. tiket per unit / perangkat / kategori --}}
+                    @include('laporan::pdf._kategori', ['g' => $g])
+                @else
+                    {{-- Mis. kasus penyalahgunaan per hari --}}
+                    @include('laporan::pdf._tren', ['tren' => $g['baris'], 'nilai' => 'nilai', 'judul' => $g['judul'], 'berisiko' => $g['merah'] ? 'nilai2' : null])
+                @endif
             @endforeach
 
             {{-- Tabel ringkas --}}

@@ -87,13 +87,8 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame((new LaporanRutin(Periode::bulan(2026, 10)))->ringkasan()['persen'], $this->bagian($l, 'rutin')['utama']['nilai']);
         // Kontrak: total kontrak tercatat
         $this->assertEquals(DB::table('kontrak')->whereNull('deleted_at')->count(), $this->bagian($l, 'kontrak')['angka'][0]['nilai']);
-        // Maintenance: tabel per unit, per perangkat, per kategori, top 10 aset; total tiap tabel = total perbaikan
-        $this->assertSame(['Total per unit pemanggil', 'Total per perangkat', 'Total per kategori perbaikan'], array_slice(array_column($m['tabel'], 'judul'), 0, 3));
-        // Jumlah tiap tabel rekap sama dengan total
-        foreach (array_slice($m['tabel'], 0, 3) as $t) {
-            // Kolom terakhir = tiket
-            $this->assertSame($m['utama']['nilai'], array_sum(array_column($t['baris'], 1)));
-        }
+        // Maintenance: per unit / perangkat / kategori hanya grafik (tabel dihapus), tabel tinggal top 10 aset
+        $this->assertSame(['Top 10 aset paling sering diperbaiki'], array_column($m['tabel'], 'judul'));
 
         // Aset: per perangkat = tanpa kategori Komponen, per item = semua
         $aset = $this->bagian($l, 'aset');
@@ -170,7 +165,7 @@ class LaporanRekapItTest extends TestCase
         $this->assertStringStartsWith('CPU & RAM MikroTik', $jaringan['tren']['judul']);
     }
 
-    // Maintenance: grafik per unit / perangkat / kategori (10 teratas + "Lainnya"); Jaringan: daftar kasus, pelaku berulang & voucher per profil selalu tampil
+    // Maintenance: grafik per unit / perangkat / kategori (semua baris, tanpa tabel); Jaringan: kasus jadi grafik, pelaku berulang & voucher per profil selalu tampil
     public function test_grafik_maintenance_dan_tabel_jaringan(): void
     {
         // Rekap setahun (tiket seeder Feb–Nov 2026)
@@ -183,27 +178,49 @@ class LaporanRekapItTest extends TestCase
         foreach ($m['grafik'] as $g) {
             // Batang mendatar
             $this->assertSame('mendatar', $g['arah']);
-            // Maks. 11 batang (10 teratas + Lainnya)
-            $this->assertLessThanOrEqual(11, count($g['baris']));
-            // Jumlah semua batang = total perbaikan (Lainnya ikut dihitung)
+            // Jumlah semua batang = total perbaikan
             $this->assertSame($m['utama']['nilai'], array_sum(array_column($g['baris'], 'nilai')));
         }
-        // Unit seeder > 10: ada batang "Lainnya (n)"
-        $this->assertStringStartsWith('Lainnya (', end($m['grafik'][0]['baris'])['nama']);
+        // Grafik per unit memuat semua unit pemanggil (tanpa "Lainnya")
+        $this->assertSame($m['angka'][1]['nilai'], count($m['grafik'][0]['baris']));
 
         // Bagian jaringan (seeder tanpa kasus & voucher)
-        $j = collect($this->bagian($l, 'jaringan')['tabel'])->keyBy('judul');
-        // Daftar kasus tetap tampil dengan keterangan
-        $this->assertSame('Tidak ada kasus dalam periode ini', $j['Kasus penyalahgunaan internet']['baris'][0][0]);
+        $jaringan = $this->bagian($l, 'jaringan');
+        // Tabel kasus / per platform / per unit dihapus (diganti grafik; tanpa kasus = tanpa grafik)
+        $j = collect($jaringan['tabel'])->keyBy('judul');
+        // Tabel yang tersisa
+        $this->assertSame(['Performa MikroTik (rata-rata dari cek tombol)', 'Pelaku berulang', 'Order voucher hotspot per profil'], $j->keys()->all());
+        // Tanpa kasus: tidak ada grafik kasus
+        $this->assertSame([], $jaringan['grafik']);
         // Pelaku berulang tetap tampil dengan keterangan
         $this->assertSame('Tidak ada pelaku berulang', $j['Pelaku berulang']['baris'][0][0]);
         // Voucher: semua profil resmi tampil, 0 order
         $this->assertSame([['PANDU', 0, 0, 0], ['HALAYAK UMUM', 0, 0, 0], ['TAMU AULA', 0, 0, 0]], $j['Order voucher hotspot per profil']['baris']);
 
+        // Dua kasus YouTube oleh NIK yang sama di November → grafik kasus muncul + pelaku berulang terisi
+        $admin = User::whereRelation('grup', 'is_sistem', true)->value('id');
+        // Unit pertama
+        $unit = DB::table('units')->value('id');
+        // Pembuat baris kasus
+        $kasus = fn ($waktu) => ['alamat_ip' => '10.11.12.5', 'nama_perangkat' => 'PC-5', 'temuan' => 'YouTube (youtube.com, 10:00)', 'blokir_jenis' => 'ip', 'ditindak_oleh' => $admin, 'ditindak_at' => $waktu, 'status' => 'dibuka', 'nik' => '111', 'nama' => 'Pegawai 111', 'unit_id' => $unit, 'created_at' => $waktu, 'updated_at' => $waktu];
+        // Simpan
+        DB::table('penyalahgunaan_internet')->insert([$kasus('2026-11-05 10:00:00'), $kasus('2026-11-20 10:00:00')]);
+        // Rekap November (objek baru, tanpa simpanan lama)
+        $jaringan = $this->bagian(new LaporanRekapIt(Periode::bulan(2026, 11)), 'jaringan');
+        // Grafik: tren kasus, per platform, per unit
+        $this->assertSame(['Kasus penyalahgunaan internet per hari', 'Kasus per platform', 'Kasus per unit'], array_column($jaringan['grafik'], 'judul'));
+        // Jumlah tiap grafik = 2 kasus
+        foreach ($jaringan['grafik'] as $g) {
+            // Total batang
+            $this->assertSame(2, array_sum(array_column($g['baris'], 'nilai')));
+        }
+        // Pelaku berulang: Pegawai 111, 2 kasus
+        $this->assertSame([['Pegawai 111', DB::table('units')->where('id', $unit)->value('nama'), 2]], collect($jaringan['tabel'])->firstWhere('judul', 'Pelaku berulang')['baris']);
+
         // Halaman memuat judul grafik kategori + tabel jaringan
         $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->get('/laporan/rekap-it?awal=2026-01-01&akhir=2026-12-31')->assertOk()
             // Tabel jaringan
-            ->assertSee('Kasus penyalahgunaan internet')->assertSee('Tidak ada pelaku berulang')->assertSee('TAMU AULA');
+            ->assertSee('Total per unit pemanggil')->assertSee('Kasus per platform')->assertSee('Pegawai 111')->assertSee('TAMU AULA');
         // PDF tetap bisa dibuat (grafik kategori digambar tabel HTML)
         $this->get('/laporan/rekap-it/pdf?awal=2026-01-01&akhir=2026-12-31')->assertOk();
     }

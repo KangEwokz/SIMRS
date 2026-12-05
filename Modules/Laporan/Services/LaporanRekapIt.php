@@ -11,8 +11,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
 use Illuminate\Support\Facades\DB;
-// Pemendek teks
-use Illuminate\Support\Str;
 // Periode laporan + jalan pintas awal/akhir
 use Modules\Laporan\Services\Concerns\PunyaPeriode;
 // Model program kerja (progres tertimbang)
@@ -154,7 +152,7 @@ class LaporanRekapIt
             tren: $this->periode->satuHari()
                 ? $this->tren('Perbaikan per jam panggil', 'Tiket', $l->perJam(), 'jumlah')
                 : $this->tren('Perbaikan '.$this->periode->judulTren(), 'Tiket', $l->tren(), 'jumlah'),
-            // Grafik batang mendatar per unit / perangkat / kategori (10 teratas + "Lainnya"; angka lengkap di tabel)
+            // Grafik batang mendatar per unit / perangkat / kategori (semua baris; tanpa tabel, angka lengkap ada di Excel)
             grafik: [
                 // Per unit pemanggil
                 $this->grafikKategori('Total per unit pemanggil', 'Tiket', $unit),
@@ -165,12 +163,6 @@ class LaporanRekapIt
             ],
             // Tabel rekap
             tabel: [
-                // Per unit pemanggil
-                $this->tabel('Total per unit pemanggil', ['Unit', 'Tiket'], $unit->map(fn ($u) => [$u->nama, $u->jumlah])),
-                // Per perangkat
-                $this->tabel('Total per perangkat', ['Perangkat', 'Tiket'], $perangkat->map(fn ($p) => [$p->nama, $p->jumlah])),
-                // Per kategori perbaikan
-                $this->tabel('Total per kategori perbaikan', ['Kategori', 'Tiket'], $kategori->map(fn ($k) => [$k->nama, $k->jumlah])),
                 // Top 10 aset
                 $this->tabel('Top 10 aset paling sering diperbaiki', ['Kode aset', 'Jenis', 'Unit', 'Tiket'], $l->topAset()->map(fn ($a) => [$a->kode_asset, trim($a->jenis.' '.$a->merk), $a->unit, (int) $a->jumlah])),
             ],
@@ -397,9 +389,8 @@ class LaporanRekapIt
         $voucher = $l->voucher();
         // Ringkasan voucher
         $v = $voucher->ringkasan();
-        // Grafik: performa MikroTik kalau ada cek, kalau tidak tren kasus (tidak untuk 1 hari)
-        $tren = $this->periode->satuHari() ? null : ($this->tren('CPU & RAM MikroTik rata-rata '.$this->periode->judulTren().' (%)', 'CPU %', $l->performaTren('mikrotik'), 'cpu', 'RAM %', 'ram')
-            ?? $this->tren('Kasus penyalahgunaan '.$this->periode->judulTren(), 'Kasus', $l->kasusTren(), 'total'));
+        // Grafik utama: performa MikroTik (hanya kalau ada cek dalam periode; tidak untuk 1 hari)
+        $tren = $this->periode->satuHari() ? null : $this->tren('CPU & RAM MikroTik rata-rata '.$this->periode->judulTren().' (%)', 'CPU %', $l->performaTren('mikrotik'), 'cpu', 'RAM %', 'ram');
 
         // Susun bagian
         return $this->susun('jaringan', 'Jaringan (Networking RSBH2PWK)', 'laporan.jaringan', 'laporan_jaringan', [
@@ -416,31 +407,19 @@ class LaporanRekapIt
             utama: ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
             // Grafik
             tren: $tren,
+            // Grafik kasus penyalahgunaan (pengganti tabel kasus, per platform, per unit)
+            grafik: [
+                // 2. Kasus penyalahgunaan internet per hari / minggu / bulan (1 hari: tidak ada tren)
+                $this->periode->satuHari() ? null : $this->tren('Kasus penyalahgunaan internet '.$this->periode->judulTren(), 'Kasus', $l->kasusTren(), 'total', merah: false),
+                // 3. Kasus per platform (satu kasus bisa >1 platform)
+                $this->grafikKategori('Kasus per platform', 'Kasus', $l->kasusPerPlatform(), 'total'),
+                // 4. Kasus per unit
+                $this->grafikKategori('Kasus per unit', 'Kasus', $l->kasusPerUnit(), 'total'),
+            ],
             // Tabel
             tabel: [
                 // 1. Performa per MikroTik
                 $this->tabel('Performa MikroTik (rata-rata dari cek tombol)', ['MikroTik', 'Hari dicek', 'CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], $mikrotik->map(fn ($m) => [$m->nama, (int) $m->hari, $this->persen($m->cpu), $this->persen($m->cpu_maks), $this->persen($m->ram), $this->persen($m->disk)])),
-                // 2. Daftar kasus penyalahgunaan internet (urut waktu ditindak)
-                $this->tabel('Kasus penyalahgunaan internet', ['Waktu', 'PC (IP)', 'Nama', 'Unit', 'Temuan', 'Tindakan', 'Status'], $l->daftarKasus()->map(fn ($k) => [
-                    // Waktu ditindak
-                    $k->ditindak_at->translatedFormat('j M Y H:i'),
-                    // Nama PC + IP
-                    trim(($k->nama_perangkat ? $k->nama_perangkat.' ' : '').'('.$k->alamat_ip.')'),
-                    // Nama pelaku (form belum diisi = "–")
-                    $k->nama ?: '–',
-                    // Unit (dari form)
-                    $k->unit?->nama ?? 'Form belum diisi',
-                    // Temuan (dipendekkan)
-                    Str::limit((string) $k->temuan, 70),
-                    // Kunci layar / blokir
-                    $k->label_tindakan,
-                    // Terkunci / siap dibuka / sudah dibuka
-                    $k->label_status,
-                ]), 'Tidak ada kasus dalam periode ini'),
-                // 3. Kasus per platform
-                $this->tabel('Kasus per platform', ['Platform', 'Kategori', 'Kasus'], $l->kasusPerPlatform()->map(fn ($p) => [$p->nama, $p->kategori, (int) $p->total])),
-                // 4. Kasus per unit
-                $this->tabel('Kasus per unit', ['Unit', 'Kasus', 'Sudah dibuka'], $l->kasusPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->dibuka])),
                 // 5. Pelaku berulang (NIK tidak ditampilkan di rekap)
                 $this->tabel('Pelaku berulang', ['Nama', 'Unit', 'Kasus'], $berulang->map(fn ($p) => [$p->nama ?: '–', $p->unit ?: '–', (int) $p->total]), 'Tidak ada pelaku berulang'),
                 // 6. Order voucher per profil
@@ -710,28 +689,21 @@ class LaporanRekapIt
         ];
     }
 
-    // Grafik kategori (batang mendatar) dari rekap [{nama, jumlah}] yang sudah urut terbanyak:
-    // $maks teratas + satu batang "Lainnya (n)" untuk sisanya, supaya grafik tetap terbaca. Null kalau semua 0
-    private function grafikKategori(string $judul, string $nama, Collection $data, int $maks = 10): ?array
+    // Grafik kategori (batang mendatar) dari rekap [{nama, <kolom>}] yang sudah urut terbanyak, semua baris
+    // (PPT meringkas jadi 10 teratas + "Lainnya" supaya muat di slide). Null kalau semua 0 (grafik tidak ditampilkan)
+    private function grafikKategori(string $judul, string $nama, Collection $data, string $kolom = 'jumlah'): ?array
     {
         // Tidak ada data: grafik tidak ditampilkan
-        if ((int) $data->sum('jumlah') === 0) {
+        if ((int) $data->sum($kolom) === 0) {
             // Kosong
             return null;
         }
 
-        // Baris teratas
-        $baris = $data->take($maks)->map(fn ($r) => ['nama' => (string) $r->nama, 'nilai' => (int) $r->jumlah, 'nilai2' => null])->values();
-        // Sisa di luar teratas
-        $sisa = $data->slice($maks);
-        // Digabung jadi satu batang
-        if ($sisa->isNotEmpty()) {
-            // "Lainnya (5)" = 5 nama lain
-            $baris->push(['nama' => 'Lainnya ('.$sisa->count().')', 'nilai' => (int) $sisa->sum('jumlah'), 'nilai2' => null]);
-        }
+        // Satu batang per baris rekap
+        $baris = $data->map(fn ($r) => ['nama' => (string) $r->nama, 'nilai' => (int) $r->{$kolom}, 'nilai2' => null])->values()->all();
 
         // Struktur sama dengan tren, arah mendatar
-        return ['judul' => $judul, 'nama1' => $nama, 'nama2' => null, 'merah' => false, 'arah' => 'mendatar', 'baris' => $baris->all()];
+        return ['judul' => $judul, 'nama1' => $nama, 'nama2' => null, 'merah' => false, 'arah' => 'mendatar', 'baris' => $baris];
     }
 
     // Bentuk tabel ringkas: [judul, kolom, baris]. $kosong diisi = tabel tetap tampil dengan satu baris keterangan

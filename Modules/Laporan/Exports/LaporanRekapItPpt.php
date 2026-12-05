@@ -141,7 +141,7 @@ class LaporanRekapItPpt
             // Teks + penilaian perubahan
             $banding = LaporanRekapIt::pembanding($b['utama']);
             // Baris
-            $baris[] = [$b['judul'], $b['utama']['label'], $this->angka($b['utama']['nilai']).$b['utama']['satuan'], $this->angka($b['utama']['sebelumnya']).$b['utama']['satuan'], $banding['teks']];
+            $baris[] = [$b['judul'], $b['utama']['label'], $this->angka($b['utama']['nilai']).$b['utama']['satuan'], $b['utama']['sebelumnya'] === null ? '–' : $this->angka($b['utama']['sebelumnya']).$b['utama']['satuan'], $banding['teks']];
             // Hijau membaik, merah memburuk, abu netral
             $warna[] = $banding['baik'] === true ? self::HIJAU : ($banding['baik'] === false ? self::MERAH : self::SEKUNDER);
         }
@@ -190,8 +190,18 @@ class LaporanRekapItPpt
             $this->teks($slide, 40, 474, 880, 36, [[$b['catatan'], 10, false, self::SEKUNDER]]);
         }
 
-        // Grafik kategori (batang mendatar): maks. 3 berjajar per slide
-        foreach (array_chunk($b['grafik'] ?? [], 3) as $kelompok) {
+        // Grafik tambahan tegak (tren, mis. kasus per hari): satu slide lebar penuh per grafik
+        foreach (array_filter($b['grafik'], fn ($g) => $g['arah'] !== 'mendatar') as $g) {
+            // Slide grafik
+            $slideGrafik = $this->slideBaru($nomor.'. '.$b['judul'].' (grafik)', $this->laporan->namaPeriode());
+            // Grafik lebar penuh, area y 80–490
+            $this->grafik($slideGrafik, 40, 80, 880, 410, $g);
+        }
+
+        // Grafik kategori (batang mendatar, 10 teratas + "Lainnya" supaya muat): maks. 3 berjajar per slide
+        $mendatar = array_values(array_map(fn ($g) => $this->ringkasKategori($g, 10), array_filter($b['grafik'], fn ($g) => $g['arah'] === 'mendatar')));
+        // Per kelompok 3
+        foreach (array_chunk($mendatar, 3) as $kelompok) {
             // Slide grafik
             $slideGrafik = $this->slideBaru($nomor.'. '.$b['judul'].' (grafik)', $this->laporan->namaPeriode());
             // Lebar satu grafik: 880 dibagi rata, jarak 20
@@ -344,6 +354,23 @@ class LaporanRekapItPpt
         $chart->getLegend()->getFont()?->setSize(9);
         // Legenda tanpa garis tepi
         $chart->getLegend()->getBorder()->setLineStyle(Border::LINE_NONE);
+    }
+
+    // Ringkas grafik kategori untuk slide: $maks batang teratas + satu batang "Lainnya (n)" berisi jumlah sisanya
+    private function ringkasKategori(array $g, int $maks): array
+    {
+        // Sudah cukup sedikit
+        if (count($g['baris']) <= $maks + 1) {
+            // Apa adanya
+            return $g;
+        }
+        // Sisa di luar teratas
+        $sisa = array_slice($g['baris'], $maks);
+        // Teratas + Lainnya
+        $g['baris'] = [...array_slice($g['baris'], 0, $maks), ['nama' => 'Lainnya ('.count($sisa).')', 'nilai' => array_sum(array_column($sisa, 'nilai')), 'nilai2' => null]];
+
+        // Grafik ringkas
+        return $g;
     }
 
     // Jarak garis sumbu Y: 1, 2, 5, 10, 20, 50, ... yang menghasilkan paling banyak ±5 garis
