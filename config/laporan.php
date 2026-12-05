@@ -25,7 +25,7 @@ return [
         // Voucher hotspot
         'voucher' => ['judul' => 'Laporan Voucher Hotspot', 'keterangan' => 'Voucher per profil & petugas pembuat, terpakai vs belum, per hari / bulan.', 'ikon' => 'voucher', 'kelompok' => 'modul', 'route' => 'laporan.voucher', 'modul' => 'laporan_voucher', 'langkah' => '10.7'],
         // Catatan backup
-        'backup' => ['judul' => 'Laporan Catatan Backup', 'keterangan' => 'Jumlah backup, total kapasitas, hasil test restore.', 'ikon' => 'backup', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.8'],
+        'backup' => ['judul' => 'Laporan Catatan Backup', 'keterangan' => 'Jumlah backup, total kapasitas, hasil test restore.', 'ikon' => 'backup', 'kelompok' => 'modul', 'route' => 'laporan.backup', 'modul' => 'laporan_backup', 'langkah' => '10.8'],
         // Jaringan & server
         'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.9'],
         // Platform internet per unit (ringkasan DNS harian)

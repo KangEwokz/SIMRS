@@ -55,7 +55,7 @@ class LaporanIndukTest extends TestCase
         // Kartu rencana tampil dengan nomor langkah, urut rekap dulu lalu modul
         $this->actingAs($admin)->get('/laporan')->assertOk()
             ->assertSeeInOrder(['Laporan rekap', 'Laporan Bulanan', 'Laporan Tahunan', 'Laporan per modul', 'Laporan Maintenance', 'Laporan Pekerjaan Rutin'])
-            ->assertSee('Langkah 10.8')->assertSee('Langkah 10.12');
+            ->assertSee('Langkah 10.9')->assertSee('Langkah 10.12');
     }
 
     // Alamat lama /laporan?bulan=..&tahun=.. diarahkan ke Laporan Maintenance dengan filter yang sama
@@ -71,7 +71,7 @@ class LaporanIndukTest extends TestCase
     public function test_tanpa_izin_laporan(): void
     {
         // Cabut izin laporan Staf IT
-        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher'])->delete();
+        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup'])->delete();
         // Akun dimuat ulang
         $staf = $this->staf();
         // Halaman induk 403

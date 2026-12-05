@@ -78,6 +78,8 @@ return [
         'laporan_asset_care' => ['label' => 'Laporan asset care', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan voucher hotspot (langkah 10.7)
         'laporan_voucher' => ['label' => 'Laporan voucher hotspot', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+        // Laporan catatan backup (langkah 10.8)
+        'laporan_backup' => ['label' => 'Laporan catatan backup', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
 
         // ===== Master data (7 tabel terpisah) =====
         'master_unit' => ['label' => 'Unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],

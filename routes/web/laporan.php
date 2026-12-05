@@ -16,6 +16,8 @@ use Modules\Laporan\Http\Controllers\LaporanMutasiController;
 use Modules\Laporan\Http\Controllers\LaporanAssetCareController;
 // Controller Laporan Voucher Hotspot
 use Modules\Laporan\Http\Controllers\LaporanVoucherController;
+// Controller Laporan Catatan Backup
+use Modules\Laporan\Http\Controllers\LaporanBackupController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -63,4 +65,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/voucher/excel', [LaporanVoucherController::class, 'excel'])->name('laporan.voucher.excel')->middleware('akses:laporan_voucher,ekspor');
     // Cetak PDF
     Route::get('/laporan/voucher/pdf', [LaporanVoucherController::class, 'pdf'])->name('laporan.voucher.pdf')->middleware('akses:laporan_voucher,cetak');
+
+    // ===== Laporan Catatan Backup (langkah 10.8) =====
+    // Halaman laporan
+    Route::get('/laporan/backup', [LaporanBackupController::class, 'index'])->name('laporan.backup')->middleware('akses:laporan_backup,lihat');
+    // Ekspor Excel
+    Route::get('/laporan/backup/excel', [LaporanBackupController::class, 'excel'])->name('laporan.backup.excel')->middleware('akses:laporan_backup,ekspor');
+    // Cetak PDF
+    Route::get('/laporan/backup/pdf', [LaporanBackupController::class, 'pdf'])->name('laporan.backup.pdf')->middleware('akses:laporan_backup,cetak');
 });
