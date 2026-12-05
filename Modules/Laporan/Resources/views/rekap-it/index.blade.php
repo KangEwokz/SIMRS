@@ -177,6 +177,11 @@
                                         <span class="text-xs font-normal text-teks-sekunder">{{ count($g['baris']) }} baris, gulir untuk melihat semua</span>
                                     @endif
                                 </h3>
+                                {{-- Grafik tanpa data: keterangan saja (mis. tidak ada kasus) --}}
+                                @if ($g['baris'] === [])
+                                    <div class="flex h-24 items-center justify-center rounded-lg border border-dashed border-garis text-[13px] text-teks-sekunder">{{ $g['kosong'] ?? 'Tidak ada data' }}</div>
+                                    @continue
+                                @endif
                                 {{-- Kotak setinggi maks. 420 px; grafik mendatar yang lebih panjang digulir di dalam kotak, bukan memanjangkan halaman --}}
                                 <div class="max-h-[420px] overflow-y-auto rounded-lg border border-garis p-2">
                                     {{-- Tinggi: mendatar ±22 px per batang, tegak tetap 208 px --}}

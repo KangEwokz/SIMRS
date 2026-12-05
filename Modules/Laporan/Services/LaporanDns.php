@@ -61,14 +61,48 @@ class LaporanDns
         return $nama ? ["{$kolom} IN (".implode(',', array_fill(0, count($nama), '?')).')', $nama] : ['FALSE', []];
     }
 
+    // Filter segmen /24 (3 oktet awal, mis. "10.11.12"; null = semua segmen), dari config monitoring.segmen_log_dns
+    private ?string $segmen = null;
+
+    // Pasang filter segmen (nilai di luar daftar config diabaikan = semua segmen). Kembali objek yang sama (berantai)
+    public function segmen(?string $segmen): static
+    {
+        // Hanya segmen yang terdaftar
+        $this->segmen = array_key_exists((string) $segmen, config('monitoring.segmen_log_dns', [])) ? $segmen : null;
+
+        // Objek ini
+        return $this;
+    }
+
+    // Segmen terpilih (null = semua)
+    public function segmenTerpilih(): ?string
+    {
+        // Nilai
+        return $this->segmen;
+    }
+
+    // Label segmen terpilih untuk judul / PDF / Excel, mis. "10.11.12.x (gateway 10.11.12.1)"; null = semua segmen
+    public function namaSegmen(): ?string
+    {
+        // Dari config
+        return $this->segmen ? config('monitoring.segmen_log_dns')[$this->segmen] : null;
+    }
+
+    // Query dasar semua rekap: ringkasan dalam periode + (opsional) hanya IP di segmen /24 terpilih (operator inet <<)
+    private function dasar()
+    {
+        // Ringkasan dalam rentang tanggal
+        return DB::table('log_dns_ringkasan')->whereBetween('tanggal', $this->periode->teks())
+            // Segmen: ip termuat di jaringan x.y.z.0/24
+            ->when($this->segmen, fn ($q) => $q->whereRaw('ip << CAST(? AS inet)', [$this->segmen.'.0/24']));
+    }
+
     // Subquery: ringkasan periode ini dijumlahkan per IP + platform, lengkap dengan unit dari master ip_unit (alias a).
     // Kolom: ip, platform, jumlah, unit_id, unit
     private function queryIpPlatform()
     {
         // Jumlah per IP + platform dalam bulan
-        $dasar = DB::table('log_dns_ringkasan')
-            // Rentang bulan
-            ->whereBetween('tanggal', $this->periode->teks())
+        $dasar = $this->dasar()
             // Kolom
             ->selectRaw('ip, platform, SUM(jumlah) AS jumlah')
             // Per IP + platform
@@ -243,9 +277,7 @@ class LaporanDns
         // Potongan berisiko
         [$sql, $ikat] = $this->sqlBerisiko('platform');
         // GROUP BY tanggal
-        $data = DB::table('log_dns_ringkasan')
-            // Rentang bulan
-            ->whereBetween('tanggal', $this->periode->teks())
+        $data = $this->dasar()
             // Kolom
             ->selectRaw("TO_CHAR(tanggal, 'YYYY-MM-DD') AS tgl, SUM(jumlah) AS jumlah, COALESCE(SUM(jumlah) FILTER (WHERE {$sql}), 0) AS berisiko", $ikat)
             // Per tanggal
@@ -284,9 +316,7 @@ class LaporanDns
         // Kunci kelompok dari tanggal ringkasan
         $kunci = $this->periode->sqlTren('tanggal');
         // GROUP BY kelompok
-        $data = DB::table('log_dns_ringkasan')
-            // Rentang periode
-            ->whereBetween('tanggal', $this->periode->teks())
+        $data = $this->dasar()
             // Kolom
             ->selectRaw("{$kunci} AS kunci, SUM(jumlah) AS jumlah, COALESCE(SUM(jumlah) FILTER (WHERE {$sql}), 0) AS berisiko, COUNT(DISTINCT tanggal) AS hari", $ikat)
             // Per kelompok
@@ -317,9 +347,7 @@ class LaporanDns
             // Potongan berisiko
             [$sql, $ikat] = $this->sqlBerisiko('platform');
             // 3 platform berisiko teratas untuk IP-IP itu saja (1 query kecil, index unik tanggal+ip+platform)
-            $platform = DB::table('log_dns_ringkasan')
-                // Rentang bulan
-                ->whereBetween('tanggal', $this->periode->teks())
+            $platform = $this->dasar()
                 // IP terpilih, platform berisiko
                 ->whereIn('ip', $ip->pluck('ip')->all())->whereRaw($sql, $ikat)
                 // Jumlah per IP + platform

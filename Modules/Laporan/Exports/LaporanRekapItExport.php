@@ -55,6 +55,11 @@ class LaporanRekapItExport implements WithMultipleSheets
                     // Nama, nilai, nilai kedua
                     $baris[] = [$k['nama'], $k['nilai'], $k['nilai2'] ?? ''];
                 }
+                // Grafik tanpa data: baris keterangan
+                if ($g['baris'] === []) {
+                    // Keterangan
+                    $baris[] = [$g['kosong'] ?? 'Tidak ada data', '', ''];
+                }
             }
             // Tabel ringkas
             foreach ($b['tabel'] as $t) {

@@ -385,6 +385,8 @@ class LaporanRekapIt
         $tercatat = $mikrotik->whereNotNull('cpu');
         // Pelaku berulang
         $berulang = $l->pelakuBerulang();
+        // Ringkasan log DNS (Laporan Platform Internet, periode sama, semua segmen)
+        $dns = new LaporanDns($this->periode);
         // Voucher (laporan 10.7, periode sama)
         $voucher = $l->voucher();
         // Ringkasan voucher
@@ -411,10 +413,12 @@ class LaporanRekapIt
             grafik: [
                 // 2. Kasus penyalahgunaan internet per hari / minggu / bulan (1 hari: tidak ada tren)
                 $this->periode->satuHari() ? null : $this->tren('Kasus penyalahgunaan internet '.$this->periode->judulTren(), 'Kasus', $l->kasusTren(), 'total', merah: false),
-                // 3. Kasus per platform (satu kasus bisa >1 platform)
-                $this->grafikKategori('Kasus per platform', 'Kasus', $l->kasusPerPlatform(), 'total'),
+                // 3. Kasus per platform (satu kasus bisa >1 platform); tetap tampil walau tidak ada kasus
+                $this->grafikKategori('Kasus per platform', 'Kasus', $l->kasusPerPlatform(), 'total', 'Tidak ada kasus dalam periode ini'),
                 // 4. Kasus per unit
-                $this->grafikKategori('Kasus per unit', 'Kasus', $l->kasusPerUnit(), 'total'),
+                $this->grafikKategori('Kasus per unit', 'Kasus', $l->kasusPerUnit(), 'total', 'Tidak ada kasus dalam periode ini'),
+                // Akses internet per platform dari ringkasan log DNS (Laporan Platform Internet, semua segmen)
+                $this->grafikKategori('Akses internet per platform (log DNS)', 'Permintaan', $dns->perPlatform()->map(fn ($p) => (object) ['nama' => $p->platform, 'jumlah' => $p->jumlah]), 'jumlah', 'Belum ada ringkasan log DNS dalam periode ini'),
             ],
             // Tabel
             tabel: [
@@ -426,7 +430,7 @@ class LaporanRekapIt
                 $this->tabel('Order voucher hotspot per profil', ['Profil', 'Order (batch)', 'Voucher', 'Sudah dipakai'], $this->voucherPerProfil($voucher)),
             ],
             // Keterangan
-            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung.',
+            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung. Akses per platform = jumlah permintaan DNS ke platform di kamus Monitoring (rincian per unit / PC / segmen di Laporan Platform Internet).'.(($hariIni = $dns->keteranganHariIni()) ? ' '.$hariIni.'.' : ''),
         );
     }
 
@@ -691,12 +695,13 @@ class LaporanRekapIt
 
     // Grafik kategori (batang mendatar) dari rekap [{nama, <kolom>}] yang sudah urut terbanyak, semua baris
     // (PPT meringkas jadi 10 teratas + "Lainnya" supaya muat di slide). Null kalau semua 0 (grafik tidak ditampilkan)
-    private function grafikKategori(string $judul, string $nama, Collection $data, string $kolom = 'jumlah'): ?array
+    // $kosong diisi = grafik tetap tampil (tanpa batang) dengan keterangan itu, supaya bagiannya tidak terlihat hilang
+    private function grafikKategori(string $judul, string $nama, Collection $data, string $kolom = 'jumlah', ?string $kosong = null): ?array
     {
-        // Tidak ada data: grafik tidak ditampilkan
+        // Tidak ada data
         if ((int) $data->sum($kolom) === 0) {
-            // Kosong
-            return null;
+            // Tanpa keterangan: grafik tidak ditampilkan; dengan keterangan: grafik kosong + keterangan
+            return $kosong === null ? null : ['judul' => $judul, 'nama1' => $nama, 'nama2' => null, 'merah' => false, 'arah' => 'mendatar', 'baris' => [], 'kosong' => $kosong];
         }
 
         // Satu batang per baris rekap

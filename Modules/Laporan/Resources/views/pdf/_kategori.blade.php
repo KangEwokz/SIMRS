@@ -8,6 +8,10 @@
 @endphp
 {{-- Judul grafik --}}
 <h2 style="font-size: 9pt; color: #16222B;">{{ $g['judul'] }}</h2>
+{{-- Tanpa data: keterangan saja --}}
+@if ($g['baris'] === [])
+    <p class="kecil">{{ $g['kosong'] ?? 'Tidak ada data' }}</p>
+@endif
 <table style="margin-bottom: 6px;">
     @foreach ($g['baris'] as $k)
         <tr>

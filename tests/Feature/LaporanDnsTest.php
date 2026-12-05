@@ -176,6 +176,40 @@ class LaporanDnsTest extends TestCase
         ]);
     }
 
+    // Filter segmen /24 (6 Des 2026): hanya IP dalam x.y.z.0/24, semua rekap ikut tersaring; ikut di tautan Excel/PDF
+    public function test_filter_segmen(): void
+    {
+        // Data contoh (semua di 10.11.12.x)
+        $this->siapkanRingkasan();
+        // Satu PC di segmen 10.10.10
+        DB::table('log_dns_ringkasan')->insert(['tanggal' => '2026-11-19', 'ip' => '10.10.10.25', 'platform' => 'TikTok', 'jumlah' => 60, 'created_at' => now(), 'updated_at' => now()]);
+        // Semua segmen: 240 + 60
+        $this->assertSame(300, (new LaporanDns(2026, 11))->ringkasan()['total']);
+        // Segmen 10.11.12: 240, tanpa TikTok
+        $l = (new LaporanDns(2026, 11))->segmen('10.11.12');
+        // Total, platform, tren, per hari
+        $this->assertSame([240, ['YouTube', 'WhatsApp', 'LK21 / Film ilegal'], 240, 240], [$l->ringkasan()['total'], $l->perPlatform()->pluck('platform')->all(), $l->tren()->sum('jumlah'), $l->perHari()->sum('jumlah')]);
+        // Segmen 10.10.10: hanya TikTok 60, 1 PC
+        $l2 = (new LaporanDns(2026, 11))->segmen('10.10.10');
+        // Angka
+        $this->assertSame([60, 1, ['TikTok']], [$l2->ringkasan()['total'], $l2->ringkasan()['ip'], $l2->perPlatform()->pluck('platform')->all()]);
+        // Segmen di luar daftar diabaikan (= semua segmen)
+        $this->assertNull((new LaporanDns(2026, 11))->segmen('192.168.1')->segmenTerpilih());
+
+        // Administrator
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
+        // Halaman: pilihan segmen + keterangan; tautan Excel/PDF membawa segmen
+        $this->actingAs($admin)->get('/laporan/dns?awal=2026-11-01&akhir=2026-11-30&segmen=10.10.10')->assertOk()
+            // Pilihan & isi
+            ->assertSee('Semua segmen')->assertSee('TikTok')->assertDontSee('LK21 / Film ilegal')
+            // Tautan ekspor
+            ->assertSee('segmen=10.10.10', false);
+        // Excel & PDF tetap jalan dengan segmen
+        $this->get('/laporan/dns/excel?awal=2026-11-01&akhir=2026-11-30&segmen=10.10.10')->assertOk();
+        // PDF
+        $this->get('/laporan/dns/pdf?awal=2026-11-01&akhir=2026-11-30&segmen=10.10.10')->assertOk();
+    }
+
     // Angka rekap konsisten antar bagian
     public function test_rekap_konsisten(): void
     {

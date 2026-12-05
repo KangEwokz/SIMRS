@@ -34,6 +34,8 @@ class LaporanDnsExport implements WithMultipleSheets
             new TabelSheet('Ringkasan', ['Keterangan', 'Nilai'], [
                 // Periode
                 ['Periode', $l->namaPeriode()],
+                // Segmen (semua / satu segmen /24)
+                ['Segmen', $l->namaSegmen() ?? 'Semua segmen'],
                 // Total
                 ['Permintaan DNS ke platform kamus', $r['total']],
                 // Berisiko

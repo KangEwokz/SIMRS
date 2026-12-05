@@ -11,18 +11,24 @@
 @endphp
 <x-app-layout>
     {{-- Judul: "Laporan Platform Internet November 2026" --}}
-    <x-slot name="judul">Laporan Platform Internet {{ $laporan->namaPeriode() }}</x-slot>
+    <x-slot name="judul">Laporan Platform Internet {{ $laporan->namaPeriode() }}{{ $laporan->namaSegmen() ? ' · Segmen '.$laporan->segmenTerpilih().'.x' : '' }}</x-slot>
     {{-- Breadcrumb: kembali ke halaman induk Laporan --}}
     <x-slot name="breadcrumb"><a href="{{ route('laporan.index') }}" class="hover:text-aksen hover:underline">Laporan</a> › Platform Internet</x-slot>
     {{-- Aksi: periode + ekspor + cetak --}}
     <x-slot name="aksi">
-        @include('laporan::_periode', ['modul' => 'laporan_dns', 'route' => 'laporan.dns'])
+        @include('laporan::_periode', ['modul' => 'laporan_dns', 'route' => 'laporan.dns',
+            // Filter segmen /24 (config monitoring.segmen_log_dns)
+            'saring' => ['nama' => 'segmen', 'label' => 'Segmen', 'kosong' => 'Semua segmen', 'pilihan' => config('monitoring.segmen_log_dns', []), 'nilai' => $laporan->segmenTerpilih()]])
     </x-slot>
 
     {{-- Isi halaman disusun ke bawah --}}
     <div class="flex flex-col gap-6">
         {{-- Keterangan sumber data --}}
         <p class="text-[13px] text-teks-sekunder">Sumber: ringkasan log DNS harian (jumlah permintaan DNS per PC ke platform di kamus Monitoring). Domain di luar kamus tidak dihitung. Unit dicari dari Master data › IP per unit; PC di luar rentang = "{{ LaporanDns::TANPA_UNIT }}". Ringkasan dibuat otomatis oleh penerima log DNS: hari ini tiap 1 jam, lengkap setelah lewat 00.00.</p>
+        {{-- Segmen terpilih --}}
+        @if ($laporan->namaSegmen())
+            <p class="-mt-3 text-[13px] font-semibold text-aksen">Hanya segmen {{ $laporan->namaSegmen() }}.</p>
+        @endif
         {{-- Kelengkapan data hari ini (langkah 10.12), hanya kalau periode memuat hari ini --}}
         @if ($hariIni = $laporan->keteranganHariIni())
             <p class="-mt-3 text-[13px] font-semibold text-antri">{{ $hariIni }}</p>

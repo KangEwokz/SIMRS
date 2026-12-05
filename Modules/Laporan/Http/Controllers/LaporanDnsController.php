@@ -48,7 +48,7 @@ class LaporanDnsController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-platform-internet-2026-11.xlsx
-        return Excel::download(new LaporanDnsExport($laporan), 'laporan-platform-internet-'.$laporan->periode->slug().'.xlsx');
+        return Excel::download(new LaporanDnsExport($laporan), 'laporan-platform-internet-'.$laporan->periode->slug().$this->akhiranSegmen($laporan).'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + per platform + per unit + PC teratas + per bulan + tanda tangan, lampiran unit × platform
@@ -63,7 +63,7 @@ class LaporanDnsController extends Controller
             'unitPlatform' => $laporan->unitPlatform(),
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-platform-internet-'.$laporan->periode->slug().'.pdf');
+        ])->setPaper('a4')->stream('laporan-platform-internet-'.$laporan->periode->slug().$this->akhiranSegmen($laporan).'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -86,10 +86,19 @@ class LaporanDnsController extends Controller
         ];
     }
 
+    // Akhiran nama file kalau satu segmen dipilih, mis. "-segmen-10.11.12"; semua segmen = kosong
+    private function akhiranSegmen(LaporanDns $laporan): string
+    {
+        // Segmen terpilih
+        return $laporan->segmenTerpilih() ? '-segmen-'.$laporan->segmenTerpilih() : '';
+    }
+
     // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanDns
     {
         // Layanan rekap untuk periode itu
-        return new LaporanDns($this->periodeDari($request));
+        return (new LaporanDns($this->periodeDari($request)))
+            // Filter segmen /24 (opsional, nilai di luar daftar config diabaikan)
+            ->segmen($request->query('segmen'));
     }
 }

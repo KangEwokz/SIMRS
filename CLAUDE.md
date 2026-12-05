@@ -471,6 +471,8 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] 10.15 **Preferences tanda tangan** (nama & jabatan Kepala IT / Direktur dinamis) — **ditunda** (permintaan Mas Rahman 6 Des 2026), langsung ke R10
 - [ ] **R10** Review laporan — **direview manual oleh Mas Rahman** sambil dikembangkan (6 Des 2026). Perubahan selama R10 di-commit dengan awalan `R10:`
   - R10 Log DNS: filter **Segmen** /24 (Semua segmen / 10.10.10.x / 10.11.12.x / 10.0.0.x; daftar di config `monitoring.segmen_log_dns`, kunci = 3 oktet awal). `LogDnsBerkas::cari()`/`cariRentang()` parameter `segmen` (saring cepat teks `" 10.11.12."` di kolom IP), bisa digabung IP / cari domain / berisiko. Data asli 5 Des (72 ribu baris) seharian 46–250 ms. Catatan: log 5 Des tidak berisi IP 10.0.0.x (DNS segmen server tidak lewat MikroTik Utama)
+  - R10 Laporan Platform Internet: filter **Segmen** yang sama (`/laporan/dns?segmen=10.11.12`, `LaporanDns::segmen()`, saring `ip << 'x.y.z.0/24'::inet` di semua query lewat `dasar()`), pilihan segmen di header bersama `laporan::_periode` (parameter opsional `saring`, ikut di tautan pintas/Excel/PDF), segmen tertulis di judul, PDF, sheet Ringkasan, dan nama file. Data asli: halaman 58–150 ms, Excel ±195 ms, PDF ±0,9 dtk
+  - R10 Rekap IT Jaringan: grafik **Akses internet per platform (log DNS)** (dari `LaporanDns::perPlatform()`, semua segmen) ditambahkan; grafik **Kasus per platform / per unit** selalu tampil (tanpa kasus = kotak keterangan "Tidak ada kasus dalam periode ini", dulu grafik kosong disembunyikan). `grafikKategori(..., $kosong)` → kunci `kosong`, ditangani di halaman, PDF/Print out, Excel, PPT. Data asli: halaman 165–226 ms, PPT ±0,7 dtk
 
 ## 11. Migrasi data lama (Tahap 8)
 

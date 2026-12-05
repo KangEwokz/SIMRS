@@ -37,7 +37,7 @@
 
     {{-- Judul dan periode --}}
     <h1>LAPORAN PLATFORM INTERNET</h1>
-    <div class="subjudul">Periode {{ $laporan->namaPeriode() }}</div>
+    <div class="subjudul">Periode {{ $laporan->namaPeriode() }}{{ $laporan->namaSegmen() ? ' · Segmen '.$laporan->namaSegmen() : '' }}</div>
 
     {{-- Kotak ringkasan --}}
     <table class="kpi">

@@ -208,6 +208,14 @@ class LaporanRekapItPpt
             $lebar = (int) ((880 - 20 * (count($kelompok) - 1)) / count($kelompok));
             // Gambar tiap grafik
             foreach ($kelompok as $i => $g) {
+                // Grafik tanpa data: judul + keterangan saja
+                if ($g['baris'] === []) {
+                    // Teks
+                    $this->teks($slideGrafik, 40 + $i * ($lebar + 20), 80, $lebar, 60, [[$g['judul'], 12, true, self::TEKS], [$g['kosong'] ?? 'Tidak ada data', 11, false, self::SEKUNDER]]);
+
+                    // Grafik berikutnya
+                    continue;
+                }
                 // Area y 80–490
                 $this->grafik($slideGrafik, 40 + $i * ($lebar + 20), 80, $lebar, 410, $g);
             }
