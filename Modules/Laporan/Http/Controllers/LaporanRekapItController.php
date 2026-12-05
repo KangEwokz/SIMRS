@@ -9,6 +9,8 @@ use App\Http\Controllers\Controller;
 use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 // Ekspor Excel Laporan Rekap IT
 use Modules\Laporan\Exports\LaporanRekapItExport;
+// Ekspor PowerPoint Laporan Rekap IT (langkah 10.14)
+use Modules\Laporan\Exports\LaporanRekapItPpt;
 // Layanan Laporan Rekap IT
 use Modules\Laporan\Services\LaporanRekapIt;
 // Pembuat PDF (dompdf)
@@ -24,8 +26,8 @@ use Maatwebsite\Excel\Facades\Excel;
 // Tipe response file unduhan
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-// Controller Laporan Rekap IT (langkah 10.13): halaman, Print out (cetak browser), PDF ber-kop, Excel.
-// Hak akses modul laporan_rekap_it: lihat = halaman, cetak = Print out & PDF, ekspor = Excel.
+// Controller Laporan Rekap IT (langkah 10.13): halaman, Print out (cetak browser), PDF ber-kop, Excel, PPT (10.14).
+// Hak akses modul laporan_rekap_it: lihat = halaman, cetak = Print out & PDF, ekspor = Excel & PPT.
 class LaporanRekapItController extends Controller
 {
     // Pembaca periode
@@ -73,6 +75,27 @@ class LaporanRekapItController extends Controller
 
         // Nama file, mis. laporan-rekap-it-2026.xlsx
         return Excel::download(new LaporanRekapItExport($laporan), 'laporan-rekap-it-'.$laporan->periode->slug().'.xlsx');
+    }
+
+    // Unduh PowerPoint (langkah 10.14): sampul, ringkasan, satu slide per modul dengan grafik asli yang bisa diedit
+    public function ppt(Request $request): BinaryFileResponse
+    {
+        // Layanan rekap
+        $laporan = $this->laporanDari($request);
+        // Nama file sementara unik di folder temp sistem
+        $sementara = tempnam(sys_get_temp_dir(), 'rekap-it');
+        // Berkas kosong buatan tempnam tidak dipakai (penulis PPT butuh akhiran .pptx), hapus
+        @unlink($sementara);
+        // Path file presentasi
+        $path = $sementara.'.pptx';
+        // Susun & tulis presentasi (pembuat = akun yang mengekspor)
+        (new LaporanRekapItPpt($laporan, $request->user()->name))->simpan($path);
+
+        // Unduh, mis. laporan-rekap-it-2026-11.pptx; file sementara dihapus setelah terkirim
+        return response()->download($path, 'laporan-rekap-it-'.$laporan->periode->slug().'.pptx', [
+            // Jenis file PowerPoint
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ])->deleteFileAfterSend();
     }
 
     // Data dokumen (Print out & PDF)

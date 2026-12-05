@@ -136,7 +136,7 @@ class LaporanRekapItTest extends TestCase
             // Bagian urut
             ->assertSeeInOrder(['Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset &amp; Mutasi', 'Catatan Backup', 'Jaringan &amp; Server', 'Platform Internet', 'Voucher Hotspot', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
             // Tombol keluaran
-            ->assertSee('Print out')->assertSee(route('laporan.rekap-it.excel', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))
+            ->assertSee('Print out')->assertSee(route('laporan.rekap-it.ppt', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))->assertSee(route('laporan.rekap-it.excel', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))
             // Tautan detail ke laporan modul dengan rentang yang sama
             ->assertSee(route('laporan.maintenance', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']));
 
@@ -162,6 +162,44 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame((new LaporanMaintenance(Periode::tahun(2026)))->ringkasan()['total'], (int) $buku->getSheetByName('Ringkasan')->getCell('C5')->getValue());
     }
 
+    // Export PPT (langkah 10.14): file .pptx berisi sampul + ringkasan + slide per bagian, grafik asli + data tertanam (bisa diedit)
+    public function test_export_ppt(): void
+    {
+        // Unduh PPT Oktober sebagai Staf IT (hak ekspor dari migration 10.13)
+        $res = $this->actingAs($this->staf())->get('/laporan/rekap-it/ppt?awal=2026-10-01&akhir=2026-10-31');
+        // Berhasil, nama file sesuai periode, jenis PowerPoint
+        $res->assertOk()->assertDownload('laporan-rekap-it-2026-10.pptx')->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+
+        // Buka isi .pptx (arsip zip)
+        $zip = new \ZipArchive();
+        // Harus bisa dibuka
+        $this->assertTrue($zip->open($res->getFile()->getPathname()) === true);
+        // Daftar file di dalam arsip
+        $isi = collect(range(0, $zip->numFiles - 1))->map(fn ($i) => $zip->getNameIndex($i));
+        // Jumlah slide: minimal sampul + ringkasan + 11 bagian
+        $this->assertGreaterThanOrEqual(13, $isi->filter(fn ($n) => preg_match('#^ppt/slides/slide\d+\.xml$#', $n))->count());
+        // Ada grafik asli PowerPoint
+        $this->assertNotEmpty($isi->filter(fn ($n) => str_starts_with($n, 'ppt/charts/chart')));
+        // Data grafik tertanam sebagai Excel (bisa "Edit Data")
+        $this->assertNotEmpty($isi->filter(fn ($n) => str_starts_with($n, 'ppt/embeddings/') && str_ends_with($n, '.xlsx')));
+        // Sampul berisi judul + periode + pembanding
+        $sampul = $zip->getFromName('ppt/slides/slide1.xml');
+        // Teks sampul
+        $this->assertStringContainsString('LAPORAN REKAP IT', $sampul);
+        // Periode
+        $this->assertStringContainsString('Periode Oktober 2026', $sampul);
+        // Slide bagian Maintenance memuat jumlah tiket yang sama dengan Laporan Maintenance
+        $total = (string) (new LaporanMaintenance(2026, 10))->ringkasan()['total'];
+        // Cari slide berjudul "1. Maintenance"
+        $slide = $isi->filter(fn ($n) => preg_match('#^ppt/slides/slide\d+\.xml$#', $n))->map(fn ($n) => $zip->getFromName($n))->first(fn ($x) => str_contains($x, '1. Maintenance'));
+        // Ada, dan angka tiket tertulis
+        $this->assertNotNull($slide);
+        // Angka tiket
+        $this->assertStringContainsString('<a:t><![CDATA['.$total.']]></a:t>', $slide);
+        // Tutup arsip
+        $zip->close();
+    }
+
     // Hak akses: tanpa cetak → Print out & PDF 403; tanpa ekspor → Excel 403; tautan detail mengikuti hak modul
     public function test_hak_akses(): void
     {
@@ -173,13 +211,15 @@ class LaporanRekapItTest extends TestCase
         $staf = $this->staf();
 
         // Halaman tetap terbuka, tanpa tombol keluaran, tanpa tautan detail Platform Internet
-        $this->actingAs($staf)->get('/laporan/rekap-it')->assertOk()->assertDontSee('Print out')->assertDontSee(route('laporan.dns'), false);
+        $this->actingAs($staf)->get('/laporan/rekap-it')->assertOk()->assertDontSee('Print out')->assertDontSee('Ekspor PPT')->assertDontSee(route('laporan.dns'), false);
         // Print out ditolak
         $this->actingAs($staf)->get('/laporan/rekap-it/cetak')->assertForbidden();
         // PDF ditolak
         $this->actingAs($staf)->get('/laporan/rekap-it/pdf')->assertForbidden();
         // Excel ditolak
         $this->actingAs($staf)->get('/laporan/rekap-it/excel')->assertForbidden();
+        // PPT ditolak (fungsi Export) dan tombolnya tidak tampil
+        $this->actingAs($staf)->get('/laporan/rekap-it/ppt')->assertForbidden();
 
         // Tanpa izin lihat: halaman ditolak
         DB::table('grup_privilege')->where('modul', 'laporan_rekap_it')->delete();

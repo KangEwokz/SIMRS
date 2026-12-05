@@ -44,9 +44,9 @@
     <x-slot name="judul">Laporan Rekap IT {{ $laporan->namaPeriode() }}</x-slot>
     {{-- Breadcrumb --}}
     <x-slot name="breadcrumb"><a href="{{ route('laporan.index') }}" class="hover:text-aksen hover:underline">Laporan</a> › Rekap IT</x-slot>
-    {{-- Aksi: rentang + Print out + Excel + PDF --}}
+    {{-- Aksi: rentang + Excel + PPT + Print out + PDF --}}
     <x-slot name="aksi">
-        @include('laporan::_periode', ['modul' => 'laporan_rekap_it', 'route' => 'laporan.rekap-it', 'printOut' => true])
+        @include('laporan::_periode', ['modul' => 'laporan_rekap_it', 'route' => 'laporan.rekap-it', 'printOut' => true, 'ppt' => true])
     </x-slot>
 
     {{-- Isi halaman disusun ke bawah --}}

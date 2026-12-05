@@ -104,4 +104,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/rekap-it/pdf', [LaporanRekapItController::class, 'pdf'])->name('laporan.rekap-it.pdf')->middleware('akses:laporan_rekap_it,cetak');
     // Excel satu sheet per modul (fungsi Export)
     Route::get('/laporan/rekap-it/excel', [LaporanRekapItController::class, 'excel'])->name('laporan.rekap-it.excel')->middleware('akses:laporan_rekap_it,ekspor');
+    // PowerPoint: sampul + ringkasan + slide per modul, grafik asli PowerPoint yang bisa diedit (langkah 10.14, fungsi Export)
+    Route::get('/laporan/rekap-it/ppt', [LaporanRekapItController::class, 'ppt'])->name('laporan.rekap-it.ppt')->middleware('akses:laporan_rekap_it,ekspor');
 });

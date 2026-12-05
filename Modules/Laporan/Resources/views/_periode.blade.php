@@ -3,6 +3,7 @@
     lalu Ekspor Excel & Cetak PDF dengan rentang yang sama. Bawaan hari ini – hari ini, maksimal 1 tahun.
     Variabel: $laporan (punya ->periode), $modul (modul hak akses), $route (awalan nama route, mis. 'laporan.rutin'),
     $printOut (opsional, true = tombol Print out ke route '<route>.cetak', khusus Laporan Rekap IT 10.13)
+    $ppt (opsional, true = tombol Ekspor PPT ke route '<route>.ppt', izin ekspor, khusus Laporan Rekap IT 10.14)
 --}}
 @php
     // Periode yang sedang ditampilkan
@@ -39,6 +40,10 @@
 {{-- Ekspor Excel: hanya grup dengan izin ekspor modul ini --}}
 @akses($modul, 'ekspor')
     <x-secondary-button :href="route($route.'.excel', $periode->parameter())">Ekspor Excel</x-secondary-button>
+    {{-- Ekspor PowerPoint: khusus laporan yang memintanya --}}
+    @if (! empty($ppt))
+        <x-secondary-button :href="route($route.'.ppt', $periode->parameter())">Ekspor PPT</x-secondary-button>
+    @endif
 @endakses
 {{-- Print out (cetak dari browser): khusus laporan yang memintanya, izin cetak --}}
 @if (! empty($printOut))
