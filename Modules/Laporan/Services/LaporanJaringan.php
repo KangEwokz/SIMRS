@@ -274,4 +274,96 @@ class LaporanJaringan
         // Objek laporan voucher bulan yang sama
         return new LaporanVoucher($this->periode);
     }
+
+    // ===== (4) Performa perangkat (revisi Rekap IT 5 Des 2026, tabel performa_harian) =====
+    // Angka berasal dari cek tombol / halaman Monitoring saja (tanpa monitoring otomatis): hari tanpa cek tidak ikut rata-rata.
+    // Rata-rata periode = jumlah semua sampel ÷ banyak sampel (bukan rata-rata dari rata-rata harian).
+
+    // Performa per perangkat aktif sebuah kategori (mikrotik / server_linux): hari tercatat, CPU/RAM/disk rata-rata, CPU tertinggi,
+    // kapasitas RAM & disk dari cek terakhir sampai tanggal akhir periode (2 query)
+    public function performa(string $kategori): Collection
+    {
+        // Rentang teks
+        $rentang = [$this->awal->toDateString(), $this->akhir->toDateString()];
+        // Rata-rata dalam periode per perangkat (LEFT JOIN supaya perangkat tanpa cek tetap tampil)
+        $rata = DB::table('perangkat_jaringan AS d')
+            // Baris harian dalam periode
+            ->leftJoin('performa_harian AS h', fn ($j) => $j->on('h.perangkat_jaringan_id', '=', 'd.id')->whereBetween('h.tanggal', $rentang))
+            // Perangkat aktif kategori ini
+            ->whereNull('d.deleted_at')->where('d.is_active', true)->where('d.kategori', $kategori)
+            // Nama, IP, status, hari, sampel, rata-rata, tertinggi
+            ->selectRaw('d.id, d.nama, d.alamat_ip, d.status, COUNT(h.id) AS hari, COALESCE(SUM(h.sampel), 0) AS sampel, SUM(h.cpu_jumlah) / NULLIF(SUM(h.sampel), 0) AS cpu, MAX(h.cpu_maks) AS cpu_maks, SUM(h.ram_persen_jumlah) / NULLIF(SUM(h.sampel), 0) AS ram, SUM(h.disk_persen_jumlah) / NULLIF(SUM(h.sampel), 0) AS disk')
+            // Per perangkat
+            ->groupBy('d.id', 'd.nama', 'd.alamat_ip', 'd.status')
+            // Urut nama
+            ->orderBy('d.nama')->get();
+        // Kapasitas dari cek terakhir sampai tanggal akhir (DISTINCT ON = 1 baris terbaru per perangkat)
+        $kapasitas = DB::table('performa_harian')->whereIn('perangkat_jaringan_id', $rata->pluck('id'))->where('tanggal', '<=', $rentang[1])
+            // Baris terbaru tiap perangkat
+            ->selectRaw('DISTINCT ON (perangkat_jaringan_id) perangkat_jaringan_id, ram_total_mb, ram_pakai_mb, disk_total_mb, disk_pakai_mb, terakhir_at')
+            // Urutan wajib DISTINCT ON
+            ->orderBy('perangkat_jaringan_id')->orderByDesc('tanggal')->get()->keyBy('perangkat_jaringan_id');
+
+        // Gabungkan
+        return $rata->map(function ($r) use ($kapasitas) {
+            // Kapasitas terakhir (boleh kosong: belum pernah dicek)
+            $k = $kapasitas->get($r->id);
+            // Rata-rata dibulatkan 1 desimal (null = belum ada cek dalam periode)
+            foreach (['cpu', 'ram', 'disk', 'cpu_maks'] as $kolom) {
+                // Bulatkan
+                $r->{$kolom} = $r->{$kolom} === null ? null : round((float) $r->{$kolom}, 1);
+            }
+            // Kapasitas & pemakaian RAM (MB)
+            $r->ram_total_mb = $k ? (int) $k->ram_total_mb : null;
+            // RAM terpakai saat cek terakhir
+            $r->ram_pakai_mb = $k ? (int) $k->ram_pakai_mb : null;
+            // Kapasitas disk (MB)
+            $r->disk_total_mb = $k ? (int) $k->disk_total_mb : null;
+            // Disk terpakai saat cek terakhir
+            $r->disk_pakai_mb = $k ? (int) $k->disk_pakai_mb : null;
+            // Waktu cek terakhir
+            $r->terakhir_at = $k?->terakhir_at;
+
+            // Baris
+            return $r;
+        });
+    }
+
+    // Tren CPU & RAM rata-rata (semua perangkat aktif sebuah kategori) per hari / minggu / bulan; kelompok tanpa cek = 0
+    public function performaTren(string $kategori): Collection
+    {
+        // Kunci kelompok dari tanggal
+        $kunci = $this->periode->sqlTren('h.tanggal');
+        // GROUP BY kelompok: rata-rata tertimbang sampel
+        $data = DB::table('performa_harian AS h')->join('perangkat_jaringan AS d', 'd.id', '=', 'h.perangkat_jaringan_id')
+            // Perangkat aktif kategori ini, dalam periode
+            ->whereNull('d.deleted_at')->where('d.is_active', true)->where('d.kategori', $kategori)->whereBetween('h.tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
+            // Kunci + rata-rata CPU & RAM
+            ->selectRaw("{$kunci} AS kunci, SUM(h.cpu_jumlah) / NULLIF(SUM(h.sampel), 0) AS cpu, SUM(h.ram_persen_jumlah) / NULLIF(SUM(h.sampel), 0) AS ram")
+            // Per kelompok
+            ->groupByRaw($kunci)->get()->keyBy('kunci');
+
+        // Semua kelompok (dibulatkan ke persen bulat untuk grafik)
+        return $this->periode->isiTren($data, fn ($r) => ['cpu' => (int) round((float) ($r->cpu ?? 0)), 'ram' => (int) round((float) ($r->ram ?? 0))]);
+    }
+
+    // Ukuran MB mudah dibaca: "512 MB", "15,6 GB", "2,0 TB" (basis 1024); null = "–"
+    public static function ukuran(?int $mb): string
+    {
+        // Belum pernah dicek
+        if ($mb === null || $mb <= 0) {
+            // Strip
+            return '–';
+        }
+
+        // Pilih satuan
+        return match (true) {
+            // ≥ 1 TB
+            $mb >= 1024 * 1024 => number_format($mb / 1024 / 1024, 1, ',', '.').' TB',
+            // ≥ 1 GB
+            $mb >= 1024 => number_format($mb / 1024, 1, ',', '.').' GB',
+            // MB
+            default => number_format($mb, 0, ',', '.').' MB',
+        };
+    }
 }

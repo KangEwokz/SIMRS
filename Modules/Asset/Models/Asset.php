@@ -43,6 +43,11 @@ class Asset extends Model
     // Nama tabel di database
     protected $table = 'assets';
 
+    // Kategori "Komponen" = monitor, keyboard, mouse: bagian dari SATU set komputer (revisi Rekap IT 5 Des 2026).
+    // Hitungan "per perangkat" = semua aset KECUALI kategori ini (1 set komputer = 1, dihitung dari CPU-nya; printer,
+    // scanner, server, tablet, HP, mini PC, laptop masing-masing 1). Hitungan "per item" = semua aset tanpa kecuali.
+    public const KATEGORI_KOMPONEN = 'Komponen';
+
     // Kolom yang boleh diisi lewat create() / update()
     protected $fillable = [
         'kode_asset', 'merk', 'kategori', 'jenis', 'spesifikasi',

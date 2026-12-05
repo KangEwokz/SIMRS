@@ -126,10 +126,10 @@
                 <h2 style="font-size: 9pt; color: #16222B;">{{ $t['judul'] }}</h2>
                 <table class="data rapat">
                     {{-- Judul kolom --}}
-                    <tr>@foreach ($t['kolom'] as $i => $k)<th class="{{ is_int($t['baris'][0][$i] ?? null) ? 'kanan' : '' }}">{{ $k }}</th>@endforeach</tr>
+                    <tr>@foreach ($t['kolom'] as $i => $k)<th class="{{ LaporanRekapIt::angkaKanan($t['baris'][0][$i] ?? null) ? 'kanan' : '' }}">{{ $k }}</th>@endforeach</tr>
                     {{-- Baris --}}
                     @foreach ($t['baris'] as $baris)
-                        <tr>@foreach ($baris as $i => $sel)<td class="{{ is_int($sel) ? 'kanan' : '' }}">{{ $n($sel) }}</td>@endforeach</tr>
+                        <tr>@foreach ($baris as $i => $sel)<td class="{{ LaporanRekapIt::angkaKanan($sel) ? 'kanan' : '' }}">{{ $n($sel) }}</td>@endforeach</tr>
                     @endforeach
                 </table>
             @endforeach

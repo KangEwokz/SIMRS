@@ -130,7 +130,7 @@
                                                     <tr>
                                                         {{-- Kolom angka (dilihat dari baris pertama) rata kanan --}}
                                                         @foreach ($t['kolom'] as $i => $k)
-                                                            <th class="px-3 py-2 font-semibold {{ is_int($t['baris'][0][$i] ?? null) ? 'text-right' : '' }}">{{ $k }}</th>
+                                                            <th class="px-3 py-2 font-semibold {{ LaporanRekapIt::angkaKanan($t['baris'][0][$i] ?? null) ? 'text-right' : '' }}">{{ $k }}</th>
                                                         @endforeach
                                                     </tr>
                                                 </thead>
@@ -140,7 +140,7 @@
                                                         <tr class="border-t border-garis">
                                                             @foreach ($baris as $i => $sel)
                                                                 {{-- Angka rata kanan --}}
-                                                                <td class="px-3 py-1.5 {{ is_int($sel) ? 'text-right tabular-nums' : '' }}">{{ $sel }}</td>
+                                                                <td class="px-3 py-1.5 {{ LaporanRekapIt::angkaKanan($sel) ? 'text-right tabular-nums' : '' }}">{{ $sel }}</td>
                                                             @endforeach
                                                         </tr>
                                                     @endforeach

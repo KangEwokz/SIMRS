@@ -360,7 +360,7 @@ class LaporanRekapItPpt
         // Baris yang muat
         $tampil = array_slice($t['baris'], 0, $maks);
         // Kolom angka (dilihat dari baris pertama) rata kanan
-        $kanan = array_keys(array_filter($t['baris'][0] ?? [], 'is_int'));
+        $kanan = array_keys(array_filter($t['baris'][0] ?? [], [LaporanRekapIt::class, 'angkaKanan']));
         // Jumlah kolom
         $kolom = count($t['kolom']);
         // Lebar kolom selain pertama: maks. 110 px dan bersama-sama maks. 60% lebar tabel

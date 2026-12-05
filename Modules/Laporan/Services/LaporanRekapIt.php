@@ -44,16 +44,16 @@ class LaporanRekapIt
             $this->rutin(),
             // Asset care
             $this->assetCare(),
-            // Aset: kondisi + mutasi
+            // Aset (per perangkat / per item)
             $this->aset(),
+            // Mutasi aset
+            $this->mutasi(),
             // Catatan backup
             $this->backup(),
-            // Jaringan & server
+            // Jaringan (MikroTik, penyalahgunaan, voucher)
             $this->jaringan(),
-            // Platform internet (ringkasan DNS)
-            $this->dns(),
-            // Voucher hotspot
-            $this->voucher(),
+            // Server
+            $this->server(),
             // Program kerja
             $this->programKerja(),
             // Agenda rapat
@@ -68,6 +68,26 @@ class LaporanRekapIt
     {
         // Dari Periode
         return $this->periode->sebelumnya()->nama();
+    }
+
+    // Sel tabel yang ditulis rata kanan: bilangan bulat, persen ("62%", "12,5%"), atau ukuran ("1,5 GB")
+    public static function angkaKanan(mixed $sel): bool
+    {
+        // Bilangan bulat, atau teks angka + satuan persen / ukuran
+        return is_int($sel) || (is_string($sel) && preg_match('/^-?[\d.,]+\s?(%|MB|GB|TB)$/u', $sel) === 1);
+    }
+
+    // Persen untuk sel / kotak: "12,5%" (1 desimal, tanpa ",0"), null = "–"
+    private function persen(int|float|null $x): string
+    {
+        // Belum ada data
+        if ($x === null) {
+            // Strip
+            return '–';
+        }
+
+        // Format Indonesia
+        return str_replace(',0%', '%', number_format((float) $x, 1, ',', '.').'%');
     }
 
     // Teks perbandingan angka utama dengan periode sebelumnya: ['teks' => 'naik 5', 'baik' => true|false|null]
@@ -91,43 +111,62 @@ class LaporanRekapIt
             // Naik
             $selisih > 0 => ['teks' => 'naik '.number_format($selisih, 0, ',', '.').$satuan, 'baik' => $utama['naikBaik']],
             // Turun
-            default => ['teks' => 'turun '.number_format(abs($selisih), 0, ',', '.').$satuan, 'baik' => ! $utama['naikBaik']],
+            default => ['teks' => 'turun '.number_format(abs($selisih), 0, ',', '.').$satuan, 'baik' => $utama['naikBaik'] === null ? null : ! $utama['naikBaik']],
         };
     }
 
-    // ===== Bagian per modul =====
+    // ===== Bagian per modul (susunan revisi 5 Des 2026, bagian 14 CLAUDE.md) =====
 
-    // Maintenance: tiket, % selesai, rata-rata respon & penyelesaian, tren (1 hari = per jam), 5 unit terbanyak
+    // Maintenance: total perbaikan, per unit pemanggil, per perangkat, per kategori perbaikan, top 10 aset paling sering diperbaiki
     private function maintenance(): array
     {
         // Service laporan modul
         $l = new LaporanMaintenance($this->periode);
         // Ringkasan (sudah memuat total periode sebelumnya)
         $r = $l->ringkasan();
+        // Rekap per unit (GROUP BY di database)
+        $unit = $l->perUnit();
+        // Per perangkat
+        $perangkat = $l->perPerangkat();
+        // Per kategori
+        $kategori = $l->perKategori();
+        // Teks "terbanyak: X (n)" dari baris pertama rekap
+        $teratas = fn ($c) => $c->isEmpty() ? 'belum ada tiket' : 'terbanyak: '.$c->first()->nama.' ('.$c->first()->jumlah.')';
 
         // Susun bagian
         return $this->susun('maintenance', 'Maintenance', 'laporan.maintenance', 'laporan', [
-            // Tiket
-            ['label' => 'Tiket', 'nilai' => $r['total'], 'keterangan' => $r['selesai'].' selesai · '.($r['antri'] + $r['dikerjakan']).' belum selesai'],
-            // Persen selesai
-            ['label' => 'Selesai', 'nilai' => $r['persenSelesai'].'%', 'keterangan' => 'dari semua tiket periode ini'],
-            // Respon
-            ['label' => 'Rata-rata respon', 'nilai' => Format::durasi($r['rataRespon']), 'keterangan' => 'dipanggil → mulai dikerjakan'],
-            // Penyelesaian
-            ['label' => 'Rata-rata penyelesaian', 'nilai' => Format::durasi($r['rataSelesai']), 'keterangan' => 'mulai → selesai'],
+            // 1. Total perbaikan
+            ['label' => 'Total perbaikan', 'nilai' => $r['total'], 'keterangan' => $r['selesai'].' selesai · '.($r['antri'] + $r['dikerjakan']).' belum selesai'],
+            // 2. Unit pemanggil
+            ['label' => 'Unit pemanggil', 'nilai' => $unit->count(), 'keterangan' => $teratas($unit)],
+            // 3. Perangkat
+            ['label' => 'Jenis perangkat', 'nilai' => $perangkat->count(), 'keterangan' => $teratas($perangkat)],
+            // 4. Kategori perbaikan
+            ['label' => 'Kategori perbaikan', 'nilai' => $kategori->count(), 'keterangan' => $teratas($kategori)],
         ],
             // Pembanding: tiket naik bukan hal baik
-            utama: ['label' => 'Tiket', 'nilai' => $r['total'], 'sebelumnya' => $r['totalSebelumnya'], 'naikBaik' => false],
+            utama: ['label' => 'Total perbaikan', 'nilai' => $r['total'], 'sebelumnya' => $r['totalSebelumnya'], 'naikBaik' => false],
             // Tren: 1 hari per jam, selain itu per hari / minggu / bulan
             tren: $this->periode->satuHari()
-                ? $this->tren('Tiket per jam panggil', 'Tiket', $l->perJam(), 'jumlah')
-                : $this->tren('Tiket '.$this->periode->judulTren(), 'Tiket', $l->tren(), 'jumlah'),
-            // 5 unit pemanggil terbanyak
-            tabel: [$this->tabel('Unit pemanggil terbanyak', ['Unit', 'Tiket'], $l->perUnit()->take(5)->map(fn ($u) => [$u->nama, $u->jumlah]))],
+                ? $this->tren('Perbaikan per jam panggil', 'Tiket', $l->perJam(), 'jumlah')
+                : $this->tren('Perbaikan '.$this->periode->judulTren(), 'Tiket', $l->tren(), 'jumlah'),
+            // Tabel rekap
+            tabel: [
+                // Per unit pemanggil
+                $this->tabel('Total per unit pemanggil', ['Unit', 'Tiket'], $unit->map(fn ($u) => [$u->nama, $u->jumlah])),
+                // Per perangkat
+                $this->tabel('Total per perangkat', ['Perangkat', 'Tiket'], $perangkat->map(fn ($p) => [$p->nama, $p->jumlah])),
+                // Per kategori perbaikan
+                $this->tabel('Total per kategori perbaikan', ['Kategori', 'Tiket'], $kategori->map(fn ($k) => [$k->nama, $k->jumlah])),
+                // Top 10 aset
+                $this->tabel('Top 10 aset paling sering diperbaiki', ['Kode aset', 'Jenis', 'Unit', 'Tiket'], $l->topAset()->map(fn ($a) => [$a->kode_asset, trim($a->jenis.' '.$a->merk), $a->unit, (int) $a->jumlah])),
+            ],
+            // Waktu respon & penyelesaian tetap disebut sebagai catatan
+            catatan: 'Rata-rata respon (dipanggil → mulai) '.Format::durasi($r['rataRespon']).' · rata-rata penyelesaian (mulai → selesai) '.Format::durasi($r['rataSelesai']).' · '.$r['persenSelesai'].'% tiket selesai.',
         );
     }
 
-    // Pekerjaan rutin: kepatuhan %, shift lengkap / terlewat, temuan; tren (1 hari = per shift)
+    // Pekerjaan rutin: kepatuhan per hari (%), per item checklist, kepatuhan per petugas, jumlah & % shift sebagian per petugas
     private function rutin(): array
     {
         // Service laporan modul
@@ -136,8 +175,10 @@ class LaporanRekapIt
         $r = $l->ringkasan();
         // Kepatuhan periode sebelumnya
         $sebelum = (new LaporanRutin($this->periode->sebelumnya()))->ringkasan()['persen'];
+        // Kepatuhan per petugas
+        $petugas = $l->kepatuhanPerPetugas();
 
-        // Tren: 1 hari = kepatuhan per shift, selain itu per kelompok
+        // Tren: 1 hari = kepatuhan per shift, selain itu per hari / minggu / bulan
         if ($this->periode->satuHari()) {
             // Item aktif per shift
             $totalItem = max(1, $l->kepatuhan()['totalItem']);
@@ -149,34 +190,47 @@ class LaporanRekapIt
             // Tren per kelompok (kelompok tanpa shift lewat = 0)
             $tren = $this->tren('Kepatuhan '.$this->periode->judulTren().' (%)', 'Kepatuhan %', $l->tren()->map(fn ($k) => $k + ['nilaiPersen' => (int) ($k['persen'] ?? 0)]), 'nilaiPersen');
         }
+        // Persen shift sebagian dari shift yang sudah lewat
+        $persenSebagian = $r['shiftSelesai'] ? (int) round($r['sebagian'] / $r['shiftSelesai'] * 100) : 0;
 
         // Susun bagian
         return $this->susun('rutin', 'Pekerjaan Rutin', 'laporan.rutin', 'laporan_rutin', [
             // Kepatuhan
             ['label' => 'Kepatuhan', 'nilai' => $r['persen'].'%', 'keterangan' => $r['itemSelesai'].' dari '.$r['itemSeharusnya'].' item tercentang'],
             // Shift lengkap
-            ['label' => 'Shift lengkap', 'nilai' => $r['lengkap'], 'keterangan' => $r['sebagian'].' sebagian · dari '.$r['shiftSelesai'].' shift'],
+            ['label' => 'Shift lengkap', 'nilai' => $r['lengkap'], 'keterangan' => 'dari '.$r['shiftSelesai'].' shift yang sudah lewat'],
+            // Shift sebagian (dikerjakan petugas tapi tidak lengkap)
+            ['label' => 'Shift sebagian', 'nilai' => $r['sebagian'], 'keterangan' => $persenSebagian.'% dari shift · dirinci per petugas', 'warna' => $r['sebagian'] ? 'antri' : null],
             // Shift terlewat
             ['label' => 'Shift terlewat', 'nilai' => $r['terlewat'], 'keterangan' => 'tidak ada item dicentang', 'warna' => $r['terlewat'] ? 'rusak' : null],
-            // Temuan
-            ['label' => 'Temuan', 'nilai' => $r['temuan'], 'keterangan' => $r['temuanTiket'].' diteruskan jadi tiket'],
         ],
             // Pembanding: kepatuhan naik = baik
             utama: ['label' => 'Kepatuhan', 'nilai' => $r['persen'], 'sebelumnya' => $sebelum, 'satuan' => '%', 'naikBaik' => true],
             // Tren
             tren: $tren,
+            // Tabel rekap
+            tabel: [
+                // Per item checklist
+                $this->tabel('Per item checklist', ['Item', 'Dicentang', 'Seharusnya', 'Kepatuhan'], $l->perItem()->map(fn ($i) => [$i->nama, (int) $i->jumlah, (int) $i->seharusnya, $i->persen.'%'])),
+                // Kepatuhan per petugas + shift sebagian
+                $this->tabel('Kepatuhan per petugas', ['Petugas', 'Shift', 'Item', 'Lengkap', 'Sebagian', 'Sebagian %', 'Kepatuhan'], $petugas->map(fn ($p) => [$p->nama, (int) $p->shift, (int) $p->item, (int) $p->lengkap, (int) $p->sebagian, $p->persenSebagian.'%', $p->persen.'%'])),
+            ],
+            // Keterangan
+            catatan: 'Kepatuhan petugas = shift lengkap ÷ shift yang ia kerjakan. Shift sebagian = ada item dicentang tapi belum semua; shift yang dikerjakan 2 petugas dihitung untuk keduanya. Shift terlewat tidak punya petugas (belum ada jadwal jaga).',
         );
     }
 
-    // Asset care: perawatan, cakupan titik, titik belum dirawat, persetujuan; tren jumlah perawatan
+    // Asset care: perangkat sudah dirawat vs total perangkat per unit, perangkat belum dirawat
     private function assetCare(): array
     {
         // Service laporan modul
         $l = new LaporanAssetCare($this->periode);
-        // Ringkasan
+        // Ringkasan perawatan (kunjungan)
         $r = $l->ringkasan();
-        // Perawatan periode sebelumnya
-        $sebelum = (new LaporanAssetCare($this->periode->sebelumnya()))->ringkasan()['perawatan'];
+        // Ringkasan perangkat dirawat / belum
+        $p = $l->ringkasanPerangkat();
+        // Cakupan perangkat periode sebelumnya
+        $sebelum = (new LaporanAssetCare($this->periode->sebelumnya()))->ringkasanPerangkat()['persen'];
         // Tren jumlah perawatan (GROUP BY di database)
         $kunci = $this->periode->sqlTren('tanggal');
         // [kunci => jumlah]
@@ -184,92 +238,134 @@ class LaporanRekapIt
 
         // Susun bagian
         return $this->susun('asset_care', 'Asset Care', 'laporan.asset-care', 'laporan_asset_care', [
-            // Perawatan
-            ['label' => 'Perawatan', 'nilai' => $r['perawatan'], 'keterangan' => $r['mingguan'].' mingguan · '.$r['bulanan'].' bulanan'],
+            // 1. Perangkat sudah dirawat
+            ['label' => 'Perangkat sudah dirawat', 'nilai' => $p['dirawat'], 'keterangan' => 'dari '.$p['total'].' perangkat aktif'],
+            // 2. Perangkat belum dirawat
+            ['label' => 'Perangkat belum dirawat', 'nilai' => $p['belum'], 'keterangan' => $p['unitBelum'].' unit masih ada yang belum', 'warna' => $p['belum'] ? 'antri' : null],
             // Cakupan
-            ['label' => 'Cakupan titik', 'nilai' => $r['cakupan'].'%', 'keterangan' => $r['titikAktifDirawat'].' dari '.$r['titikAktif'].' titik aktif'],
-            // Belum dirawat
-            ['label' => 'Titik belum dirawat', 'nilai' => $r['titikBelum'], 'keterangan' => 'titik aktif tanpa perawatan', 'warna' => $r['titikBelum'] ? 'antri' : null],
-            // Persetujuan
-            ['label' => 'Disetujui', 'nilai' => $r['disetujui'], 'keterangan' => $r['belumDisetujui'].' belum disetujui'],
+            ['label' => 'Cakupan perangkat', 'nilai' => $p['persen'].'%', 'keterangan' => 'sudah dirawat ÷ total perangkat'],
+            // Kunjungan perawatan
+            ['label' => 'Perawatan', 'nilai' => $r['perawatan'], 'keterangan' => $r['mingguan'].' mingguan · '.$r['bulanan'].' bulanan · '.$r['disetujui'].' disetujui'],
         ],
-            // Pembanding
-            utama: ['label' => 'Perawatan', 'nilai' => $r['perawatan'], 'sebelumnya' => $sebelum, 'naikBaik' => true],
-            // Tren (tidak untuk 1 hari)
+            // Pembanding: cakupan naik = baik
+            utama: ['label' => 'Cakupan perangkat dirawat', 'nilai' => $p['persen'], 'sebelumnya' => $sebelum, 'satuan' => '%', 'naikBaik' => true],
+            // Tren jumlah perawatan (tidak untuk 1 hari)
             tren: $this->periode->satuHari() ? null : $this->tren('Perawatan '.$this->periode->judulTren(), 'Perawatan', $this->periode->isiTren($data, fn ($x) => ['jumlah' => (int) ($x->jumlah ?? 0)]), 'jumlah'),
+            // Per unit: total, sudah, belum, persen
+            tabel: [$this->tabel('Perangkat dirawat per unit', ['Unit', 'Total perangkat', 'Sudah dirawat', 'Belum dirawat', 'Cakupan'], $l->perangkatPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->dirawat, (int) $u->belum, $u->persen.'%']))],
+            // Keterangan
+            catatan: 'Perangkat = hitungan per perangkat berstatus aktif (1 set komputer dihitung 1; monitor, keyboard, mouse tidak dihitung terpisah). Asset care dicatat per titik lokasi, jadi perangkat "sudah dirawat" kalau titiknya dirawat dalam periode; perangkat tanpa titik lokasi ikut "belum".',
         );
     }
 
-    // Aset: kondisi per kategori & per unit (keadaan saat dicetak), rusak baru & mutasi dalam rentang
+    // Aset: jumlah per perangkat (1 set komputer = 1) dan jumlah item rusak (per item). Keadaan saat laporan dibuat
     private function aset(): array
     {
         // Service laporan modul
         $l = new LaporanMutasi($this->periode);
-        // Ringkasan
-        $r = $l->ringkasan();
-        // Rusak baru periode sebelumnya
-        $sebelum = (new LaporanMutasi($this->periode->sebelumnya()))->ringkasan()['rusakBaru'];
-        // Kondisi per kategori (GROUP BY di database)
-        $kategori = DB::table('assets')->whereNull('deleted_at')
-            // Jumlah per status
-            ->selectRaw("kategori, COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'aktif') AS aktif, COUNT(*) FILTER (WHERE status = 'cadangan') AS cadangan, COUNT(*) FILTER (WHERE status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE status = 'tidak_aktif') AS tidak_aktif")
-            // Per kategori, terbanyak dulu
-            ->groupBy('kategori')->orderByDesc('total')->orderBy('kategori')->get();
+        // Ringkasan perangkat & item
+        $r = $l->ringkasanAset();
+        // Item rusak baru periode sebelumnya
+        $sebelum = (new LaporanMutasi($this->periode->sebelumnya()))->ringkasanAset()['rusak_baru'];
+        // Kolom status
+        $kolom = ['Total', 'Aktif', 'Cadangan', 'Rusak', 'Tidak aktif'];
+        // Baris status
+        $status = fn ($x) => [(int) $x->total, (int) $x->aktif, (int) $x->cadangan, (int) $x->rusak, (int) $x->tidak_aktif];
 
         // Susun bagian
-        return $this->susun('aset', 'Aset & Mutasi', 'laporan.mutasi', 'laporan_mutasi', [
-            // Total
-            ['label' => 'Total aset', 'nilai' => $r['totalAset'], 'keterangan' => $r['aktif'].' aktif · '.$r['cadangan'].' cadangan'],
-            // Rusak saat ini
-            ['label' => 'Aset rusak', 'nilai' => $r['rusak'], 'keterangan' => $r['tidakAktif'].' tidak aktif (saat ini)', 'warna' => $r['rusak'] ? 'rusak' : null],
-            // Rusak baru
-            ['label' => 'Rusak baru', 'nilai' => $r['rusakBaru'], 'keterangan' => 'tanggal rusak dalam periode'],
-            // Mutasi
-            ['label' => 'Mutasi', 'nilai' => $r['mutasi'], 'keterangan' => $r['asetDipindah'].' aset dipindah'],
+        return $this->susun('aset', 'Aset', 'laporan.mutasi', 'laporan_mutasi', [
+            // 1. Total per perangkat
+            ['label' => 'Total perangkat', 'nilai' => $r['perangkat'], 'keterangan' => $r['perangkat_aktif'].' aktif · '.$r['perangkat_rusak'].' rusak (hitungan per perangkat)'],
+            // Total per item (informasi)
+            ['label' => 'Total item', 'nilai' => $r['item'], 'keterangan' => 'hitungan per item, termasuk monitor/keyboard/mouse'],
+            // 2. Item rusak (per item)
+            ['label' => 'Item rusak', 'nilai' => $r['item_rusak'], 'keterangan' => $r['item_tidak_aktif'].' item tidak aktif (hitungan per item)', 'warna' => $r['item_rusak'] ? 'rusak' : null],
+            // Rusak baru dalam periode
+            ['label' => 'Item rusak baru', 'nilai' => $r['rusak_baru'], 'keterangan' => 'tanggal rusak dalam periode'],
         ],
             // Pembanding: rusak baru naik bukan hal baik
-            utama: ['label' => 'Aset rusak baru', 'nilai' => $r['rusakBaru'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
-            // Dua tabel kondisi
+            utama: ['label' => 'Item rusak baru', 'nilai' => $r['rusak_baru'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
+            // Tabel
             tabel: [
-                // Per kategori
-                $this->tabel('Kondisi aset per kategori (saat ini)', ['Kategori', 'Total', 'Aktif', 'Cadangan', 'Rusak', 'Tidak aktif'], $kategori->map(fn ($k) => [$k->kategori, (int) $k->total, (int) $k->aktif, (int) $k->cadangan, (int) $k->rusak, (int) $k->tidak_aktif])),
-                // Per unit (rusak terbanyak dulu)
-                $this->tabel('Kondisi aset per unit (saat ini)', ['Unit', 'Total', 'Aktif', 'Cadangan', 'Rusak', 'Tidak aktif'], $l->kondisiPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->aktif, (int) $u->cadangan, (int) $u->rusak, (int) $u->tidak_aktif])),
+                // Per kategori perangkat
+                $this->tabel('Jumlah perangkat per kategori (per perangkat)', ['Kategori', ...$kolom], $l->perangkatPerKategori()->map(fn ($k) => [$k->nama, ...$status($k)])),
+                // Item rusak per jenis
+                $this->tabel('Item rusak & tidak aktif per jenis (per item)', ['Jenis', 'Kategori', 'Total item', 'Rusak', 'Tidak aktif', 'Rusak baru'], $l->itemRusakPerJenis()->map(fn ($j) => [$j->nama, $j->kategori, (int) $j->total, (int) $j->rusak, (int) $j->tidak_aktif, (int) $j->rusak_baru])),
+                // Per unit
+                $this->tabel('Jumlah perangkat per unit (per perangkat)', ['Unit', ...$kolom], $l->perangkatPerUnit()->map(fn ($u) => [$u->nama, ...$status($u)])),
             ],
-            // Keterangan
-            catatan: 'Status aset tidak punya riwayat, jadi kondisi per kategori & unit adalah keadaan saat laporan dibuat. Yang terikat rentang: rusak baru (tanggal rusak) dan mutasi.',
+            // Keterangan istilah
+            catatan: 'Per perangkat: 1 set komputer (CPU + monitor + keyboard + mouse) = 1; printer, scanner, server, tablet, HP, mini PC, laptop masing-masing 1. Per item: semua barang dihitung tanpa kecuali. Status aset tidak punya riwayat, jadi jumlah adalah keadaan saat laporan dibuat; "rusak baru" mengikuti tanggal rusak dalam periode.',
         );
     }
 
-    // Catatan backup: jumlah, kapasitas, hasil test restore, hari tanpa backup; tren jumlah
+    // Mutasi: jumlah item dimutasi (grafik) + rincian dari mana ke mana
+    private function mutasi(): array
+    {
+        // Service laporan modul
+        $l = new LaporanMutasi($this->periode);
+        // Ringkasan mutasi
+        $r = $l->ringkasan();
+        // Mutasi periode sebelumnya
+        $sebelum = (new LaporanMutasi($this->periode->sebelumnya()))->ringkasan()['mutasi'];
+        // Pasangan dari → ke
+        $rute = $l->mutasiDariKe();
+        // Mutasi per unit (masuk / keluar)
+        $perUnit = $l->mutasiPerUnit();
+
+        // Susun bagian
+        return $this->susun('mutasi', 'Mutasi', 'laporan.mutasi', 'laporan_mutasi', [
+            // Item dimutasi
+            ['label' => 'Item dimutasi', 'nilai' => $r['mutasi'], 'keterangan' => $r['asetDipindah'].' aset berbeda'],
+            // Rute
+            ['label' => 'Rute (dari → ke)', 'nilai' => $rute->count(), 'keterangan' => 'pasangan titik asal → tujuan'],
+            // Unit asal
+            ['label' => 'Unit asal', 'nilai' => $perUnit->where('keluar', '>', 0)->count(), 'keterangan' => 'unit yang mengeluarkan aset'],
+            // Unit tujuan
+            ['label' => 'Unit tujuan', 'nilai' => $perUnit->where('masuk', '>', 0)->count(), 'keterangan' => 'unit yang menerima aset'],
+        ],
+            // Pembanding: mutasi tidak dinilai baik / buruk
+            utama: ['label' => 'Item dimutasi', 'nilai' => $r['mutasi'], 'sebelumnya' => $sebelum, 'naikBaik' => null],
+            // Grafik jumlah item dimutasi (tidak untuk 1 hari)
+            tren: $this->periode->satuHari() ? null : $this->tren('Item dimutasi '.$this->periode->judulTren(), 'Item', $l->mutasiTren(), 'jumlah'),
+            // Rincian di bawah grafik
+            tabel: [$this->tabel('Item dimutasi dari → ke', ['Dari', 'Ke', 'Jenis barang', 'Jumlah item'], $rute->map(fn ($m) => [$m->dari, $m->ke, $m->jenis, (int) $m->jumlah]))],
+        );
+    }
+
+    // Catatan backup: total backup, total kapasitas, total per jenis, kapasitas per jenis
     private function backup(): array
     {
         // Service laporan modul
         $l = new LaporanBackup($this->periode);
         // Ringkasan
         $r = $l->ringkasan();
+        // Per jenis
+        $jenis = $l->perJenis();
         // Jumlah periode sebelumnya
         $sebelum = (new LaporanBackup($this->periode->sebelumnya()))->ringkasan()['jumlah'];
 
         // Susun bagian
         return $this->susun('backup', 'Catatan Backup', 'laporan.backup', 'laporan_backup', [
-            // Jumlah
-            ['label' => 'Backup', 'nilai' => $r['jumlah'], 'keterangan' => $r['hariAda'].' dari '.$r['hariLewat'].' hari ada backup'],
-            // Kapasitas
-            ['label' => 'Total kapasitas', 'nilai' => LaporanBackup::ukuran($r['total_mb']), 'keterangan' => 'rata-rata '.LaporanBackup::ukuran($r['rata_mb'])],
-            // Restore
-            ['label' => 'Test restore berhasil', 'nilai' => $r['persenBerhasil'].'%', 'keterangan' => $r['berhasil'].' berhasil · '.$r['tidak'].' gagal · '.$r['belum'].' belum diuji'],
+            // 1. Total backup
+            ['label' => 'Total backup', 'nilai' => $r['jumlah'], 'keterangan' => $r['hariAda'].' dari '.$r['hariLewat'].' hari ada backup'],
+            // 2. Total kapasitas
+            ['label' => 'Total kapasitas', 'nilai' => LaporanBackup::ukuran($r['total_mb']), 'keterangan' => 'rata-rata '.LaporanBackup::ukuran($r['rata_mb']).' per backup'],
+            // 3. Jenis yang di-backup
+            ['label' => 'Jenis backup', 'nilai' => $jenis->count(), 'keterangan' => $jenis->isEmpty() ? 'belum ada backup' : 'terbesar: '.$jenis->first()->nama],
             // Hari tanpa backup
             ['label' => 'Hari tanpa backup', 'nilai' => $r['hariTanpa'], 'keterangan' => 'sampai hari ini', 'warna' => $r['hariTanpa'] ? 'rusak' : null],
         ],
             // Pembanding
-            utama: ['label' => 'Backup', 'nilai' => $r['jumlah'], 'sebelumnya' => $sebelum, 'naikBaik' => true],
+            utama: ['label' => 'Total backup', 'nilai' => $r['jumlah'], 'sebelumnya' => $sebelum, 'naikBaik' => true],
             // Tren (tidak untuk 1 hari)
             tren: $this->periode->satuHari() ? null : $this->tren('Backup '.$this->periode->judulTren(), 'Backup', $l->tren(), 'jumlah'),
+            // 3 & 4. Total & kapasitas per jenis
+            tabel: [$this->tabel('Total & kapasitas per jenis backup', ['Jenis', 'Backup', 'Kapasitas', 'Rata-rata'], $jenis->map(fn ($j) => [$j->nama, (int) $j->jumlah, LaporanBackup::ukuran((float) $j->total_mb), LaporanBackup::ukuran($j->jumlah ? (float) $j->total_mb / $j->jumlah : 0)]))],
         );
     }
 
-    // Jaringan & server: kasus penyalahgunaan internet + inventaris perangkat jaringan; tren kasus
+    // Jaringan (Networking RSBH2PWK): performa MikroTik, penyalahgunaan internet, kasus per platform & unit, pelaku berulang, voucher per profil
     private function jaringan(): array
     {
         // Service laporan modul
@@ -278,86 +374,107 @@ class LaporanRekapIt
         $r = $l->ringkasanKasus();
         // Kasus periode sebelumnya
         $sebelum = (new LaporanJaringan($this->periode->sebelumnya()))->ringkasanKasus()['total'];
-        // Perangkat jaringan (keadaan saat ini)
-        $perangkat = $l->rekapPerangkat();
+        // Performa MikroTik (dari cek tombol)
+        $mikrotik = $l->performa('mikrotik');
+        // Perangkat yang punya cek dalam periode
+        $tercatat = $mikrotik->whereNotNull('cpu');
+        // Pelaku berulang
+        $berulang = $l->pelakuBerulang();
+        // Voucher (laporan 10.7, periode sama)
+        $voucher = $l->voucher();
+        // Ringkasan voucher
+        $v = $voucher->ringkasan();
+        // Grafik: performa MikroTik kalau ada cek, kalau tidak tren kasus (tidak untuk 1 hari)
+        $tren = $this->periode->satuHari() ? null : ($this->tren('CPU & RAM MikroTik rata-rata '.$this->periode->judulTren().' (%)', 'CPU %', $l->performaTren('mikrotik'), 'cpu', 'RAM %', 'ram')
+            ?? $this->tren('Kasus penyalahgunaan '.$this->periode->judulTren(), 'Kasus', $l->kasusTren(), 'total'));
 
         // Susun bagian
-        return $this->susun('jaringan', 'Jaringan & Server', 'laporan.jaringan', 'laporan_jaringan', [
-            // Kasus
-            ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'keterangan' => $r['ip'].' PC · '.$r['orang'].' orang', 'warna' => $r['total'] ? 'rusak' : null],
-            // Status kasus
-            ['label' => 'Masih terkunci', 'nilai' => $r['terkunci'], 'keterangan' => $r['siap_dibuka'].' siap dibuka · '.$r['dibuka'].' dibuka'],
-            // Pelaku berulang
-            ['label' => 'Pelaku berulang', 'nilai' => $l->pelakuBerulang()->count(), 'keterangan' => 'NIK sama ≥2 kasus sejak '.$this->periode->sejakAwalTahun()->awal->translatedFormat('j M Y')],
-            // Perangkat
-            ['label' => 'Perangkat online', 'nilai' => (int) $perangkat->sum('online'), 'keterangan' => 'dari '.(int) $perangkat->sum('aktif').' perangkat aktif · '.(int) $perangkat->sum('offline').' offline (cek terakhir)'],
+        return $this->susun('jaringan', 'Jaringan (Networking RSBH2PWK)', 'laporan.jaringan', 'laporan_jaringan', [
+            // 1. Performa MikroTik
+            ['label' => 'CPU MikroTik rata-rata', 'nilai' => $tercatat->isEmpty() ? '–' : $this->persen($tercatat->avg('cpu')), 'keterangan' => $tercatat->count().' dari '.$mikrotik->count().' MikroTik punya cek dalam periode'],
+            // 2. Penyalahgunaan internet
+            ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'keterangan' => $r['ip'].' PC · '.$r['orang'].' orang · '.$r['terkunci'].' masih terkunci', 'warna' => $r['total'] ? 'rusak' : null],
+            // 5. Pelaku berulang
+            ['label' => 'Pelaku berulang', 'nilai' => $berulang->count(), 'keterangan' => 'NIK sama ≥2 kasus sejak '.$this->periode->sejakAwalTahun()->awal->translatedFormat('j M Y'), 'warna' => $berulang->count() ? 'antri' : null],
+            // 6. Voucher hotspot
+            ['label' => 'Voucher dibuat', 'nilai' => $v['total'], 'keterangan' => $v['batch'].' order (batch) · '.$v['terpakai'].' sudah dipakai'],
         ],
             // Pembanding: kasus naik bukan hal baik
             utama: ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
-            // Tren (tidak untuk 1 hari)
-            tren: $this->periode->satuHari() ? null : $this->tren('Kasus '.$this->periode->judulTren(), 'Kasus', $l->kasusTren(), 'total'),
-            // Inventaris per kategori
-            tabel: [$this->tabel('Perangkat jaringan (status cek terakhir)', ['Kategori', 'Total', 'Aktif', 'Online', 'Offline', 'Belum dicek'], $perangkat->map(fn ($p) => [$p->label, (int) $p->total, (int) $p->aktif, (int) $p->online, (int) $p->offline, (int) $p->belum_dicek]))],
+            // Grafik
+            tren: $tren,
+            // Tabel
+            tabel: [
+                // 1. Performa per MikroTik
+                $this->tabel('Performa MikroTik (rata-rata dari cek tombol)', ['MikroTik', 'Hari dicek', 'CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], $mikrotik->map(fn ($m) => [$m->nama, (int) $m->hari, $this->persen($m->cpu), $this->persen($m->cpu_maks), $this->persen($m->ram), $this->persen($m->disk)])),
+                // 3. Kasus per platform
+                $this->tabel('Kasus per platform', ['Platform', 'Kategori', 'Kasus'], $l->kasusPerPlatform()->map(fn ($p) => [$p->nama, $p->kategori, (int) $p->total])),
+                // 4. Kasus per unit
+                $this->tabel('Kasus per unit', ['Unit', 'Kasus', 'Sudah dibuka'], $l->kasusPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->dibuka])),
+                // 5. Pelaku berulang (NIK tidak ditampilkan di rekap)
+                $this->tabel('Pelaku berulang', ['Nama', 'Unit', 'Kasus'], $berulang->map(fn ($p) => [$p->nama ?: '–', $p->unit ?: '–', (int) $p->total])),
+                // 6. Order voucher per profil
+                $this->tabel('Order voucher hotspot per profil', ['Profil', 'Voucher', 'Sudah dipakai'], $voucher->perProfil()->map(fn ($p) => [$p->profil, (int) $p->total, (int) $p->terpakai])),
+            ],
+            // Keterangan
+            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung.',
         );
     }
 
-    // Platform internet: permintaan ke platform kamus, berisiko, PC; tren total + berisiko; 5 platform teratas
-    private function dns(): array
+    // Server: jumlah + nama, kapasitas RAM & % terpakai, kapasitas disk & % terpakai, performa per server
+    private function server(): array
     {
-        // Service laporan modul
-        $l = new LaporanDns($this->periode);
-        // Ringkasan
-        $r = $l->ringkasan();
-        // Berisiko periode sebelumnya
-        $sebelum = (new LaporanDns($this->periode->sebelumnya()))->ringkasan()['berisiko'];
+        // Service laporan modul (performa dari tabel performa_harian)
+        $l = new LaporanJaringan($this->periode);
+        // Performa server Linux (dari cek tombol)
+        $server = $l->performa('server_linux');
+        // Server yang punya cek dalam periode
+        $tercatat = $server->whereNotNull('cpu');
+        // Server periode sebelumnya yang punya cek (pembanding)
+        $sebelum = (new LaporanJaringan($this->periode->sebelumnya()))->performa('server_linux')->whereNotNull('cpu');
+        // Persen terpakai dari kapasitas cek terakhir
+        $pakai = fn ($pakaiMb, $totalMb) => $totalMb ? (int) round($pakaiMb / $totalMb * 100) : null;
+        // Disk terpakai tertinggi (cek terakhir)
+        $diskTertinggi = $server->map(fn ($s) => $pakai($s->disk_pakai_mb, $s->disk_total_mb))->filter(fn ($x) => $x !== null)->max();
 
         // Susun bagian
-        return $this->susun('dns', 'Platform Internet', 'laporan.dns', 'laporan_dns', [
-            // Total
-            ['label' => 'Permintaan ke platform', 'nilai' => number_format($r['total'], 0, ',', '.'), 'keterangan' => $r['platform'].' platform · '.$r['hari'].' dari '.$r['hariLewat'].' hari tercatat'],
-            // Berisiko
-            ['label' => 'Platform berisiko', 'nilai' => number_format($r['berisiko'], 0, ',', '.'), 'keterangan' => $r['persenBerisiko'].'% dari semua permintaan', 'warna' => $r['berisiko'] ? 'rusak' : null],
-            // PC
-            ['label' => 'PC (IP) berbeda', 'nilai' => $r['ip'], 'keterangan' => $r['ipBerisiko'].' PC membuka platform berisiko'],
-            // PC tanpa unit
-            ['label' => 'PC tanpa unit', 'nilai' => $r['ipTanpaUnit'], 'keterangan' => 'di luar Master data › IP per unit'],
+        return $this->susun('server', 'Server', 'monitoring.index', 'monitoring', [
+            // 1. Jumlah server
+            ['label' => 'Jumlah server', 'nilai' => $server->count(), 'keterangan' => $server->where('status', 'online')->count().' online · '.$server->where('status', 'offline')->count().' offline (cek terakhir)'],
+            // 4. Performa: CPU rata-rata
+            ['label' => 'CPU rata-rata', 'nilai' => $tercatat->isEmpty() ? '–' : $this->persen($tercatat->avg('cpu')), 'keterangan' => $tercatat->count().' server punya cek dalam periode'],
+            // 2. RAM terpakai rata-rata
+            ['label' => 'RAM terpakai rata-rata', 'nilai' => $tercatat->isEmpty() ? '–' : $this->persen($tercatat->avg('ram')), 'keterangan' => 'total RAM '.LaporanJaringan::ukuran((int) $server->sum('ram_total_mb'))],
+            // 3. Disk terpakai tertinggi
+            ['label' => 'Disk terpakai tertinggi', 'nilai' => $diskTertinggi === null ? '–' : $diskTertinggi.'%', 'keterangan' => 'total disk '.LaporanJaringan::ukuran((int) $server->sum('disk_total_mb')), 'warna' => $diskTertinggi >= 90 ? 'rusak' : ($diskTertinggi >= 80 ? 'antri' : null)],
         ],
-            // Pembanding: berisiko naik bukan hal baik
-            utama: ['label' => 'Permintaan berisiko', 'nilai' => $r['berisiko'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
-            // Tren total + berisiko (merah), tidak untuk 1 hari
-            tren: $this->periode->satuHari() ? null : $this->tren('Permintaan '.$this->periode->judulTren(), 'Semua', $l->tren(), 'jumlah', 'Berisiko', 'berisiko', true),
-            // 5 platform teratas
-            tabel: [$this->tabel('Platform terbanyak', ['Platform', 'Kategori', 'Permintaan', 'PC'], $l->perPlatform()->take(5)->map(fn ($p) => [$p->platform, $p->kategori, $p->jumlah, $p->ip]))],
-            // Kelengkapan data hari ini (10.12)
-            catatan: $l->keteranganHariIni(),
-        );
-    }
-
-    // Voucher hotspot: dibuat, dipakai, pasien; tren dibuat + dipakai
-    private function voucher(): array
-    {
-        // Service laporan modul
-        $l = new LaporanVoucher($this->periode);
-        // Ringkasan
-        $r = $l->ringkasan();
-        // Voucher periode sebelumnya
-        $sebelum = (new LaporanVoucher($this->periode->sebelumnya()))->ringkasan()['total'];
-
-        // Susun bagian
-        return $this->susun('voucher', 'Voucher Hotspot', 'laporan.voucher', 'laporan_voucher', [
-            // Dibuat
-            ['label' => 'Voucher dibuat', 'nilai' => $r['total'], 'keterangan' => $r['batch'].' permintaan (batch)'],
-            // Dipakai
-            ['label' => 'Sudah dipakai', 'nilai' => $r['terpakai'], 'keterangan' => $r['persen'].'% dari voucher dibuat'],
-            // Belum
-            ['label' => 'Belum dipakai', 'nilai' => $r['belum'], 'keterangan' => 'menurut cek pemakaian terakhir'],
-            // Pasien
-            ['label' => 'Pasien', 'nilai' => $r['pasien'], 'keterangan' => 'no. MR berbeda'],
-        ],
-            // Pembanding
-            utama: ['label' => 'Voucher', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => true],
-            // Tren (tidak untuk 1 hari)
-            tren: $this->periode->satuHari() ? null : $this->tren('Voucher '.$this->periode->judulTren(), 'Dibuat', $l->tren(), 'total', 'Dipakai', 'terpakai'),
+            // Pembanding: CPU naik bukan hal baik (hanya kalau periode ini punya cek)
+            utama: $tercatat->isEmpty() ? null : ['label' => 'CPU server rata-rata', 'nilai' => (int) round($tercatat->avg('cpu')), 'sebelumnya' => $sebelum->isEmpty() ? null : (int) round($sebelum->avg('cpu')), 'satuan' => '%', 'naikBaik' => false],
+            // Tren CPU & RAM semua server (tidak untuk 1 hari)
+            tren: $this->periode->satuHari() ? null : $this->tren('CPU & RAM server rata-rata '.$this->periode->judulTren().' (%)', 'CPU %', $l->performaTren('server_linux'), 'cpu', 'RAM %', 'ram'),
+            // Satu baris per server
+            tabel: [$this->tabel('Kapasitas & performa per server', ['Server', 'IP', 'RAM', 'RAM terpakai', 'Disk', 'Disk terpakai', 'CPU rata-rata', 'Status'], $server->map(fn ($s) => [
+                // Nama
+                $s->nama,
+                // IP
+                $s->alamat_ip,
+                // Kapasitas RAM
+                LaporanJaringan::ukuran($s->ram_total_mb),
+                // RAM terpakai % (cek terakhir)
+                $this->persen($pakai($s->ram_pakai_mb, $s->ram_total_mb)),
+                // Kapasitas disk
+                LaporanJaringan::ukuran($s->disk_total_mb),
+                // Disk terpakai % (cek terakhir)
+                $this->persen($pakai($s->disk_pakai_mb, $s->disk_total_mb)),
+                // CPU rata-rata periode
+                $this->persen($s->cpu),
+                // Status cek terakhir
+                ['online' => 'Online', 'offline' => 'Offline'][$s->status] ?? 'Belum dicek',
+            ]))],
+            // Keterangan
+            catatan: 'Kapasitas & persen terpakai dari cek terakhir sampai tanggal akhir periode; CPU & RAM rata-rata dari semua cek tombol / halaman Monitoring dalam periode (tanpa monitoring otomatis). Disk = jumlah semua partisi server.',
+            // Tautan detail: halaman Monitoring (tanpa rentang)
+            parameter: [],
         );
     }
 
@@ -452,12 +569,12 @@ class LaporanRekapIt
             ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE tgl_berakhir < CAST(? AS date)) AS berakhir, COUNT(*) FILTER (WHERE (tgl_berakhir - CAST(? AS date)) BETWEEN 0 AND ingatkan_hari) AS segera, COUNT(*) FILTER (WHERE (tgl_berakhir - CAST(? AS date)) > ingatkan_hari) AS aktif', [$hariIni, $hariIni, $hariIni])
             // Satu baris
             ->first();
-        // Kontrak yang perlu perhatian: segera habis, atau berakhir dalam rentang
-        $perhatian = DB::table('kontrak')->whereNull('deleted_at')
-            // Segera habis ATAU berakhir di rentang
-            ->where(fn ($q) => $q->whereRaw('(tgl_berakhir - CAST(? AS date)) BETWEEN 0 AND ingatkan_hari', [$hariIni])->orWhereBetween('tgl_berakhir', $this->periode->teks()))
-            // Urut tanggal berakhir
-            ->orderBy('tgl_berakhir')->get(['nama', 'vendor', 'tgl_berakhir']);
+        // Detail semua kontrak + status hari ini (status dihitung di database, sama dengan scope Kontrak::status), urut tanggal berakhir
+        $daftar = DB::table('kontrak')->whereNull('deleted_at')
+            // Kolom detail + sisa hari + status
+            ->selectRaw("nama, layanan, vendor, no_kontrak, tgl_mulai, tgl_berakhir, (tgl_berakhir - CAST(? AS date)) AS sisa, CASE WHEN tgl_berakhir < CAST(? AS date) THEN 'Berakhir' WHEN (tgl_berakhir - CAST(? AS date)) <= ingatkan_hari THEN 'Segera habis' ELSE 'Aktif' END AS status", [$hariIni, $hariIni, $hariIni])
+            // Yang paling dekat berakhir di atas
+            ->orderBy('tgl_berakhir')->orderBy('nama')->get();
 
         // Susun bagian
         return $this->susun('kontrak', 'Service Agreement', 'kontrak.index', 'kontrak', [
@@ -470,10 +587,27 @@ class LaporanRekapIt
             // Berakhir
             ['label' => 'Berakhir', 'nilai' => (int) $r->berakhir, 'keterangan' => 'tanggal berakhir sudah lewat', 'warna' => $r->berakhir ? 'rusak' : null],
         ],
-            // Daftar perhatian
-            tabel: [$this->tabel('Kontrak segera habis / berakhir dalam periode', ['Kontrak', 'Vendor', 'Berakhir', 'Sisa hari'], $perhatian->map(fn ($k) => [$k->nama, $k->vendor ?? '–', Carbon::parse($k->tgl_berakhir)->translatedFormat('j M Y'), (int) today()->diffInDays(Carbon::parse($k->tgl_berakhir), false)]))],
+            // Detail kontrak di bawah kotak angka
+            tabel: [$this->tabel('Detail kontrak', ['Kontrak', 'Layanan', 'Vendor', 'No. kontrak', 'Mulai', 'Berakhir', 'Sisa hari', 'Status'], $daftar->map(fn ($k) => [
+                // Nama kontrak
+                $k->nama,
+                // Layanan
+                $k->layanan,
+                // Vendor
+                $k->vendor ?? '–',
+                // Nomor kontrak
+                $k->no_kontrak ?? '–',
+                // Tanggal mulai
+                Carbon::parse($k->tgl_mulai)->translatedFormat('j M Y'),
+                // Tanggal berakhir
+                Carbon::parse($k->tgl_berakhir)->translatedFormat('j M Y'),
+                // Sisa hari (negatif = sudah lewat)
+                (int) $k->sisa,
+                // Status hari ini
+                $k->status,
+            ]))],
             // Keterangan
-            catatan: 'Status kontrak dihitung dari tanggal hari ini.',
+            catatan: 'Status kontrak dihitung dari tanggal hari ini; sisa hari negatif = sudah berakhir.',
         );
     }
 

@@ -23,6 +23,9 @@ class LaporanAssetCare
     // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
     use PunyaPeriode;
 
+    // Hasil perangkatPerUnit (dihitung sekali)
+    private ?Collection $simpanPerangkat = null;
+
     // Rentang tanggal sebagai teks [awal, akhir]
     private function rentang(): array
     {
@@ -176,5 +179,53 @@ class LaporanAssetCare
             ->orderBy('tanggal')->orderBy('id')
             // Ambil hasil
             ->get();
+    }
+
+    // ===== Perangkat dirawat vs belum (revisi Rekap IT 5 Des 2026) =====
+    // Asset care dicatat per TITIK lokasi, jadi perangkat dianggap "sudah dirawat" kalau titik tempatnya berada punya perawatan
+    // dalam periode. Perangkat = hitungan per perangkat (tanpa kategori Komponen, Asset::KATEGORI_KOMPONEN) dengan status aktif.
+    // Perangkat aktif yang belum punya titik lokasi tidak bisa dirawat lewat asset care, jadi ikut "belum dirawat".
+
+    // Perangkat per unit: total, sudah dirawat, belum, persen (GROUP BY di database); unit dengan perangkat belum dirawat terbanyak di atas
+    public function perangkatPerUnit(): Collection
+    {
+        // Simpan supaya ringkasan & tabel tidak query dua kali
+        return $this->simpanPerangkat ??= DB::table('assets AS a')
+            // Nama unit
+            ->join('units AS u', 'u.id', '=', 'a.unit_id')
+            // Perangkat aktif (tanpa komponen) yang belum dihapus
+            ->whereNull('a.deleted_at')->where('a.status', 'aktif')->where('a.kategori', '<>', \Modules\Asset\Models\Asset::KATEGORI_KOMPONEN)
+            // Total + dirawat (titiknya punya perawatan dalam periode)
+            ->selectRaw('u.nama, COUNT(*) AS total, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM asset_care c WHERE c.deleted_at IS NULL AND c.titik_lokasi_id = a.titik_lokasi_id AND c.tanggal BETWEEN ? AND ?)) AS dirawat', $this->rentang())
+            // Per unit
+            ->groupBy('u.id', 'u.nama')
+            // Ambil hasil
+            ->get()
+            // Tambah belum + persen
+            ->map(function ($r) {
+                // Belum dirawat
+                $r->belum = (int) $r->total - (int) $r->dirawat;
+                // Persen dirawat
+                $r->persen = $r->total ? (int) round($r->dirawat / $r->total * 100) : 0;
+
+                // Baris
+                return $r;
+            })
+            // Belum dirawat terbanyak di atas, lalu nama
+            ->sortBy([['belum', 'desc'], ['nama', 'asc']])->values();
+    }
+
+    // Ringkasan perangkat: total, dirawat, belum, persen (dijumlah dari perangkatPerUnit)
+    public function ringkasanPerangkat(): array
+    {
+        // Per unit
+        $u = $this->perangkatPerUnit();
+        // Total & dirawat
+        $total = (int) $u->sum('total');
+        // Dirawat
+        $dirawat = (int) $u->sum('dirawat');
+
+        // Angka
+        return ['total' => $total, 'dirawat' => $dirawat, 'belum' => $total - $dirawat, 'persen' => $total ? (int) round($dirawat / $total * 100) : 0, 'unitBelum' => $u->where('belum', '>', 0)->count()];
     }
 }

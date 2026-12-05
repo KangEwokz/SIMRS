@@ -70,7 +70,7 @@ class LaporanRekapItTest extends TestCase
         // Rekap Oktober
         $l = new LaporanRekapIt(Periode::bulan(2026, 10));
         // 11 bagian urut
-        $this->assertSame(['maintenance', 'rutin', 'asset_care', 'aset', 'backup', 'jaringan', 'dns', 'voucher', 'program_kerja', 'agenda', 'kontrak'], array_column($l->bagian(), 'kunci'));
+        $this->assertSame(['maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'program_kerja', 'agenda', 'kontrak'], array_column($l->bagian(), 'kunci'));
 
         // Maintenance: tiket Oktober & September sama dengan Laporan Maintenance
         $m = $this->bagian($l, 'maintenance');
@@ -78,7 +78,7 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame((new LaporanMaintenance(2026, 10))->ringkasan()['total'], $m['utama']['nilai']);
         // Periode sebelumnya (September)
         $this->assertSame((new LaporanMaintenance(2026, 9))->ringkasan()['total'], $m['utama']['sebelumnya']);
-        // Kotak angka "Tiket" sama
+        // Kotak angka "Total perbaikan" sama
         $this->assertEquals($m['utama']['nilai'], $m['angka'][0]['nilai']);
         // Total tren per hari = total tiket
         $this->assertSame($m['utama']['nilai'], array_sum(array_column($m['tren']['baris'], 'nilai')));
@@ -87,6 +87,35 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame((new LaporanRutin(Periode::bulan(2026, 10)))->ringkasan()['persen'], $this->bagian($l, 'rutin')['utama']['nilai']);
         // Kontrak: total kontrak tercatat
         $this->assertEquals(DB::table('kontrak')->whereNull('deleted_at')->count(), $this->bagian($l, 'kontrak')['angka'][0]['nilai']);
+        // Maintenance: tabel per unit, per perangkat, per kategori, top 10 aset; total tiap tabel = total perbaikan
+        $this->assertSame(['Total per unit pemanggil', 'Total per perangkat', 'Total per kategori perbaikan'], array_slice(array_column($m['tabel'], 'judul'), 0, 3));
+        // Jumlah tiap tabel rekap sama dengan total
+        foreach (array_slice($m['tabel'], 0, 3) as $t) {
+            // Kolom terakhir = tiket
+            $this->assertSame($m['utama']['nilai'], array_sum(array_column($t['baris'], 1)));
+        }
+
+        // Aset: per perangkat = tanpa kategori Komponen, per item = semua
+        $aset = $this->bagian($l, 'aset');
+        // Total perangkat
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('kategori', '<>', 'Komponen')->count(), $aset['angka'][0]['nilai']);
+        // Total item
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->count(), $aset['angka'][1]['nilai']);
+        // Tabel per kategori tidak memuat "Komponen"
+        $this->assertNotContains('Komponen', array_column($aset['tabel'][0]['baris'], 0));
+
+        // Asset care: dirawat + belum = total perangkat aktif (per perangkat)
+        $care = $this->bagian($l, 'asset_care');
+        // Jumlah
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', 'aktif')->where('kategori', '<>', 'Komponen')->count(), $care['angka'][0]['nilai'] + $care['angka'][1]['nilai']);
+
+        // Pekerjaan rutin: item per petugas berjumlah sama dengan item tercentang
+        $rutin = $this->bagian($l, 'rutin');
+        // Tabel kepatuhan per petugas
+        $petugas = collect($rutin['tabel'])->firstWhere('judul', 'Kepatuhan per petugas');
+        // Kolom item (ke-3) dijumlah
+        $this->assertSame((new LaporanRutin(Periode::bulan(2026, 10)))->ringkasan()['itemSelesai'], array_sum(array_column($petugas['baris'], 2)));
+
         // Tautan detail membawa rentang yang sama
         $this->assertSame(['awal' => '2026-10-01', 'akhir' => '2026-10-31'], $m['parameter']);
     }
@@ -113,6 +142,34 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame('Tahun 2025', $tahun->namaSebelumnya());
     }
 
+    // Jaringan & Server: performa dari tabel performa_harian (seeder dummy 30 hari), rata-rata = jumlah ÷ sampel
+    public function test_performa_jaringan_dan_server(): void
+    {
+        // Rekap 30 hari terakhir (data seeder perangkat jaringan)
+        $l = new LaporanRekapIt(Periode::rentang(today()->subDays(29)->toDateString(), today()->toDateString()));
+        // Bagian server
+        $server = $this->bagian($l, 'server');
+        // Jumlah server aktif
+        $this->assertSame(DB::table('perangkat_jaringan')->whereNull('deleted_at')->where('is_active', true)->where('kategori', 'server_linux')->count(), $server['angka'][0]['nilai']);
+        // Rata-rata CPU semua server: (jumlah ÷ sampel) per server dibulatkan 1 desimal, lalu dirata-rata
+        $harapan = DB::table('performa_harian AS h')->join('perangkat_jaringan AS d', 'd.id', '=', 'h.perangkat_jaringan_id')->where('d.kategori', 'server_linux')
+            // Per server
+            ->selectRaw('SUM(h.cpu_jumlah) / SUM(h.sampel) AS cpu')->groupBy('d.id')->pluck('cpu')->map(fn ($x) => round((float) $x, 1))->avg();
+        // Sama (format 1 desimal)
+        $this->assertSame(str_replace(',0%', '%', number_format(round((float) $harapan, 1), 1, ',', '.').'%'), $server['angka'][1]['nilai']);
+        // Tabel per server: kapasitas RAM terbaca (bukan "–")
+        $this->assertNotSame('–', $server['tabel'][0]['baris'][0][2]);
+        // Grafik CPU & RAM
+        $this->assertSame(['CPU %', 'RAM %'], [$server['tren']['nama1'], $server['tren']['nama2']]);
+
+        // Jaringan: tabel performa MikroTik + grafik performa (bukan tren kasus)
+        $jaringan = $this->bagian($l, 'jaringan');
+        // Judul tabel pertama
+        $this->assertSame('Performa MikroTik (rata-rata dari cek tombol)', $jaringan['tabel'][0]['judul']);
+        // Grafik CPU MikroTik
+        $this->assertStringStartsWith('CPU & RAM MikroTik', $jaringan['tren']['judul']);
+    }
+
     // Teks pembanding: naik/turun dinilai sesuai bagian, persen memakai "poin"
     public function test_teks_pembanding(): void
     {
@@ -122,6 +179,10 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame(['teks' => 'turun 4 poin', 'baik' => false], LaporanRekapIt::pembanding(['nilai' => 60, 'sebelumnya' => 64, 'satuan' => '%', 'naikBaik' => true]));
         // Sama = netral
         $this->assertSame(['teks' => 'sama', 'baik' => null], LaporanRekapIt::pembanding(['nilai' => 3, 'sebelumnya' => 3, 'satuan' => '', 'naikBaik' => true]));
+        // Mutasi tidak dinilai: naik / turun tetap netral
+        $this->assertSame(['teks' => 'turun 2', 'baik' => null], LaporanRekapIt::pembanding(['nilai' => 1, 'sebelumnya' => 3, 'satuan' => '', 'naikBaik' => null]));
+        // Kolom rata kanan: bilangan bulat, persen, ukuran; teks biasa rata kiri
+        $this->assertSame([true, true, true, false], [LaporanRekapIt::angkaKanan(12), LaporanRekapIt::angkaKanan('12,5%'), LaporanRekapIt::angkaKanan('1,5 GB'), LaporanRekapIt::angkaKanan('CPU HP')]);
     }
 
     // Halaman, Print out, PDF, Excel untuk Staf IT (hak awal lihat + cetak + ekspor dari migration)
@@ -134,7 +195,7 @@ class LaporanRekapItTest extends TestCase
             // Judul
             ->assertSee('Laporan Rekap IT 8 Nov 2026')
             // Bagian urut
-            ->assertSeeInOrder(['Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset &amp; Mutasi', 'Catatan Backup', 'Jaringan &amp; Server', 'Platform Internet', 'Voucher Hotspot', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
+            ->assertSeeInOrder(['Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
             // Tombol keluaran
             ->assertSee('Print out')->assertSee(route('laporan.rekap-it.ppt', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))->assertSee(route('laporan.rekap-it.excel', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))
             // Tautan detail ke laporan modul dengan rentang yang sama
@@ -157,7 +218,7 @@ class LaporanRekapItTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel->getFile()->getPathname());
         // Ringkasan + satu sheet per bagian
-        $this->assertSame(['Ringkasan', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset & Mutasi', 'Catatan Backup', 'Jaringan & Server', 'Platform Internet', 'Voucher Hotspot', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], $buku->getSheetNames());
         // Baris ringkasan maintenance (baris 5: judul, periode, pembanding, kosong): tiket setahun sama dengan Laporan Maintenance
         $this->assertSame((new LaporanMaintenance(Periode::tahun(2026)))->ringkasan()['total'], (int) $buku->getSheetByName('Ringkasan')->getCell('C5')->getValue());
     }
@@ -203,15 +264,15 @@ class LaporanRekapItTest extends TestCase
     // Hak akses: tanpa cetak → Print out & PDF 403; tanpa ekspor → Excel 403; tautan detail mengikuti hak modul
     public function test_hak_akses(): void
     {
-        // Cabut cetak & ekspor rekap, dan lihat Laporan Platform Internet, untuk Staf IT
+        // Cabut cetak & ekspor rekap, dan lihat Laporan Jaringan, untuk Staf IT
         DB::table('grup_privilege')->where('modul', 'laporan_rekap_it')->update(['cetak' => false, 'ekspor' => false]);
-        // Laporan DNS tidak boleh dilihat
-        DB::table('grup_privilege')->where('modul', 'laporan_dns')->update(['lihat' => false]);
+        // Laporan Jaringan tidak boleh dilihat
+        DB::table('grup_privilege')->where('modul', 'laporan_jaringan')->update(['lihat' => false]);
         // Akun dimuat ulang
         $staf = $this->staf();
 
-        // Halaman tetap terbuka, tanpa tombol keluaran, tanpa tautan detail Platform Internet
-        $this->actingAs($staf)->get('/laporan/rekap-it')->assertOk()->assertDontSee('Print out')->assertDontSee('Ekspor PPT')->assertDontSee(route('laporan.dns'), false);
+        // Halaman tetap terbuka, tanpa tombol keluaran, tanpa tautan detail Jaringan
+        $this->actingAs($staf)->get('/laporan/rekap-it')->assertOk()->assertDontSee('Print out')->assertDontSee('Ekspor PPT')->assertDontSee(route('laporan.jaringan'), false);
         // Print out ditolak
         $this->actingAs($staf)->get('/laporan/rekap-it/cetak')->assertForbidden();
         // PDF ditolak
