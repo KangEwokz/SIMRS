@@ -1,0 +1,232 @@
+<?php
+
+// Lokasi class test fitur
+namespace Tests\Feature;
+
+// Model rentang IP per unit
+use App\Models\IpUnit;
+// Model akun
+use App\Models\User;
+// Kosongkan database test sebelum setiap test
+use Illuminate\Foundation\Testing\RefreshDatabase;
+// Helper tanggal
+use Illuminate\Support\Carbon;
+// Facade database
+use Illuminate\Support\Facades\DB;
+// Layanan rekap
+use Modules\Laporan\Services\LaporanDns;
+// Service file log DNS harian
+use Modules\Monitoring\Services\LogDnsBerkas;
+// Class dasar test Laravel
+use Tests\TestCase;
+
+// Test ringkasan DNS harian (command log-dns:ringkas) + Laporan Platform Internet (langkah 10.10)
+class LaporanDnsTest extends TestCase
+{
+    // Database test dikosongkan dan dimigrasi ulang setiap test
+    use RefreshDatabase;
+
+    // Disiapkan sebelum setiap test
+    protected function setUp(): void
+    {
+        // Persiapan bawaan Laravel
+        parent::setUp();
+        // Kunci waktu (kemarin = 19 Nov)
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        // Data master + akun
+        $this->seed(\Database\Seeders\MasterDataSeeder::class);
+        // Folder log test dikosongkan (phpunit.xml: LOG_DNS_PATH=storage/framework/testing/log-dns)
+        foreach (glob(app(LogDnsBerkas::class)->folder().'/*') ?: [] as $f) {
+            // Hapus
+            @unlink($f);
+        }
+    }
+
+    // Bersihkan file setelah test
+    protected function tearDown(): void
+    {
+        // File log test
+        foreach (glob(app(LogDnsBerkas::class)->folder().'/*') ?: [] as $f) {
+            // Hapus
+            @unlink($f);
+        }
+        // Lepas kunci waktu
+        Carbon::setTestNow();
+        // Bawaan
+        parent::tearDown();
+    }
+
+    // Tulis file log satu tanggal berisi baris "YYYY-MM-DD HH:MM:SS IP domain"
+    private function tulisLog(string $tanggal, array $baris): void
+    {
+        // Service
+        $berkas = app(LogDnsBerkas::class);
+        // Folder
+        @mkdir($berkas->folder(), 0775, true);
+        // Isi file
+        file_put_contents($berkas->berkas(Carbon::parse($tanggal)), implode("\n", $baris)."\n");
+    }
+
+    // Isi baris ringkasan [tanggal, ip, platform] => jumlah, urut supaya mudah dibandingkan
+    private function isiRingkasan(): array
+    {
+        // Ambil semua
+        return DB::table('log_dns_ringkasan')->orderBy('tanggal')->orderBy('ip')->orderBy('platform')->get()
+            // Bentuk sederhana
+            ->map(fn ($r) => [$r->tanggal, $r->ip, $r->platform, (int) $r->jumlah])->all();
+    }
+
+    // Command meringkas file kemarin per IP + platform, domain di luar kamus & baris rusak dibuang, aman diulang
+    public function test_command_ringkas(): void
+    {
+        // File 19 Nov
+        $this->tulisLog('2026-11-19', [
+            // YouTube 3× (nama + kata kunci CDN)
+            '2026-11-19 08:00:01 10.11.12.5 www.youtube.com',
+            '2026-11-19 08:00:02 10.11.12.5 rr1---sn-abc.googlevideo.com',
+            '2026-11-19 08:00:03 10.11.12.5 i.ytimg.com',
+            // WhatsApp 1×
+            '2026-11-19 09:00:00 10.11.12.5 web.whatsapp.com',
+            // LK21 1× dari PC lain
+            '2026-11-19 21:00:00 10.11.12.9 tv13.lk21official.cc',
+            // Di luar kamus: tidak disimpan
+            '2026-11-19 21:00:05 10.11.12.9 example.org',
+            // Baris rusak
+            'rusak',
+        ]);
+
+        // Jalankan tanpa --tanggal (bawaan kemarin = 19 Nov)
+        $this->artisan('log-dns:ringkas')->expectsOutputToContain('6 permintaan dibaca, 3 baris ringkasan')->assertSuccessful();
+        // Isi ringkasan
+        $harapan = [['2026-11-19', '10.11.12.5', 'WhatsApp', 1], ['2026-11-19', '10.11.12.5', 'YouTube', 3], ['2026-11-19', '10.11.12.9', 'LK21 / Film ilegal', 1]];
+        // Cocok
+        $this->assertSame($harapan, $this->isiRingkasan());
+
+        // Diulang: hasil sama (baris lama tanggal itu diganti, tidak dobel)
+        $this->artisan('log-dns:ringkas', ['--tanggal' => '2026-11-19'])->assertSuccessful();
+        // Tetap
+        $this->assertSame($harapan, $this->isiRingkasan());
+
+        // File berubah, tapi --jika-belum melewati tanggal yang sudah diringkas
+        $this->tulisLog('2026-11-19', ['2026-11-19 10:00:00 10.11.12.7 www.tiktok.com']);
+        // Dilewati
+        $this->artisan('log-dns:ringkas', ['--tanggal' => '2026-11-19', '--jika-belum' => true])->expectsOutputToContain('sudah diringkas')->assertSuccessful();
+        // Tetap
+        $this->assertSame($harapan, $this->isiRingkasan());
+
+        // File tidak ada: peringatan, bukan gagal, tidak ada baris
+        $this->artisan('log-dns:ringkas', ['--tanggal' => '2026-11-01'])->expectsOutputToContain('tidak ada')->assertSuccessful();
+    }
+
+    // Isi ringkasan contoh + rentang IP IGD (10.11.12.0–10.11.12.7); 10.11.12.9 di luar rentang
+    private function siapkanRingkasan(): void
+    {
+        // Unit IGD
+        $igd = DB::table('units')->where('kode', 'IGD')->value('id');
+        // Rentang aktif
+        IpUnit::create(['unit_id' => $igd, 'ip_awal' => '10.11.12.0', 'ip_akhir' => '10.11.12.7', 'keterangan' => 'IGD', 'is_active' => true]);
+        // Pembuat baris
+        $r = fn ($tgl, $ip, $platform, $jumlah) => ['tanggal' => $tgl, 'ip' => $ip, 'platform' => $platform, 'jumlah' => $jumlah, 'created_at' => now(), 'updated_at' => now()];
+        // Baris ringkasan
+        DB::table('log_dns_ringkasan')->insert([
+            // November: PC .5 (IGD) YouTube 2 hari + WhatsApp
+            $r('2026-11-18', '10.11.12.5', 'YouTube', 100),
+            $r('2026-11-19', '10.11.12.5', 'YouTube', 50),
+            $r('2026-11-19', '10.11.12.5', 'WhatsApp', 30),
+            // November: PC .6 (IGD) WhatsApp saja (tidak masuk PC berisiko)
+            $r('2026-11-19', '10.11.12.6', 'WhatsApp', 20),
+            // November: PC .9 (tanpa unit) LK21
+            $r('2026-11-19', '10.11.12.9', 'LK21 / Film ilegal', 40),
+            // Oktober: hanya masuk per bulan
+            $r('2026-10-10', '10.11.12.5', 'YouTube', 7),
+        ]);
+    }
+
+    // Angka rekap konsisten antar bagian
+    public function test_rekap_konsisten(): void
+    {
+        // Data contoh
+        $this->siapkanRingkasan();
+        // Laporan November
+        $l = new LaporanDns(2026, 11);
+        // Ringkasan
+        $r = $l->ringkasan();
+
+        // Total 240, berisiko 190 (YouTube 150 + LK21 40), 3 PC, 2 PC berisiko, 3 platform, 2 hari tercatat dari 20, 1 PC tanpa unit
+        $this->assertSame([240, 190, 3, 2, 3, 2, 20, 1], [$r['total'], $r['berisiko'], $r['ip'], $r['ipBerisiko'], $r['platform'], $r['hari'], $r['hariLewat'], $r['ipTanpaUnit']]);
+        // Per platform urut terbanyak, total sama dengan ringkasan
+        $this->assertSame([['YouTube', 150, true], ['WhatsApp', 50, false], ['LK21 / Film ilegal', 40, true]], $l->perPlatform()->map(fn ($p) => [$p->platform, $p->jumlah, $p->berisiko])->all());
+        // Per unit: IGD (200, berisiko 150, 2 PC, teratas YouTube lalu WhatsApp), lalu "Tidak diketahui" di akhir
+        $this->assertSame([['IGD', 200, 150, 2, ['YouTube', 'WhatsApp']], [LaporanDns::TANPA_UNIT, 40, 40, 1, ['LK21 / Film ilegal']]], $l->perUnit()->map(fn ($u) => [str_contains($u->unit, 'IGD') || $u->unit_id ? 'IGD' : $u->unit, $u->jumlah, $u->berisiko, $u->ip, array_column($u->teratas, 'platform')])->all());
+        // PC berisiko teratas: .5 (150) lalu .9 (40); .6 tidak masuk
+        $this->assertSame([['10.11.12.5', 150, 'YouTube'], ['10.11.12.9', 40, 'LK21 / Film ilegal']], $l->ipTeratas()->map(fn ($p) => [$p->ip, (int) $p->berisiko, $p->platform])->all());
+        // Per hari: 18 & 19 Nov tercatat, total per hari sama dengan ringkasan
+        $this->assertSame(240, $l->perHari()->sum('jumlah'));
+        // Per bulan: Okt 7, Nov 240
+        $this->assertSame([7, 240], [$l->perBulan()[9]['jumlah'], $l->perBulan()[10]['jumlah']]);
+
+        // Rentang dinonaktifkan: semua PC jadi "Tidak diketahui" (unit dicari saat laporan dibuka)
+        IpUnit::query()->update(['is_active' => false]);
+        // Laporan baru
+        $this->assertSame([LaporanDns::TANPA_UNIT], (new LaporanDns(2026, 11))->perUnit()->pluck('unit')->all());
+    }
+
+    // Halaman, Excel, PDF untuk Administrator
+    public function test_halaman_excel_pdf(): void
+    {
+        // Data contoh
+        $this->siapkanRingkasan();
+        // Administrator
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
+
+        // Halaman November
+        $this->actingAs($admin)->get('/laporan/dns?bulan=11&tahun=2026')->assertOk()
+            // Judul dan isi
+            ->assertSee('Laporan Platform Internet November 2026')->assertSee('Platform terbanyak per unit')->assertSee('LK21 / Film ilegal')->assertSee('10.11.12.9')->assertSee(LaporanDns::TANPA_UNIT);
+
+        // Excel: 7 sheet
+        $response = $this->actingAs($admin)->get('/laporan/dns/excel?bulan=11&tahun=2026');
+        // Berhasil, nama file
+        $response->assertOk()->assertDownload('laporan-platform-internet-2026-11.xlsx');
+        // Buka file
+        $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
+        // Nama sheet
+        $this->assertSame(['Ringkasan', 'Per platform', 'Per unit', 'Unit x platform', 'PC berisiko teratas', 'Per hari', 'Per bulan 2026'], $buku->getSheetNames());
+        // Per platform 3 + judul
+        $this->assertSame(4, $buku->getSheetByName('Per platform')->getHighestDataRow());
+
+        // PDF
+        $pdf = $this->actingAs($admin)->get('/laporan/dns/pdf?bulan=11&tahun=2026');
+        // Tipe PDF
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Diawali tanda PDF
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+
+        // Bulan tanpa data tetap terbuka
+        $this->actingAs($admin)->get('/laporan/dns?bulan=3&tahun=2026')->assertOk()->assertSee('Belum ada ringkasan log DNS bulan ini.');
+    }
+
+    // Staf IT awalnya hanya boleh melihat; tanpa izin lihat semuanya 403
+    public function test_hak_akses_staf(): void
+    {
+        // Akun staf
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
+        // Halaman boleh, tombol ekspor & cetak tidak tampil
+        $this->actingAs($staf)->get('/laporan/dns')->assertOk()->assertDontSee('Ekspor Excel')->assertDontSee('Cetak PDF');
+        // Excel 403
+        $this->actingAs($staf)->get('/laporan/dns/excel')->assertForbidden();
+        // PDF 403
+        $this->actingAs($staf)->get('/laporan/dns/pdf')->assertForbidden();
+        // Kartu di halaman induk tampil
+        $this->actingAs($staf)->get('/laporan')->assertSee(route('laporan.dns'), false);
+
+        // Cabut izin lihat
+        DB::table('grup_privilege')->where('modul', 'laporan_dns')->delete();
+        // Akun dimuat ulang (izin tersimpan di objek akun)
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
+        // Halaman 403
+        $this->actingAs($staf)->get('/laporan/dns')->assertForbidden();
+        // Kartu hilang
+        $this->actingAs($staf)->get('/laporan')->assertOk()->assertDontSee(route('laporan.dns'), false);
+    }
+}

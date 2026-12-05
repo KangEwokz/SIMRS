@@ -29,7 +29,7 @@ return [
         // Jaringan & server
         'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => 'laporan.jaringan', 'modul' => 'laporan_jaringan', 'langkah' => '10.9'],
         // Platform internet per unit (ringkasan DNS harian)
-        'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.10'],
+        'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => 'laporan.dns', 'modul' => 'laporan_dns', 'langkah' => '10.10'],
         // Laporan bulanan gabungan (muara)
         'bulanan' => ['judul' => 'Laporan Bulanan', 'keterangan' => 'Ringkasan semua laporan modul untuk satu bulan dalam satu dokumen.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.11'],
         // Laporan tahunan gabungan (muara)

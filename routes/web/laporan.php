@@ -20,6 +20,8 @@ use Modules\Laporan\Http\Controllers\LaporanVoucherController;
 use Modules\Laporan\Http\Controllers\LaporanBackupController;
 // Controller Laporan Jaringan & Server
 use Modules\Laporan\Http\Controllers\LaporanJaringanController;
+// Controller Laporan Platform Internet (ringkasan DNS)
+use Modules\Laporan\Http\Controllers\LaporanDnsController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -83,4 +85,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/jaringan/excel', [LaporanJaringanController::class, 'excel'])->name('laporan.jaringan.excel')->middleware('akses:laporan_jaringan,ekspor');
     // Cetak PDF
     Route::get('/laporan/jaringan/pdf', [LaporanJaringanController::class, 'pdf'])->name('laporan.jaringan.pdf')->middleware('akses:laporan_jaringan,cetak');
+
+    // ===== Laporan Platform Internet / ringkasan DNS (langkah 10.10) =====
+    // Halaman laporan
+    Route::get('/laporan/dns', [LaporanDnsController::class, 'index'])->name('laporan.dns')->middleware('akses:laporan_dns,lihat');
+    // Ekspor Excel
+    Route::get('/laporan/dns/excel', [LaporanDnsController::class, 'excel'])->name('laporan.dns.excel')->middleware('akses:laporan_dns,ekspor');
+    // Cetak PDF
+    Route::get('/laporan/dns/pdf', [LaporanDnsController::class, 'pdf'])->name('laporan.dns.pdf')->middleware('akses:laporan_dns,cetak');
 });

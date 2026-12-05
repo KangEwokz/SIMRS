@@ -9,6 +9,8 @@ use Modules\Monitoring\Models\PerangkatJaringan;
 use Modules\Monitoring\Services\LogDnsBerkas;
 // Class dasar command Artisan
 use Illuminate\Console\Command;
+// Menjalankan proses terpisah (ringkasan DNS harian)
+use Symfony\Component\Process\Process;
 
 // Penerima syslog remote MikroTik untuk log DNS (keputusan Mas Rahman 4 Des 2026).
 // Jalan TERUS (di server: Windows Service / Task Scheduler saat menyala). Mendengarkan UDP (bawaan 0.0.0.0:514),
@@ -17,6 +19,9 @@ use Illuminate\Console\Command;
 // Kalau penerima mati, router tidak terganggu (paket UDP hanya terbuang) dan SIMRS memakai buffer router "simrsdns".
 class TerimaLogDns extends Command
 {
+    // Proses "log-dns:ringkas" yang sedang berjalan (referensi disimpan supaya proses tidak dihentikan destruktor)
+    private array $prosesRingkas = [];
+
     // Nama perintah. --detik dipakai untuk uji (berhenti sendiri setelah N detik); 0 = jalan terus.
     // --tampil = cetak setiap baris tersimpan secara live (dipakai SIMRS-LogDNS.exe ikon tray, dengan --ansi), platform berisiko berwarna merah
     protected $signature = 'log-dns:terima {--detik=0 : Berhenti setelah sekian detik (untuk uji), 0 = jalan terus} {--tampil : Tampilkan setiap baris yang disimpan secara live (berisiko = merah)}';
@@ -42,6 +47,8 @@ class TerimaLogDns extends Command
             return self::FAILURE;
         }
 
+        // Ringkas file kemarin kalau belum (penerima sempat mati melewati tengah malam), SEBELUM file lama dihapus
+        $this->mulaiRingkas(now()->subDay()->toDateString(), true);
         // Hapus file lama saat mulai (kalau penerima sempat mati melewati tengah malam)
         $this->hapusLama($berkas);
         // Info awal
@@ -122,13 +129,22 @@ class TerimaLogDns extends Command
                 $terakhirTulis = microtime(true);
             }
 
-            // Lewat tengah malam: hapus file 2 hari lalu (opsi B)
+            // Lewat tengah malam: ringkas file kemarin (proses terpisah) + hapus file 2 hari lalu (opsi B)
             if (now()->toDateString() !== $tanggal) {
+                // Sisa antrean hari kemarin ditulis dulu supaya ikut diringkas
+                $statistik['disimpan'] += $berkas->tulis($antrian);
+                // Kosongkan antrean
+                $antrian = [];
+                // Ringkas tanggal yang baru lewat, selalu diganti penuh (file kemarin tetap ada sampai tengah malam berikutnya)
+                $this->mulaiRingkas($tanggal, false);
                 // Tanggal baru
                 $tanggal = now()->toDateString();
                 // Hapus
                 $this->hapusLama($berkas);
             }
+
+            // Bereskan proses ringkasan yang sudah selesai
+            $this->periksaRingkas();
 
             // Laporan singkat tiap 60 detik
             if (microtime(true) - $terakhirLapor >= 60) {
@@ -143,6 +159,13 @@ class TerimaLogDns extends Command
         $statistik['disimpan'] += $berkas->tulis($antrian);
         // Tutup soket
         fclose($soket);
+        // Tunggu proses ringkasan yang masih berjalan (maks. sesuai timeout proses)
+        foreach ($this->prosesRingkas as $proses) {
+            // Tunggu selesai
+            $proses->wait();
+        }
+        // Tampilkan hasilnya
+        $this->periksaRingkas();
         // Ringkasan akhir
         $this->info("Selesai: diterima {$statistik['diterima']} · disimpan {$statistik['disimpan']} · ditolak {$statistik['ditolak']}");
 
@@ -178,6 +201,47 @@ class TerimaLogDns extends Command
                 // Reset
                 $cache = [];
             }
+        }
+    }
+
+    // Jalankan "php artisan log-dns:ringkas --tanggal=..." sebagai PROSES TERPISAH, supaya penerimaan UDP
+    // tidak berhenti selama file dibaca. $jikaBelum = tambah --jika-belum (saat penerima mulai: jangan ulang yang sudah ada).
+    // Tidak dijalankan saat unit test (proses anak bisa memakai database lain).
+    private function mulaiRingkas(string $tanggal, bool $jikaBelum): void
+    {
+        // Saat test: lewati
+        if (app()->runningUnitTests()) {
+            // Selesai
+            return;
+        }
+        // Perintah: php yang sama + artisan project ini
+        $proses = new Process(array_merge([PHP_BINARY, base_path('artisan'), 'log-dns:ringkas', '--tanggal='.$tanggal], $jikaBelum ? ['--jika-belum'] : []), base_path());
+        // Batas waktu 30 menit (file sangat besar)
+        $proses->setTimeout(1800);
+        // Mulai tanpa menunggu
+        $proses->start();
+        // Simpan referensi
+        $this->prosesRingkas[] = $proses;
+        // Info
+        $this->line(now()->format('H:i:s')." Meringkas log DNS {$tanggal} (proses terpisah) ...");
+    }
+
+    // Tampilkan hasil proses ringkasan yang sudah selesai lalu buang referensinya
+    private function periksaRingkas(): void
+    {
+        // Setiap proses
+        foreach ($this->prosesRingkas as $i => $proses) {
+            // Masih berjalan: lewati
+            if ($proses->isRunning()) {
+                // Lanjut
+                continue;
+            }
+            // Keluaran proses (baris hasil atau pesan galat)
+            $hasil = trim($proses->getOutput().' '.$proses->getErrorOutput());
+            // Berhasil / gagal
+            $proses->isSuccessful() ? $this->line(now()->format('H:i:s').' '.$hasil) : $this->error('Ringkasan log DNS gagal: '.$hasil);
+            // Buang referensi
+            unset($this->prosesRingkas[$i]);
         }
     }
 
