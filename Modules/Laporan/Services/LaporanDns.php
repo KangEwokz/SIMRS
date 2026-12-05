@@ -10,6 +10,8 @@ use Modules\Laporan\Support\Periode;
 
 // Koleksi
 use Illuminate\Support\Collection;
+// Helper tanggal (jam ringkasan hari ini)
+use Illuminate\Support\Carbon;
 // Facade database (query rekap)
 use Illuminate\Support\Facades\DB;
 
@@ -156,6 +158,29 @@ class LaporanDns
         })();
     }
 
+    // Keterangan kelengkapan data hari ini (langkah 10.12). Null kalau periode tidak memuat hari ini.
+    // Ringkasan hari ini dibuat ulang tiap pergantian jam oleh penerima log DNS; created_at = saat file dibaca.
+    public function keteranganHariIni(): ?string
+    {
+        // Disimpan sekali (dipakai halaman, Excel, PDF)
+        return ($this->simpan['hariIni'] ??= (function () {
+            // Periode tidak memuat hari ini: data sudah lengkap
+            if (today()->lessThan($this->awal) || today()->greaterThan($this->akhir)) {
+                // Tanpa keterangan (teks kosong supaya tetap tersimpan di cache objek)
+                return '';
+            }
+            // Jam ringkasan hari ini terakhir dibuat (1 query, index tanggal)
+            $sampai = DB::table('log_dns_ringkasan')->where('tanggal', today()->toDateString())->max('created_at');
+
+            // Teks keterangan
+            return $sampai
+                // Sudah ada
+                ? 'Data DNS hari ini sampai jam '.Carbon::parse($sampai)->format('H:i').' (diperbarui otomatis tiap 1 jam selama penerima log DNS berjalan).'
+                // Belum ada
+                : 'Data DNS hari ini belum diringkas (ringkasan dibuat otomatis tiap pergantian jam selama penerima log DNS berjalan).';
+        })()) ?: null;
+    }
+
     // Per platform: jumlah permintaan, IP berbeda, + kategori & berisiko dari kamus. Urut terbanyak.
     public function perPlatform(): Collection
     {
@@ -241,8 +266,8 @@ class LaporanDns
                 'tanggal' => $t,
                 // Ada ringkasan?
                 'ada' => $r !== null,
-                // Hari ini / yang akan datang (ringkasan hari ini baru dibuat setelah 00.00)
-                'belum' => $t->greaterThanOrEqualTo(today()),
+                // Yang akan datang, atau hari ini yang belum diringkas (ringkasan hari ini diperbarui tiap 1 jam, langkah 10.12)
+                'belum' => $t->greaterThan(today()) || ($t->isToday() && $r === null),
                 // Total
                 'jumlah' => (int) ($r->jumlah ?? 0),
                 // Berisiko

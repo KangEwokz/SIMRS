@@ -16,6 +16,7 @@ use Symfony\Component\Process\Process;
 // Jalan TERUS (di server: Windows Service / Task Scheduler saat menyala). Mendengarkan UDP (bawaan 0.0.0.0:514),
 // menerima paket hanya dari IP pengirim yang diizinkan, menyimpan HANYA baris "dns query from <IP>: ..." ke
 // file harian (LogDnsBerkas), dan setiap lewat 00.00 WIB menghapus file 2 hari lalu (simpan hari ini + kemarin).
+// Ringkasan DNS: kemarin setelah lewat 00.00 (10.10), hari ini tiap pergantian jam (10.12), selalu sebagai proses terpisah.
 // Kalau penerima mati, router tidak terganggu (paket UDP hanya terbuang) dan SIMRS memakai buffer router "simrsdns".
 class TerimaLogDns extends Command
 {
@@ -49,6 +50,8 @@ class TerimaLogDns extends Command
 
         // Ringkas file kemarin kalau belum (penerima sempat mati melewati tengah malam), SEBELUM file lama dihapus
         $this->mulaiRingkas(now()->subDay()->toDateString(), true);
+        // Ringkas file hari ini sampai saat ini (langkah 10.12), supaya laporan hari ini langsung terisi
+        $this->mulaiRingkas(now()->toDateString(), false);
         // Hapus file lama saat mulai (kalau penerima sempat mati melewati tengah malam)
         $this->hapusLama($berkas);
         // Info awal
@@ -64,6 +67,8 @@ class TerimaLogDns extends Command
         $terakhirLapor = microtime(true);
         // Tanggal berjalan (untuk deteksi lewat tengah malam)
         $tanggal = now()->toDateString();
+        // Jam berjalan "YYYY-MM-DD HH" (untuk ringkasan hari ini tiap 1 jam, langkah 10.12)
+        $jam = now()->format('Y-m-d H');
         // Penghitung
         $statistik = ['diterima' => 0, 'disimpan' => 0, 'ditolak' => 0];
         // Batas waktu jalan (uji)
@@ -141,6 +146,22 @@ class TerimaLogDns extends Command
                 $tanggal = now()->toDateString();
                 // Hapus
                 $this->hapusLama($berkas);
+            }
+
+            // Lewat pergantian jam: ringkas file HARI INI sampai saat ini (proses terpisah, diganti penuh), langkah 10.12.
+            // Jam 00.00 dilewati karena file hari baru masih kosong (kemarin sudah diringkas di blok tengah malam di atas)
+            if (now()->format('Y-m-d H') !== $jam) {
+                // Jam baru
+                $jam = now()->format('Y-m-d H');
+                // Bukan jam 00 dan ringkasan hari ini sebelumnya sudah selesai (jangan menumpuk proses)
+                if (now()->hour > 0 && ! $this->sedangMeringkas(now()->toDateString())) {
+                    // Antrean ditulis dulu supaya ikut diringkas
+                    $statistik['disimpan'] += $berkas->tulis($antrian);
+                    // Kosongkan antrean
+                    $antrian = [];
+                    // Ringkas hari ini
+                    $this->mulaiRingkas(now()->toDateString(), false);
+                }
             }
 
             // Bereskan proses ringkasan yang sudah selesai
@@ -224,6 +245,22 @@ class TerimaLogDns extends Command
         $this->prosesRingkas[] = $proses;
         // Info
         $this->line(now()->format('H:i:s')." Meringkas log DNS {$tanggal} (proses terpisah) ...");
+    }
+
+    // Apakah ringkasan tanggal itu masih berjalan (supaya ringkasan tiap jam tidak menumpuk kalau file sangat besar)
+    private function sedangMeringkas(string $tanggal): bool
+    {
+        // Cari proses yang masih jalan dengan argumen --tanggal= itu
+        foreach ($this->prosesRingkas as $proses) {
+            // Masih jalan dan tanggalnya sama
+            if ($proses->isRunning() && str_contains($proses->getCommandLine(), '--tanggal='.$tanggal)) {
+                // Ya
+                return true;
+            }
+        }
+
+        // Tidak ada
+        return false;
     }
 
     // Tampilkan hasil proses ringkasan yang sudah selesai lalu buang referensinya

@@ -48,6 +48,8 @@ class LaporanDnsExport implements WithMultipleSheets
                 ['Platform berbeda', $r['platform']],
                 // Hari tercatat
                 ['Hari tercatat', $r['hari'].' dari '.$r['hariLewat']],
+                // Kelengkapan data hari ini (kosong kalau periode tidak memuat hari ini)
+                ['Data hari ini', $l->keteranganHariIni() ?? '–'],
                 // IP tanpa unit
                 ['PC di luar master IP per unit', $r['ipTanpaUnit']],
             ]),

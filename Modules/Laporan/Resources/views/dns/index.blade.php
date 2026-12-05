@@ -22,7 +22,11 @@
     {{-- Isi halaman disusun ke bawah --}}
     <div class="flex flex-col gap-6">
         {{-- Keterangan sumber data --}}
-        <p class="text-[13px] text-teks-sekunder">Sumber: ringkasan log DNS harian (jumlah permintaan DNS per PC ke platform di kamus Monitoring). Domain di luar kamus tidak dihitung. Unit dicari dari Master data › IP per unit; PC di luar rentang = "{{ LaporanDns::TANPA_UNIT }}". Ringkasan satu hari dibuat otomatis setelah lewat 00.00 oleh penerima log DNS.</p>
+        <p class="text-[13px] text-teks-sekunder">Sumber: ringkasan log DNS harian (jumlah permintaan DNS per PC ke platform di kamus Monitoring). Domain di luar kamus tidak dihitung. Unit dicari dari Master data › IP per unit; PC di luar rentang = "{{ LaporanDns::TANPA_UNIT }}". Ringkasan dibuat otomatis oleh penerima log DNS: hari ini tiap 1 jam, lengkap setelah lewat 00.00.</p>
+        {{-- Kelengkapan data hari ini (langkah 10.12), hanya kalau periode memuat hari ini --}}
+        @if ($hariIni = $laporan->keteranganHariIni())
+            <p class="-mt-3 text-[13px] font-semibold text-antri">{{ $hariIni }}</p>
+        @endif
 
         {{-- Kotak ringkasan --}}
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

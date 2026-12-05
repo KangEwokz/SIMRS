@@ -15,7 +15,8 @@ use Modules\Monitoring\Services\LogDnsBerkas;
 // Ringkas file log DNS SATU tanggal ke tabel log_dns_ringkasan (langkah 10.10, bagian 14 CLAUDE.md).
 // File dibaca sekali baris demi baris; per IP + platform kamus dihitung jumlah permintaannya.
 // Domain di luar kamus tidak disimpan. Aman diulang: baris lama tanggal itu diganti (satu transaksi).
-// Biasanya dijalankan otomatis oleh "log-dns:terima" sebagai proses terpisah setelah lewat 00.00 (untuk kemarin).
+// Biasanya dijalankan otomatis oleh "log-dns:terima" sebagai proses terpisah: setelah lewat 00.00 untuk kemarin,
+// dan tiap pergantian jam untuk hari ini (langkah 10.12; created_at baris = jam data terakhir yang ikut diringkas).
 class RingkasLogDns extends Command
 {
     // Nama perintah
@@ -62,6 +63,11 @@ class RingkasLogDns extends Command
         $baris = 0;
         // Baca baris demi baris (hemat memori untuk file besar)
         while (($line = fgets($h)) !== false) {
+            // Baris terakhir tanpa ganti baris = sedang ditulis penerima (ringkasan hari ini tiap jam): dilewati
+            if (! str_ends_with($line, "\n")) {
+                // Selesai membaca
+                break;
+            }
             // Format: "YYYY-MM-DD HH:MM:SS IP domain"
             $bagian = explode(' ', rtrim($line), 4);
             // Baris rusak dilewati

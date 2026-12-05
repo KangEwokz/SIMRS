@@ -120,6 +120,38 @@ class LaporanDnsTest extends TestCase
         $this->artisan('log-dns:ringkas', ['--tanggal' => '2026-11-01'])->expectsOutputToContain('tidak ada')->assertSuccessful();
     }
 
+    // Ringkasan HARI INI tiap jam (langkah 10.12): baris terakhir yang sedang ditulis dilewati, laporan menyebut "sampai jam"
+    public function test_ringkasan_hari_ini(): void
+    {
+        // Admin
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
+        // Periode memuat hari ini, belum ada ringkasan: keterangan "belum diringkas"
+        $this->assertStringContainsString('belum diringkas', (new LaporanDns(Periode::rentang('2026-11-20', '2026-11-20')))->keteranganHariIni());
+        // Periode lampau: tanpa keterangan
+        $this->assertNull((new LaporanDns(Periode::rentang('2026-11-19', '2026-11-19')))->keteranganHariIni());
+
+        // File hari ini (20 Nov): 2 baris lengkap + 1 baris setengah tertulis (tanpa ganti baris di akhir)
+        $berkas = app(LogDnsBerkas::class);
+        // Folder
+        @mkdir($berkas->folder(), 0775, true);
+        // Isi file
+        file_put_contents($berkas->berkas(now()), "2026-11-20 09:00:00 10.11.12.5 www.youtube.com\n2026-11-20 09:30:00 10.11.12.5 web.whatsapp.com\n2026-11-20 09:59:59 10.11.12.5 www.you");
+
+        // Ringkas hari ini (seperti yang dijalankan penerima tiap pergantian jam)
+        $this->artisan('log-dns:ringkas', ['--tanggal' => '2026-11-20'])->expectsOutputToContain('2 permintaan dibaca, 2 baris ringkasan')->assertSuccessful();
+        // Baris setengah tertulis tidak ikut
+        $this->assertSame([['2026-11-20', '10.11.12.5', 'WhatsApp', 1], ['2026-11-20', '10.11.12.5', 'YouTube', 1]], $this->isiRingkasan());
+
+        // Laporan hari ini
+        $l = new LaporanDns(Periode::rentang('2026-11-20', '2026-11-20'));
+        // Keterangan memuat jam ringkasan (waktu dikunci 10:00)
+        $this->assertStringContainsString('sampai jam 10:00', $l->keteranganHariIni());
+        // Hari ini yang sudah ada ringkasan tidak lagi ditandai "belum"
+        $this->assertSame([true, false, 2], [$l->perHari()[0]['ada'], $l->perHari()[0]['belum'], $l->ringkasan()['total']]);
+        // Halaman menampilkan keterangan
+        $this->actingAs($admin)->get('/laporan/dns')->assertOk()->assertSee('Data DNS hari ini sampai jam 10:00');
+    }
+
     // Isi ringkasan contoh + rentang IP IGD (10.11.12.0–10.11.12.7); 10.11.12.9 di luar rentang
     private function siapkanRingkasan(): void
     {

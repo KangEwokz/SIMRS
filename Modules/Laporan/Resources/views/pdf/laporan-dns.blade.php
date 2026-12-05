@@ -53,7 +53,7 @@
         </tr>
     </table>
     {{-- Keterangan sumber --}}
-    <p class="kecil">Jumlah permintaan DNS per PC ke platform di kamus Monitoring (domain di luar kamus tidak dihitung). Berisiko = streaming, media sosial, game, film ilegal.</p>
+    <p class="kecil">Jumlah permintaan DNS per PC ke platform di kamus Monitoring (domain di luar kamus tidak dihitung). Berisiko = streaming, media sosial, game, film ilegal.@if ($hariIni = $laporan->keteranganHariIni()) {{ $hariIni }}@endif</p>
 
     {{-- Tren per hari / minggu / bulan (bagian merah = berisiko) --}}
     @include('laporan::pdf._tren', ['tren' => $tren, 'nilai' => 'jumlah', 'berisiko' => 'berisiko', 'judul' => 'Permintaan '.$laporan->periode->judulTren()])
