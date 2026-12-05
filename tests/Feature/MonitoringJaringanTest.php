@@ -141,10 +141,20 @@ class MonitoringJaringanTest extends TestCase
         $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/resource")->assertOk();
         // Tetap 1 perintah
         $this->assertCount(1, $this->ssh->perintah);
-        // ?segarkan=1 memaksa SSH lagi
+        // ?segarkan=1 memaksa SSH lagi (router menjawab sama)
+        $this->ssh->jawabBerhasil(self::KELUARAN_MIKROTIK);
+        // Panggil ulang
         $this->actingAs($this->admin)->getJson("/monitoring/{$this->mikrotik->id}/resource?segarkan=1")->assertOk();
         // Jadi 2 perintah
         $this->assertCount(2, $this->ssh->perintah);
+
+        // Performa harian (Rekap IT): 2 sampel (pengambilan dari cache tidak dihitung), CPU 12% ×2,
+        // RAM 256 MiB − 200,5 bebas = 55,5 MB (21,68%), storage 128 − 100 = 28 MB
+        $p = \Modules\Monitoring\Models\PerformaHarian::where('perangkat_jaringan_id', $this->mikrotik->id)->sole();
+        // Angka tersimpan
+        $this->assertSame([today()->toDateString(), 2, 24.0, 12.0, 256, 56, 128, 28], [$p->tanggal->toDateString(), $p->sampel, (float) $p->cpu_jumlah, (float) $p->cpu_maks, $p->ram_total_mb, $p->ram_pakai_mb, $p->disk_total_mb, $p->disk_pakai_mb]);
+        // Jumlah persen RAM 2 × 21,68
+        $this->assertEqualsWithDelta(43.36, (float) $p->ram_persen_jumlah, 0.02);
     }
 
     // Perangkat tidak bisa dihubungi: offline + status tersimpan
@@ -158,6 +168,8 @@ class MonitoringJaringanTest extends TestCase
             ->assertJsonPath('monitoring.online', false)->assertJsonPath('monitoring.galat', 'Koneksi SSH gagal: timeout');
         // Status offline
         $this->assertSame('offline', $this->mikrotik->fresh()->status);
+        // Pengambilan gagal tidak dicatat sebagai sampel performa
+        $this->assertSame(0, \Modules\Monitoring\Models\PerformaHarian::count());
     }
 
     // Resource server Linux diparse benar
@@ -199,6 +211,10 @@ class MonitoringJaringanTest extends TestCase
         $this->assertStringContainsString('Database (PostgreSQL) sedang mati', $json['ringkasan']['layanan']);
         // Login SSH terbaca
         $this->assertSame('10.10.10.50', $json['data']['login_ssh'][0]['ip']);
+        // Performa harian: RAM MB dari free -m, disk = jumlah semua partisi (100G + 50G, terpakai 90G + 20G)
+        $p = \Modules\Monitoring\Models\PerformaHarian::where('perangkat_jaringan_id', $this->linux->id)->sole();
+        // Angka tersimpan
+        $this->assertSame([1, 25.0, 8000, 6000, 153600, 112640], [$p->sampel, (float) $p->cpu_jumlah, $p->ram_total_mb, $p->ram_pakai_mb, $p->disk_total_mb, $p->disk_pakai_mb]);
     }
 
     // Server CentOS 7: layanan "unknown" = mati, nama OS terbaca, uptime bahasa Indonesia, log & update sesuai OS

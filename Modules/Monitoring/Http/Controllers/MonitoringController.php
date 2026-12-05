@@ -15,6 +15,8 @@ use Modules\Monitoring\Services\JaringanMonitoring;
 use Modules\Monitoring\Services\LinuxMonitoring;
 // Service MikroTik
 use Modules\Monitoring\Services\MikrotikMonitoring;
+// Pencatat performa harian (rekap Laporan Rekap IT)
+use Modules\Monitoring\Services\PencatatPerforma;
 // Tipe response JSON
 use Illuminate\Http\JsonResponse;
 // Objek request dari browser
@@ -36,6 +38,8 @@ class MonitoringController extends Controller
         protected LinuxMonitoring $linux,
         // Ping & port
         protected JaringanMonitoring $jaringan,
+        // Pencatat performa harian
+        protected PencatatPerforma $performa,
     ) {}
 
     // Halaman monitoring: kartu per perangkat aktif
@@ -109,6 +113,8 @@ class MonitoringController extends Controller
                 // Tanpa mengubah updated_at form lain
                 $perangkat->update(['status' => $status]);
             }
+            // Tambah sampel performa harian (CPU, RAM, disk) hanya saat benar-benar SSH, bukan dari cache (1 query)
+            $this->performa->catat($perangkat, $hasil);
 
             // Simpan ke cache
             return $hasil;

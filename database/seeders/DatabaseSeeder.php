@@ -40,6 +40,8 @@ class DatabaseSeeder extends Seeder
             CatatanBackupSeeder::class,
             // Rentang IP per unit (langkah 10.2)
             IpUnitSeeder::class,
+            // Perangkat jaringan + performa harian 30 hari (Rekap IT: Jaringan & Server)
+            PerangkatJaringanSeeder::class,
         ]);
     }
 }
