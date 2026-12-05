@@ -221,6 +221,8 @@ class LaporanRekapItTest extends TestCase
         $r = fn ($tgl, $platform, $jumlah) => ['tanggal' => $tgl, 'ip' => '10.11.12.5', 'platform' => $platform, 'jumlah' => $jumlah, 'created_at' => now(), 'updated_at' => now()];
         // Simpan
         DB::table('log_dns_ringkasan')->insert([$r('2026-11-18', 'YouTube', 25), $r('2026-11-19', 'YouTube', 15), $r('2026-11-19', 'WhatsApp', 9)]);
+        // PC .5 juga membuka TikTok (lebih sering dari YouTube → disebut lebih dulu); PC .6 Instagram (total lebih kecil → peringkat 2)
+        DB::table('log_dns_ringkasan')->insert([$r('2026-11-20', 'TikTok', 50), ['ip' => '10.11.12.6', 'platform' => 'Instagram', 'jumlah' => 30] + $r('2026-11-20', '', 0)]);
         // Rekap November (objek baru, tanpa simpanan lama)
         $sub = collect($this->bagian(new LaporanRekapIt(Periode::bulan(2026, 11)), 'jaringan')['sub'])->keyBy('judul');
         // B: grafik tren kasus (judul tanpa "per hari") + rekap blok per unit, masing-masing 2 kasus
@@ -233,14 +235,14 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame([[$namaUnit, '10.11.12.5', 'YouTube (youtube.com, 10:00)', '5 Nov 2026, 10.00', 'Blokir IP · Sudah dibuka'], [$namaUnit, '10.11.12.5', 'YouTube (youtube.com, 10:00)', '20 Nov 2026, 10.00', 'Blokir IP · Sudah dibuka']], $b['tabel'][0]['baris']);
         // Pelaku berulang: Pegawai 111, 2 kasus
         $this->assertSame([['Pegawai 111', $namaUnit, 2]], $b['tabel'][1]['baris']);
-        // C: akses per platform (YouTube 40, WhatsApp 9), unit terbanyak (tanpa rentang IP = Tidak diketahui 49), 20 besar hanya platform tidak wajar
+        // C: akses per platform (TikTok 50, YouTube 40, Instagram 30, WhatsApp 9), unit terbanyak (tanpa rentang IP = Tidak diketahui 129), 20 besar hanya platform tidak wajar
         $c = $sub['Platform Internet'];
         // Grafik
-        $this->assertSame([[['YouTube', 40], ['WhatsApp', 9]], [[\Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 49]]], array_map(fn ($g) => array_map(fn ($x) => [$x['nama'], $x['nilai']], $g['baris']), $c['grafik']));
+        $this->assertSame([[['TikTok', 50], ['YouTube', 40], ['Instagram', 30], ['WhatsApp', 9]], [[\Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 129]]], array_map(fn ($g) => array_map(fn ($x) => [$x['nama'], $x['nilai']], $g['baris']), $c['grafik']));
         // Tabel 20 besar per segmen (urutan config): 10.10.10 kosong, 10.11.12 berisi PC .5 YouTube (peringkat, tanpa angka hitungan), 10.0.0 kosong
         $this->assertSame(['Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen 10.10.10.x', 'Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen 10.11.12.x', 'Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen 10.0.0.x'], array_column($c['tabel'], 'judul'));
         // Isi
-        $this->assertSame([[['Tidak ada akses platform tidak wajar di segmen ini', '–', '–', '–']], [['1.', '10.11.12.5', \Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 'YouTube']], [['Tidak ada akses platform tidak wajar di segmen ini', '–', '–', '–']]], array_column($c['tabel'], 'baris'));
+        $this->assertSame([[['Tidak ada akses platform tidak wajar di segmen ini', '–', '–', '–', '–']], [['1.', '10.11.12.5', \Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 'TikTok, YouTube', 2], ['2.', '10.11.12.6', \Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 'Instagram', 1]], [['Tidak ada akses platform tidak wajar di segmen ini', '–', '–', '–', '–']]], array_column($c['tabel'], 'baris'));
 
         // Halaman memuat judul kelompok, grafik, dan tabel jaringan
         $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->get('/laporan/rekap-it?awal=2026-01-01&akhir=2026-12-31')->assertOk()

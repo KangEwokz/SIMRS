@@ -328,36 +328,38 @@ class LaporanDns
         return $this->periode->isiTren($data, fn ($r) => ['jumlah' => (int) ($r->jumlah ?? 0), 'berisiko' => (int) ($r->berisiko ?? 0), 'hari' => (int) ($r->hari ?? 0)]);
     }
 
-    // Rekap IP + platform berisiko ("tidak wajar") terbanyak dalam periode, maks. $batas baris (Rekap IT, R10 6 Des 2026):
-    // ip, unit, platform, jumlah (akumulasi permintaan), hari (banyak hari platform itu dibuka). IP yang sama boleh muncul
-    // di beberapa baris (platform berbeda). Satu query: GROUP BY ip + platform di database, unit dari master ip_unit
+    // IP (PC) yang paling sering membuka platform berisiko ("tidak wajar") dalam periode, maks. $batas (Rekap IT, R10 6 Des 2026):
+    // ip, unit, platform (semua platform tidak wajar yang dibuka PC itu digabung, urut paling sering), banyak (jumlah platform),
+    // jumlah (akumulasi permintaan = dasar peringkat). Satu query: GROUP BY ip + platform lalu GROUP BY ip di database
     public function platformTidakWajar(int $batas = 20): Collection
     {
         // Disimpan sekali
         return $this->simpan['platformTidakWajar'] ??= (function () use ($batas) {
             // Potongan berisiko
             [$sql, $ikat] = $this->sqlBerisiko('platform');
-            // Jumlah + hari per IP + platform berisiko, terbanyak dulu, dibatasi
-            $dasar = $this->dasar()->whereRaw($sql, $ikat)
+            // Jumlah per IP + platform berisiko
+            $perPlatform = $this->dasar()->whereRaw($sql, $ikat)->selectRaw('ip, platform, SUM(jumlah) AS jumlah')->groupBy('ip', 'platform');
+            // Per IP: total, platform digabung (terbanyak dulu), banyak platform; paling sering dulu, dibatasi
+            $perIp = DB::query()->fromSub($perPlatform, 'p')
                 // Kolom
-                ->selectRaw('ip, platform, SUM(jumlah) AS jumlah, COUNT(DISTINCT tanggal) AS hari')
-                // Per IP + platform
-                ->groupBy('ip', 'platform')
-                // Terbanyak dulu (seri: IP, platform supaya urutan tetap)
-                ->orderByDesc('jumlah')->orderBy('ip')->orderBy('platform')->limit($batas);
+                ->selectRaw("p.ip, SUM(p.jumlah) AS jumlah, STRING_AGG(p.platform, ', ' ORDER BY p.jumlah DESC, p.platform) AS platform, COUNT(*) AS banyak")
+                // Per IP
+                ->groupBy('p.ip')
+                // Paling sering dulu (seri: IP supaya urutan tetap)
+                ->orderByDesc('jumlah')->orderBy('p.ip')->limit($batas);
 
             // Tambah unit dari rentang IP aktif
-            return DB::query()->fromSub($dasar, 'd')
+            return DB::query()->fromSub($perIp, 'd')
                 // Rentang IP
                 ->leftJoin('ip_unit AS iu', fn ($j) => $j->whereRaw('d.ip BETWEEN iu.ip_awal AND iu.ip_akhir')->where('iu.is_active', true)->whereNull('iu.deleted_at'))
                 // Nama unit
                 ->leftJoin('units AS u', 'u.id', '=', 'iu.unit_id')
                 // Kolom hasil
-                ->selectRaw('HOST(d.ip) AS ip, COALESCE(u.nama, ?) AS unit, d.platform, d.jumlah, d.hari', [self::TANPA_UNIT])
+                ->selectRaw('HOST(d.ip) AS ip, COALESCE(u.nama, ?) AS unit, d.platform, d.banyak, d.jumlah', [self::TANPA_UNIT])
                 // Urutan sama dengan subquery
-                ->orderByDesc('d.jumlah')->orderBy('d.ip')->orderBy('d.platform')
+                ->orderByDesc('d.jumlah')->orderBy('d.ip')
                 // Angka jadi bilangan bulat
-                ->get()->map(fn ($r) => (object) ['ip' => $r->ip, 'unit' => $r->unit, 'platform' => $r->platform, 'jumlah' => (int) $r->jumlah, 'hari' => (int) $r->hari]);
+                ->get()->map(fn ($r) => (object) ['ip' => $r->ip, 'unit' => $r->unit, 'platform' => $r->platform, 'banyak' => (int) $r->banyak, 'jumlah' => (int) $r->jumlah]);
         })();
     }
 

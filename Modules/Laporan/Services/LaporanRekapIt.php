@@ -439,9 +439,9 @@ class LaporanRekapIt
                         // 3. Unit yang paling banyak membuka platform (semua platform kamus), terbanyak dulu
                         $this->grafikKategori('Unit paling banyak membuka platform', 'Permintaan', $dns->perUnit()->sortByDesc('jumlah')->map(fn ($u) => (object) ['nama' => $u->unit, 'jumlah' => $u->jumlah]), 'jumlah', 'Belum ada ringkasan log DNS dalam periode ini'),
                     ],
-                    // 2. 20 besar IP + platform tidak wajar per segmen /24 (urut paling sering dibuka dalam periode; IP / unit yang sama
-                    // bisa muncul lagi dengan platform lain). Angka hitungan tidak ditampilkan (cukup peringkat), satu tabel per segmen
-                    tabel: collect(config('monitoring.segmen_log_dns', []))->map(fn ($label, $segmen) => $this->tabel('Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen '.$segmen.'.x', ['No.', 'Alamat IP', 'Unit', 'Platform'], (new LaporanDns($this->periode))->segmen((string) $segmen)->platformTidakWajar(20)->values()->map(fn ($p, $i) => [($i + 1).'.', $p->ip, $p->unit, $p->platform]), 'Tidak ada akses platform tidak wajar di segmen ini'))->values()->all(),
+                    // 2. 20 besar IP / unit yang paling sering membuka platform tidak wajar, per segmen /24 (satu baris per IP, semua
+                    // platform yang dibuka digabung + banyaknya). Jumlah permintaan hanya dipakai untuk peringkat, tidak ditampilkan
+                    tabel: collect(config('monitoring.segmen_log_dns', []))->map(fn ($label, $segmen) => $this->tabel('Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen '.$segmen.'.x', ['No.', 'Alamat IP', 'Unit', 'Platform yang dibuka', 'Jumlah platform'], (new LaporanDns($this->periode))->segmen((string) $segmen)->platformTidakWajar(20)->values()->map(fn ($p, $i) => [($i + 1).'.', $p->ip, $p->unit, $p->platform, $p->banyak]), 'Tidak ada akses platform tidak wajar di segmen ini'))->values()->all(),
                 ),
                 // D. Voucher hotspot
                 $this->sub('Voucher Hotspot',
