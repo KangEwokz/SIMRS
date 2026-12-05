@@ -237,13 +237,15 @@ class LaporanRekapItTest extends TestCase
         $c = $sub['Platform Internet'];
         // Grafik
         $this->assertSame([[['YouTube', 40], ['WhatsApp', 9]], [[\Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 49]]], array_map(fn ($g) => array_map(fn ($x) => [$x['nama'], $x['nilai']], $g['baris']), $c['grafik']));
-        // Tabel 20 besar: IP, unit, platform, hari, permintaan
-        $this->assertSame([['10.11.12.5', \Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 'YouTube', 2, 40]], $c['tabel'][0]['baris']);
+        // Tabel 20 besar per segmen (urutan config): 10.10.10 kosong, 10.11.12 berisi PC .5 YouTube (peringkat, tanpa angka hitungan), 10.0.0 kosong
+        $this->assertSame(['Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen 10.10.10.x', 'Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen 10.11.12.x', 'Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen 10.0.0.x'], array_column($c['tabel'], 'judul'));
+        // Isi
+        $this->assertSame([[['Tidak ada akses platform tidak wajar di segmen ini', '–', '–', '–']], [['1.', '10.11.12.5', \Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 'YouTube']], [['Tidak ada akses platform tidak wajar di segmen ini', '–', '–', '–']]], array_column($c['tabel'], 'baris'));
 
         // Halaman memuat judul kelompok, grafik, dan tabel jaringan
         $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->get('/laporan/rekap-it?awal=2026-01-01&akhir=2026-12-31')->assertOk()
             // Isi
-            ->assertSee('Total per unit pemanggil')->assertSee('B. Penyalahgunaan Internet')->assertSee('Rekap blok akses per unit')->assertSee('Rekap 20 besar per unit yang membuka platform tidak wajar')->assertSee('Pegawai 111')->assertSee('TAMU AULA');
+            ->assertSee('Total per unit pemanggil')->assertSee('B. Penyalahgunaan Internet')->assertSee('Rekap blok akses per unit')->assertSee('Segmen 10.11.12.x')->assertSee('Pegawai 111')->assertSee('TAMU AULA');
         // PDF tetap bisa dibuat (grafik kategori digambar tabel HTML)
         $this->get('/laporan/rekap-it/pdf?awal=2026-01-01&akhir=2026-12-31')->assertOk();
     }

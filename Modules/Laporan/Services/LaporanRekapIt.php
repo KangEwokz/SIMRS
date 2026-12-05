@@ -408,7 +408,7 @@ class LaporanRekapIt
             // Pembanding: kasus naik bukan hal baik
             utama: ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
             // Keterangan
-            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung. Platform tidak wajar = platform berwarna merah / oranye di kamus Monitoring (streaming, media sosial, game, film ilegal); unit dari Master data › IP per unit (rincian per segmen di Laporan Platform Internet).'.(($hariIni = $dns->keteranganHariIni()) ? ' '.$hariIni.'.' : ''),
+            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung. Platform tidak wajar = platform berwarna merah / oranye di kamus Monitoring (streaming, media sosial, game, film ilegal); unit dari Master data › IP per unit (rincian per segmen di Laporan Platform Internet).'.(($hariIni = $dns->keteranganHariIni()) ? ' '.rtrim($hariIni, '.').'.' : ''),
             // Kelompok isi
             sub: [
                 // A. Monitoring: grafik performa per MikroTik (angka sama persis dengan tabel di sampingnya)
@@ -439,10 +439,9 @@ class LaporanRekapIt
                         // 3. Unit yang paling banyak membuka platform (semua platform kamus), terbanyak dulu
                         $this->grafikKategori('Unit paling banyak membuka platform', 'Permintaan', $dns->perUnit()->sortByDesc('jumlah')->map(fn ($u) => (object) ['nama' => $u->unit, 'jumlah' => $u->jumlah]), 'jumlah', 'Belum ada ringkasan log DNS dalam periode ini'),
                     ],
-                    tabel: [
-                        // 2. 20 besar IP + platform tidak wajar, akumulasi dalam periode (IP / unit yang sama bisa berulang)
-                        $this->tabel('Rekap 20 besar per unit yang membuka platform tidak wajar', ['Alamat IP', 'Unit', 'Platform', 'Hari dibuka', 'Permintaan'], $dns->platformTidakWajar(20)->map(fn ($p) => [$p->ip, $p->unit, $p->platform, $p->hari, $p->jumlah]), 'Tidak ada akses platform tidak wajar dalam periode ini'),
-                    ],
+                    // 2. 20 besar IP + platform tidak wajar per segmen /24 (urut paling sering dibuka dalam periode; IP / unit yang sama
+                    // bisa muncul lagi dengan platform lain). Angka hitungan tidak ditampilkan (cukup peringkat), satu tabel per segmen
+                    tabel: collect(config('monitoring.segmen_log_dns', []))->map(fn ($label, $segmen) => $this->tabel('Rekap 20 besar per unit yang membuka platform tidak wajar · Segmen '.$segmen.'.x', ['No.', 'Alamat IP', 'Unit', 'Platform'], (new LaporanDns($this->periode))->segmen((string) $segmen)->platformTidakWajar(20)->values()->map(fn ($p, $i) => [($i + 1).'.', $p->ip, $p->unit, $p->platform]), 'Tidak ada akses platform tidak wajar di segmen ini'))->values()->all(),
                 ),
                 // D. Voucher hotspot
                 $this->sub('Voucher Hotspot',
