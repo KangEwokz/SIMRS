@@ -30,10 +30,8 @@ return [
         'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => 'laporan.jaringan', 'modul' => 'laporan_jaringan', 'langkah' => '10.9'],
         // Platform internet per unit (ringkasan DNS harian)
         'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => 'laporan.dns', 'modul' => 'laporan_dns', 'langkah' => '10.10'],
-        // Laporan bulanan gabungan (muara)
-        'bulanan' => ['judul' => 'Laporan Bulanan', 'keterangan' => 'Ringkasan semua laporan modul untuk satu bulan dalam satu dokumen.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.11'],
-        // Laporan tahunan gabungan (muara)
-        'tahunan' => ['judul' => 'Laporan Tahunan', 'keterangan' => 'Rekap Jan–Des semua laporan + asset per unit + total per kategori aset (aktif / rusak).', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.12'],
+        // Laporan Rekap IT (muara, pengganti Laporan Bulanan + Tahunan, keputusan 5 Des 2026): rentang tanggal bebas maks. 1 tahun
+        'rekap_it' => ['judul' => 'Laporan Rekap IT', 'keterangan' => 'Rekap + grafik semua modul untuk rentang tanggal bebas (sehari, sebulan, setahun) + kondisi aset per unit & kategori.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.13'],
     ],
 
 ];

@@ -42,7 +42,7 @@ class LaporanIndukTest extends TestCase
             // Kartu Laporan Maintenance menaut ke /laporan/maintenance
             ->assertSee('Laporan Maintenance')->assertSee(route('laporan.maintenance'), false)
             // Kartu yang belum dibuat tidak tampil untuk staf
-            ->assertDontSee('Langkah 10.4')->assertDontSee('Laporan Tahunan');
+            ->assertDontSee('Langkah 10.4')->assertDontSee('Laporan Rekap IT');
         // Menu sidebar bernama "Laporan"
         $this->actingAs($this->staf())->get('/dashboard')->assertSee(route('laporan.index'), false);
     }
@@ -54,8 +54,8 @@ class LaporanIndukTest extends TestCase
         $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
         // Kartu rencana tampil dengan nomor langkah, urut rekap dulu lalu modul
         $this->actingAs($admin)->get('/laporan')->assertOk()
-            ->assertSeeInOrder(['Laporan rekap', 'Laporan Bulanan', 'Laporan Tahunan', 'Laporan per modul', 'Laporan Maintenance', 'Laporan Pekerjaan Rutin'])
-            ->assertSee('Langkah 10.11')->assertSee('Langkah 10.12');
+            ->assertSeeInOrder(['Laporan rekap', 'Laporan Rekap IT', 'Laporan per modul', 'Laporan Maintenance', 'Laporan Pekerjaan Rutin'])
+            ->assertSee('Langkah 10.13');
     }
 
     // Alamat lama /laporan?bulan=..&tahun=.. diarahkan ke Laporan Maintenance dengan filter yang sama
