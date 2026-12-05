@@ -381,56 +381,74 @@ class LaporanRekapIt
         $sebelum = (new LaporanJaringan($this->periode->sebelumnya()))->ringkasanKasus()['total'];
         // Performa MikroTik (dari cek tombol)
         $mikrotik = $l->performa('mikrotik');
-        // Perangkat yang punya cek dalam periode
-        $tercatat = $mikrotik->whereNotNull('cpu');
         // Pelaku berulang
         $berulang = $l->pelakuBerulang();
         // Ringkasan log DNS (Laporan Platform Internet, periode sama, semua segmen)
         $dns = new LaporanDns($this->periode);
+        // Ringkasan angka log DNS
+        $rd = $dns->ringkasan();
         // Voucher (laporan 10.7, periode sama)
         $voucher = $l->voucher();
         // Ringkasan voucher
         $v = $voucher->ringkasan();
-        // Grafik utama: performa MikroTik (hanya kalau ada cek dalam periode; tidak untuk 1 hari)
-        $tren = $this->periode->satuHari() ? null : $this->tren('CPU & RAM MikroTik rata-rata '.$this->periode->judulTren().' (%)', 'CPU %', $l->performaTren('mikrotik'), 'cpu', 'RAM %', 'ram');
+        // MikroTik yang punya cek dalam periode (grafik performa hanya untuk yang ini)
+        $tercatat = $mikrotik->whereNotNull('cpu')->values();
 
-        // Susun bagian
+        // Susun bagian; isi dikelompokkan A. Monitoring, B. Penyalahgunaan Internet, C. Platform Internet, D. Voucher (R10 6 Des 2026)
         return $this->susun('jaringan', 'Jaringan (Networking RSBH2PWK)', 'laporan.jaringan', 'laporan_jaringan', [
-            // 1. Performa MikroTik
-            ['label' => 'CPU MikroTik rata-rata', 'nilai' => $tercatat->isEmpty() ? '–' : $this->persen($tercatat->avg('cpu')), 'keterangan' => $tercatat->count().' dari '.$mikrotik->count().' MikroTik punya cek dalam periode'],
-            // 2. Penyalahgunaan internet
+            // Penyalahgunaan internet
             ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'keterangan' => $r['ip'].' PC · '.$r['orang'].' orang · '.$r['terkunci'].' masih terkunci', 'warna' => $r['total'] ? 'rusak' : null],
-            // 5. Pelaku berulang
+            // Pelaku berulang
             ['label' => 'Pelaku berulang', 'nilai' => $berulang->count(), 'keterangan' => 'NIK sama ≥2 kasus sejak '.$this->periode->sejakAwalTahun()->awal->translatedFormat('j M Y'), 'warna' => $berulang->count() ? 'antri' : null],
-            // 6. Voucher hotspot
+            // Platform tidak wajar (log DNS)
+            ['label' => 'Akses platform tidak wajar', 'nilai' => number_format($rd['berisiko'], 0, ',', '.'), 'keterangan' => $rd['persenBerisiko'].'% dari '.number_format($rd['total'], 0, ',', '.').' permintaan · '.$rd['ipBerisiko'].' PC', 'warna' => $rd['berisiko'] ? 'antri' : null],
+            // Voucher hotspot
             ['label' => 'Voucher dibuat', 'nilai' => $v['total'], 'keterangan' => $v['batch'].' order (batch) · '.$v['terpakai'].' sudah dipakai'],
         ],
             // Pembanding: kasus naik bukan hal baik
             utama: ['label' => 'Kasus penyalahgunaan', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
-            // Grafik
-            tren: $tren,
-            // Grafik kasus penyalahgunaan (pengganti tabel kasus, per platform, per unit)
-            grafik: [
-                // 2. Kasus penyalahgunaan internet per hari / minggu / bulan (1 hari: tidak ada tren)
-                $this->periode->satuHari() ? null : $this->tren('Kasus penyalahgunaan internet '.$this->periode->judulTren(), 'Kasus', $l->kasusTren(), 'total', merah: false),
-                // 3. Kasus per platform (satu kasus bisa >1 platform); tetap tampil walau tidak ada kasus
-                $this->grafikKategori('Kasus per platform', 'Kasus', $l->kasusPerPlatform(), 'total', 'Tidak ada kasus dalam periode ini'),
-                // 4. Kasus per unit
-                $this->grafikKategori('Kasus per unit', 'Kasus', $l->kasusPerUnit(), 'total', 'Tidak ada kasus dalam periode ini'),
-                // Akses internet per platform dari ringkasan log DNS (Laporan Platform Internet, semua segmen)
-                $this->grafikKategori('Akses internet per platform (log DNS)', 'Permintaan', $dns->perPlatform()->map(fn ($p) => (object) ['nama' => $p->platform, 'jumlah' => $p->jumlah]), 'jumlah', 'Belum ada ringkasan log DNS dalam periode ini'),
-            ],
-            // Tabel
-            tabel: [
-                // 1. Performa per MikroTik
-                $this->tabel('Performa MikroTik (rata-rata dari cek tombol)', ['MikroTik', 'Hari dicek', 'CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], $mikrotik->map(fn ($m) => [$m->nama, (int) $m->hari, $this->persen($m->cpu), $this->persen($m->cpu_maks), $this->persen($m->ram), $this->persen($m->disk)])),
-                // 5. Pelaku berulang (NIK tidak ditampilkan di rekap)
-                $this->tabel('Pelaku berulang', ['Nama', 'Unit', 'Kasus'], $berulang->map(fn ($p) => [$p->nama ?: '–', $p->unit ?: '–', (int) $p->total]), 'Tidak ada pelaku berulang'),
-                // 6. Order voucher per profil
-                $this->tabel('Order voucher hotspot per profil', ['Profil', 'Order (batch)', 'Voucher', 'Sudah dipakai'], $this->voucherPerProfil($voucher)),
-            ],
             // Keterangan
-            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung. Akses per platform = jumlah permintaan DNS ke platform di kamus Monitoring (rincian per unit / PC / segmen di Laporan Platform Internet).'.(($hariIni = $dns->keteranganHariIni()) ? ' '.$hariIni.'.' : ''),
+            catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung. Platform tidak wajar = platform berwarna merah / oranye di kamus Monitoring (streaming, media sosial, game, film ilegal); unit dari Master data › IP per unit (rincian per segmen di Laporan Platform Internet).'.(($hariIni = $dns->keteranganHariIni()) ? ' '.$hariIni.'.' : ''),
+            // Kelompok isi
+            sub: [
+                // A. Monitoring: grafik performa per MikroTik (angka sama persis dengan tabel di sampingnya)
+                $this->sub('Monitoring',
+                    grafik: [$this->grafikSeri('Performa MikroTik (rata-rata dari cek tombol, %)', $tercatat->map(fn ($m) => ['nama' => $m->nama, 'nilai' => $m->cpu, 'nilai2' => $m->cpu_maks, 'nilai3' => $m->ram, 'nilai4' => $m->disk]), ['CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], 'Belum ada cek MikroTik dalam periode ini')],
+                    tabel: [$this->tabel('Performa MikroTik (rata-rata dari cek tombol)', ['MikroTik', 'Hari dicek', 'CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], $mikrotik->map(fn ($m) => [$m->nama, (int) $m->hari, $this->persen($m->cpu), $this->persen($m->cpu_maks), $this->persen($m->ram), $this->persen($m->disk)]))],
+                ),
+                // B. Penyalahgunaan Internet
+                $this->sub('Penyalahgunaan Internet',
+                    grafik: [
+                        // 1. Kasus per hari / minggu / bulan (judul tanpa "per minggu": label tanggal sudah di sumbu); 1 hari: tanpa tren
+                        $this->periode->satuHari() ? null : $this->tren('Kasus penyalahgunaan internet', 'Kasus', $l->kasusTren(), 'total', merah: false),
+                        // 2. Rekap blok akses per unit; tetap tampil walau tidak ada kasus
+                        $this->grafikKategori('Rekap blok akses per unit', 'Kasus', $l->kasusPerUnit(), 'total', 'Tidak ada kasus dalam periode ini'),
+                    ],
+                    tabel: [
+                        // 3. Platform yang diakses: satu baris per kasus (unit yang sama bisa muncul berkali-kali)
+                        $this->tabel('Platform yang diakses (kasus penyalahgunaan)', ['Unit', 'Alamat IP', 'Platform / URL yang diakses', 'Tanggal diblok', 'Sanksi'], $l->daftarKasus()->map(fn ($k) => [$k->unit?->nama ?? 'Form belum diisi', $k->alamat_ip, $k->temuan ?: '–', Format::tanggalJam($k->ditindak_at), $k->label_tindakan.' · '.$k->label_status]), 'Tidak ada kasus dalam periode ini'),
+                        // 4. Pelaku berulang (NIK tidak ditampilkan di rekap)
+                        $this->tabel('Pelaku berulang', ['Nama', 'Unit', 'Kasus'], $berulang->map(fn ($p) => [$p->nama ?: '–', $p->unit ?: '–', (int) $p->total]), 'Tidak ada pelaku berulang'),
+                    ],
+                ),
+                // C. Platform Internet (ringkasan log DNS)
+                $this->sub('Platform Internet',
+                    grafik: [
+                        // 1. Akses internet per platform
+                        $this->grafikKategori('Akses internet per platform (log DNS)', 'Permintaan', $dns->perPlatform()->map(fn ($p) => (object) ['nama' => $p->platform, 'jumlah' => $p->jumlah]), 'jumlah', 'Belum ada ringkasan log DNS dalam periode ini'),
+                        // 3. Unit yang paling banyak membuka platform (semua platform kamus), terbanyak dulu
+                        $this->grafikKategori('Unit paling banyak membuka platform', 'Permintaan', $dns->perUnit()->sortByDesc('jumlah')->map(fn ($u) => (object) ['nama' => $u->unit, 'jumlah' => $u->jumlah]), 'jumlah', 'Belum ada ringkasan log DNS dalam periode ini'),
+                    ],
+                    tabel: [
+                        // 2. 20 besar IP + platform tidak wajar, akumulasi dalam periode (IP / unit yang sama bisa berulang)
+                        $this->tabel('Rekap 20 besar per unit yang membuka platform tidak wajar', ['Alamat IP', 'Unit', 'Platform', 'Hari dibuka', 'Permintaan'], $dns->platformTidakWajar(20)->map(fn ($p) => [$p->ip, $p->unit, $p->platform, $p->hari, $p->jumlah]), 'Tidak ada akses platform tidak wajar dalam periode ini'),
+                    ],
+                ),
+                // D. Voucher hotspot
+                $this->sub('Voucher Hotspot',
+                    tabel: [$this->tabel('Order voucher hotspot per profil', ['Profil', 'Order (batch)', 'Voucher', 'Sudah dipakai'], $this->voucherPerProfil($voucher))],
+                ),
+            ],
         );
     }
 
@@ -638,7 +656,7 @@ class LaporanRekapIt
     // ===== Pembentuk struktur =====
 
     // Bentuk satu bagian
-    private function susun(string $kunci, string $judul, string $route, string $modul, array $angka, ?array $utama = null, ?array $tren = null, array $tabel = [], ?string $catatan = null, ?array $parameter = null, array $grafik = []): array
+    private function susun(string $kunci, string $judul, string $route, string $modul, array $angka, ?array $utama = null, ?array $tren = null, array $tabel = [], ?string $catatan = null, ?array $parameter = null, array $grafik = [], array $sub = []): array
     {
         // Struktur seragam
         return [
@@ -664,7 +682,51 @@ class LaporanRekapIt
             'tabel' => array_values(array_filter($tabel, fn ($t) => $t['baris'] !== [])),
             // Catatan kecil
             'catatan' => $catatan,
+            // Kelompok isi bertajuk (A, B, C, ...), masing-masing berisi grafik + tabel; ditampilkan setelah isi utama
+            'sub' => $sub,
         ];
+    }
+
+    // Satu kelompok isi bagian: [judul, grafik, tabel] (grafik null & tabel kosong dibuang, sama dengan susun())
+    private function sub(string $judul, array $grafik = [], array $tabel = []): array
+    {
+        // Struktur kelompok
+        return ['judul' => $judul, 'grafik' => array_values(array_filter($grafik)), 'tabel' => array_values(array_filter($tabel, fn ($t) => $t['baris'] !== []))];
+    }
+
+    // Grafik batang mendatar berderet banyak (mis. performa per MikroTik: CPU rata-rata, CPU tertinggi, RAM, storage).
+    // $data = [{nama, nilai, nilai2, ...}], $seri = nama tiap deret (urut nilai, nilai2, nilai3, nilai4). Angka boleh desimal
+    private function grafikSeri(string $judul, Collection $data, array $seri, string $kosong): array
+    {
+        // Kunci nilai tiap deret
+        $kunci = ['nilai', 'nilai2', 'nilai3', 'nilai4'];
+        // Daftar deret [nama, kunci]
+        $deret = array_map(fn ($nama, $i) => ['nama' => $nama, 'kunci' => $kunci[$i]], $seri, array_keys($seri));
+        // Baris: nama + semua nilai (null = 0)
+        $baris = $data->map(fn ($r) => ['nama' => (string) $r['nama'], ...array_combine(array_column($deret, 'kunci'), array_map(fn ($d) => round((float) ($r[$d['kunci']] ?? 0), 1), $deret))])->values()->all();
+
+        // Struktur sama dengan grafikKategori + daftar deret
+        return ['judul' => $judul, 'nama1' => $seri[0], 'nama2' => null, 'merah' => false, 'arah' => 'mendatar', 'seri' => $deret, 'akhiran' => '%', 'baris' => $baris] + ($baris === [] ? ['kosong' => $kosong] : []);
+    }
+
+    // Daftar deret sebuah grafik untuk semua tampilan: [[nama, kunci, warna], ...]. Grafik biasa: 1 deret (+ deret kedua opsional)
+    public static function seri(array $g): array
+    {
+        // Warna deret berurutan: tosca, biru, oranye, ungu
+        $warna = ['#0F6E66', '#5B8FD9', '#E08A2E', '#8A6FB8'];
+        // Grafik banyak deret
+        if (! empty($g['seri'])) {
+            // Beri warna sesuai urutan
+            return array_map(fn ($d, $i) => ['nama' => $d['nama'], 'kunci' => $d['kunci'], 'warna' => $warna[$i % 4]], $g['seri'], array_keys($g['seri']));
+        }
+
+        // Deret pertama tosca, kedua merah (bagian berisiko) atau biru
+        return array_values(array_filter([
+            // Pertama
+            ['nama' => $g['nama1'], 'kunci' => 'nilai', 'warna' => $warna[0]],
+            // Kedua (opsional)
+            $g['nama2'] ? ['nama' => $g['nama2'], 'kunci' => 'nilai2', 'warna' => $g['merah'] ? '#B42318' : $warna[1]] : null,
+        ]));
     }
 
     // Bentuk tren: [judul, nama1, nama2, merah, baris[nama, nilai, nilai2]]. Null kalau semua nilai 0 (grafik kosong tidak ditampilkan)

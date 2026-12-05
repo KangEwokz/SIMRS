@@ -121,29 +121,15 @@
                 @include('laporan::pdf._tren', ['tren' => $b['tren']['baris'], 'nilai' => 'nilai', 'judul' => $b['tren']['judul'], 'berisiko' => $b['tren']['merah'] ? 'nilai2' : null])
             @endif
 
-            {{-- Grafik tambahan: kategori (batang mendatar) atau tren (batang tegak) --}}
-            @foreach ($b['grafik'] as $g)
-                @if ($g['arah'] === 'mendatar')
-                    {{-- Mis. tiket per unit / perangkat / kategori --}}
-                    @include('laporan::pdf._kategori', ['g' => $g])
-                @else
-                    {{-- Mis. kasus penyalahgunaan per hari --}}
-                    @include('laporan::pdf._tren', ['tren' => $g['baris'], 'nilai' => 'nilai', 'judul' => $g['judul'], 'berisiko' => $g['merah'] ? 'nilai2' : null])
-                @endif
-            @endforeach
+            {{-- Grafik tambahan + tabel ringkas --}}
+            @include('laporan::rekap-it._isi-dokumen', ['daftarGrafik' => $b['grafik'], 'daftarTabel' => $b['tabel']])
 
-            {{-- Tabel ringkas --}}
-            @foreach ($b['tabel'] as $t)
-                {{-- Judul tabel --}}
-                <h2 style="font-size: 9pt; color: #16222B;">{{ $t['judul'] }}</h2>
-                <table class="data rapat">
-                    {{-- Judul kolom --}}
-                    <tr>@foreach ($t['kolom'] as $i => $k)<th class="{{ LaporanRekapIt::angkaKanan($t['baris'][0][$i] ?? null) ? 'kanan' : '' }}">{{ $k }}</th>@endforeach</tr>
-                    {{-- Baris --}}
-                    @foreach ($t['baris'] as $baris)
-                        <tr>@foreach ($baris as $i => $sel)<td class="{{ LaporanRekapIt::angkaKanan($sel) ? 'kanan' : '' }}">{{ $n($sel) }}</td>@endforeach</tr>
-                    @endforeach
-                </table>
+            {{-- Kelompok isi bertajuk A, B, C, ... (mis. Jaringan: Monitoring, Penyalahgunaan, Platform, Voucher) --}}
+            @foreach ($b['sub'] as $i => $s)
+                {{-- Judul kelompok --}}
+                <h2 style="font-size: 10pt; margin-top: 10px; border-bottom: 1px solid #C9D3D9;">{{ chr(65 + $i) }}. {{ $s['judul'] }}</h2>
+                {{-- Isi kelompok --}}
+                @include('laporan::rekap-it._isi-dokumen', ['daftarGrafik' => $s['grafik'], 'daftarTabel' => $s['tabel']])
             @endforeach
 
             {{-- Catatan kecil --}}

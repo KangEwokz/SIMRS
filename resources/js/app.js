@@ -50,18 +50,29 @@ const labelNilai = {
         ctx.textAlign = mendatar ? 'left' : 'center';
         // Grafik 3D: angka digeser ke atas setinggi sisi atas balok
         const pakai3d = chart.options.plugins.batang3d?.tampil;
-        // Ulangi setiap batang di dataset pertama
-        chart.getDatasetMeta(0).data.forEach((batang, i) => {
-            // Nilai batang ini
-            const nilai = chart.data.datasets[0].data[i];
-            // Jarak tambahan = kedalaman balok (geser ke kanan setengahnya supaya di tengah sisi atas)
-            const d = pakai3d ? kedalamanBalok(batang.width) : 0;
-            // Lewati nilai 0
-            if (!nilai) return;
-            // Mendatar: 6px di kanan ujung batang, tengah tinggi batang
-            if (mendatar) ctx.fillText(nilai, batang.x + 6, batang.y + 4);
-            // Tegak: 6px di atas batang
-            else ctx.fillText(nilai, batang.x + d / 2, batang.y - 6 - d);
+        // Akhiran angka, mis. "%" (opsi.akhiran)
+        const akhiran = opsi.akhiran || '';
+        // Dataset yang diberi angka: semua dataset yang tampil (opsi.semua, huruf lebih kecil) atau dataset pertama saja
+        const daftar = opsi.semua ? chart.data.datasets.map((_, j) => j).filter((j) => chart.isDatasetVisible(j)) : [0];
+        // Banyak dataset: huruf 10px supaya muat di batang tipis
+        if (opsi.semua) ctx.font = "600 10px 'Plus Jakarta Sans', sans-serif";
+        // Ulangi setiap dataset terpilih
+        daftar.forEach((j) => {
+            // Ulangi setiap batang di dataset itu
+            chart.getDatasetMeta(j).data.forEach((batang, i) => {
+                // Nilai batang ini (desimal "." ditulis "," seperti tabel)
+                const nilai = chart.data.datasets[j].data[i];
+                // Jarak tambahan = kedalaman balok (geser ke kanan setengahnya supaya di tengah sisi atas)
+                const d = pakai3d ? kedalamanBalok(batang.width) : 0;
+                // Lewati nilai 0 / kosong
+                if (!nilai) return;
+                // Teks angka
+                const teks = String(nilai).replace('.', ',') + akhiran;
+                // Mendatar: 6px di kanan ujung batang, tengah tinggi batang
+                if (mendatar) ctx.fillText(teks, batang.x + 6, batang.y + 4);
+                // Tegak: 6px di atas batang
+                else ctx.fillText(teks, batang.x + d / 2, batang.y - 6 - d);
+            });
         });
         // Kembalikan pengaturan kanvas
         ctx.restore();

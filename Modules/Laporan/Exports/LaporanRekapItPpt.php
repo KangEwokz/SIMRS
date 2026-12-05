@@ -151,7 +151,7 @@ class LaporanRekapItPpt
     }
 
     // Slide satu bagian: kotak angka, grafik, tabel pertama, catatan; sisa tabel di slide lanjutan
-    private function slideBagian(int $nomor, array $b): void
+    private function slideBagian(int|string $nomor, array $b): void
     {
         // Slide + judul bagian
         $slide = $this->slideBaru($nomor.'. '.$b['judul'], $this->laporan->namaPeriode());
@@ -161,7 +161,11 @@ class LaporanRekapItPpt
 
         // Antrean tabel yang belum ditampilkan: [judul, kolom, baris]
         $antre = $b['tabel'];
-        // Area isi: y 190–470
+        // Area isi: y 190–470 di bawah kotak angka; tanpa kotak angka (slide kelompok A, B, ...) mulai y 80
+        $atas = $b['angka'] ? 190 : 80;
+        // Tinggi area isi
+        $tinggiIsi = 470 - $atas;
+        // Area isi
         if ($b['tren']) {
             // Tabel pertama muat di samping grafik kalau kolomnya ≤4; lebih banyak → tampil di slide lanjutan
             $samping = $antre && count($antre[0]['kolom']) <= 4;
@@ -170,15 +174,22 @@ class LaporanRekapItPpt
             // Grafik kiri mengisi sisa (jarak 20 ke tabel); tanpa tabel di samping: lebar penuh
             $lebarGrafik = $samping ? 880 - $lebarTabel - 20 : 880;
             // Grafik
-            $this->grafik($slide, 40, 190, $lebarGrafik, 280, $b['tren']);
+            $this->grafik($slide, 40, $atas, $lebarGrafik, $tinggiIsi, $b['tren']);
             // Tabel pertama di kanan grafik
             if ($samping) {
                 // Tampilkan sebagian, sisa barisnya kembali ke antrean
-                $antre[0] = $this->tabelDiSlide($slide, 40 + $lebarGrafik + 20, 190, $lebarTabel, $antre[0], $this->barisMuat($antre[0], $lebarTabel, 280, self::BARIS_UTAMA));
+                $antre[0] = $this->tabelDiSlide($slide, 40 + $lebarGrafik + 20, $atas, $lebarTabel, $antre[0], $this->barisMuat($antre[0], $lebarTabel, $tinggiIsi, self::BARIS_UTAMA));
             }
         } elseif ($antre) {
+            // Baris tabel pertama yang muat
+            $n = $this->barisMuat($antre[0], 880, $tinggiIsi, self::BARIS_UTAMA);
+            // Tanpa catatan (slide kelompok A, B, ...): tabel berikutnya boleh menyusul di slide ini; posisi bawah tabel pertama
+            $isiY = $b['catatan'] ? null : $atas + 26 + array_sum(array_slice($this->rencanaTabel($antre[0], 880)['tinggi'], 0, $n + 1)) + 16;
             // Tanpa grafik: tabel pertama lebar penuh
-            $antre[0] = $this->tabelDiSlide($slide, 40, 190, 880, $antre[0], $this->barisMuat($antre[0], 880, 280, self::BARIS_UTAMA));
+            $antre[0] = $this->tabelDiSlide($slide, 40, $atas, 880, $antre[0], $n);
+        } elseif (! empty($b['sub'])) {
+            // Isi ada di slide kelompok A, B, ... berikutnya: keterangan singkat
+            $this->teks($slide, 40, 200, 880, 30, [['Rincian per kelompok: '.implode(' · ', array_map(fn ($k, $i) => chr(65 + $i).'. '.$k['judul'], $b['sub'], array_keys($b['sub']))).'.', 12, false, self::SEKUNDER]]);
         } else {
             // Tanpa grafik & tabel: keterangan
             $this->teks($slide, 40, 200, 880, 30, [['Tidak ada grafik / tabel untuk periode ini (semua nilai 0 atau di luar periode).', 12, false, self::SEKUNDER]]);
@@ -221,10 +232,11 @@ class LaporanRekapItPpt
             }
         }
 
-        // Tabel yang belum tampil penuh → slide lanjutan; beberapa tabel pendek berbagi satu slide (area y 80–490)
-        $lanjut = null;
-        // Posisi atas tabel berikutnya di slide lanjutan
-        $y = 0;
+        // Tabel yang belum tampil penuh → slide lanjutan; beberapa tabel pendek berbagi satu slide (area y 80–490).
+        // Slide kelompok tanpa grafik utama: mulai menyusul di bawah tabel pertama slide itu sendiri
+        $lanjut = isset($isiY) ? $slide : null;
+        // Posisi atas tabel berikutnya
+        $y = $isiY ?? 0;
         // Setiap tabel dalam antrean
         foreach ($antre as $t) {
             // Tabel sudah habis ditampilkan
@@ -232,7 +244,8 @@ class LaporanRekapItPpt
                 // Baris yang masih muat di slide sekarang (maks. 15)
                 $n = $lanjut ? $this->barisMuat($t, 880, 490 - $y, self::BARIS_LANJUTAN) : 0;
                 // Belum ada slide, atau sisa ruang kurang dari 3 baris (atau kurang dari isi tabel yang lebih pendek): slide baru
-                if (! $lanjut || $n < min(3, count($t['baris']))) {
+                // (atau judul + baris judul kolom + satu baris pun tidak muat, karena barisMuat() minimal 1)
+                if (! $lanjut || $n < min(3, count($t['baris'])) || 490 - $y < 26 + array_sum(array_slice($this->rencanaTabel($t, 880)['tinggi'], 0, 2))) {
                     // Slide lanjutan
                     $lanjut = $this->slideBaru($nomor.'. '.$b['judul'].' (lanjutan)', $this->laporan->namaPeriode());
                     // Mulai dari atas
@@ -247,6 +260,16 @@ class LaporanRekapItPpt
                 // Geser ke bawah
                 $y += $tinggi;
             }
+        }
+
+        // Kelompok isi bertajuk (mis. Jaringan: A. Monitoring, B. Penyalahgunaan, ...): masing-masing slide sendiri, mis. "7A. Monitoring"
+        foreach ($b['sub'] ?? [] as $k => $kelompok) {
+            // Grafik pertama yang berisi menjadi grafik utama kalau tegak (tren) atau satu-satunya grafik; sisanya grafik tambahan
+            $pertama = $kelompok['grafik'][0] ?? null;
+            // Syarat grafik utama
+            $utama = $pertama && $pertama['baris'] !== [] && ($pertama['arah'] !== 'mendatar' || count($kelompok['grafik']) === 1) ? $pertama : null;
+            // Bentuk seperti bagian tanpa kotak angka, lalu gambar dengan aturan yang sama
+            $this->slideBagian($nomor.chr(65 + $k), ['judul' => $kelompok['judul'], 'angka' => [], 'tren' => $utama, 'grafik' => $utama ? array_slice($kelompok['grafik'], 1) : $kelompok['grafik'], 'tabel' => $kelompok['tabel'], 'catatan' => null, 'sub' => []]);
         }
     }
 
@@ -301,15 +324,12 @@ class LaporanRekapItPpt
             $tren['baris'] = array_reverse($tren['baris']);
         }
 
-        // Data pertama (tosca)
-        $deret = [$this->deret($tren['nama1'], $tren['baris'], 'nilai', self::TOSCA)];
-        // Data kedua opsional: merah kalau "berisiko", selain itu biru
-        if ($tren['nama2']) {
-            // Tambahkan
-            $deret[] = $this->deret($tren['nama2'], $tren['baris'], 'nilai2', $tren['merah'] ? self::MERAH : self::BIRU);
-        }
-        // Angka di atas batang hanya kalau satu data dan kelompok sedikit (sama dengan halaman)
-        $tampilNilai = count($deret) === 1 && count($tren['baris']) <= 31;
+        // Akhiran angka (mis. "%" untuk performa)
+        $akhiran = $tren['akhiran'] ?? '';
+        // Satu deret per data (1 data, 1 + berisiko, atau banyak deret mis. performa MikroTik), warna dari LaporanRekapIt::seri()
+        $deret = array_map(fn ($d) => $this->deret($d['nama'], $tren['baris'], $d['kunci'], 'FF'.ltrim($d['warna'], '#'), $akhiran), LaporanRekapIt::seri($tren));
+        // Angka di ujung batang: satu data dengan kelompok sedikit, atau banyak deret mendatar (sama dengan halaman)
+        $tampilNilai = (count($deret) === 1 && count($tren['baris']) <= 31) || (count($deret) > 1 && $mendatar);
         // Atur label nilai
         foreach ($deret as $s) {
             // Tampil / sembunyi
@@ -349,7 +369,12 @@ class LaporanRekapItPpt
         // Nilai terbesar semua deret (untuk jarak garis sumbu)
         $maks = max(1, ...array_map(fn ($s) => max([0, ...array_values($s->getValues())]), $deret));
         // Jarak garis sumbu: bilangan "bulat enak" (1, 2, 5 × 10^n) untuk ±5 garis, supaya tidak muncul 0,5 atau 3.908
-        $sumbuY->setMajorUnit($this->jarakSumbu($maks));
+        $sumbuY->setMajorUnit($akhiran === '%' ? 20 : $this->jarakSumbu((int) ceil($maks)));
+        // Grafik persen: sumbu 0–100
+        if ($akhiran === '%') {
+            // Batas atas
+            $sumbuY->setMinBounds(0)->setMaxBounds(100);
+        }
         // Garis bantu horizontal abu muda
         $grid = new Gridlines();
         // Warna garis bantu
@@ -402,14 +427,15 @@ class LaporanRekapItPpt
     }
 
     // Satu deret grafik dari baris tren
-    private function deret(string $nama, array $baris, string $kolom, string $warna): Series
+    private function deret(string $nama, array $baris, string $kolom, string $warna, string $akhiran = ''): Series
     {
         // Pasangan kelompok → nilai (kunci teks; label sama tidak terjadi karena kelompok tren unik)
         $nilai = [];
         // Isi
         foreach ($baris as $k) {
             // Nilai bilangan bulat
-            $nilai[(string) $k['nama']] = (int) $k[$kolom];
+            // (persen boleh desimal, selain itu bilangan bulat)
+            $nilai[(string) $k['nama']] = $akhiran === '%' ? round((float) ($k[$kolom] ?? 0), 1) : (int) ($k[$kolom] ?? 0);
         }
         // Deret
         $s = new Series($nama, $nilai);
@@ -418,7 +444,7 @@ class LaporanRekapItPpt
         // Label nilai di ujung luar batang
         $s->setLabelPosition(Series::LABEL_OUTSIDEEND);
         // Format label: ribuan, nilai 0 tidak ditulis (bagian ketiga format kosong)
-        $s->setDlblNumFormat('#,##0;-#,##0;;');
+        $s->setDlblNumFormat($akhiran === '%' ? '0.0"%";-0.0"%";;' : '#,##0;-#,##0;;');
         // Huruf label nilai
         $s->getFont()?->setSize(9)->setColor(new Color(self::TEKS));
 
@@ -468,48 +494,53 @@ class LaporanRekapItPpt
             // Kata terpanjang (maks. 20 huruf; kata lebih panjang, mis. nama domain, boleh terlipat)
             $kata[$k] = min(20, max(array_map(fn ($x) => max(array_map('mb_strlen', preg_split('/\s+/u', $x) ?: [''])), $sel)));
         }
-        // Kolom selain pertama: lebar sesuai isi (min. 60, maks. 110 untuk isi pendek), kolom pertama mendapat sisanya
-        $lebarKolom = [0 => 0];
-        // Kolom ke-2 dst.
-        foreach (array_slice($panjang, 1, null, true) as $k => $p) {
-            // Isi pendek (≤ 16 huruf, mis. angka / status) cukup maks. 110 px; teks panjang mendapat sesuai isi
+        // Lebar yang diinginkan tiap kolom sesuai isi (min. 60, maks. 110 untuk isi pendek, teks panjang dibatasi 40 huruf)
+        $lebarKolom = [];
+        // Lebar supaya isi terpanjang muat satu baris (tanpa batas 40 huruf)
+        $penuh = [];
+        // Lebar minimal (muat kata terpanjang)
+        $minimal = [];
+        // Tiap kolom
+        foreach ($panjang as $k => $p) {
+            // Diinginkan
             $lebarKolom[$k] = (int) max(60, $kata[$k] * $huruf + 12, $p <= 16 ? min(110, $p * $huruf + 16) : $p * $huruf + 16);
+            // Satu baris penuh
+            $penuh[$k] = max($lebarKolom[$k], max(array_map(fn ($r) => mb_strlen((string) ($r[$k] ?? '')), $semua)) * $huruf + 16);
+            // Minimal
+            $minimal[$k] = (int) min($lebarKolom[$k], max(60, $kata[$k] * $huruf + 12));
         }
-        // Kolom pertama minimal 30% lebar tabel
+        // Sisa ruang setelah semua kolom mendapat lebar yang diinginkan
         $sisa = $lebar - array_sum($lebarKolom);
-        // Terlalu sempit: perkecil kolom lain supaya kolom pertama 30%, tetapi hanya bagian di atas batas minimalnya
-        // (batas minimal = muat kata terpanjang), jadi kata pendek seperti "Tindakan" tidak terpotong
-        if ($sisa < $lebar * 0.3 && count($lebarKolom) > 1) {
-            // Batas minimal tiap kolom ke-2 dst.
-            $minimal = [];
-            // Hitung
-            foreach ($lebarKolom as $k => $l) {
-                // Kolom pertama dilewati (lebarnya sisa)
-                if ($k === 0) {
-                    // Lewati
-                    continue;
-                }
-                // Muat kata terpanjang, minimal 60 px
-                $minimal[$k] = (int) min($l, max(60, $kata[$k] * $huruf + 12));
+        // Ada sisa: diberikan ke kolom yang isinya masih terlipat (mis. URL panjang), sebanding kekurangannya; lebihnya ke kolom pertama
+        if ($sisa >= 0) {
+            // Kekurangan tiap kolom sampai muat satu baris
+            $kurang = array_map(fn ($k) => $penuh[$k] - $lebarKolom[$k], array_keys($lebarKolom));
+            // Jumlah kekurangan
+            $total = array_sum($kurang);
+            // Bagi sisa
+            foreach ($kurang as $k => $x) {
+                // Bagian kolom ini (tidak lebih dari kekurangannya)
+                $lebarKolom[$k] += $total > 0 ? (int) min($x, floor($sisa * $x / $total)) : 0;
             }
-            // Kelebihan di atas batas minimal yang boleh dikecilkan
+            // Sisa terakhir ke kolom pertama
+            $lebarKolom[0] += $lebar - array_sum($lebarKolom);
+        } else {
+            // Terlalu lebar: perkecil hanya bagian di atas batas minimal (kata terpanjang tetap muat), sebanding kelebihannya
             $lebih = array_sum($lebarKolom) - array_sum($minimal);
-            // Kelebihan yang harus dibuang supaya kolom pertama 30%
-            $buang = min($lebih, (int) ceil($lebar * 0.3 - $sisa));
-            // Perkecil sebanding kelebihan masing-masing
-            foreach ($minimal as $k => $m) {
+            // Yang harus dibuang
+            $buang = min($lebih, -$sisa);
+            // Perkecil
+            foreach ($lebarKolom as $k => $l) {
                 // Kolom tanpa kelebihan tetap
-                $lebarKolom[$k] = $lebih > 0 ? (int) floor($lebarKolom[$k] - ($lebarKolom[$k] - $m) / $lebih * $buang) : $lebarKolom[$k];
+                $lebarKolom[$k] = $lebih > 0 ? (int) floor($l - ($l - $minimal[$k]) / $lebih * $buang) : $l;
             }
-            // Sisa baru
-            $sisa = $lebar - array_sum($lebarKolom);
+            // Pembulatan ke kolom pertama
+            $lebarKolom[0] += $lebar - array_sum($lebarKolom);
         }
-        // Kolom pertama
-        $lebarKolom[0] = $sisa;
         // Urut indeks kolom
         ksort($lebarKolom);
 
-        // Perkiraan tinggi tiap baris: 22 px untuk 1 baris teks, +14 px tiap baris lipatan
+        // Perkiraan tinggi tiap baris: 22 px untuk 1 baris teks, +14 px tiap baris lipatan (lipatan per kata, seperti PowerPoint)
         $tinggi = array_map(function ($r) use ($lebarKolom, $huruf) {
             // Lipatan terbanyak di baris ini
             $baris = 1;
@@ -518,7 +549,7 @@ class LaporanRekapItPpt
                 // Huruf per baris di sel ini
                 $muat = max(1, intdiv(max(1, $l - 8), $huruf));
                 // Jumlah baris teks sel
-                $baris = max($baris, (int) ceil(mb_strlen((string) ($r[$k] ?? '')) / $muat));
+                $baris = max($baris, $this->lipatan((string) ($r[$k] ?? ''), $muat));
             }
 
             // Tinggi
@@ -527,6 +558,42 @@ class LaporanRekapItPpt
 
         // Rencana
         return ['lebar' => array_values($lebarKolom), 'tinggi' => $tinggi];
+    }
+
+    // Banyak baris teks hasil lipatan per kata (kata lebih panjang dari satu baris dipotong), $muat = huruf per baris
+    private function lipatan(string $teks, int $muat): int
+    {
+        // Baris pertama
+        $baris = 1;
+        // Huruf terpakai di baris sekarang
+        $isi = 0;
+        // Tiap kata
+        foreach (preg_split('/\s+/u', trim($teks)) ?: [] as $kata) {
+            // Panjang kata
+            $n = mb_strlen($kata);
+            // Kata kosong
+            if ($n === 0) {
+                // Lewati
+                continue;
+            }
+            // Muat di baris sekarang (+1 spasi kalau bukan kata pertama)
+            if ($isi + ($isi ? 1 : 0) + $n <= $muat) {
+                // Tambah ke baris
+                $isi += ($isi ? 1 : 0) + $n;
+
+                // Kata berikutnya
+                continue;
+            }
+            // Pindah baris (kalau baris sekarang sudah berisi)
+            $baris += $isi ? 1 : 0;
+            // Kata lebih panjang dari satu baris: dipotong ke beberapa baris
+            $baris += intdiv(max(0, $n - 1), $muat);
+            // Sisa kata di baris terakhir
+            $isi = $n - intdiv(max(0, $n - 1), $muat) * $muat;
+        }
+
+        // Banyak baris
+        return $baris;
     }
 
     // Banyak baris isi tabel yang muat di tinggi $ruang (termasuk judul tabel 26 px & baris judul kolom), maks. $maks, min. 1

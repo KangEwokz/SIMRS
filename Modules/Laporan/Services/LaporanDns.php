@@ -328,6 +328,39 @@ class LaporanDns
         return $this->periode->isiTren($data, fn ($r) => ['jumlah' => (int) ($r->jumlah ?? 0), 'berisiko' => (int) ($r->berisiko ?? 0), 'hari' => (int) ($r->hari ?? 0)]);
     }
 
+    // Rekap IP + platform berisiko ("tidak wajar") terbanyak dalam periode, maks. $batas baris (Rekap IT, R10 6 Des 2026):
+    // ip, unit, platform, jumlah (akumulasi permintaan), hari (banyak hari platform itu dibuka). IP yang sama boleh muncul
+    // di beberapa baris (platform berbeda). Satu query: GROUP BY ip + platform di database, unit dari master ip_unit
+    public function platformTidakWajar(int $batas = 20): Collection
+    {
+        // Disimpan sekali
+        return $this->simpan['platformTidakWajar'] ??= (function () use ($batas) {
+            // Potongan berisiko
+            [$sql, $ikat] = $this->sqlBerisiko('platform');
+            // Jumlah + hari per IP + platform berisiko, terbanyak dulu, dibatasi
+            $dasar = $this->dasar()->whereRaw($sql, $ikat)
+                // Kolom
+                ->selectRaw('ip, platform, SUM(jumlah) AS jumlah, COUNT(DISTINCT tanggal) AS hari')
+                // Per IP + platform
+                ->groupBy('ip', 'platform')
+                // Terbanyak dulu (seri: IP, platform supaya urutan tetap)
+                ->orderByDesc('jumlah')->orderBy('ip')->orderBy('platform')->limit($batas);
+
+            // Tambah unit dari rentang IP aktif
+            return DB::query()->fromSub($dasar, 'd')
+                // Rentang IP
+                ->leftJoin('ip_unit AS iu', fn ($j) => $j->whereRaw('d.ip BETWEEN iu.ip_awal AND iu.ip_akhir')->where('iu.is_active', true)->whereNull('iu.deleted_at'))
+                // Nama unit
+                ->leftJoin('units AS u', 'u.id', '=', 'iu.unit_id')
+                // Kolom hasil
+                ->selectRaw('HOST(d.ip) AS ip, COALESCE(u.nama, ?) AS unit, d.platform, d.jumlah, d.hari', [self::TANPA_UNIT])
+                // Urutan sama dengan subquery
+                ->orderByDesc('d.jumlah')->orderBy('d.ip')->orderBy('d.platform')
+                // Angka jadi bilangan bulat
+                ->get()->map(fn ($r) => (object) ['ip' => $r->ip, 'unit' => $r->unit, 'platform' => $r->platform, 'jumlah' => (int) $r->jumlah, 'hari' => (int) $r->hari]);
+        })();
+    }
+
     // IP (PC) dengan permintaan berisiko terbanyak, maks. $batas: ip, unit, berisiko, jumlah, platform berisiko teratas
     public function ipTeratas(int $batas = 20): Collection
     {

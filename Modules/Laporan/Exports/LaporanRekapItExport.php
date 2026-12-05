@@ -46,27 +46,14 @@ class LaporanRekapItExport implements WithMultipleSheets
         foreach ($l->bagian() as $b) {
             // Kotak angka
             $baris = array_map(fn ($a) => [$a['label'], $a['nilai'], $a['keterangan']], $b['angka']);
-            // Tren + grafik tambahan (data lengkap setiap grafik, mis. tiket per unit, kasus per platform)
-            foreach (array_filter([$b['tren'], ...$b['grafik']]) as $g) {
-                // Pemisah + judul grafik + judul kolom
-                array_push($baris, ['', '', ''], [$g['judul'], '', ''], ['Kelompok', $g['nama1'], $g['nama2'] ?? '']);
-                // Satu baris per kelompok
-                foreach ($g['baris'] as $k) {
-                    // Nama, nilai, nilai kedua
-                    $baris[] = [$k['nama'], $k['nilai'], $k['nilai2'] ?? ''];
-                }
-                // Grafik tanpa data: baris keterangan
-                if ($g['baris'] === []) {
-                    // Keterangan
-                    $baris[] = [$g['kosong'] ?? 'Tidak ada data', '', ''];
-                }
-            }
-            // Tabel ringkas
-            foreach ($b['tabel'] as $t) {
-                // Pemisah + judul tabel + judul kolom
-                array_push($baris, [''], [$t['judul']], $t['kolom']);
-                // Isi
-                array_push($baris, ...$t['baris']);
+            // Tren + grafik tambahan + tabel ringkas
+            $this->tulisIsi($baris, array_filter([$b['tren'], ...$b['grafik']]), $b['tabel']);
+            // Kelompok isi bertajuk A, B, C, ... (mis. Jaringan: Monitoring, Penyalahgunaan, Platform, Voucher)
+            foreach ($b['sub'] as $i => $kelompok) {
+                // Pemisah + judul kelompok
+                array_push($baris, [''], [chr(65 + $i).'. '.mb_strtoupper($kelompok['judul'])]);
+                // Isi kelompok
+                $this->tulisIsi($baris, $kelompok['grafik'], $kelompok['tabel']);
             }
             // Catatan
             if ($b['catatan']) {
@@ -79,5 +66,34 @@ class LaporanRekapItExport implements WithMultipleSheets
 
         // Semua sheet
         return $sheet;
+    }
+
+    // Tulis data lengkap setiap grafik (satu kolom per deret) lalu tabel ringkas ke baris sheet
+    private function tulisIsi(array &$baris, array $grafik, array $tabel): void
+    {
+        // Setiap grafik, mis. tiket per unit, performa MikroTik
+        foreach ($grafik as $g) {
+            // Deret grafik (1, 2, atau lebih)
+            $seri = LaporanRekapIt::seri($g);
+            // Pemisah + judul grafik + judul kolom (Kelompok + nama deret)
+            array_push($baris, [''], [$g['judul']], ['Kelompok', ...array_column($seri, 'nama')]);
+            // Satu baris per kelompok: nama + nilai tiap deret
+            foreach ($g['baris'] as $k) {
+                // Baris
+                $baris[] = [$k['nama'], ...array_map(fn ($d) => $k[$d['kunci']] ?? '', $seri)];
+            }
+            // Grafik tanpa data: baris keterangan
+            if ($g['baris'] === []) {
+                // Keterangan
+                $baris[] = [$g['kosong'] ?? 'Tidak ada data'];
+            }
+        }
+        // Tabel ringkas
+        foreach ($tabel as $t) {
+            // Pemisah + judul tabel + judul kolom
+            array_push($baris, [''], [$t['judul']], $t['kolom']);
+            // Isi
+            array_push($baris, ...$t['baris']);
+        }
     }
 }

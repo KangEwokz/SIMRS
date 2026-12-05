@@ -11,18 +11,22 @@
     $warnaTeks = ['rusak' => 'text-rusak', 'antri' => 'text-antri'];
     // Konfigurasi Chart.js untuk satu tren (batang; data kedua opsional)
     $grafik = function (array $tren) {
-        // Data pertama: tosca
-        $data = [['label' => $tren['nama1'], 'data' => array_column($tren['baris'], 'nilai'), 'backgroundColor' => '#0F6E66', 'maxBarThickness' => 40]];
-        // Data kedua: merah (bagian berisiko) atau biru
-        if ($tren['nama2']) {
-            // Tambahkan
-            $data[] = ['label' => $tren['nama2'], 'data' => array_column($tren['baris'], 'nilai2'), 'backgroundColor' => $tren['merah'] ? '#B42318' : '#5B8FD9', 'maxBarThickness' => 40];
-        }
+        // Deret (1 data, 1 + bagian berisiko, atau banyak deret mis. performa MikroTik), warna dari LaporanRekapIt::seri()
+        $seri = LaporanRekapIt::seri($tren);
+        // Satu dataset Chart.js per deret
+        $data = array_map(fn ($d) => ['label' => $d['nama'], 'data' => array_column($tren['baris'], $d['kunci']), 'backgroundColor' => $d['warna'], 'maxBarThickness' => 40], $seri);
+        // Banyak deret?
+        $banyak = count($seri) > 1;
 
         // Batang mendatar (grafik kategori): sumbu nilai di bawah, nama di kiri
         $mendatar = ($tren['arah'] ?? 'tegak') === 'mendatar';
         // Sumbu nilai (angka bulat, garis bantu) dan sumbu nama (tanpa garis bantu)
         $sumbuNilai = ['beginAtZero' => true, 'ticks' => ['precision' => 0], 'grid' => ['color' => '#EEF2F4']];
+        // Grafik persen: sumbu 0–100
+        if (($tren['akhiran'] ?? '') === '%') {
+            // Batas atas
+            $sumbuNilai['max'] = 100;
+        }
         // Sumbu nama
         $sumbuNama = ['grid' => ['display' => false]];
 
@@ -38,15 +42,29 @@
                 // Tinggi mengikuti wadah
                 'maintainAspectRatio' => false,
                 // Legenda hanya kalau ada 2 data; angka di ujung batang kalau mendatar atau kelompok sedikit
-                'plugins' => ['legend' => ['display' => (bool) $tren['nama2'], 'position' => 'bottom'], 'labelNilai' => ['tampil' => ! $tren['nama2'] && ($mendatar || count($tren['baris']) <= 31)]],
+                // Banyak deret mendatar (mis. performa %): angka di ujung setiap batang + akhiran "%"
+                'plugins' => ['legend' => ['display' => $banyak, 'position' => 'bottom'], 'labelNilai' => ['tampil' => (! $banyak && ($mendatar || count($tren['baris']) <= 31)) || ($banyak && $mendatar), 'semua' => $banyak, 'akhiran' => $tren['akhiran'] ?? '']],
                 // Mendatar: nama kategori di sumbu Y
                 'indexAxis' => $mendatar ? 'y' : 'x',
                 // Ruang angka di atas batang (tegak) / di kanan batang (mendatar)
-                'layout' => ['padding' => $mendatar ? ['right' => 28] : ['top' => 18]],
+                'layout' => ['padding' => $mendatar ? ['right' => ($tren['akhiran'] ?? '') ? 44 : 28] : ['top' => 18]],
                 // Sumbu
                 'scales' => $mendatar ? ['x' => $sumbuNilai, 'y' => $sumbuNama] : ['y' => $sumbuNilai, 'x' => $sumbuNama],
             ],
         ];
+    };
+    // Tinggi grafik (px): tegak tetap 208; mendatar 22 px per batang, banyak deret 14 px per deret + legenda
+    $tinggiGrafik = function (array $g) {
+        // Tegak
+        if ($g['arah'] !== 'mendatar') {
+            // Tetap
+            return 208;
+        }
+        // Banyak deret
+        $n = count(LaporanRekapIt::seri($g));
+
+        // Per kelompok: 22 px (1 deret) atau 14 px × deret + jarak 12; ruang sumbu 36 (+ legenda 28)
+        return count($g['baris']) * ($n > 1 ? $n * 14 + 12 : 22) + 36 + ($n > 1 ? 28 : 0);
     };
 @endphp
 <x-app-layout>
@@ -113,87 +131,69 @@
                 {{-- Baris 1: grafik tren (kiri) + tabel ringkas (kanan) berdampingan di layar lebar --}}
                 @if ($b['tren'] || $b['tabel'])
                     <div class="mt-5 grid gap-5 {{ $b['tren'] && $b['tabel'] ? 'xl:grid-cols-2' : '' }}">
-                        {{-- Grafik tren --}}
+                        {{-- Grafik tren (tanpa kotak) --}}
                         @if ($b['tren'])
-                            <div>
-                                {{-- Judul grafik --}}
-                                <h3 class="mb-2 text-sm font-semibold">{{ $b['tren']['judul'] }}</h3>
-                                {{-- Chart.js (komponen Alpine "grafik" di resources/js/app.js) --}}
-                                <div x-data="grafik(@js($grafik($b['tren'])))" class="relative h-52">
-                                    {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
-                                    <canvas x-ref="kanvas" role="img" aria-label="{{ $b['tren']['judul'] }}: {{ collect($b['tren']['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
-                                </div>
-                            </div>
+                            @include('laporan::rekap-it._grafik', ['g' => $b['tren'], 'kotak' => false])
                         @endif
                         {{-- Tabel ringkas --}}
                         @if ($b['tabel'])
                             <div class="flex flex-col gap-4">
                                 @foreach ($b['tabel'] as $t)
-                                    <div>
-                                        {{-- Judul tabel --}}
-                                        <h3 class="mb-2 text-sm font-semibold">{{ $t['judul'] }}</h3>
-                                        {{-- Tabel (tinggi dibatasi, bisa digulir) --}}
-                                        <div class="max-h-72 overflow-auto rounded-lg border border-garis">
-                                            <table class="w-full text-sm">
-                                                {{-- Judul kolom --}}
-                                                <thead class="sticky top-0 bg-latar-tab text-left text-xs text-teks-sekunder">
-                                                    <tr>
-                                                        {{-- Kolom angka (dilihat dari baris pertama) rata kanan --}}
-                                                        @foreach ($t['kolom'] as $i => $k)
-                                                            <th class="px-3 py-2 font-semibold {{ LaporanRekapIt::angkaKanan($t['baris'][0][$i] ?? null) ? 'text-right' : '' }}">{{ $k }}</th>
-                                                        @endforeach
-                                                    </tr>
-                                                </thead>
-                                                {{-- Baris --}}
-                                                <tbody>
-                                                    @foreach ($t['baris'] as $baris)
-                                                        <tr class="border-t border-garis">
-                                                            @foreach ($baris as $i => $sel)
-                                                                {{-- Angka rata kanan --}}
-                                                                <td class="px-3 py-1.5 {{ LaporanRekapIt::angkaKanan($sel) ? 'text-right tabular-nums' : '' }}">{{ $sel }}</td>
-                                                            @endforeach
-                                                        </tr>
-                                                    @endforeach
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
+                                    @include('laporan::rekap-it._tabel', ['t' => $t])
                                 @endforeach
                             </div>
                         @endif
                     </div>
                 @endif
 
-                {{-- Baris 2: grafik tambahan berjajar (maks. 3 kolom), mis. tiket per unit / perangkat / kategori atau kasus per hari / platform / unit --}}
+                {{-- Baris 2: grafik tambahan berjajar (maks. 3 kolom), mis. tiket per unit / perangkat / kategori --}}
                 @if ($b['grafik'])
                     <div class="mt-6 grid gap-5 lg:grid-cols-2 {{ count($b['grafik']) >= 3 ? 'xl:grid-cols-3' : '' }}">
                         @foreach ($b['grafik'] as $g)
-                            <div class="min-w-0">
-                                {{-- Judul grafik + banyak batang (mendatar) --}}
-                                <h3 class="mb-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
-                                    <span>{{ $g['judul'] }}</span>
-                                    @if ($g['arah'] === 'mendatar' && count($g['baris']) * 22 + 36 > 404)
-                                        {{-- Petunjuk: grafik panjang bisa digulir di dalam kotak --}}
-                                        <span class="text-xs font-normal text-teks-sekunder">{{ count($g['baris']) }} baris, gulir untuk melihat semua</span>
-                                    @endif
-                                </h3>
-                                {{-- Grafik tanpa data: keterangan saja (mis. tidak ada kasus) --}}
-                                @if ($g['baris'] === [])
-                                    <div class="flex h-24 items-center justify-center rounded-lg border border-dashed border-garis text-[13px] text-teks-sekunder">{{ $g['kosong'] ?? 'Tidak ada data' }}</div>
-                                    @continue
-                                @endif
-                                {{-- Kotak setinggi maks. 420 px; grafik mendatar yang lebih panjang digulir di dalam kotak, bukan memanjangkan halaman --}}
-                                <div class="max-h-[420px] overflow-y-auto rounded-lg border border-garis p-2">
-                                    {{-- Tinggi: mendatar ±22 px per batang, tegak tetap 208 px --}}
-                                    <div x-data="grafik(@js($grafik($g)))" class="relative" style="height: {{ $g['arah'] === 'mendatar' ? count($g['baris']) * 22 + 36 : 208 }}px">
-                                        {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
-                                        <canvas x-ref="kanvas" role="img" aria-label="{{ $g['judul'] }}: {{ collect($g['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
-                                    </div>
-                                </div>
-                            </div>
+                            @include('laporan::rekap-it._grafik', ['g' => $g, 'kotak' => true])
                         @endforeach
                     </div>
                 @endif
+
+                {{-- Kelompok isi bertajuk A, B, C, ... (mis. Jaringan: Monitoring, Penyalahgunaan, Platform, Voucher) --}}
+                @foreach ($b['sub'] as $i => $s)
+                    <div class="mt-6 border-t border-garis pt-4">
+                        {{-- Judul kelompok --}}
+                        <h3 class="mb-3 text-sm font-bold uppercase tracking-wide text-aksen">{{ chr(65 + $i) }}. {{ $s['judul'] }}</h3>
+                        @if (count($s['grafik']) === 1 && $s['tabel'])
+                            {{-- Satu grafik + tabel: berdampingan (grafik kiri, tabel kanan) --}}
+                            <div class="grid gap-5 xl:grid-cols-2">
+                                {{-- Grafik --}}
+                                @include('laporan::rekap-it._grafik', ['g' => $s['grafik'][0], 'kotak' => true])
+                                {{-- Tabel --}}
+                                <div class="flex flex-col gap-4">
+                                    @foreach ($s['tabel'] as $t)
+                                        @include('laporan::rekap-it._tabel', ['t' => $t])
+                                    @endforeach
+                                </div>
+                            </div>
+                        @else
+                            {{-- Grafik berjajar (maks. 3 kolom) --}}
+                            @if ($s['grafik'])
+                                <div class="grid gap-5 lg:grid-cols-2 {{ count($s['grafik']) >= 3 ? 'xl:grid-cols-3' : '' }}">
+                                    @foreach ($s['grafik'] as $g)
+                                        @include('laporan::rekap-it._grafik', ['g' => $g, 'kotak' => true])
+                                    @endforeach
+                                </div>
+                            @endif
+                            {{-- Tabel di bawahnya: tabel lebar (≥5 kolom) selebar kartu, tabel kecil berdampingan --}}
+                            @if ($s['tabel'])
+                                <div class="{{ $s['grafik'] ? 'mt-5' : '' }} grid gap-5 xl:grid-cols-2">
+                                    @foreach ($s['tabel'] as $t)
+                                        <div class="min-w-0 {{ count($t['kolom']) >= 5 ? 'xl:col-span-2' : '' }}">
+                                            @include('laporan::rekap-it._tabel', ['t' => $t])
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        @endif
+                    </div>
+                @endforeach
 
                 {{-- Catatan kecil --}}
                 @if ($b['catatan'])

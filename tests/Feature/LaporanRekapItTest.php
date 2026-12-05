@@ -157,12 +157,20 @@ class LaporanRekapItTest extends TestCase
         // Grafik CPU & RAM
         $this->assertSame(['CPU %', 'RAM %'], [$server['tren']['nama1'], $server['tren']['nama2']]);
 
-        // Jaringan: tabel performa MikroTik + grafik performa (bukan tren kasus)
+        // Jaringan › A. Monitoring: tabel performa MikroTik + grafik dengan angka yang sama persis (tanpa tren CPU & RAM)
         $jaringan = $this->bagian($l, 'jaringan');
-        // Judul tabel pertama
-        $this->assertSame('Performa MikroTik (rata-rata dari cek tombol)', $jaringan['tabel'][0]['judul']);
-        // Grafik CPU MikroTik
-        $this->assertStringStartsWith('CPU & RAM MikroTik', $jaringan['tren']['judul']);
+        // Tanpa tren di tingkat bagian
+        $this->assertNull($jaringan['tren']);
+        // Kelompok A
+        $a = $jaringan['sub'][0];
+        // Judul kelompok, tabel, grafik
+        $this->assertSame(['Monitoring', 'Performa MikroTik (rata-rata dari cek tombol)', ['CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai']], [$a['judul'], $a['tabel'][0]['judul'], array_column($a['grafik'][0]['seri'], 'nama')]);
+        // Baris grafik pertama = baris tabel pertama (CPU rata-rata "12,5%" ↔ 12.5)
+        $t = $a['tabel'][0]['baris'][0];
+        // Grafik
+        $g = $a['grafik'][0]['baris'][0];
+        // Sama
+        $this->assertSame([$t[0], $t[2], $t[3], $t[4], $t[5]], [$g['nama'], ...array_map(fn ($x) => str_replace(',0%', '%', number_format($x, 1, ',', '.').'%'), [$g['nilai'], $g['nilai2'], $g['nilai3'], $g['nilai4']])]);
     }
 
     // Maintenance: grafik per unit / perangkat / kategori (semua baris, tanpa tabel); Jaringan: kasus jadi grafik, pelaku berulang & voucher per profil selalu tampil
@@ -184,51 +192,58 @@ class LaporanRekapItTest extends TestCase
         // Grafik per unit memuat semua unit pemanggil (tanpa "Lainnya")
         $this->assertSame($m['angka'][1]['nilai'], count($m['grafik'][0]['baris']));
 
-        // Bagian jaringan (seeder tanpa kasus & voucher)
+        // Bagian jaringan (seeder tanpa kasus & voucher): isi dikelompokkan A–D
         $jaringan = $this->bagian($l, 'jaringan');
-        // Tabel kasus / per platform / per unit dihapus (diganti grafik; tanpa kasus = tanpa grafik)
-        $j = collect($jaringan['tabel'])->keyBy('judul');
-        // Tabel yang tersisa
-        $this->assertSame(['Performa MikroTik (rata-rata dari cek tombol)', 'Pelaku berulang', 'Order voucher hotspot per profil'], $j->keys()->all());
-        // Tanpa kasus: grafik kasus per platform / per unit tetap tampil dengan keterangan; akses per platform (log DNS) juga
-        $this->assertSame(['Kasus per platform', 'Kasus per unit', 'Akses internet per platform (log DNS)'], array_column($jaringan['grafik'], 'judul'));
-        // Semua tanpa batang + keterangan
-        $this->assertSame(['Tidak ada kasus dalam periode ini', 'Tidak ada kasus dalam periode ini', 'Belum ada ringkasan log DNS dalam periode ini'], array_column($jaringan['grafik'], 'kosong'));
-        // Pelaku berulang tetap tampil dengan keterangan
-        $this->assertSame('Tidak ada pelaku berulang', $j['Pelaku berulang']['baris'][0][0]);
-        // Voucher: semua profil resmi tampil, 0 order
-        $this->assertSame([['PANDU', 0, 0, 0], ['HALAYAK UMUM', 0, 0, 0], ['TAMU AULA', 0, 0, 0]], $j['Order voucher hotspot per profil']['baris']);
+        // Judul kelompok
+        $this->assertSame(['Monitoring', 'Penyalahgunaan Internet', 'Platform Internet', 'Voucher Hotspot'], array_column($jaringan['sub'], 'judul'));
+        // Kelompok per judul
+        $sub = collect($jaringan['sub'])->keyBy('judul');
+        // B tanpa kasus: tren kasus tidak ada, rekap blok per unit tetap tampil dengan keterangan
+        $this->assertSame([['Rekap blok akses per unit', 'Tidak ada kasus dalam periode ini']], array_map(fn ($g) => [$g['judul'], $g['kosong']], $sub['Penyalahgunaan Internet']['grafik']));
+        // B: tabel platform yang diakses + pelaku berulang tetap tampil dengan keterangan
+        $this->assertSame(['Tidak ada kasus dalam periode ini', 'Tidak ada pelaku berulang'], array_map(fn ($t) => $t['baris'][0][0], $sub['Penyalahgunaan Internet']['tabel']));
+        // C: dua grafik + tabel 20 besar
+        $this->assertSame(['Akses internet per platform (log DNS)', 'Unit paling banyak membuka platform'], array_column($sub['Platform Internet']['grafik'], 'judul'));
+        // D: voucher semua profil resmi, 0 order
+        $this->assertSame([['PANDU', 0, 0, 0], ['HALAYAK UMUM', 0, 0, 0], ['TAMU AULA', 0, 0, 0]], $sub['Voucher Hotspot']['tabel'][0]['baris']);
 
         // Dua kasus YouTube oleh NIK yang sama di November → grafik kasus muncul + pelaku berulang terisi
         $admin = User::whereRelation('grup', 'is_sistem', true)->value('id');
         // Unit pertama
         $unit = DB::table('units')->value('id');
+        // Nama unit
+        $namaUnit = DB::table('units')->where('id', $unit)->value('nama');
         // Pembuat baris kasus
         $kasus = fn ($waktu) => ['alamat_ip' => '10.11.12.5', 'nama_perangkat' => 'PC-5', 'temuan' => 'YouTube (youtube.com, 10:00)', 'blokir_jenis' => 'ip', 'ditindak_oleh' => $admin, 'ditindak_at' => $waktu, 'status' => 'dibuka', 'nik' => '111', 'nama' => 'Pegawai 111', 'unit_id' => $unit, 'created_at' => $waktu, 'updated_at' => $waktu];
         // Simpan
         DB::table('penyalahgunaan_internet')->insert([$kasus('2026-11-05 10:00:00'), $kasus('2026-11-20 10:00:00')]);
+        // Ringkasan log DNS: YouTube (tidak wajar) di PC .5 dua hari + WhatsApp (wajar)
+        $r = fn ($tgl, $platform, $jumlah) => ['tanggal' => $tgl, 'ip' => '10.11.12.5', 'platform' => $platform, 'jumlah' => $jumlah, 'created_at' => now(), 'updated_at' => now()];
+        // Simpan
+        DB::table('log_dns_ringkasan')->insert([$r('2026-11-18', 'YouTube', 25), $r('2026-11-19', 'YouTube', 15), $r('2026-11-19', 'WhatsApp', 9)]);
         // Rekap November (objek baru, tanpa simpanan lama)
-        $jaringan = $this->bagian(new LaporanRekapIt(Periode::bulan(2026, 11)), 'jaringan');
-        // Grafik: tren kasus, per platform, per unit, akses per platform (log DNS)
-        $this->assertSame(['Kasus penyalahgunaan internet per hari', 'Kasus per platform', 'Kasus per unit', 'Akses internet per platform (log DNS)'], array_column($jaringan['grafik'], 'judul'));
-        // Jumlah tiap grafik kasus = 2 kasus
-        foreach (array_slice($jaringan['grafik'], 0, 3) as $g) {
-            // Total batang
-            $this->assertSame(2, array_sum(array_column($g['baris'], 'nilai')));
-        }
+        $sub = collect($this->bagian(new LaporanRekapIt(Periode::bulan(2026, 11)), 'jaringan')['sub'])->keyBy('judul');
+        // B: grafik tren kasus (judul tanpa "per hari") + rekap blok per unit, masing-masing 2 kasus
+        $b = $sub['Penyalahgunaan Internet'];
+        // Judul
+        $this->assertSame(['Kasus penyalahgunaan internet', 'Rekap blok akses per unit'], array_column($b['grafik'], 'judul'));
+        // Total batang
+        $this->assertSame([2, 2], array_map(fn ($g) => array_sum(array_column($g['baris'], 'nilai')), $b['grafik']));
+        // Platform yang diakses: satu baris per kasus (unit sama berulang), sanksi = tindakan + status
+        $this->assertSame([[$namaUnit, '10.11.12.5', 'YouTube (youtube.com, 10:00)', '5 Nov 2026, 10.00', 'Blokir IP · Sudah dibuka'], [$namaUnit, '10.11.12.5', 'YouTube (youtube.com, 10:00)', '20 Nov 2026, 10.00', 'Blokir IP · Sudah dibuka']], $b['tabel'][0]['baris']);
         // Pelaku berulang: Pegawai 111, 2 kasus
-        $this->assertSame([['Pegawai 111', DB::table('units')->where('id', $unit)->value('nama'), 2]], collect($jaringan['tabel'])->firstWhere('judul', 'Pelaku berulang')['baris']);
+        $this->assertSame([['Pegawai 111', $namaUnit, 2]], $b['tabel'][1]['baris']);
+        // C: akses per platform (YouTube 40, WhatsApp 9), unit terbanyak (tanpa rentang IP = Tidak diketahui 49), 20 besar hanya platform tidak wajar
+        $c = $sub['Platform Internet'];
+        // Grafik
+        $this->assertSame([[['YouTube', 40], ['WhatsApp', 9]], [[\Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 49]]], array_map(fn ($g) => array_map(fn ($x) => [$x['nama'], $x['nilai']], $g['baris']), $c['grafik']));
+        // Tabel 20 besar: IP, unit, platform, hari, permintaan
+        $this->assertSame([['10.11.12.5', \Modules\Laporan\Services\LaporanDns::TANPA_UNIT, 'YouTube', 2, 40]], $c['tabel'][0]['baris']);
 
-        // Halaman memuat judul grafik kategori + tabel jaringan
+        // Halaman memuat judul kelompok, grafik, dan tabel jaringan
         $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->get('/laporan/rekap-it?awal=2026-01-01&akhir=2026-12-31')->assertOk()
-            // Tabel jaringan
-            ->assertSee('Total per unit pemanggil')->assertSee('Kasus per platform')->assertSee('Pegawai 111')->assertSee('TAMU AULA');
-        // Akses per platform (log DNS) = ringkasan log DNS periode yang sama
-        DB::table('log_dns_ringkasan')->insert(['tanggal' => '2026-11-19', 'ip' => '10.11.12.5', 'platform' => 'YouTube', 'jumlah' => 40, 'created_at' => now(), 'updated_at' => now()]);
-        // Rekap November baru
-        $akses = collect($this->bagian(new LaporanRekapIt(Periode::bulan(2026, 11)), 'jaringan')['grafik'])->firstWhere('judul', 'Akses internet per platform (log DNS)');
-        // Satu batang YouTube 40
-        $this->assertSame([['YouTube', 40]], array_map(fn ($b) => [$b['nama'], $b['nilai']], $akses['baris']));
+            // Isi
+            ->assertSee('Total per unit pemanggil')->assertSee('B. Penyalahgunaan Internet')->assertSee('Rekap blok akses per unit')->assertSee('Rekap 20 besar per unit yang membuka platform tidak wajar')->assertSee('Pegawai 111')->assertSee('TAMU AULA');
         // PDF tetap bisa dibuat (grafik kategori digambar tabel HTML)
         $this->get('/laporan/rekap-it/pdf?awal=2026-01-01&akhir=2026-12-31')->assertOk();
     }
