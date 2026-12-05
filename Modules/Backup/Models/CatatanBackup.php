@@ -5,6 +5,8 @@ namespace Modules\Backup\Models;
 
 // Enum hasil test restore
 use App\Enums\HasilRestore;
+// Model master jenis backup (inti)
+use App\Models\JenisBackup;
 // Model petugas (inti)
 use App\Models\Petugas;
 // Model akun (inti)
@@ -16,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 // Trait soft delete
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-// Model catatan backup (tabel catatan_backup, langkah 10.1): nama file, tanggal, waktu, kapasitas, hasil test restore, petugas.
+// Model catatan backup (tabel catatan_backup, langkah 10.1): nama file, jenis (revisi 5 Des 2026), tanggal, waktu, kapasitas, hasil test restore, petugas.
 class CatatanBackup extends Model
 {
     // Pakai soft delete
@@ -26,7 +28,7 @@ class CatatanBackup extends Model
     protected $table = 'catatan_backup';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['nama_file', 'tanggal', 'jam', 'ukuran_mb', 'hasil_restore', 'petugas_id', 'created_by'];
+    protected $fillable = ['nama_file', 'jenis_backup_id', 'tanggal', 'jam', 'ukuran_mb', 'hasil_restore', 'petugas_id', 'created_by'];
 
     // Ubah tipe data kolom secara otomatis
     protected function casts(): array
@@ -40,6 +42,13 @@ class CatatanBackup extends Model
             // Hasil test restore sebagai enum
             'hasil_restore' => HasilRestore::class,
         ];
+    }
+
+    // Jenis backup (Database, Aplikasi, ...)
+    public function jenis(): BelongsTo
+    {
+        // catatan_backup.jenis_backup_id → jenis_backup.id
+        return $this->belongsTo(JenisBackup::class, 'jenis_backup_id');
     }
 
     // Petugas yang melakukan backup

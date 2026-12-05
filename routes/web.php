@@ -4,6 +4,8 @@
 use App\Http\Controllers\Master\ChecklistItemController;
 // Controller master IP per unit
 use App\Http\Controllers\Master\IpUnitController;
+// Controller master jenis backup (revisi Rekap IT 5 Des 2026)
+use App\Http\Controllers\Master\JenisBackupController;
 // Controller master kategori perbaikan
 use App\Http\Controllers\Master\KategoriPerbaikanController;
 // Controller master perangkat
@@ -64,6 +66,8 @@ Route::middleware('auth')->group(function () {
             'checklist-item' => [ChecklistItemController::class, 'checklist_item', 'master_checklist'],
             // /master/ip-unit (langkah 10.2)
             'ip-unit' => [IpUnitController::class, 'ip_unit', 'master_ip_unit'],
+            // /master/jenis-backup (revisi Rekap IT 5 Des 2026)
+            'jenis-backup' => [JenisBackupController::class, 'jenis_backup', 'master_jenis_backup'],
         ];
 
         // Daftarkan route yang sama untuk setiap master

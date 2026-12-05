@@ -7,6 +7,8 @@ namespace Modules\Backup\Http\Controllers;
 use App\Enums\HasilRestore;
 // Controller dari inti aplikasi
 use App\Http\Controllers\Controller;
+// Model master jenis backup (pilihan jenis)
+use App\Models\JenisBackup;
 // Model petugas (pilihan petugas)
 use App\Models\Petugas;
 // Validasi form catatan backup
@@ -37,7 +39,7 @@ class CatatanBackupController extends Controller
         // Ambil catatan sesuai filter
         $daftar = CatatanBackup::query()
             // Hanya kolom id + nama petugas (hindari N+1)
-            ->with('petugas:id,nama')
+            ->with(['petugas:id,nama', 'jenis:id,nama'])
             // Cari nama file (tanpa beda huruf besar/kecil)
             ->when($request->filled('cari'), fn ($q) => $q->where('nama_file', 'ilike', '%'.$request->query('cari').'%'))
             // Mulai tanggal
@@ -71,7 +73,7 @@ class CatatanBackupController extends Controller
         ]);
 
         // Tampilkan form
-        return view('backup::backup.form', ['catatan' => $catatan, 'daftarPetugas' => $this->daftarPetugas()]);
+        return view('backup::backup.form', ['catatan' => $catatan, 'daftarPetugas' => $this->daftarPetugas(), 'daftarJenis' => $this->daftarJenis()]);
     }
 
     // Simpan catatan baru
@@ -88,7 +90,7 @@ class CatatanBackupController extends Controller
     public function edit(CatatanBackup $catatanBackup): View
     {
         // Tampilkan form berisi data lama
-        return view('backup::backup.form', ['catatan' => $catatanBackup, 'daftarPetugas' => $this->daftarPetugas()]);
+        return view('backup::backup.form', ['catatan' => $catatanBackup, 'daftarPetugas' => $this->daftarPetugas(), 'daftarJenis' => $this->daftarJenis()]);
     }
 
     // Simpan perubahan
@@ -116,6 +118,13 @@ class CatatanBackupController extends Controller
     {
         // Urut nama, hanya kolom yang dipakai
         return Petugas::aktif()->orderBy('nama')->get(['id', 'nama']);
+    }
+
+    // Jenis backup aktif untuk pilihan form ("Belum diisi" nonaktif sehingga tidak ikut, catatan lama wajib memilih jenis saat diubah)
+    private function daftarJenis()
+    {
+        // Urut nama, hanya kolom yang dipakai
+        return JenisBackup::aktif()->orderBy('nama')->get(['id', 'nama']);
     }
 
     // Kembalikan tanggal Y-m-d kalau isian valid, selain itu null

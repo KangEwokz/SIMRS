@@ -56,6 +56,50 @@
         </x-kartu>
         @endif
 
+        {{-- Per jenis backup (Master Data › Jenis backup) --}}
+        <x-kartu :padding="false">
+            {{-- Judul --}}
+            <h2 class="px-5 pt-5 text-base font-bold">Per jenis backup</h2>
+            {{-- Tabel --}}
+            <x-tabel>
+                {{-- Judul kolom --}}
+                <x-slot name="kepala">
+                    {{-- Jenis --}}
+                    <th>Jenis</th>
+                    {{-- Jumlah --}}
+                    <th class="text-right">Backup</th>
+                    {{-- Kapasitas --}}
+                    <th class="text-right">Kapasitas</th>
+                    {{-- Berhasil --}}
+                    <th class="text-right">Restore berhasil</th>
+                    {{-- Tidak --}}
+                    <th class="text-right">Tidak</th>
+                    {{-- Belum --}}
+                    <th class="text-right">Belum diuji</th>
+                </x-slot>
+                {{-- Satu baris per jenis --}}
+                @forelse ($perJenis as $j)
+                    <tr>
+                        {{-- Nama jenis --}}
+                        <td>{{ $j->nama }}</td>
+                        {{-- Jumlah --}}
+                        <td class="text-right tabular-nums font-semibold">{{ $j->jumlah }}</td>
+                        {{-- Kapasitas --}}
+                        <td class="whitespace-nowrap text-right tabular-nums">{{ LaporanBackup::ukuran((float) $j->total_mb) }}</td>
+                        {{-- Berhasil --}}
+                        <td class="text-right tabular-nums">{{ $j->berhasil }}</td>
+                        {{-- Tidak (merah kalau ada) --}}
+                        <td class="text-right tabular-nums {{ $j->tidak ? 'font-semibold text-rusak' : '' }}">{{ $j->tidak }}</td>
+                        {{-- Belum --}}
+                        <td class="text-right tabular-nums">{{ $j->belum }}</td>
+                    </tr>
+                @empty
+                    {{-- Tidak ada --}}
+                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup periode ini.</td></tr>
+                @endforelse
+            </x-tabel>
+        </x-kartu>
+
         {{-- Per petugas dan tren --}}
         <div class="grid gap-6 xl:grid-cols-2">
             {{-- Per petugas --}}
@@ -136,6 +180,8 @@
                     <th class="w-12">No</th>
                     {{-- Nama file --}}
                     <th>Nama file</th>
+                    {{-- Jenis --}}
+                    <th>Jenis</th>
                     {{-- Tanggal --}}
                     <th>Tanggal</th>
                     {{-- Waktu --}}
@@ -154,6 +200,8 @@
                         <td class="tabular-nums text-teks-sekunder">{{ $daftar->firstItem() + $loop->index }}</td>
                         {{-- Nama file --}}
                         <td class="font-mono text-[13px]">{{ $b->nama_file }}</td>
+                        {{-- Jenis --}}
+                        <td>{{ $b->jenis->nama }}</td>
                         {{-- Tanggal --}}
                         <td class="whitespace-nowrap">{{ Format::tanggal($b->tanggal) }}</td>
                         {{-- Waktu --}}
@@ -167,7 +215,7 @@
                     </tr>
                 @empty
                     {{-- Tidak ada --}}
-                    <tr><td colspan="7" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup periode ini.</td></tr>
+                    <tr><td colspan="8" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup periode ini.</td></tr>
                 @endforelse
             </x-tabel>
             {{-- Navigasi halaman --}}

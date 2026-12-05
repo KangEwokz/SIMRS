@@ -57,16 +57,20 @@ class LaporanBackupExport implements WithMultipleSheets
             ]),
             // Sheet 2: per hari
             new TabelSheet('Per hari', ['Tanggal', 'Status', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji'], $l->perHari()->map(fn ($h) => [$h['tanggal']->format('Y-m-d'), $labelHari[$h['status']], $h['jumlah'], $h['total_mb'], $h['berhasil'], $h['tidak'], $h['belum']])->all()),
-            // Sheet 3: per petugas
+            // Sheet 3: per jenis backup
+            new TabelSheet('Per jenis', ['Jenis', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji'], $l->perJenis()->map(fn ($j) => [$j->nama, (int) $j->jumlah, round((float) $j->total_mb, 2), (int) $j->berhasil, (int) $j->tidak, (int) $j->belum])->all()),
+            // Sheet 4: per petugas
             new TabelSheet('Per petugas', ['Petugas', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji'], $l->perPetugas()->map(fn ($p) => [$p->nama, (int) $p->jumlah, round((float) $p->total_mb, 2), (int) $p->berhasil, (int) $p->tidak, (int) $p->belum])->all()),
-            // Sheet 4: tren per hari / minggu / bulan
+            // Sheet 5: tren per hari / minggu / bulan
             new TabelSheet('Tren '.$l->periode->judulTren(), ['Kelompok', 'Dari', 'Sampai', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji', 'Hari tanpa backup'], $l->tren()->map(fn ($k) => [$k['nama'], $k['awal']->format('Y-m-d'), $k['akhir']->format('Y-m-d'), $k['jumlah'], $k['total_mb'], $k['berhasil'], $k['tidak'], $k['belum'], $k['hariTanpa']])->all()),
-            // Sheet 5: daftar backup
-            new TabelSheet('Daftar backup', ['No', 'Nama file', 'Tanggal', 'Waktu', 'Kapasitas (MB)', 'Hasil test restore', 'Petugas'], $l->queryDaftar()->get()->values()->map(fn ($b, $i) => [
+            // Sheet 6: daftar backup
+            new TabelSheet('Daftar backup', ['No', 'Nama file', 'Jenis', 'Tanggal', 'Waktu', 'Kapasitas (MB)', 'Hasil test restore', 'Petugas'], $l->queryDaftar()->get()->values()->map(fn ($b, $i) => [
                 // Nomor urut
                 $i + 1,
                 // Nama file
                 $b->nama_file,
+                // Jenis
+                $b->jenis->nama,
                 // Tanggal
                 $b->tanggal->format('Y-m-d'),
                 // Waktu

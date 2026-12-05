@@ -77,6 +77,8 @@ class LaporanBackupController extends Controller
             'laporan' => $laporan,
             // Kotak ringkasan
             'ringkasan' => $laporan->ringkasan(),
+            // Per jenis backup
+            'perJenis' => $laporan->perJenis(),
             // Per petugas
             'perPetugas' => $laporan->perPetugas(),
             // Per hari dalam bulan

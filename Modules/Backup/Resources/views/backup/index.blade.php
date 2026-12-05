@@ -65,6 +65,8 @@
                 <th class="w-12">No.</th>
                 {{-- Nama file --}}
                 <th>Nama file</th>
+                {{-- Jenis backup --}}
+                <th>Jenis</th>
                 {{-- Tanggal --}}
                 <th>Tanggal backup</th>
                 {{-- Waktu --}}
@@ -87,6 +89,8 @@
                     <td class="tabular-nums text-teks-sekunder">{{ $daftar->firstItem() + $loop->index }}</td>
                     {{-- Nama file, huruf lebar tetap supaya mudah dibaca --}}
                     <td class="break-all font-mono text-[13px]">{{ $c->nama_file }}</td>
+                    {{-- Jenis backup --}}
+                    <td>{{ $c->jenis->nama }}</td>
                     {{-- Tanggal --}}
                     <td class="whitespace-nowrap tabular-nums">{{ Format::tanggal($c->tanggal) }}</td>
                     {{-- Waktu --}}
@@ -104,7 +108,7 @@
                 </tr>
             @empty
                 {{-- Tidak ada catatan --}}
-                <tr><td colspan="8" class="py-10 text-center text-teks-sekunder">Belum ada catatan backup.</td></tr>
+                <tr><td colspan="9" class="py-10 text-center text-teks-sekunder">Belum ada catatan backup.</td></tr>
             @endforelse
         </x-tabel>
 

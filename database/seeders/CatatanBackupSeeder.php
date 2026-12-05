@@ -5,6 +5,8 @@ namespace Database\Seeders;
 
 // Enum hasil test restore
 use App\Enums\HasilRestore;
+// Model master jenis backup
+use App\Models\JenisBackup;
 // Model petugas
 use App\Models\Petugas;
 // Model catatan backup
@@ -27,6 +29,11 @@ class CatatanBackupSeeder extends Seeder
             return;
         }
 
+        // Jenis backup aktif (dibuat migration): database harian, sesekali jenis lain
+        $jenis = JenisBackup::aktif()->pluck('id', 'nama');
+        // Jenis harian
+        $database = $jenis['Database'] ?? $jenis->first();
+
         // Ukuran awal file backup (MB), bertambah sedikit setiap hari
         $ukuran = 820.0;
         // 30 hari terakhir sampai kemarin
@@ -44,6 +51,8 @@ class CatatanBackupSeeder extends Seeder
             CatatanBackup::create([
                 // Nama file berpola worklog_YYYY-MM-DD.dump
                 'nama_file' => 'worklog_'.$tanggal->format('Y-m-d').'.dump',
+                // Jenis: database harian
+                'jenis_backup_id' => $database,
                 // Tanggal
                 'tanggal' => $tanggal,
                 // Backup malam jam 22.00–22.30
@@ -57,6 +66,29 @@ class CatatanBackupSeeder extends Seeder
                 // Pencatat = akun petugas
                 'created_by' => $p->user_id,
             ]);
+
+            // Tiap Jumat: backup folder aplikasi (jenis kedua, supaya rekap per jenis punya contoh)
+            if ($tanggal->isFriday() && isset($jenis['Aplikasi'])) {
+                // Simpan catatan kedua
+                CatatanBackup::create([
+                    // Arsip folder aplikasi
+                    'nama_file' => 'simrs-app_'.$tanggal->format('Y-m-d').'.zip',
+                    // Jenis aplikasi
+                    'jenis_backup_id' => $jenis['Aplikasi'],
+                    // Tanggal sama
+                    'tanggal' => $tanggal,
+                    // Jam 23.00
+                    'jam' => '23:00',
+                    // Kapasitas 140–160 MB
+                    'ukuran_mb' => random_int(1400, 1600) / 10,
+                    // Belum diuji
+                    'hasil_restore' => HasilRestore::BelumDiuji,
+                    // Petugas sama
+                    'petugas_id' => $p->id,
+                    // Pencatat
+                    'created_by' => $p->user_id,
+                ]);
+            }
         }
     }
 }

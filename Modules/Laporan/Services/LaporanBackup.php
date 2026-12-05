@@ -22,6 +22,9 @@ class LaporanBackup
     // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
     use PunyaPeriode;
 
+    // Hasil perJenis (disimpan supaya tidak dihitung dua kali)
+    private ?Collection $simpanJenis = null;
+
     // Hasil perHari (disimpan supaya tidak dihitung dua kali)
     private ?Collection $perHari = null;
 
@@ -110,6 +113,23 @@ class LaporanBackup
         });
     }
 
+    // Per jenis backup (revisi Rekap IT 5 Des 2026): jumlah, kapasitas, hasil restore; terbesar kapasitasnya di atas
+    public function perJenis(): Collection
+    {
+        // Hitung sekali (dipakai halaman, Excel, PDF, dan Rekap IT)
+        return $this->simpanJenis ??= $this->queryBackup()
+            // Nama jenis
+            ->join('jenis_backup AS j', 'j.id', '=', 'b.jenis_backup_id')
+            // Nama + angka
+            ->selectRaw('j.nama, '.self::JUMLAH)
+            // Per jenis (GROUP BY di database)
+            ->groupBy('j.id', 'j.nama')
+            // Kapasitas terbesar di atas
+            ->orderByDesc('total_mb')->orderBy('j.nama')
+            // Ambil hasil
+            ->get();
+    }
+
     // Per petugas: jumlah, kapasitas, hasil restore
     public function perPetugas(): Collection
     {
@@ -150,7 +170,7 @@ class LaporanBackup
             // Rentang tanggal
             ->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
             // Petugas
-            ->with('petugas:id,nama')
+            ->with(['petugas:id,nama', 'jenis:id,nama'])
             // Urut tanggal, jam, id
             ->orderBy('tanggal')->orderBy('jam')->orderBy('id');
     }

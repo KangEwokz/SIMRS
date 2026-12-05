@@ -34,6 +34,16 @@
             {{-- Nama file --}}
             <x-isian label="Nama file" name="nama_file" :value="old('nama_file', $catatan->nama_file)" required maxlength="200" autofocus placeholder="mis. worklog_2026-12-05.dump" />
 
+            {{-- Jenis backup (Master Data › Jenis backup); catatan lama "Belum diisi" wajib memilih saat diubah --}}
+            <x-isian-pilihan label="Jenis backup" name="jenis_backup_id" required>
+                {{-- Pilihan kosong --}}
+                <option value="">— Pilih jenis backup —</option>
+                {{-- Jenis aktif --}}
+                @foreach ($daftarJenis as $j)
+                    <option value="{{ $j->id }}" @selected(old('jenis_backup_id', $catatan->jenis_backup_id) == $j->id)>{{ $j->nama }}</option>
+                @endforeach
+            </x-isian-pilihan>
+
             {{-- Tanggal, waktu, kapasitas --}}
             <div class="grid gap-5 sm:grid-cols-3">
                 {{-- Tanggal backup (tidak boleh di masa depan) --}}

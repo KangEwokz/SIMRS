@@ -38,7 +38,7 @@ class LaporanBackupTest extends TestCase
         // Akun pencatat
         $pembuat = $this->staf()->id;
         // Pembuat catatan singkat
-        $buat = fn ($p, $tgl, $jam, $mb, $hasil) => CatatanBackup::create(['nama_file' => "worklog_{$tgl}_{$jam}.dump", 'tanggal' => $tgl, 'jam' => $jam, 'ukuran_mb' => $mb, 'hasil_restore' => $hasil, 'petugas_id' => $p, 'created_by' => $pembuat]);
+        $buat = fn ($p, $tgl, $jam, $mb, $hasil) => CatatanBackup::create(['nama_file' => "worklog_{$tgl}_{$jam}.dump", 'jenis_backup_id' => \App\Models\JenisBackup::where('nama', 'Database')->value('id'), 'tanggal' => $tgl, 'jam' => $jam, 'ukuran_mb' => $mb, 'hasil_restore' => $hasil, 'petugas_id' => $p, 'created_by' => $pembuat]);
 
         // 1 Nov: 2 backup petugas A (berhasil + tidak)
         $buat($a, '2026-11-01', '23:00', 500, 'berhasil');
@@ -82,6 +82,10 @@ class LaporanBackupTest extends TestCase
         $petugas = $l->perPetugas();
         // Jumlah dan kapasitas
         $this->assertSame([4, 2224.0], [(int) $petugas->sum('jumlah'), round((float) $petugas->sum('total_mb'), 2)]);
+        // Per jenis: semua "Database", 4 backup, kapasitas sama dengan total
+        $jenis = $l->perJenis();
+        // Satu jenis
+        $this->assertSame([['Database', 4, 2224.0]], $jenis->map(fn ($j) => [$j->nama, (int) $j->jumlah, round((float) $j->total_mb, 2)])->all());
         // Per bulan: Okt 1, Nov 4
         $bulan = (new LaporanBackup(\Modules\Laporan\Support\Periode::tahun(2026)))->tren();
         // Oktober & November
@@ -110,7 +114,7 @@ class LaporanBackupTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per hari', 'Per petugas', 'Tren per hari', 'Daftar backup'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per hari', 'Per jenis', 'Per petugas', 'Tren per hari', 'Daftar backup'], $buku->getSheetNames());
         // Daftar backup: 4 baris + judul
         $this->assertSame(5, $buku->getSheetByName('Daftar backup')->getHighestDataRow());
 

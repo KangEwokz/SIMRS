@@ -35,6 +35,8 @@ class CatatanBackupRequest extends FormRequest
         return [
             // Nama file wajib
             'nama_file' => ['required', 'string', 'max:200'],
+            // Jenis backup wajib, harus jenis aktif ("Belum diisi" nonaktif sehingga tidak bisa dipilih)
+            'jenis_backup_id' => ['required', 'integer', Rule::exists('jenis_backup', 'id')->where('is_active', true)->whereNull('deleted_at')],
             // Tanggal wajib, tidak boleh di masa depan
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
             // Waktu wajib, format jam:menit
@@ -52,6 +54,6 @@ class CatatanBackupRequest extends FormRequest
     public function attributes(): array
     {
         // Daftar nama kolom
-        return ['nama_file' => 'nama file', 'jam' => 'waktu backup', 'ukuran_mb' => 'kapasitas file', 'hasil_restore' => 'hasil test restore', 'petugas_id' => 'petugas'];
+        return ['nama_file' => 'nama file', 'jenis_backup_id' => 'jenis backup', 'jam' => 'waktu backup', 'ukuran_mb' => 'kapasitas file', 'hasil_restore' => 'hasil test restore', 'petugas_id' => 'petugas'];
     }
 }

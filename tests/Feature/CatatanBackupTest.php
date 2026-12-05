@@ -40,6 +40,13 @@ class CatatanBackupTest extends TestCase
         return User::whereRelation('grup', 'nama', 'Staf IT')->with('petugas')->firstOrFail();
     }
 
+    // Id jenis backup "Database" (dibuat migration)
+    private function jenis(string $nama = 'Database'): int
+    {
+        // Cari id
+        return \App\Models\JenisBackup::where('nama', $nama)->value('id');
+    }
+
     // Akun administrator dari seeder
     private function admin(): User
     {
@@ -61,6 +68,8 @@ class CatatanBackupTest extends TestCase
         $this->actingAs($staf)->post('/catatan-backup', [
             // Nama file
             'nama_file' => ' worklog_2026-12-04.dump ',
+            // Jenis backup
+            'jenis_backup_id' => $this->jenis(),
             // Tanggal kemarin
             'tanggal' => '2026-12-04',
             // Waktu
@@ -86,7 +95,7 @@ class CatatanBackupTest extends TestCase
 
         // Daftar: no. urut 1, nama file, waktu, kapasitas, label hasil, tanpa tombol Hapus di daftar
         $this->actingAs($staf)->get('/catatan-backup')->assertOk()
-            ->assertSee('worklog_2026-12-04.dump')->assertSee('22:15')->assertSee('1,50 GB')->assertSee('Belum diuji')->assertSee('4 Des 2026');
+            ->assertSee('worklog_2026-12-04.dump')->assertSee('Database')->assertSee('22:15')->assertSee('1,50 GB')->assertSee('Belum diuji')->assertSee('4 Des 2026');
     }
 
     // Validasi: wajib diisi, tanggal tidak boleh besok, hasil di luar enum ditolak, kapasitas harus angka
@@ -106,7 +115,9 @@ class CatatanBackupTest extends TestCase
             'hasil_restore' => 'mungkin',
             // Petugas tidak ada
             'petugas_id' => 99999,
-        ])->assertSessionHasErrors(['nama_file', 'tanggal', 'jam', 'ukuran_mb', 'hasil_restore', 'petugas_id']);
+            // Jenis "Belum diisi" nonaktif, tidak boleh dipilih
+            'jenis_backup_id' => $this->jenis('Belum diisi'),
+        ])->assertSessionHasErrors(['nama_file', 'tanggal', 'jam', 'ukuran_mb', 'hasil_restore', 'petugas_id', 'jenis_backup_id']);
 
         // Tidak ada yang tersimpan
         $this->assertSame(0, CatatanBackup::count());
@@ -118,9 +129,9 @@ class CatatanBackupTest extends TestCase
         // Akun staf
         $staf = $this->staf();
         // Dua catatan: 1 Des belum diuji, 3 Des berhasil
-        $lama = CatatanBackup::create(['nama_file' => 'a_lama.dump', 'tanggal' => '2026-12-01', 'jam' => '22:00', 'ukuran_mb' => 800, 'hasil_restore' => 'belum_diuji', 'petugas_id' => $staf->petugas->id, 'created_by' => $staf->id]);
+        $lama = CatatanBackup::create(['nama_file' => 'a_lama.dump', 'jenis_backup_id' => $this->jenis(), 'tanggal' => '2026-12-01', 'jam' => '22:00', 'ukuran_mb' => 800, 'hasil_restore' => 'belum_diuji', 'petugas_id' => $staf->petugas->id, 'created_by' => $staf->id]);
         // Catatan kedua
-        CatatanBackup::create(['nama_file' => 'b_baru.dump', 'tanggal' => '2026-12-03', 'jam' => '22:00', 'ukuran_mb' => 810, 'hasil_restore' => 'berhasil', 'petugas_id' => $staf->petugas->id, 'created_by' => $staf->id]);
+        CatatanBackup::create(['nama_file' => 'b_baru.dump', 'jenis_backup_id' => $this->jenis('Aplikasi'), 'tanggal' => '2026-12-03', 'jam' => '22:00', 'ukuran_mb' => 810, 'hasil_restore' => 'berhasil', 'petugas_id' => $staf->petugas->id, 'created_by' => $staf->id]);
 
         // Filter hasil = berhasil: hanya b_baru
         $this->actingAs($staf)->get('/catatan-backup?hasil=berhasil')->assertOk()->assertSee('b_baru.dump')->assertDontSee('a_lama.dump');
@@ -130,7 +141,7 @@ class CatatanBackupTest extends TestCase
         $this->actingAs($staf)->get('/catatan-backup?dari=bukan-tanggal&hasil=xx')->assertOk()->assertSee('a_lama.dump')->assertSee('b_baru.dump');
 
         // Staf mengisi hasil test restore setelah diuji
-        $this->actingAs($staf)->put('/catatan-backup/'.$lama->id, ['nama_file' => 'a_lama.dump', 'tanggal' => '2026-12-01', 'jam' => '22:00', 'ukuran_mb' => '800', 'hasil_restore' => 'tidak', 'petugas_id' => $staf->petugas->id])
+        $this->actingAs($staf)->put('/catatan-backup/'.$lama->id, ['nama_file' => 'a_lama.dump', 'jenis_backup_id' => $this->jenis(), 'tanggal' => '2026-12-01', 'jam' => '22:00', 'ukuran_mb' => '800', 'hasil_restore' => 'tidak', 'petugas_id' => $staf->petugas->id])
             // Kembali ke daftar
             ->assertRedirect('/catatan-backup');
         // Hasil berubah

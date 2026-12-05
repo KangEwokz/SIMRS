@@ -94,6 +94,22 @@
     </table>
     @endif
 
+    {{-- Per jenis backup --}}
+    <h2>Per jenis backup</h2>
+    @if ($perJenis->isEmpty())
+        {{-- Tidak ada --}}
+        <p class="kecil">Belum ada catatan backup periode ini.</p>
+    @else
+        <table class="data">
+            {{-- Judul kolom --}}
+            <tr><th>Jenis</th><th class="kanan">Backup</th><th class="kanan">Kapasitas</th><th class="kanan">Restore berhasil</th><th class="kanan">Tidak</th><th class="kanan">Belum diuji</th></tr>
+            {{-- Satu baris per jenis --}}
+            @foreach ($perJenis as $j)
+                <tr><td>{{ $j->nama }}</td><td class="kanan">{{ $j->jumlah }}</td><td class="kanan">{{ LaporanBackup::ukuran((float) $j->total_mb) }}</td><td class="kanan">{{ $j->berhasil }}</td><td class="kanan">{{ $j->tidak }}</td><td class="kanan">{{ $j->belum }}</td></tr>
+            @endforeach
+        </table>
+    @endif
+
     {{-- Per petugas --}}
     <h2>Per petugas</h2>
     @if ($perPetugas->isEmpty())
@@ -124,7 +140,7 @@
         @else
             <table class="data rapat">
                 {{-- Judul kolom --}}
-                <tr><th>No</th><th>Nama file</th><th>Tanggal</th><th>Waktu</th><th class="kanan">Kapasitas</th><th>Hasil test restore</th><th>Petugas</th></tr>
+                <tr><th>No</th><th>Nama file</th><th>Jenis</th><th>Tanggal</th><th>Waktu</th><th class="kanan">Kapasitas</th><th>Hasil test restore</th><th>Petugas</th></tr>
                 {{-- Satu baris per backup --}}
                 @foreach ($daftar->values() as $n => $b)
                     <tr>
@@ -132,6 +148,8 @@
                         <td>{{ $n + 1 }}</td>
                         {{-- Nama file --}}
                         <td>{{ $b->nama_file }}</td>
+                        {{-- Jenis --}}
+                        <td>{{ $b->jenis->nama }}</td>
                         {{-- Tanggal --}}
                         <td>{{ Format::tanggal($b->tanggal) }}</td>
                         {{-- Waktu --}}
