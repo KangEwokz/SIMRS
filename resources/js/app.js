@@ -44,8 +44,10 @@ const labelNilai = {
         ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
         // Warna teks abu tua
         ctx.fillStyle = '#3D4C56';
-        // Rata tengah
-        ctx.textAlign = 'center';
+        // Batang mendatar (indexAxis 'y'): angka di kanan ujung batang
+        const mendatar = chart.options.indexAxis === 'y';
+        // Rata tengah (tegak) / rata kiri (mendatar)
+        ctx.textAlign = mendatar ? 'left' : 'center';
         // Grafik 3D: angka digeser ke atas setinggi sisi atas balok
         const pakai3d = chart.options.plugins.batang3d?.tampil;
         // Ulangi setiap batang di dataset pertama
@@ -54,8 +56,12 @@ const labelNilai = {
             const nilai = chart.data.datasets[0].data[i];
             // Jarak tambahan = kedalaman balok (geser ke kanan setengahnya supaya di tengah sisi atas)
             const d = pakai3d ? kedalamanBalok(batang.width) : 0;
-            // Tulis angka 6px di atas batang (lewati nilai 0)
-            if (nilai) ctx.fillText(nilai, batang.x + d / 2, batang.y - 6 - d);
+            // Lewati nilai 0
+            if (!nilai) return;
+            // Mendatar: 6px di kanan ujung batang, tengah tinggi batang
+            if (mendatar) ctx.fillText(nilai, batang.x + 6, batang.y + 4);
+            // Tegak: 6px di atas batang
+            else ctx.fillText(nilai, batang.x + d / 2, batang.y - 6 - d);
         });
         // Kembalikan pengaturan kanvas
         ctx.restore();

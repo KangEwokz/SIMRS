@@ -11,10 +11,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
 use Illuminate\Support\Facades\DB;
+// Pemendek teks
+use Illuminate\Support\Str;
 // Periode laporan + jalan pintas awal/akhir
 use Modules\Laporan\Services\Concerns\PunyaPeriode;
 // Model program kerja (progres tertimbang)
 use Modules\ProgramKerja\Models\ProgramKerja;
+// Daftar profil voucher resmi
+use Modules\Voucher\Services\VoucherHotspotService;
 
 // Laporan Rekap IT (langkah 10.13, bagian 14 CLAUDE.md): muara semua laporan modul untuk rentang tanggal bebas.
 // Angka diambil dari service laporan modul yang SAMA (LaporanMaintenance, LaporanRutin, dst.) sehingga selalu identik
@@ -150,6 +154,15 @@ class LaporanRekapIt
             tren: $this->periode->satuHari()
                 ? $this->tren('Perbaikan per jam panggil', 'Tiket', $l->perJam(), 'jumlah')
                 : $this->tren('Perbaikan '.$this->periode->judulTren(), 'Tiket', $l->tren(), 'jumlah'),
+            // Grafik batang mendatar per unit / perangkat / kategori (10 teratas + "Lainnya"; angka lengkap di tabel)
+            grafik: [
+                // Per unit pemanggil
+                $this->grafikKategori('Total per unit pemanggil', 'Tiket', $unit),
+                // Per perangkat
+                $this->grafikKategori('Total per perangkat', 'Tiket', $perangkat),
+                // Per kategori perbaikan
+                $this->grafikKategori('Total per kategori perbaikan', 'Tiket', $kategori),
+            ],
             // Tabel rekap
             tabel: [
                 // Per unit pemanggil
@@ -407,18 +420,46 @@ class LaporanRekapIt
             tabel: [
                 // 1. Performa per MikroTik
                 $this->tabel('Performa MikroTik (rata-rata dari cek tombol)', ['MikroTik', 'Hari dicek', 'CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], $mikrotik->map(fn ($m) => [$m->nama, (int) $m->hari, $this->persen($m->cpu), $this->persen($m->cpu_maks), $this->persen($m->ram), $this->persen($m->disk)])),
+                // 2. Daftar kasus penyalahgunaan internet (urut waktu ditindak)
+                $this->tabel('Kasus penyalahgunaan internet', ['Waktu', 'PC (IP)', 'Nama', 'Unit', 'Temuan', 'Tindakan', 'Status'], $l->daftarKasus()->map(fn ($k) => [
+                    // Waktu ditindak
+                    $k->ditindak_at->translatedFormat('j M Y H:i'),
+                    // Nama PC + IP
+                    trim(($k->nama_perangkat ? $k->nama_perangkat.' ' : '').'('.$k->alamat_ip.')'),
+                    // Nama pelaku (form belum diisi = "–")
+                    $k->nama ?: '–',
+                    // Unit (dari form)
+                    $k->unit?->nama ?? 'Form belum diisi',
+                    // Temuan (dipendekkan)
+                    Str::limit((string) $k->temuan, 70),
+                    // Kunci layar / blokir
+                    $k->label_tindakan,
+                    // Terkunci / siap dibuka / sudah dibuka
+                    $k->label_status,
+                ]), 'Tidak ada kasus dalam periode ini'),
                 // 3. Kasus per platform
                 $this->tabel('Kasus per platform', ['Platform', 'Kategori', 'Kasus'], $l->kasusPerPlatform()->map(fn ($p) => [$p->nama, $p->kategori, (int) $p->total])),
                 // 4. Kasus per unit
                 $this->tabel('Kasus per unit', ['Unit', 'Kasus', 'Sudah dibuka'], $l->kasusPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->dibuka])),
                 // 5. Pelaku berulang (NIK tidak ditampilkan di rekap)
-                $this->tabel('Pelaku berulang', ['Nama', 'Unit', 'Kasus'], $berulang->map(fn ($p) => [$p->nama ?: '–', $p->unit ?: '–', (int) $p->total])),
+                $this->tabel('Pelaku berulang', ['Nama', 'Unit', 'Kasus'], $berulang->map(fn ($p) => [$p->nama ?: '–', $p->unit ?: '–', (int) $p->total]), 'Tidak ada pelaku berulang'),
                 // 6. Order voucher per profil
-                $this->tabel('Order voucher hotspot per profil', ['Profil', 'Voucher', 'Sudah dipakai'], $voucher->perProfil()->map(fn ($p) => [$p->profil, (int) $p->total, (int) $p->terpakai])),
+                $this->tabel('Order voucher hotspot per profil', ['Profil', 'Order (batch)', 'Voucher', 'Sudah dipakai'], $this->voucherPerProfil($voucher)),
             ],
             // Keterangan
             catatan: 'Performa MikroTik dicatat setiap kali tombol cek / halaman Monitoring dibuka (tanpa monitoring otomatis), dirata-rata per hari (tutup buku 00.00) lalu per periode; hari tanpa cek tidak ikut dihitung.',
         );
+    }
+
+    // Voucher per profil: semua profil yang bisa dibuat tetap tampil (0 kalau tidak ada order), profil lama di luar daftar ditambahkan
+    private function voucherPerProfil(LaporanVoucher $voucher): Collection
+    {
+        // Rekap dari database, kunci = nama profil
+        $rekap = $voucher->perProfil()->keyBy('profil');
+        // Profil resmi lebih dulu, lalu profil lain yang ada di data
+        return collect(array_keys(VoucherHotspotService::PROFIL))->merge($rekap->keys())->unique()
+            // Baris: profil, order (batch), voucher, terpakai
+            ->map(fn ($p) => [$p, (int) ($rekap[$p]->batch ?? 0), (int) ($rekap[$p]->total ?? 0), (int) ($rekap[$p]->terpakai ?? 0)])->values();
     }
 
     // Server: jumlah + nama, kapasitas RAM & % terpakai, kapasitas disk & % terpakai, performa per server
@@ -614,7 +655,7 @@ class LaporanRekapIt
     // ===== Pembentuk struktur =====
 
     // Bentuk satu bagian
-    private function susun(string $kunci, string $judul, string $route, string $modul, array $angka, ?array $utama = null, ?array $tren = null, array $tabel = [], ?string $catatan = null, ?array $parameter = null): array
+    private function susun(string $kunci, string $judul, string $route, string $modul, array $angka, ?array $utama = null, ?array $tren = null, array $tabel = [], ?string $catatan = null, ?array $parameter = null, array $grafik = []): array
     {
         // Struktur seragam
         return [
@@ -634,6 +675,8 @@ class LaporanRekapIt
             'utama' => $utama ? $utama + ['satuan' => ''] : null,
             // Tren (null = tidak ditampilkan)
             'tren' => $tren,
+            // Grafik kategori tambahan (batang mendatar; grafik kosong dibuang)
+            'grafik' => array_values(array_filter($grafik)),
             // Tabel ringkas (tabel kosong dibuang)
             'tabel' => array_values(array_filter($tabel, fn ($t) => $t['baris'] !== [])),
             // Catatan kecil
@@ -660,14 +703,46 @@ class LaporanRekapIt
             'nama2' => $nama2,
             // Data kedua adalah bagian "berisiko" dari data pertama (digambar merah)
             'merah' => $merah,
+            // Batang tegak (tren waktu)
+            'arah' => 'tegak',
             // Baris per kelompok
             'baris' => $data->map(fn ($k) => ['nama' => $k['nama'], 'nilai' => (int) $k[$kolom1], 'nilai2' => $kolom2 ? (int) $k[$kolom2] : null])->values()->all(),
         ];
     }
 
-    // Bentuk tabel ringkas: [judul, kolom, baris]
-    private function tabel(string $judul, array $kolom, Collection $baris): array
+    // Grafik kategori (batang mendatar) dari rekap [{nama, jumlah}] yang sudah urut terbanyak:
+    // $maks teratas + satu batang "Lainnya (n)" untuk sisanya, supaya grafik tetap terbaca. Null kalau semua 0
+    private function grafikKategori(string $judul, string $nama, Collection $data, int $maks = 10): ?array
     {
+        // Tidak ada data: grafik tidak ditampilkan
+        if ((int) $data->sum('jumlah') === 0) {
+            // Kosong
+            return null;
+        }
+
+        // Baris teratas
+        $baris = $data->take($maks)->map(fn ($r) => ['nama' => (string) $r->nama, 'nilai' => (int) $r->jumlah, 'nilai2' => null])->values();
+        // Sisa di luar teratas
+        $sisa = $data->slice($maks);
+        // Digabung jadi satu batang
+        if ($sisa->isNotEmpty()) {
+            // "Lainnya (5)" = 5 nama lain
+            $baris->push(['nama' => 'Lainnya ('.$sisa->count().')', 'nilai' => (int) $sisa->sum('jumlah'), 'nilai2' => null]);
+        }
+
+        // Struktur sama dengan tren, arah mendatar
+        return ['judul' => $judul, 'nama1' => $nama, 'nama2' => null, 'merah' => false, 'arah' => 'mendatar', 'baris' => $baris->all()];
+    }
+
+    // Bentuk tabel ringkas: [judul, kolom, baris]. $kosong diisi = tabel tetap tampil dengan satu baris keterangan
+    private function tabel(string $judul, array $kolom, Collection $baris, ?string $kosong = null): array
+    {
+        // Tidak ada baris tapi tabel wajib tampil: baris keterangan, kolom lain "–"
+        if ($baris->isEmpty() && $kosong !== null) {
+            // Satu baris keterangan
+            $baris = collect([[$kosong, ...array_fill(0, count($kolom) - 1, '–')]]);
+        }
+
         // Struktur
         return ['judul' => $judul, 'kolom' => $kolom, 'baris' => $baris->values()->all()];
     }

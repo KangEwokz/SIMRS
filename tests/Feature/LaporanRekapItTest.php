@@ -170,6 +170,44 @@ class LaporanRekapItTest extends TestCase
         $this->assertStringStartsWith('CPU & RAM MikroTik', $jaringan['tren']['judul']);
     }
 
+    // Maintenance: grafik per unit / perangkat / kategori (10 teratas + "Lainnya"); Jaringan: daftar kasus, pelaku berulang & voucher per profil selalu tampil
+    public function test_grafik_maintenance_dan_tabel_jaringan(): void
+    {
+        // Rekap setahun (tiket seeder Feb–Nov 2026)
+        $l = new LaporanRekapIt(Periode::rentang('2026-01-01', '2026-12-31'));
+        // Bagian maintenance
+        $m = $this->bagian($l, 'maintenance');
+        // Tiga grafik kategori mendatar
+        $this->assertSame(['Total per unit pemanggil', 'Total per perangkat', 'Total per kategori perbaikan'], array_column($m['grafik'], 'judul'));
+        // Setiap grafik
+        foreach ($m['grafik'] as $g) {
+            // Batang mendatar
+            $this->assertSame('mendatar', $g['arah']);
+            // Maks. 11 batang (10 teratas + Lainnya)
+            $this->assertLessThanOrEqual(11, count($g['baris']));
+            // Jumlah semua batang = total perbaikan (Lainnya ikut dihitung)
+            $this->assertSame($m['utama']['nilai'], array_sum(array_column($g['baris'], 'nilai')));
+        }
+        // Unit seeder > 10: ada batang "Lainnya (n)"
+        $this->assertStringStartsWith('Lainnya (', end($m['grafik'][0]['baris'])['nama']);
+
+        // Bagian jaringan (seeder tanpa kasus & voucher)
+        $j = collect($this->bagian($l, 'jaringan')['tabel'])->keyBy('judul');
+        // Daftar kasus tetap tampil dengan keterangan
+        $this->assertSame('Tidak ada kasus dalam periode ini', $j['Kasus penyalahgunaan internet']['baris'][0][0]);
+        // Pelaku berulang tetap tampil dengan keterangan
+        $this->assertSame('Tidak ada pelaku berulang', $j['Pelaku berulang']['baris'][0][0]);
+        // Voucher: semua profil resmi tampil, 0 order
+        $this->assertSame([['PANDU', 0, 0, 0], ['HALAYAK UMUM', 0, 0, 0], ['TAMU AULA', 0, 0, 0]], $j['Order voucher hotspot per profil']['baris']);
+
+        // Halaman memuat judul grafik kategori + tabel jaringan
+        $this->actingAs(User::whereRelation('grup', 'is_sistem', true)->first())->get('/laporan/rekap-it?awal=2026-01-01&akhir=2026-12-31')->assertOk()
+            // Tabel jaringan
+            ->assertSee('Kasus penyalahgunaan internet')->assertSee('Tidak ada pelaku berulang')->assertSee('TAMU AULA');
+        // PDF tetap bisa dibuat (grafik kategori digambar tabel HTML)
+        $this->get('/laporan/rekap-it/pdf?awal=2026-01-01&akhir=2026-12-31')->assertOk();
+    }
+
     // Teks pembanding: naik/turun dinilai sesuai bagian, persen memakai "poin"
     public function test_teks_pembanding(): void
     {

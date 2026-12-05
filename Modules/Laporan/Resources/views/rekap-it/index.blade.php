@@ -19,6 +19,13 @@
             $data[] = ['label' => $tren['nama2'], 'data' => array_column($tren['baris'], 'nilai2'), 'backgroundColor' => $tren['merah'] ? '#B42318' : '#5B8FD9', 'maxBarThickness' => 40];
         }
 
+        // Batang mendatar (grafik kategori): sumbu nilai di bawah, nama di kiri
+        $mendatar = ($tren['arah'] ?? 'tegak') === 'mendatar';
+        // Sumbu nilai (angka bulat, garis bantu) dan sumbu nama (tanpa garis bantu)
+        $sumbuNilai = ['beginAtZero' => true, 'ticks' => ['precision' => 0], 'grid' => ['color' => '#EEF2F4']];
+        // Sumbu nama
+        $sumbuNama = ['grid' => ['display' => false]];
+
         // Konfigurasi lengkap
         return [
             // Grafik batang
@@ -31,10 +38,12 @@
                 'maintainAspectRatio' => false,
                 // Legenda hanya kalau ada 2 data; angka di atas batang kalau kelompok sedikit
                 'plugins' => ['legend' => ['display' => (bool) $tren['nama2'], 'position' => 'bottom'], 'labelNilai' => ['tampil' => ! $tren['nama2'] && count($tren['baris']) <= 31]],
-                // Ruang angka di atas batang
-                'layout' => ['padding' => ['top' => 18]],
+                // Mendatar: nama kategori di sumbu Y
+                'indexAxis' => $mendatar ? 'y' : 'x',
+                // Ruang angka di atas batang (tegak) / di kanan batang (mendatar)
+                'layout' => ['padding' => $mendatar ? ['right' => 28] : ['top' => 18]],
                 // Sumbu
-                'scales' => ['y' => ['beginAtZero' => true, 'ticks' => ['precision' => 0], 'grid' => ['color' => '#EEF2F4']], 'x' => ['grid' => ['display' => false]]],
+                'scales' => $mendatar ? ['x' => $sumbuNilai, 'y' => $sumbuNama] : ['y' => $sumbuNilai, 'x' => $sumbuNama],
             ],
         ];
     };
@@ -100,11 +109,14 @@
                     @endforeach
                 </div>
 
-                {{-- Grafik tren + tabel ringkas berdampingan di layar lebar --}}
-                @if ($b['tren'] || $b['tabel'])
-                    <div class="mt-5 grid gap-5 {{ $b['tren'] && $b['tabel'] ? 'xl:grid-cols-2' : '' }}">
-                        {{-- Grafik --}}
-                        @if ($b['tren'])
+                {{-- Grafik (kiri) + tabel ringkas (kanan) berdampingan di layar lebar --}}
+                @php($adaGrafik = $b['tren'] || $b['grafik'])
+                @if ($adaGrafik || $b['tabel'])
+                    <div class="mt-5 grid gap-5 {{ $adaGrafik && $b['tabel'] ? 'xl:grid-cols-2' : '' }}">
+                        {{-- Kolom grafik: tren lalu grafik kategori (batang mendatar) --}}
+                        @if ($adaGrafik)
+                            <div class="flex flex-col gap-6">
+                            @if ($b['tren'])
                             <div>
                                 {{-- Judul grafik --}}
                                 <h3 class="mb-2 text-sm font-semibold">{{ $b['tren']['judul'] }}</h3>
@@ -113,6 +125,20 @@
                                     {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
                                     <canvas x-ref="kanvas" role="img" aria-label="{{ $b['tren']['judul'] }}: {{ collect($b['tren']['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
                                 </div>
+                            </div>
+                            @endif
+                            {{-- Grafik kategori, mis. tiket per unit / perangkat / kategori --}}
+                            @foreach ($b['grafik'] as $g)
+                                <div>
+                                    {{-- Judul grafik --}}
+                                    <h3 class="mb-2 text-sm font-semibold">{{ $g['judul'] }}</h3>
+                                    {{-- Tinggi mengikuti banyak batang (±28 px per batang) --}}
+                                    <div x-data="grafik(@js($grafik($g)))" class="relative" style="height: {{ count($g['baris']) * 28 + 40 }}px">
+                                        {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
+                                        <canvas x-ref="kanvas" role="img" aria-label="{{ $g['judul'] }}: {{ collect($g['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
+                                    </div>
+                                </div>
+                            @endforeach
                             </div>
                         @endif
                         {{-- Tabel ringkas --}}

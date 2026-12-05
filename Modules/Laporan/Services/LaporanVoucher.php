@@ -61,8 +61,8 @@ class LaporanVoucher
     {
         // GROUP BY profil
         return $this->queryVoucher()
-            // Profil, total, terpakai
-            ->selectRaw('v.profil, '.self::JUMLAH)
+            // Profil, total, terpakai, jumlah order (batch)
+            ->selectRaw('v.profil, '.self::JUMLAH.', COUNT(DISTINCT v.kode_batch) AS batch')
             // Per profil
             ->groupBy('v.profil')
             // Terbanyak di atas

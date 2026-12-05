@@ -120,6 +120,11 @@
                 @include('laporan::pdf._tren', ['tren' => $b['tren']['baris'], 'nilai' => 'nilai', 'judul' => $b['tren']['judul'], 'berisiko' => $b['tren']['merah'] ? 'nilai2' : null])
             @endif
 
+            {{-- Grafik kategori (batang mendatar), mis. tiket per unit / perangkat / kategori --}}
+            @foreach ($b['grafik'] as $g)
+                @include('laporan::pdf._kategori', ['g' => $g])
+            @endforeach
+
             {{-- Tabel ringkas --}}
             @foreach ($b['tabel'] as $t)
                 {{-- Judul tabel --}}
