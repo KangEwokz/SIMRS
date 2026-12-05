@@ -261,7 +261,8 @@ class LogDnsBerkas
     // $tanggal 'YYYY-MM-DD', $jamAwal/$jamAkhir 'HH:MM'. Hanya baris ke-[$lewati+1 .. $lewati+$ambil] yang dikembalikan,
     // tapi semua baris cocok tetap dihitung (maks. $maks, lebih dari itu ditandai "terpotong").
     // Hasil: ['ada' => file ada?, 'baris' => [['waktu','ip','domain','platform'], ...], 'total' => int, 'terpotong' => bool]
-    public function cari(string $tanggal, string $jamAwal, string $jamAkhir, ?string $ip, ?string $kata, bool $hanyaBerisiko, int $lewati, int $ambil, int $maks = 10000): array
+    // $segmen = 3 oktet awal IP (mis. "10.11.12") untuk menyaring satu segmen /24, null = semua segmen
+    public function cari(string $tanggal, string $jamAwal, string $jamAkhir, ?string $ip, ?string $kata, bool $hanyaBerisiko, int $lewati, int $ambil, int $maks = 10000, ?string $segmen = null): array
     {
         // Path file tanggal itu
         $berkas = $this->folder().DIRECTORY_SEPARATOR.$tanggal.'.log';
@@ -280,6 +281,8 @@ class LogDnsBerkas
         $kata = $kata !== null && $kata !== '' ? strtolower($kata) : null;
         // Penanda IP untuk saring cepat (" 10.11.12.5 ")
         $ipCepat = $ip !== null && $ip !== '' ? ' '.$ip.' ' : null;
+        // Awalan IP segmen ("10.11.12.", titik akhir supaya 10.1.1 tidak ikut cocok dengan 10.1.10.x)
+        $awalanSegmen = $segmen !== null && $segmen !== '' ? $segmen.'.' : null;
         // Cache platform per domain (domain yang sama muncul berulang kali)
         $cache = [];
 
@@ -322,7 +325,7 @@ class LogDnsBerkas
         $terpotong = false;
 
         // Periksa satu baris. Kembali: 'henti' (lewat jam akhir / batas jumlah), atau 'lanjut'
-        $periksa = function (string $b) use ($awal, $akhir, $ip, $kata, $hanyaBerisiko, $lewati, $ambil, $maks, &$hasil, &$total, &$terpotong, &$cache): string {
+        $periksa = function (string $b) use ($awal, $akhir, $ip, $awalanSegmen, $kata, $hanyaBerisiko, $lewati, $ambil, $maks, &$hasil, &$total, &$terpotong, &$cache): string {
             // Belum sampai jam awal
             if (strncmp($b, $awal, 19) < 0) {
                 // Lewati
@@ -342,6 +345,11 @@ class LogDnsBerkas
             }
             // Filter IP (persis)
             if ($ip !== null && $ip !== '' && $kol[2] !== $ip) {
+                // Lewati
+                return 'lanjut';
+            }
+            // Filter segmen: IP harus berawalan 3 oktet segmen
+            if ($awalanSegmen !== null && ! str_starts_with($kol[2], $awalanSegmen)) {
                 // Lewati
                 return 'lanjut';
             }
@@ -377,8 +385,9 @@ class LogDnsBerkas
             return 'lanjut';
         };
 
-        // Teks yang pasti ada di baris yang dicari: " IP " (diapit spasi supaya .19 ≠ .192), atau kata domain
-        $jarum = $ipCepat ?? $kata;
+        // Teks yang pasti ada di baris yang dicari: " IP " (diapit spasi supaya .19 ≠ .192), kata domain,
+        // atau " 10.11.12." (awalan segmen, diawali spasi supaya hanya cocok di kolom IP)
+        $jarum = $ipCepat ?? $kata ?? ($awalanSegmen !== null ? ' '.$awalanSegmen : null);
         // Ada IP / kata: CARA CEPAT — baca per blok 1 MB dan lompat langsung ke kemunculan teks itu
         if ($jarum !== null) {
             // Sisa baris terpotong di akhir blok sebelumnya
@@ -449,7 +458,7 @@ class LogDnsBerkas
     // Cari dalam rentang waktu yang bisa melintasi beberapa tanggal: dari ($tanggalAwal + $jamAwal) sampai
     // ($tanggalAkhir + $jamAkhir). Setiap tanggal dibaca dari file-nya sendiri dengan cari(), lalu hasilnya disambung
     // dengan nomor halaman yang tetap benar di perbatasan antar-file. Hasil sama dengan cari().
-    public function cariRentang(string $tanggalAwal, string $jamAwal, string $tanggalAkhir, string $jamAkhir, ?string $ip, ?string $kata, bool $hanyaBerisiko, int $lewati, int $ambil, int $maks = 10000): array
+    public function cariRentang(string $tanggalAwal, string $jamAwal, string $tanggalAkhir, string $jamAkhir, ?string $ip, ?string $kata, bool $hanyaBerisiko, int $lewati, int $ambil, int $maks = 10000, ?string $segmen = null): array
     {
         // Penampung gabungan
         $gabung = ['ada' => false, 'baris' => [], 'total' => 0, 'terpotong' => false];
@@ -470,7 +479,7 @@ class LogDnsBerkas
             // Baris yang masih perlu diambil untuk halaman ini
             $ambilDiSini = max(0, $ambil - count($gabung['baris']));
             // Cari di file tanggal ini (sisa kuota jumlah maksimal)
-            $hasil = $this->cari($t, $dari, $sampai, $ip, $kata, $hanyaBerisiko, $lewatiDiSini, $ambilDiSini, $maks - $gabung['total']);
+            $hasil = $this->cari($t, $dari, $sampai, $ip, $kata, $hanyaBerisiko, $lewatiDiSini, $ambilDiSini, $maks - $gabung['total'], $segmen);
             // Ada file
             $gabung['ada'] = $gabung['ada'] || $hasil['ada'];
             // Sambung baris

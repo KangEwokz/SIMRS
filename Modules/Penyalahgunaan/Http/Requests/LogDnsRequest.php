@@ -38,6 +38,8 @@ class LogDnsRequest extends FormRequest
             'jam_akhir' => ['nullable', 'date_format:H:i'],
             // IP PC (opsional)
             'ip' => ['nullable', 'ipv4'],
+            // Segmen jaringan (opsional): hanya dari daftar config monitoring.segmen_log_dns
+            'segmen' => ['nullable', 'in:'.implode(',', array_keys(config('monitoring.segmen_log_dns', [])))],
             // Cari domain (opsional, hanya karakter nama domain)
             'cari' => ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9._-]+$/'],
             // Hanya platform berisiko (centang)
@@ -54,6 +56,8 @@ class LogDnsRequest extends FormRequest
             'tanggal_awal.in' => 'Tanggal hanya bisa kemarin atau hari ini (log disimpan 2 hari).',
             // Tanggal di luar pilihan
             'tanggal_akhir.in' => 'Tanggal hanya bisa kemarin atau hari ini (log disimpan 2 hari).',
+            // Segmen di luar daftar
+            'segmen.in' => 'Segmen tidak dikenal.',
             // Karakter aneh di pencarian
             'cari.regex' => 'Cari domain hanya boleh huruf, angka, titik, garis bawah, dan tanda hubung.',
         ];
@@ -63,6 +67,6 @@ class LogDnsRequest extends FormRequest
     public function attributes(): array
     {
         // Nama ramah
-        return ['tanggal_awal' => 'tanggal awal', 'tanggal_akhir' => 'tanggal akhir', 'jam_awal' => 'jam awal', 'jam_akhir' => 'jam akhir', 'ip' => 'IP PC', 'cari' => 'cari domain'];
+        return ['tanggal_awal' => 'tanggal awal', 'tanggal_akhir' => 'tanggal akhir', 'jam_awal' => 'jam awal', 'jam_akhir' => 'jam akhir', 'ip' => 'IP PC', 'segmen' => 'segmen', 'cari' => 'cari domain'];
     }
 }

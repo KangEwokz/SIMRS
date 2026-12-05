@@ -1,6 +1,7 @@
 {{-- Form filter log DNS bersama (4 Des 2026): dipakai halaman Jaringan › Log DNS dan bagian Bukti log DNS di Detail kasus,
      supaya filternya sama persis. Rentang = (tanggal awal + jam awal) s/d (tanggal akhir + jam akhir).
-     Variabel: $pilihanTanggal ['YYYY-MM-DD' => label], $filter (nilai terpakai), $tampilIp (bool, kolom IP PC),
+     Variabel: $pilihanTanggal ['YYYY-MM-DD' => label], $filter (nilai terpakai), $tampilIp (bool, kolom Segmen + IP PC),
+     $pilihanSegmen (opsional, ['10.11.12' => label] dari config monitoring.segmen_log_dns),
      $aksi (URL tujuan form, GET), $tombol (teks tombol, opsional) --}}
 <form method="GET" action="{{ $aksi }}" class="flex flex-wrap items-end gap-3">
     {{-- Tanggal awal --}}
@@ -39,8 +40,20 @@
         {{-- Input --}}
         <x-text-input id="jam_akhir" name="jam_akhir" type="time" :value="$filter['jam_akhir']" class="mt-1 block" />
     </div>
-    {{-- IP PC (hanya di halaman Log DNS; bukti kasus sudah satu IP) --}}
+    {{-- Segmen jaringan + IP PC (hanya di halaman Log DNS; bukti kasus sudah satu IP) --}}
     @if ($tampilIp)
+        {{-- Segmen /24 --}}
+        <div class="min-w-[200px]">
+            {{-- Label --}}
+            <span class="text-[13px] text-teks-sekunder">Segmen</span>
+            {{-- Pilihan (kosong = semua segmen) --}}
+            <x-select name="segmen" aria-label="Segmen" class="mt-1">
+                <option value="">Semua segmen</option>
+                @foreach ($pilihanSegmen ?? [] as $nilai => $label)
+                    <option value="{{ $nilai }}" @selected(($filter['segmen'] ?? '') === (string) $nilai)>{{ $label }}</option>
+                @endforeach
+            </x-select>
+        </div>
         <div class="min-w-[150px]">
             {{-- Label --}}
             <label for="ip" class="text-[13px] text-teks-sekunder">IP PC</label>

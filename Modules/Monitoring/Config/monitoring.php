@@ -14,6 +14,17 @@ return [
     // IP yang tidak boleh diputus / diblokir (selain IP router itu sendiri): gateway utama RS
     'ip_dilindungi' => ['10.11.12.1', '10.10.10.1'],
 
+    // Segmen jaringan (/24) untuk filter "Segmen" di halaman Log DNS (permintaan Mas Rahman 6 Des 2026).
+    // Kunci = 3 oktet awal IP (tanpa titik akhir), nilai = label pilihan. Tambah baris di sini kalau ada segmen baru.
+    'segmen_log_dns' => [
+        // Segmen gateway 10.10.10.1
+        '10.10.10' => '10.10.10.x (gateway 10.10.10.1)',
+        // Segmen gateway 10.11.12.1
+        '10.11.12' => '10.11.12.x (gateway 10.11.12.1)',
+        // Segmen 10.0.0.x (10.0.0.100)
+        '10.0.0' => '10.0.0.x (10.0.0.100)',
+    ],
+
     // Port yang dicek tombol "Ping & port" per kategori perangkat
     'port' => [
         // MikroTik: SSH, web, WinBox

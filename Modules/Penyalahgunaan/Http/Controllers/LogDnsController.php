@@ -15,7 +15,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 // Halaman Log DNS (keputusan Mas Rahman 4 Des 2026): melihat file log DNS harian hasil syslog MikroTik
-// (hari ini + kemarin, opsi B) dengan filter tanggal, jam awal–akhir, IP, cari domain, hanya platform berisiko.
+// (hari ini + kemarin, opsi B) dengan filter tanggal, jam awal–akhir, segmen jaringan, IP, cari domain, hanya platform berisiko.
 // TANPA database: dibaca langsung dari file. Hak akses tersendiri log_dns:lihat (awalnya hanya Administrator).
 // Tidak ada tombol unduh/cetak: bukti per kasus sudah masuk lampiran Surat Pernyataan.
 class LogDnsController extends Controller
@@ -55,7 +55,7 @@ class LogDnsController extends Controller
         $halaman = max(1, (int) $request->query('page', 1));
 
         // Cari di file (bisa melintasi kemarin → hari ini)
-        $hasil = $berkas->cariRentang($tanggalAwal, $jamAwal, $tanggalAkhir, $jamAkhir, $data['ip'] ?? null, $data['cari'] ?? null, (bool) ($data['berisiko'] ?? false), ($halaman - 1) * self::PER_HALAMAN, self::PER_HALAMAN);
+        $hasil = $berkas->cariRentang($tanggalAwal, $jamAwal, $tanggalAkhir, $jamAkhir, $data['ip'] ?? null, $data['cari'] ?? null, (bool) ($data['berisiko'] ?? false), ($halaman - 1) * self::PER_HALAMAN, self::PER_HALAMAN, segmen: $data['segmen'] ?? null);
         // Paginator manual (link halaman membawa filter)
         $daftar = new LengthAwarePaginator($hasil['baris'], $hasil['total'], self::PER_HALAMAN, $halaman, ['path' => $request->url(), 'query' => $request->query()]);
 
@@ -71,8 +71,10 @@ class LogDnsController extends Controller
             'penerimaHidup' => $berkas->tersedia(),
             // Pilihan tanggal
             'pilihanTanggal' => $pilihanTanggal,
+            // Pilihan segmen jaringan (config)
+            'pilihanSegmen' => config('monitoring.segmen_log_dns', []),
             // Nilai filter terpakai (untuk mengisi ulang form)
-            'filter' => ['tanggal_awal' => $tanggalAwal, 'tanggal_akhir' => $tanggalAkhir, 'jam_awal' => $jamAwal, 'jam_akhir' => $jamAkhir, 'ip' => $data['ip'] ?? '', 'cari' => $data['cari'] ?? '', 'berisiko' => (bool) ($data['berisiko'] ?? false)],
+            'filter' => ['tanggal_awal' => $tanggalAwal, 'tanggal_akhir' => $tanggalAkhir, 'jam_awal' => $jamAwal, 'jam_akhir' => $jamAkhir, 'ip' => $data['ip'] ?? '', 'segmen' => $data['segmen'] ?? '', 'cari' => $data['cari'] ?? '', 'berisiko' => (bool) ($data['berisiko'] ?? false)],
         ]);
     }
 }

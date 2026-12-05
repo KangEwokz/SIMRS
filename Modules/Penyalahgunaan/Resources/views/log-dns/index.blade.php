@@ -31,8 +31,10 @@
                 'pilihanTanggal' => collect($pilihanTanggal)->mapWithKeys(fn ($label, $nilai) => [$nilai => $label.' ('.\Illuminate\Support\Carbon::parse($nilai)->translatedFormat('j M').')'])->all(),
                 // Nilai terpakai
                 'filter' => $filter,
-                // Ada kolom IP
+                // Ada kolom Segmen + IP
                 'tampilIp' => true,
+                // Pilihan segmen jaringan
+                'pilihanSegmen' => $pilihanSegmen,
                 // Tujuan form = halaman ini
                 'aksi' => route('log-dns.index'),
             ])

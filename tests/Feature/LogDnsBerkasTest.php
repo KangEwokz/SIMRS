@@ -211,6 +211,39 @@ class LogDnsBerkasTest extends TestCase
         $this->actingAs($admin)->get('/log-dns?tanggal_awal=2026-12-03&tanggal_akhir=2026-12-03&jam_awal=00:00&jam_akhir=23:59')->assertOk()->assertSee('Belum ada file log untuk tanggal ini.');
     }
 
+    // Filter segmen /24 (6 Des 2026): hanya IP berawalan 3 oktet segmen; 10.1.1 tidak ikut cocok dengan 10.1.10.x
+    public function test_filter_segmen(): void
+    {
+        // Sekarang 4 Des 10:00
+        Carbon::setTestNow('2026-12-04 10:00:00');
+        // Admin
+        $admin = User::factory()->create(['grup_id' => Grup::where('is_sistem', true)->value('id')]);
+        // Baris dari 3 segmen + IP yang mirip awalan (10.10.100.x bukan segmen 10.10.10)
+        $this->berkas->tulis([
+            // Segmen 10.10.10
+            ['waktu' => Carbon::parse('2026-12-04 09:10:00'), 'ip' => '10.10.10.25', 'domain' => 'segmen-satu.contoh.com'],
+            // Segmen 10.11.12
+            ['waktu' => Carbon::parse('2026-12-04 09:11:00'), 'ip' => '10.11.12.192', 'domain' => 'segmen-dua.contoh.com'],
+            // Segmen 10.0.0
+            ['waktu' => Carbon::parse('2026-12-04 09:12:00'), 'ip' => '10.0.0.100', 'domain' => 'segmen-server.contoh.com'],
+            // Mirip awalan, tapi segmen lain
+            ['waktu' => Carbon::parse('2026-12-04 09:13:00'), 'ip' => '10.10.100.7', 'domain' => 'bukan-segmen.contoh.com'],
+        ]);
+        // Service langsung: segmen 10.10.10 → 1 baris (10.10.100.7 tidak ikut)
+        $hasil = $this->berkas->cari('2026-12-04', '09:00', '10:00', null, null, false, 0, 25, segmen: '10.10.10');
+        // Satu baris
+        $this->assertSame(['segmen-satu.contoh.com'], array_column($hasil['baris'], 'domain'));
+        // Segmen + kata domain sekaligus
+        $this->assertSame(0, $this->berkas->cari('2026-12-04', '09:00', '10:00', null, 'segmen-dua', false, 0, 25, segmen: '10.10.10')['total']);
+
+        // Halaman: pilihan segmen tampil
+        $this->actingAs($admin)->get('/log-dns')->assertOk()->assertSee('Semua segmen')->assertSee('10.11.12.x (gateway 10.11.12.1)');
+        // Filter segmen 10.0.0 → hanya baris server
+        $this->actingAs($admin)->get('/log-dns?segmen=10.0.0')->assertOk()->assertSee('segmen-server.contoh.com')->assertDontSee('segmen-satu.contoh.com')->assertDontSee('segmen-dua.contoh.com');
+        // Segmen di luar daftar → galat validasi
+        $this->actingAs($admin)->get('/log-dns?segmen=192.168.1')->assertSessionHasErrors('segmen');
+    }
+
     // Rentang tanggal awal–akhir melintasi tengah malam: kemarin 23:50 s/d hari ini 00:10, halaman tetap benar
     public function test_rentang_lintas_tanggal(): void
     {
