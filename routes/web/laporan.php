@@ -18,6 +18,8 @@ use Modules\Laporan\Http\Controllers\LaporanAssetCareController;
 use Modules\Laporan\Http\Controllers\LaporanVoucherController;
 // Controller Laporan Catatan Backup
 use Modules\Laporan\Http\Controllers\LaporanBackupController;
+// Controller Laporan Jaringan & Server
+use Modules\Laporan\Http\Controllers\LaporanJaringanController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -73,4 +75,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/backup/excel', [LaporanBackupController::class, 'excel'])->name('laporan.backup.excel')->middleware('akses:laporan_backup,ekspor');
     // Cetak PDF
     Route::get('/laporan/backup/pdf', [LaporanBackupController::class, 'pdf'])->name('laporan.backup.pdf')->middleware('akses:laporan_backup,cetak');
+
+    // ===== Laporan Jaringan & Server (langkah 10.9) =====
+    // Halaman laporan
+    Route::get('/laporan/jaringan', [LaporanJaringanController::class, 'index'])->name('laporan.jaringan')->middleware('akses:laporan_jaringan,lihat');
+    // Ekspor Excel
+    Route::get('/laporan/jaringan/excel', [LaporanJaringanController::class, 'excel'])->name('laporan.jaringan.excel')->middleware('akses:laporan_jaringan,ekspor');
+    // Cetak PDF
+    Route::get('/laporan/jaringan/pdf', [LaporanJaringanController::class, 'pdf'])->name('laporan.jaringan.pdf')->middleware('akses:laporan_jaringan,cetak');
 });
