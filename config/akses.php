@@ -84,6 +84,8 @@ return [
         'laporan_jaringan' => ['label' => 'Laporan jaringan & server', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan platform internet (langkah 10.10): ringkasan log DNS per unit / per IP
         'laporan_dns' => ['label' => 'Laporan platform internet', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+        // Laporan Rekap IT (langkah 10.13): muara semua laporan modul. Cetak = Print out & PDF, Export = Excel (& PPT di 10.14)
+        'laporan_rekap_it' => ['label' => 'Laporan rekap IT', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'Print out & PDF', 'ekspor' => 'Excel']],
 
         // ===== Master data (7 tabel terpisah) =====
         'master_unit' => ['label' => 'Unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],

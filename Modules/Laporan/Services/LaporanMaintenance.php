@@ -168,6 +168,22 @@ class LaporanMaintenance
             ->mapWithKeys(fn (JenisProses $j) => [$j->label() => (int) $hasil[$j->value]]);
     }
 
+    // Jumlah tiket per jam panggil 00–23 (dipakai Laporan Rekap IT untuk rentang 1 hari, langkah 10.13), GROUP BY di database
+    public function perJam(): Collection
+    {
+        // [jam => jumlah]
+        $data = $this->dasar()
+            // Jam panggil + jumlah
+            ->selectRaw('CAST(EXTRACT(HOUR FROM panggil_at) AS integer) AS jam, COUNT(*) AS jumlah')
+            // Per jam
+            ->groupByRaw('EXTRACT(HOUR FROM panggil_at)')
+            // Jadi [jam => jumlah]
+            ->pluck('jumlah', 'jam');
+
+        // 24 jam, jam tanpa tiket = 0
+        return collect(range(0, 23))->map(fn ($j) => ['nama' => sprintf('%02d', $j), 'jumlah' => (int) ($data[$j] ?? 0)]);
+    }
+
     // Tren jumlah tiket dalam periode: per hari (≤31 hari) / per minggu (≤±3 bulan) / per bulan (lebih).
     // Hasil: [['kunci', 'awal', 'akhir', 'nama', 'belum', 'jumlah'], ...], GROUP BY di database
     public function tren(): Collection

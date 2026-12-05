@@ -6,7 +6,7 @@
 //   'judul'      = judul kartu
 //   'keterangan' = isi singkat laporan
 //   'ikon'       = nama ikon (resources/views/components/ikon.blade.php)
-//   'kelompok'   = 'modul' (laporan per modul) atau 'rekap' (muara: bulanan / tahunan)
+//   'kelompok'   = 'modul' (laporan per modul) atau 'rekap' (muara: Laporan Rekap IT, rentang tanggal bebas)
 //   'route'      = nama route laporan; null = belum dibuat (kartu tampil redup khusus Administrator)
 //   'modul'      = modul hak akses (config/akses.php); kartu tampil kalau grup boleh "lihat"
 //   'langkah'    = nomor langkah pengerjaan (ditampilkan selama laporan belum dibuat)
@@ -31,7 +31,7 @@ return [
         // Platform internet per unit (ringkasan DNS harian)
         'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => 'laporan.dns', 'modul' => 'laporan_dns', 'langkah' => '10.10'],
         // Laporan Rekap IT (muara, pengganti Laporan Bulanan + Tahunan, keputusan 5 Des 2026): rentang tanggal bebas maks. 1 tahun
-        'rekap_it' => ['judul' => 'Laporan Rekap IT', 'keterangan' => 'Rekap + grafik semua modul untuk rentang tanggal bebas (sehari, sebulan, setahun) + kondisi aset per unit & kategori.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => null, 'modul' => null, 'langkah' => '10.13'],
+        'rekap_it' => ['judul' => 'Laporan Rekap IT', 'keterangan' => 'Rekap + grafik semua modul untuk rentang tanggal bebas (sehari, sebulan, setahun) + kondisi aset per unit & kategori.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => 'laporan.rekap-it', 'modul' => 'laporan_rekap_it', 'langkah' => '10.13'],
     ],
 
 ];

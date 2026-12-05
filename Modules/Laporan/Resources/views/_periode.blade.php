@@ -1,7 +1,8 @@
 {{--
     Bagian "aksi" header semua laporan modul (langkah 10.11): tanggal awal – akhir (kalender) + Tampilkan + pintas,
     lalu Ekspor Excel & Cetak PDF dengan rentang yang sama. Bawaan hari ini – hari ini, maksimal 1 tahun.
-    Variabel: $laporan (punya ->periode), $modul (modul hak akses), $route (awalan nama route, mis. 'laporan.rutin')
+    Variabel: $laporan (punya ->periode), $modul (modul hak akses), $route (awalan nama route, mis. 'laporan.rutin'),
+    $printOut (opsional, true = tombol Print out ke route '<route>.cetak', khusus Laporan Rekap IT 10.13)
 --}}
 @php
     // Periode yang sedang ditampilkan
@@ -39,6 +40,12 @@
 @akses($modul, 'ekspor')
     <x-secondary-button :href="route($route.'.excel', $periode->parameter())">Ekspor Excel</x-secondary-button>
 @endakses
+{{-- Print out (cetak dari browser): khusus laporan yang memintanya, izin cetak --}}
+@if (! empty($printOut))
+    @akses($modul, 'cetak')
+        <x-secondary-button :href="route($route.'.cetak', $periode->parameter())" target="_blank">Print out</x-secondary-button>
+    @endakses
+@endif
 {{-- Cetak PDF: hanya grup dengan izin cetak modul ini --}}
 @akses($modul, 'cetak')
     <x-primary-button :href="route($route.'.pdf', $periode->parameter())" target="_blank">Cetak PDF</x-primary-button>

@@ -41,13 +41,13 @@ class LaporanIndukTest extends TestCase
         $this->actingAs($this->staf())->get('/laporan')->assertOk()
             // Kartu Laporan Maintenance menaut ke /laporan/maintenance
             ->assertSee('Laporan Maintenance')->assertSee(route('laporan.maintenance'), false)
-            // Kartu yang belum dibuat tidak tampil untuk staf
-            ->assertDontSee('Langkah 10.4')->assertDontSee('Laporan Rekap IT');
+            // Kartu Laporan Rekap IT (10.13, Staf IT diberi lihat lewat migration) menaut ke /laporan/rekap-it; tanpa tanda "Langkah 10.x"
+            ->assertSee('Laporan Rekap IT')->assertSee(route('laporan.rekap-it'), false)->assertDontSee('Langkah 10.');
         // Menu sidebar bernama "Laporan"
         $this->actingAs($this->staf())->get('/dashboard')->assertSee(route('laporan.index'), false);
     }
 
-    // Administrator: juga melihat kartu laporan yang belum dibuat (redup, tanpa tautan)
+    // Administrator: urut rekap dulu lalu modul; semua kartu sudah dibuat (tidak ada lagi kartu redup "Langkah 10.x")
     public function test_admin_melihat_rancangan(): void
     {
         // Akun admin
@@ -55,7 +55,7 @@ class LaporanIndukTest extends TestCase
         // Kartu rencana tampil dengan nomor langkah, urut rekap dulu lalu modul
         $this->actingAs($admin)->get('/laporan')->assertOk()
             ->assertSeeInOrder(['Laporan rekap', 'Laporan Rekap IT', 'Laporan per modul', 'Laporan Maintenance', 'Laporan Pekerjaan Rutin'])
-            ->assertSee('Langkah 10.13');
+            ->assertSee(route('laporan.rekap-it'), false)->assertDontSee('Langkah 10.');
     }
 
     // Alamat lama /laporan?bulan=..&tahun=.. diarahkan ke Laporan Maintenance dengan filter yang sama
@@ -71,7 +71,7 @@ class LaporanIndukTest extends TestCase
     public function test_tanpa_izin_laporan(): void
     {
         // Cabut izin laporan Staf IT
-        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns'])->delete();
+        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_rekap_it'])->delete();
         // Akun dimuat ulang
         $staf = $this->staf();
         // Halaman induk 403

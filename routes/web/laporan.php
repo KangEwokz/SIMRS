@@ -22,6 +22,8 @@ use Modules\Laporan\Http\Controllers\LaporanBackupController;
 use Modules\Laporan\Http\Controllers\LaporanJaringanController;
 // Controller Laporan Platform Internet (ringkasan DNS)
 use Modules\Laporan\Http\Controllers\LaporanDnsController;
+// Controller Laporan Rekap IT (langkah 10.13)
+use Modules\Laporan\Http\Controllers\LaporanRekapItController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -93,4 +95,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/dns/excel', [LaporanDnsController::class, 'excel'])->name('laporan.dns.excel')->middleware('akses:laporan_dns,ekspor');
     // Cetak PDF
     Route::get('/laporan/dns/pdf', [LaporanDnsController::class, 'pdf'])->name('laporan.dns.pdf')->middleware('akses:laporan_dns,cetak');
+
+    // Laporan Rekap IT (langkah 10.13): halaman, Print out (cetak browser), PDF ber-kop, Excel
+    Route::get('/laporan/rekap-it', [LaporanRekapItController::class, 'index'])->name('laporan.rekap-it')->middleware('akses:laporan_rekap_it,lihat');
+    // Print out: tampilan ramah kertas + kop, langsung membuka dialog cetak browser (fungsi Cetak)
+    Route::get('/laporan/rekap-it/cetak', [LaporanRekapItController::class, 'cetak'])->name('laporan.rekap-it.cetak')->middleware('akses:laporan_rekap_it,cetak');
+    // PDF ber-kop (fungsi Cetak)
+    Route::get('/laporan/rekap-it/pdf', [LaporanRekapItController::class, 'pdf'])->name('laporan.rekap-it.pdf')->middleware('akses:laporan_rekap_it,cetak');
+    // Excel satu sheet per modul (fungsi Export)
+    Route::get('/laporan/rekap-it/excel', [LaporanRekapItController::class, 'excel'])->name('laporan.rekap-it.excel')->middleware('akses:laporan_rekap_it,ekspor');
 });
