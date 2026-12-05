@@ -63,7 +63,7 @@
     <h2>Per petugas</h2>
     @if ($perPetugas->isEmpty())
         {{-- Tidak ada --}}
-        <p class="kecil">Belum ada perawatan bulan ini.</p>
+        <p class="kecil">Belum ada perawatan periode ini.</p>
     @else
         <table class="data">
             {{-- Judul kolom --}}
@@ -104,13 +104,15 @@
         <h2>Daftar perawatan ({{ $daftarPerawatan->count() }})</h2>
         @if ($daftarPerawatan->isEmpty())
             {{-- Tidak ada --}}
-            <p class="kecil">Belum ada perawatan bulan ini.</p>
+            <p class="kecil">Belum ada perawatan periode ini.</p>
         @else
+            {{-- Dipecah per 30 baris: dompdf lambat kalau satu tabel panjang melintasi banyak halaman (rentang setahun) --}}
+            @foreach ($daftarPerawatan->chunk(30) as $potongan)
             <table class="data rapat">
-                {{-- Judul kolom --}}
+                {{-- Judul kolom (diulang tiap potongan) --}}
                 <tr><th>No</th><th>Tanggal</th><th>Titik lokasi</th><th>Unit</th><th>Periode</th><th>Petugas</th><th>Disetujui oleh</th></tr>
-                {{-- Satu baris per perawatan --}}
-                @foreach ($daftarPerawatan as $n => $c)
+                {{-- Satu baris per perawatan (kunci asli dipertahankan, nomor urut berlanjut) --}}
+                @foreach ($potongan as $n => $c)
                     @php($setuju = $c->persetujuan->first())
                     <tr>
                         {{-- Nomor --}}
@@ -130,6 +132,7 @@
                     </tr>
                 @endforeach
             </table>
+            @endforeach
         @endif
 
         {{-- Waktu cetak --}}

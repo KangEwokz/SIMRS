@@ -3,8 +3,11 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
-// Helper tanggal
-use Illuminate\Support\Carbon;
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Koleksi
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
@@ -14,7 +17,7 @@ use Modules\Monitoring\Models\PerangkatJaringan;
 // Model kasus penyalahgunaan internet
 use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 
-// Rekap Laporan Jaringan & Server satu bulan (langkah 10.9):
+// Rekap Laporan Jaringan & Server untuk rentang tanggal awal – akhir (rentang 10.11) (langkah 10.9):
 // (1) Penyalahgunaan Internet: periode = waktu ditindak (ditindak_at); platform dikenali dari kolom temuan dengan kamus
 //     platform Monitoring (config monitoring.platform: nama + kata kunci), dihitung di database (satu kasus bisa >1 platform);
 // (2) inventaris perangkat jaringan = keadaan saat ini (status online/offline = hasil cek terakhir, tanpa SSH);
@@ -22,33 +25,14 @@ use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Platform internet per unit dari ringkasan DNS harian menyusul di langkah 10.10.
 class LaporanJaringan
 {
-    // Awal bulan
-    public readonly Carbon $awal;
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
-    // Akhir bulan (detik terakhir, ditindak_at bertipe timestamp)
-    public readonly Carbon $akhir;
-
-    // Siapkan rentang satu bulan
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
-    {
-        // Awal bulan
-        $this->awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        // Akhir bulan
-        $this->akhir = $this->awal->copy()->endOfMonth();
-    }
-
-    // Nama periode, mis. "November 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan + tahun bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
-
-    // Query dasar kasus bulan ini (alias k)
+    // Query dasar kasus periode ini (alias k)
     private function queryKasus()
     {
         // Kasus tidak terhapus yang ditindak dalam rentang
-        return DB::table('penyalahgunaan_internet AS k')->whereNull('k.deleted_at')->whereBetween('k.ditindak_at', [$this->awal, $this->akhir]);
+        return DB::table('penyalahgunaan_internet AS k')->whereNull('k.deleted_at')->whereBetween('k.ditindak_at', [$this->awal, $this->periode->sampai()]);
     }
 
     // ===== (1) Penyalahgunaan Internet =====
@@ -130,7 +114,7 @@ class LaporanJaringan
         $gabung = fn () => DB::query()
             // Daftar pola
             ->fromRaw("(VALUES {$values}) AS p(nama, pola)", $binding)
-            // Kasus bulan ini yang temuannya cocok
+            // Kasus periode ini yang temuannya cocok
             ->joinSub($this->queryKasus()->select('k.id', 'k.temuan', 'k.status'), 'k', fn ($j) => $j->whereRaw('k.temuan ILIKE p.pola'));
 
         // Hitung kasus unik per platform
@@ -166,25 +150,19 @@ class LaporanJaringan
         return $hasil;
     }
 
-    // Kasus per bulan Jan–Des tahun terpilih
-    public function kasusPerBulan(): Collection
+    // Tren kasus per hari / minggu / bulan (sesuai panjang rentang, langkah 10.11); kelompok kosong = 0
+    public function kasusTren(): Collection
     {
-        // GROUP BY bulan ditindak
-        $data = DB::table('penyalahgunaan_internet AS k')->whereNull('k.deleted_at')
-            // Rentang setahun
-            ->whereBetween('k.ditindak_at', [$this->awal->copy()->startOfYear(), $this->awal->copy()->endOfYear()])
-            // Nomor bulan + jumlah
-            ->selectRaw('EXTRACT(MONTH FROM k.ditindak_at)::int AS bln, COUNT(*) AS total')
-            // Per bulan
-            ->groupByRaw('EXTRACT(MONTH FROM k.ditindak_at)')
-            // [bln => total]
-            ->pluck('total', 'bln');
+        // Kunci kelompok dari waktu ditindak
+        $kunci = $this->periode->sqlTren('k.ditindak_at');
+        // GROUP BY kelompok di database
+        $data = $this->queryKasus()->selectRaw("{$kunci} AS kunci, COUNT(*) AS total")->groupByRaw($kunci)->get()->keyBy('kunci');
 
-        // 12 bulan, kosong = 0
-        return collect(range(1, 12))->map(fn ($b) => ['bulan' => $b, 'nama' => Carbon::create($this->tahun, $b, 1)->translatedFormat('M'), 'total' => (int) ($data[$b] ?? 0)]);
+        // Semua kelompok
+        return $this->periode->isiTren($data, fn ($r) => ['total' => (int) ($r->total ?? 0)]);
     }
 
-    // Pelaku berulang dalam tahun berjalan (1 Jan s/d akhir bulan terpilih): NIK yang sama ≥ 2 kasus
+    // Pelaku berulang dalam tahun berjalan (1 Jan s/d tanggal akhir periode): NIK yang sama ≥ 2 kasus
     public function pelakuBerulang(): Collection
     {
         // GROUP BY NIK
@@ -220,24 +198,24 @@ class LaporanJaringan
             ->get();
     }
 
-    // Query dasar pelaku berulang: kasus 1 Jan tahun terpilih s/d akhir bulan terpilih + unit
+    // Query dasar pelaku berulang: kasus 1 Jan tahun tanggal awal s/d tanggal akhir + unit
     private function queryBerulang()
     {
         // Kasus tidak terhapus dalam rentang tahun berjalan
         return DB::table('penyalahgunaan_internet AS k')->whereNull('k.deleted_at')
-            // Rentang 1 Jan – akhir bulan
-            ->whereBetween('k.ditindak_at', [$this->awal->copy()->startOfYear(), $this->akhir])
+            // Rentang 1 Jan tahun tanggal akhir (atau tanggal awal kalau lebih dulu) s/d tanggal akhir 23.59
+            ->whereBetween('k.ditindak_at', [$this->periode->sejakAwalTahun()->awal, $this->periode->sampai()])
             // Nama unit
             ->leftJoin('units AS u', 'u.id', '=', 'k.unit_id');
     }
 
-    // Daftar kasus bulan ini (halaman, Excel, lampiran PDF), relasi di-eager load
+    // Daftar kasus periode ini (halaman, Excel, lampiran PDF), relasi di-eager load
     public function daftarKasus(): Collection
     {
         // Kasus dalam rentang
         return PenyalahgunaanInternet::query()
             // Rentang ditindak
-            ->whereBetween('ditindak_at', [$this->awal, $this->akhir])
+            ->whereBetween('ditindak_at', [$this->awal, $this->periode->sampai()])
             // Kolom yang ditampilkan (tanpa log DNS & foto supaya ringan)
             ->select('id', 'alamat_ip', 'nama_perangkat', 'temuan', 'peringatan_klien_id', 'blokir_jenis', 'ditindak_oleh', 'ditindak_at', 'status', 'nik', 'nama', 'unit_id', 'dibuka_at', 'file_surat')
             // Relasi unit + penindak
@@ -294,6 +272,6 @@ class LaporanJaringan
     public function voucher(): LaporanVoucher
     {
         // Objek laporan voucher bulan yang sama
-        return new LaporanVoucher($this->tahun, $this->bulan);
+        return new LaporanVoucher($this->periode);
     }
 }

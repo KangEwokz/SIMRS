@@ -1,11 +1,11 @@
-{{-- Halaman Laporan Catatan Backup (langkah 10.8). Variabel dari LaporanBackupController::dataLaporan() + $daftar (paginate 25) + $pilihanTahun --}}
+{{-- Halaman Laporan Catatan Backup (langkah 10.8). Variabel dari LaporanBackupController::dataLaporan() + $daftar (paginate 25), rentang tanggal 10.11 --}}
 @use('App\Support\Format')
 @use('Modules\Laporan\Services\LaporanBackup')
 @php
     // Warna kotak per status hari
     $warnaHari = ['ada' => 'bg-selesai-latar text-selesai', 'tanpa' => 'bg-rusak-latar text-rusak', 'belum_waktunya' => 'bg-latar-tab text-teks-sekunder'];
-    // Nilai tertinggi per bulan untuk panjang batang
-    $maksBulan = max(1, collect($perBulan)->max('jumlah'));
+    // Nilai tertinggi per kelompok tren untuk panjang batang
+    $maksTren = max(1, $tren->max('jumlah'));
 @endphp
 <x-app-layout>
     {{-- Judul: "Laporan Catatan Backup November 2026" --}}
@@ -31,7 +31,8 @@
             <x-kpi label="Hari tanpa backup" keterangan="sampai hari ini"><span class="{{ $ringkasan['hariTanpa'] ? 'text-rusak' : '' }}">{{ $ringkasan['hariTanpa'] }}</span></x-kpi>
         </section>
 
-        {{-- Kalender per hari --}}
+        {{-- Kalender per hari (rentang ≤31 hari) --}}
+        @if ($laporan->periode->satuanTren() === 'hari')
         <x-kartu>
             {{-- Judul + keterangan warna --}}
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -53,8 +54,9 @@
                 @endforeach
             </div>
         </x-kartu>
+        @endif
 
-        {{-- Per petugas dan per bulan --}}
+        {{-- Per petugas dan tren --}}
         <div class="grid gap-6 xl:grid-cols-2">
             {{-- Per petugas --}}
             <x-kartu :padding="false">
@@ -95,29 +97,31 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup bulan ini.</td></tr>
+                        <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
 
-            {{-- Per bulan tahun terpilih --}}
+            {{-- Tren per minggu / bulan (rentang > 31 hari; ≤31 hari sudah ada kalender di atas) --}}
+            @if ($laporan->periode->satuanTren() !== 'hari')
             <x-kartu>
                 {{-- Judul --}}
-                <h2 class="mb-4 text-base font-bold">Per bulan {{ $laporan->tahun }}</h2>
-                {{-- Satu baris per bulan --}}
+                <h2 class="mb-4 text-base font-bold">Backup {{ $laporan->periode->judulTren() }}</h2>
+                {{-- Satu baris per kelompok --}}
                 <div class="space-y-1.5">
-                    @foreach ($perBulan as $b)
-                        <div class="flex items-center gap-2 text-sm {{ $b['bulan'] === $laporan->bulan ? 'font-semibold' : '' }}">
-                            {{-- Nama bulan --}}
-                            <span class="w-9 text-teks-sekunder">{{ $b['nama'] }}</span>
+                    @foreach ($tren as $k)
+                        <div class="flex items-center gap-2 text-sm" title="{{ $k['hariTanpa'] }} hari tanpa backup">
+                            {{-- Nama kelompok --}}
+                            <span class="w-28 whitespace-nowrap text-teks-sekunder">{{ $k['nama'] }}</span>
                             {{-- Batang jumlah --}}
-                            <div class="h-2 flex-1 rounded-full bg-latar-tab"><div class="h-2 rounded-full bg-aksen" style="width: {{ round($b['jumlah'] / $maksBulan * 100) }}%"></div></div>
-                            {{-- Jumlah + kapasitas --}}
-                            <span class="w-36 text-right tabular-nums">{{ $b['jumlah'] }} · {{ LaporanBackup::ukuran($b['total_mb']) }}</span>
+                            <div class="h-2 flex-1 rounded-full bg-latar-tab"><div class="h-2 rounded-full bg-aksen" style="width: {{ round($k['jumlah'] / $maksTren * 100) }}%"></div></div>
+                            {{-- Jumlah + kapasitas + hari tanpa backup --}}
+                            <span class="w-44 text-right tabular-nums">{{ $k['jumlah'] }} · {{ LaporanBackup::ukuran($k['total_mb']) }}@if ($k['hariTanpa']) · <span class="text-rusak">{{ $k['hariTanpa'] }} hr</span>@endif</span>
                         </div>
                     @endforeach
                 </div>
             </x-kartu>
+            @endif
         </div>
 
         {{-- Daftar backup --}}
@@ -163,7 +167,7 @@
                     </tr>
                 @empty
                     {{-- Tidak ada --}}
-                    <tr><td colspan="7" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup bulan ini.</td></tr>
+                    <tr><td colspan="7" class="py-8 text-center text-teks-sekunder">Belum ada catatan backup periode ini.</td></tr>
                 @endforelse
             </x-tabel>
             {{-- Navigasi halaman --}}

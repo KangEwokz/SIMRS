@@ -17,8 +17,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 // Tipe response umum (PDF)
 use Illuminate\Http\Response;
-// Facade database (tanggal ringkasan paling awal)
-use Illuminate\Support\Facades\DB;
 // Tipe response halaman view
 use Illuminate\View\View;
 // Facade Laravel Excel
@@ -33,17 +31,14 @@ class LaporanDnsController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
         $laporan = $this->laporanDari($request);
 
         // Tampilkan view dengan semua rekap
-        return view('laporan::dns.index', $this->dataLaporan($laporan) + [
-            // Pilihan tahun dari ringkasan paling awal
-            'pilihanTahun' => $this->pilihanTahun(DB::table('log_dns_ringkasan')->min('tanggal')),
-        ]);
+        return view('laporan::dns.index', $this->dataLaporan($laporan));
     }
 
     // Unduh Excel (satu sheet per rekap)
@@ -53,7 +48,7 @@ class LaporanDnsController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-platform-internet-2026-11.xlsx
-        return Excel::download(new LaporanDnsExport($laporan), 'laporan-platform-internet-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanDnsExport($laporan), 'laporan-platform-internet-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + per platform + per unit + PC teratas + per bulan + tanda tangan, lampiran unit × platform
@@ -68,7 +63,7 @@ class LaporanDnsController extends Controller
             'unitPlatform' => $laporan->unitPlatform(),
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-platform-internet-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-platform-internet-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -86,20 +81,15 @@ class LaporanDnsController extends Controller
             'perUnit' => $laporan->perUnit(),
             // PC dengan platform berisiko terbanyak
             'ipTeratas' => $laporan->ipTeratas(),
-            // Per hari dalam bulan
-            'perHari' => $laporan->perHari(),
-            // Per bulan Jan–Des
-            'perBulan' => $laporan->perBulan(),
+            // Tren per hari / minggu / bulan
+            'tren' => $laporan->tren(),
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanDns
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanDns($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanDns($this->periodeDari($request));
     }
 }

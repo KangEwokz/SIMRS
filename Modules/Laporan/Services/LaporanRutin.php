@@ -3,6 +3,11 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Enum shift
 use App\Enums\Shift;
 // Helper tanggal
@@ -16,34 +21,15 @@ use Modules\Rutin\Models\MorningCheckTemuan;
 // Penghitung kepatuhan per tanggal × shift
 use Modules\Rutin\Services\KepatuhanRutin;
 
-// Rekap Laporan Pekerjaan Rutin satu bulan (langkah 10.4). Semua rekap memakai rentang tanggal yang sama
+// Rekap Laporan Pekerjaan Rutin untuk rentang tanggal awal – akhir (langkah 10.4, rentang bebas sejak 10.11). Semua rekap memakai rentang tanggal yang sama
 // dan dihitung dengan GROUP BY di database. Hanya status "selesai" yang dihitung sebagai item tercentang.
 class LaporanRutin
 {
-    // Tanggal awal bulan
-    public readonly Carbon $awal;
-
-    // Tanggal akhir bulan
-    public readonly Carbon $akhir;
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
     // Hasil KepatuhanRutin (disimpan supaya tidak dihitung dua kali)
     private ?array $kepatuhan = null;
-
-    // Siapkan rentang satu bulan
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
-    {
-        // Awal bulan jam 00.00
-        $this->awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        // Akhir bulan jam 00.00 (KepatuhanRutin bekerja per hari)
-        $this->akhir = $this->awal->copy()->endOfMonth()->startOfDay();
-    }
-
-    // Nama periode, mis. "November 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan + tahun bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
 
     // Kepatuhan per tanggal × shift + ringkasan (lengkap / terlewat / persen)
     public function kepatuhan(): array
@@ -75,6 +61,55 @@ class LaporanRutin
         ];
     }
 
+    // Tren kepatuhan per hari / minggu / bulan: item tercentang vs seharusnya + shift lengkap/sebagian/terlewat per kelompok.
+    // Dihitung dari sel KepatuhanRutin (sudah GROUP BY tanggal + shift di database), persen dihitung ulang dari total kelompok
+    public function tren(): Collection
+    {
+        // Banyak item aktif (patokan satu shift lengkap)
+        $totalItem = $this->kepatuhan()['totalItem'];
+        // Semua sel shift yang sudah selesai, dengan kunci kelompok tren
+        $sel = collect($this->kepatuhan()['baris'])->flatten(1)->filter(fn ($s) => in_array($s['status'], ['lengkap', 'sebagian', 'terlewat'], true));
+        // Satuan tren
+        $satuan = $this->periode->satuanTren();
+        // Kunci kelompok sebuah tanggal (sama dengan Periode::tren())
+        $kunci = fn (Carbon $t) => match ($satuan) {
+            // Hari itu
+            'hari' => $t->toDateString(),
+            // Senin minggu itu
+            'minggu' => $t->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
+            // Tanggal 1 bulan itu
+            default => $t->copy()->startOfMonth()->toDateString(),
+        };
+        // Kelompokkan sel per kunci
+        $grup = $sel->groupBy(fn ($s) => $kunci($s['tanggal']));
+
+        // Isi setiap kelompok
+        return $this->periode->tren()->map(function ($k) use ($grup, $totalItem) {
+            // Sel kelompok ini
+            $g = $grup->get($k['kunci'], collect());
+            // Item tercentang
+            $selesai = (int) $g->sum('jumlah');
+            // Item seharusnya
+            $seharusnya = $g->count() * $totalItem;
+
+            // Gabungkan
+            return $k + [
+                // Item tercentang (maks. item aktif per shift)
+                'itemSelesai' => $selesai,
+                // Seharusnya
+                'itemSeharusnya' => $seharusnya,
+                // Persen
+                'persen' => $seharusnya ? min(100, (int) round($selesai / $seharusnya * 100)) : null,
+                // Shift lengkap
+                'lengkap' => $g->where('status', 'lengkap')->count(),
+                // Shift sebagian
+                'sebagian' => $g->where('status', 'sebagian')->count(),
+                // Shift terlewat
+                'terlewat' => $g->where('status', 'terlewat')->count(),
+            ];
+        });
+    }
+
     // Per petugas: jumlah item dicentang + jumlah shift yang dikerjakan
     public function perPetugas(): Collection
     {
@@ -104,7 +139,7 @@ class LaporanRutin
         // Jumlah shift yang sudah lewat (patokan "seharusnya")
         $seharusnya = $this->kepatuhan()['ringkasan']['shiftSelesai'];
 
-        // Item aktif + jumlah centang selesai bulan ini (LEFT JOIN supaya item tanpa centang tetap tampil)
+        // Item aktif + jumlah centang selesai periode ini (LEFT JOIN supaya item tanpa centang tetap tampil)
         return DB::table('checklist_item AS c')
             // Gabung dengan centang selesai dalam rentang
             ->leftJoin('morning_check AS m', function ($j) {
@@ -176,7 +211,7 @@ class LaporanRutin
     {
         // Temuan dalam rentang bulan
         return MorningCheckTemuan::query()
-            // Hanya temuan dari checklist bulan ini (subquery, tanpa N+1)
+            // Hanya temuan dari checklist periode ini (subquery, tanpa N+1)
             ->whereIn('morning_check_id', fn ($q) => $q->select('id')->from('morning_check')->whereNull('deleted_at')->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()]))
             // Relasi yang ditampilkan
             ->with(['morningCheck:id,tanggal,shift,petugas_id', 'morningCheck.petugas:id,nama', 'unit:id,nama', 'asset:id,kode_asset', 'tiket:id,no_reg'])
@@ -186,7 +221,7 @@ class LaporanRutin
             ->get();
     }
 
-    // Query dasar temuan bulan ini (alias t, gabung morning_check m untuk tanggal)
+    // Query dasar temuan periode ini (alias t, gabung morning_check m untuk tanggal)
     private function queryTemuan()
     {
         // Temuan + checklist induknya

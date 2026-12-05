@@ -55,11 +55,14 @@
     {{-- Keterangan sumber --}}
     <p class="kecil">Jumlah permintaan DNS per PC ke platform di kamus Monitoring (domain di luar kamus tidak dihitung). Berisiko = streaming, media sosial, game, film ilegal.</p>
 
-    {{-- Per platform + per bulan berdampingan --}}
+    {{-- Tren per hari / minggu / bulan (bagian merah = berisiko) --}}
+    @include('laporan::pdf._tren', ['tren' => $tren, 'nilai' => 'jumlah', 'berisiko' => 'berisiko', 'judul' => 'Permintaan '.$laporan->periode->judulTren()])
+
+    {{-- Per platform (lebar penuh) --}}
     <table>
         <tr>
             {{-- Per platform --}}
-            <td style="width: 50%; vertical-align: top; padding-right: 8px;">
+            <td style="vertical-align: top;">
                 <h2>Per platform</h2>
                 <table class="data rapat">
                     {{-- Judul kolom --}}
@@ -70,18 +73,6 @@
                     @empty
                         <tr><td colspan="4" class="kecil">Belum ada ringkasan log DNS.</td></tr>
                     @endforelse
-                </table>
-            </td>
-            {{-- Per bulan --}}
-            <td style="width: 50%; vertical-align: top;">
-                <h2>Per bulan {{ $laporan->tahun }}</h2>
-                <table class="data rapat">
-                    {{-- Judul kolom --}}
-                    <tr><th>Bulan</th><th class="kanan">Permintaan</th><th class="kanan">Berisiko</th></tr>
-                    {{-- Satu baris per bulan --}}
-                    @foreach ($perBulan as $b)
-                        <tr><td>{{ $b['nama'] }}</td><td class="kanan">{{ $n($b['jumlah']) }}</td><td class="kanan">{{ $n($b['berisiko']) }}</td></tr>
-                    @endforeach
                 </table>
             </td>
         </tr>
@@ -134,7 +125,7 @@
         <div class="subjudul">Rincian platform per unit {{ $laporan->namaPeriode() }}</div>
         @if ($unitPlatform->isEmpty())
             {{-- Tidak ada --}}
-            <p class="kecil">Belum ada ringkasan log DNS bulan ini.</p>
+            <p class="kecil">Belum ada ringkasan log DNS periode ini.</p>
         @else
             <table class="data rapat">
                 {{-- Judul kolom --}}

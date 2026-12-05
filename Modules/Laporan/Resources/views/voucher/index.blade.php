@@ -1,10 +1,8 @@
-{{-- Halaman Laporan Voucher Hotspot (langkah 10.7). Variabel dari LaporanVoucherController::dataLaporan() + $daftar (paginate 25) + $pilihanTahun --}}
+{{-- Halaman Laporan Voucher Hotspot (langkah 10.7). Variabel dari LaporanVoucherController::dataLaporan() + $daftar (paginate 25), rentang tanggal 10.11 --}}
 @use('App\Support\Format')
 @php
-    // Nilai tertinggi per hari & per bulan, untuk tinggi batang grafik sederhana
-    $maksHari = max(1, $perHari->max('total'));
-    // Maksimum per bulan
-    $maksBulan = max(1, $perBulan->max('total'));
+    // Nilai tertinggi per kelompok tren, untuk tinggi batang grafik sederhana
+    $maksTren = max(1, $tren->max('total'));
 @endphp
 <x-app-layout>
     {{-- Judul: "Laporan Voucher Hotspot November 2026" --}}
@@ -30,29 +28,29 @@
             <x-kpi label="Pasien" keterangan="no. MR berbeda">{{ $ringkasan['pasien'] }}</x-kpi>
         </section>
 
-        {{-- Grafik batang per hari --}}
+        {{-- Grafik batang tren (per hari / minggu / bulan sesuai panjang rentang) --}}
         <x-kartu>
             {{-- Judul --}}
-            <h2 class="mb-4 text-base font-bold">Voucher per hari <span class="text-sm font-normal text-teks-sekunder">(gelap = sudah dipakai)</span></h2>
-            {{-- Batang: satu kolom per tanggal --}}
+            <h2 class="mb-4 text-base font-bold">Voucher {{ $laporan->periode->judulTren() }} <span class="text-sm font-normal text-teks-sekunder">(gelap = sudah dipakai)</span></h2>
+            {{-- Batang: satu kolom per kelompok --}}
             <div class="flex h-40 items-end gap-1 overflow-x-auto">
-                @foreach ($perHari as $h)
-                    {{-- Satu tanggal: batang total (muda) berisi batang terpakai (tua), tooltip angka --}}
-                    <div class="flex min-w-[14px] flex-1 flex-col items-center justify-end gap-1" title="{{ Format::tanggal($h['tanggal']) }}: {{ $h['total'] }} voucher, {{ $h['terpakai'] }} dipakai">
+                @foreach ($tren as $k)
+                    {{-- Satu kelompok: batang total (muda) berisi batang terpakai (tua), tooltip angka --}}
+                    <div class="flex min-w-[14px] flex-1 flex-col items-center justify-end gap-1" title="{{ $k['nama'] }}: {{ $k['total'] }} voucher, {{ $k['terpakai'] }} dipakai">
                         {{-- Batang total --}}
-                        <div class="flex w-full flex-col justify-end rounded-t bg-aksen-tint" style="height: {{ round($h['total'] / $maksHari * 120) }}px">
+                        <div class="flex w-full flex-col justify-end rounded-t bg-aksen-tint" style="height: {{ round($k['total'] / $maksTren * 120) }}px">
                             {{-- Batang terpakai --}}
-                            <div class="w-full rounded-t bg-aksen" style="height: {{ $h['total'] ? round($h['terpakai'] / $h['total'] * 100) : 0 }}%"></div>
+                            <div class="w-full rounded-t bg-aksen" style="height: {{ $k['total'] ? round($k['terpakai'] / $k['total'] * 100) : 0 }}%"></div>
                         </div>
-                        {{-- Nomor tanggal --}}
-                        <span class="text-[10px] tabular-nums text-teks-sekunder">{{ $h['tanggal']->day }}</span>
+                        {{-- Label kelompok (per hari cukup nomor tanggal) --}}
+                        <span class="whitespace-nowrap text-[10px] tabular-nums text-teks-sekunder">{{ $laporan->periode->satuanTren() === 'hari' ? $k['awal']->day : $k['nama'] }}</span>
                     </div>
                 @endforeach
             </div>
         </x-kartu>
 
-        {{-- Per profil, per pembuat, per bulan --}}
-        <div class="grid gap-6 xl:grid-cols-3">
+        {{-- Per profil, per pembuat --}}
+        <div class="grid gap-6 xl:grid-cols-2">
             {{-- Per profil --}}
             <x-kartu :padding="false">
                 {{-- Judul --}}
@@ -80,7 +78,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada voucher bulan ini.</td></tr>
+                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada voucher periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
@@ -112,28 +110,9 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada voucher bulan ini.</td></tr>
+                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada voucher periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
-            </x-kartu>
-
-            {{-- Per bulan tahun terpilih --}}
-            <x-kartu>
-                {{-- Judul --}}
-                <h2 class="mb-4 text-base font-bold">Per bulan {{ $laporan->tahun }}</h2>
-                {{-- Satu baris per bulan: nama, batang, angka --}}
-                <div class="space-y-1.5">
-                    @foreach ($perBulan as $b)
-                        <div class="flex items-center gap-2 text-sm {{ $b['bulan'] === $laporan->bulan ? 'font-semibold' : '' }}">
-                            {{-- Nama bulan --}}
-                            <span class="w-9 text-teks-sekunder">{{ $b['nama'] }}</span>
-                            {{-- Batang --}}
-                            <div class="h-2 flex-1 rounded-full bg-latar-tab"><div class="h-2 rounded-full bg-aksen" style="width: {{ round($b['total'] / $maksBulan * 100) }}%"></div></div>
-                            {{-- Angka --}}
-                            <span class="w-10 text-right tabular-nums">{{ $b['total'] }}</span>
-                        </div>
-                    @endforeach
-                </div>
             </x-kartu>
         </div>
 
@@ -176,7 +155,7 @@
                     </tr>
                 @empty
                     {{-- Tidak ada --}}
-                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Belum ada voucher bulan ini.</td></tr>
+                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Belum ada voucher periode ini.</td></tr>
                 @endforelse
             </x-tabel>
             {{-- Navigasi halaman --}}

@@ -76,16 +76,20 @@ class LaporanVoucherTest extends TestCase
         $this->assertSame([['PANDU', 3, 2], ['HALAYAK UMUM', 1, 0]], $l->perProfil()->map(fn ($p) => [$p->profil, (int) $p->total, (int) $p->terpakai])->all());
         // Per pembuat: staf 3 voucher 1 batch, tidak diketahui 1
         $this->assertSame([[$this->staf()->name, 3, 1], ['Tidak diketahui', 1, 1]], $l->perPembuat()->map(fn ($p) => [$p->nama, (int) $p->total, (int) $p->batch])->all());
-        // Per hari: 30 hari, tanggal 3 = 3, tanggal 30 = 1 (23.30 tetap tanggal 30), total 4
-        $hari = $l->perHari();
+        // Tren per hari: 30 hari, tanggal 3 = 3, tanggal 30 = 1 (23.30 tetap tanggal 30), total 4
+        $hari = $l->tren();
         // Jumlah hari
         $this->assertCount(30, $hari);
         // Tanggal 3 dan 30
         $this->assertSame([3, 1, 4], [$hari[2]['total'], $hari[29]['total'], $hari->sum('total')]);
-        // Per bulan: Okt 1, Nov 4
-        $bulan = $l->perBulan();
-        // Oktober dan November
-        $this->assertSame([1, 4, 5], [$bulan[9]['total'], $bulan[10]['total'], $bulan->sum('total')]);
+        // Rentang setahun (langkah 10.11): tren per bulan Okt 1, Nov 4, ringkasan ikut 5
+        $tahun = new LaporanVoucher(\Modules\Laporan\Support\Periode::tahun(2026));
+        // Tren per bulan
+        $bulan = $tahun->tren();
+        // Oktober, November, total, ringkasan
+        $this->assertSame([1, 4, 5, 5], [$bulan[9]['total'], $bulan[10]['total'], $bulan->sum('total'), $tahun->ringkasan()['total']]);
+        // Rentang sehari 30 Nov: voucher jam 23.30 ikut
+        $this->assertSame(1, (new LaporanVoucher(\Modules\Laporan\Support\Periode::rentang('2026-11-30', '2026-11-30')))->ringkasan()['total']);
         // Daftar: 4 baris, password tidak diambil
         $daftar = $l->queryDaftar()->get();
         // Jumlah
@@ -114,7 +118,7 @@ class LaporanVoucherTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per profil', 'Per petugas pembuat', 'Per hari', 'Per bulan 2026', 'Daftar voucher'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per profil', 'Per petugas pembuat', 'Tren per hari', 'Daftar voucher'], $buku->getSheetNames());
         // Daftar voucher: 4 baris + judul
         $this->assertSame(5, $buku->getSheetByName('Daftar voucher')->getHighestDataRow());
 

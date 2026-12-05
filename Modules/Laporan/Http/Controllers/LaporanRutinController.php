@@ -11,8 +11,6 @@ use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 use Modules\Laporan\Exports\LaporanRutinExport;
 // Layanan rekap laporan rutin
 use Modules\Laporan\Services\LaporanRutin;
-// Model checklist (tanggal data paling awal)
-use Modules\Rutin\Models\MorningCheck;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
 // Objek request dari browser
@@ -32,17 +30,14 @@ class LaporanRutinController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
         $laporan = $this->laporanDari($request);
 
         // Tampilkan view dengan semua rekap
-        return view('laporan::rutin.index', $this->dataLaporan($laporan) + [
-            // Pilihan tahun dari data checklist paling awal
-            'pilihanTahun' => $this->pilihanTahun(MorningCheck::min('tanggal')),
-        ]);
+        return view('laporan::rutin.index', $this->dataLaporan($laporan));
     }
 
     // Unduh Excel (satu sheet per rekap + daftar temuan)
@@ -52,7 +47,7 @@ class LaporanRutinController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-rutin-2026-11.xlsx
-        return Excel::download(new LaporanRutinExport($laporan), 'laporan-rutin-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanRutinExport($laporan), 'laporan-rutin-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + kepatuhan + rekap + tanda tangan, lampiran daftar temuan
@@ -67,7 +62,7 @@ class LaporanRutinController extends Controller
             'daftarTemuan' => $laporan->daftarTemuan(),
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-rutin-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-rutin-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -81,6 +76,8 @@ class LaporanRutinController extends Controller
             'ringkasan' => $laporan->ringkasan(),
             // Grid kepatuhan (format sama dengan KepatuhanRutin)
             'rekap' => $laporan->kepatuhan(),
+            // Tren kepatuhan per hari / minggu / bulan
+            'tren' => $laporan->tren(),
             // Per petugas
             'perPetugas' => $laporan->perPetugas(),
             // Per item checklist
@@ -92,13 +89,10 @@ class LaporanRutinController extends Controller
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanRutin
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanRutin($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanRutin($this->periodeDari($request));
     }
 }

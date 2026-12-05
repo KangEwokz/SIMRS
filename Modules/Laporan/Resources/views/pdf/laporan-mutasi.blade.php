@@ -42,7 +42,7 @@
             {{-- Mutasi --}}
             <td><div class="kecil">Mutasi</div><div class="angka">{{ $ringkasan['mutasi'] }}</div><div class="kecil">{{ $ringkasan['asetDipindah'] }} aset dipindah</div></td>
             {{-- Rusak baru --}}
-            <td><div class="kecil">Rusak baru</div><div class="angka">{{ $ringkasan['rusakBaru'] }}</div><div class="kecil">tanggal rusak bulan ini</div></td>
+            <td><div class="kecil">Rusak baru</div><div class="angka">{{ $ringkasan['rusakBaru'] }}</div><div class="kecil">tanggal rusak dalam periode</div></td>
             {{-- Rusak saat ini --}}
             <td><div class="kecil">Aset rusak</div><div class="angka">{{ $ringkasan['rusak'] }}</div><div class="kecil">{{ $ringkasan['tidakAktif'] }} tidak aktif (saat ini)</div></td>
             {{-- Total aset --}}
@@ -54,7 +54,7 @@
     <h2>Daftar mutasi ({{ $daftarMutasi->count() }})</h2>
     @if ($daftarMutasi->isEmpty())
         {{-- Tidak ada --}}
-        <p class="kecil">Tidak ada mutasi aset bulan ini.</p>
+        <p class="kecil">Tidak ada mutasi aset periode ini.</p>
     @else
         <table class="data rapat">
             {{-- Judul kolom --}}
@@ -85,7 +85,7 @@
     <h2>Mutasi per unit</h2>
     @if ($mutasiPerUnit->isEmpty())
         {{-- Tidak ada --}}
-        <p class="kecil">Tidak ada mutasi bulan ini.</p>
+        <p class="kecil">Tidak ada mutasi periode ini.</p>
     @else
         <table class="data">
             {{-- Judul kolom --}}
@@ -137,7 +137,7 @@
                         <td>{{ $a->kode_asset }}</td>
                         {{-- Jenis + merk --}}
                         <td>{{ $a->jenis }} {{ $a->merk }}</td>
-                        {{-- Status, tanda * kalau rusak bulan ini --}}
+                        {{-- Status, tanda * kalau rusak periode ini --}}
                         <td>{{ $a->status->label() }}{{ $laporan->rusakBulanIni($a) ? ' *' : '' }}</td>
                         {{-- Tanggal rusak --}}
                         <td>{{ $a->tgl_rusak ? Format::tanggal($a->tgl_rusak) : '–' }}</td>

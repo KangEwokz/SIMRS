@@ -1,13 +1,11 @@
-{{-- Halaman Laporan Platform Internet (langkah 10.10). Variabel dari LaporanDnsController::dataLaporan() + $pilihanTahun --}}
+{{-- Halaman Laporan Platform Internet (langkah 10.10). Variabel dari LaporanDnsController::dataLaporan(), rentang tanggal 10.11 --}}
 @use('App\Support\Format')
 @use('Modules\Laporan\Services\LaporanDns')
 @php
     // Kamus platform (warna badge per nama)
     $kamus = LaporanDns::kamus();
-    // Angka tertinggi per hari / per bulan / per platform untuk panjang batang
-    $maksHari = max(1, $perHari->max('jumlah'));
-    // Per bulan
-    $maksBulan = max(1, $perBulan->max('jumlah'));
+    // Angka tertinggi per kelompok tren / per platform untuk panjang batang
+    $maksTren = max(1, $tren->max('jumlah'));
     // Per platform
     $maksPlatform = max(1, $perPlatform->max('jumlah'));
 @endphp
@@ -60,7 +58,7 @@
                         </div>
                     @empty
                         {{-- Tidak ada --}}
-                        <p class="py-6 text-center text-sm text-teks-sekunder">Belum ada ringkasan log DNS bulan ini.</p>
+                        <p class="py-6 text-center text-sm text-teks-sekunder">Belum ada ringkasan log DNS periode ini.</p>
                     @endforelse
                 </div>
             </x-kartu>
@@ -104,7 +102,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="5" class="py-8 text-center text-teks-sekunder">Belum ada ringkasan log DNS bulan ini.</td></tr>
+                        <tr><td colspan="5" class="py-8 text-center text-teks-sekunder">Belum ada ringkasan log DNS periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
@@ -149,59 +147,37 @@
                     </tr>
                 @empty
                     {{-- Tidak ada --}}
-                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Tidak ada PC yang membuka platform berisiko bulan ini.</td></tr>
+                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Tidak ada PC yang membuka platform berisiko periode ini.</td></tr>
                 @endforelse
             </x-tabel>
         </x-kartu>
 
-        {{-- Per hari + per bulan --}}
-        <div class="grid gap-6 xl:grid-cols-2">
-            {{-- Per hari --}}
-            <x-kartu>
-                {{-- Judul + keterangan warna --}}
-                <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    {{-- Judul --}}
-                    <h2 class="text-base font-bold">Per hari</h2>
-                    {{-- Keterangan --}}
-                    <div class="flex gap-3 text-xs text-teks-sekunder"><span><span class="inline-block h-2.5 w-2.5 rounded-sm bg-aksen"></span> semua</span><span><span class="inline-block h-2.5 w-2.5 rounded-sm bg-rusak"></span> berisiko</span></div>
-                </div>
-                {{-- Batang vertikal per tanggal --}}
-                <div class="flex h-40 items-end gap-[3px]">
-                    @foreach ($perHari as $h)
-                        {{-- Satu tanggal: tooltip angka; tidak tercatat = garis abu --}}
-                        <div class="flex h-full flex-1 flex-col justify-end" title="{{ Format::tanggal($h['tanggal']) }}: {{ $h['ada'] ? number_format($h['jumlah'], 0, ',', '.').' permintaan, '.number_format($h['berisiko'], 0, ',', '.').' berisiko' : ($h['belum'] ? 'belum diringkas' : 'tidak tercatat') }}">
-                            {{-- Batang total, bagian berisiko di bawah --}}
-                            <div class="flex w-full flex-col justify-end rounded-t bg-aksen" style="height: {{ $h['ada'] ? max(2, round($h['jumlah'] / $maksHari * 100)) : 0 }}%">
-                                {{-- Bagian berisiko --}}
-                                <div class="w-full bg-rusak" style="height: {{ $h['jumlah'] ? round($h['berisiko'] / $h['jumlah'] * 100) : 0 }}%"></div>
-                            </div>
-                            {{-- Garis dasar (abu = tidak tercatat) --}}
-                            <div class="mt-0.5 h-1 w-full rounded {{ $h['ada'] ? 'bg-aksen' : ($h['belum'] ? 'bg-latar-tab' : 'bg-garis') }}"></div>
-                        </div>
-                    @endforeach
-                </div>
-                {{-- Label tanggal awal & akhir --}}
-                <div class="mt-1 flex justify-between text-xs text-teks-sekunder"><span>1</span><span>{{ $perHari->count() }}</span></div>
-            </x-kartu>
-
-            {{-- Per bulan --}}
-            <x-kartu>
+        {{-- Tren per hari / minggu / bulan (sesuai panjang rentang, langkah 10.11) --}}
+        <x-kartu>
+            {{-- Judul + keterangan warna --}}
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                 {{-- Judul --}}
-                <h2 class="mb-4 text-base font-bold">Per bulan {{ $laporan->tahun }}</h2>
-                {{-- Satu baris per bulan --}}
-                <div class="space-y-1.5">
-                    @foreach ($perBulan as $b)
-                        <div class="flex items-center gap-2 text-sm {{ $b['bulan'] === $laporan->bulan ? 'font-semibold' : '' }}">
-                            {{-- Nama bulan --}}
-                            <span class="w-9 text-teks-sekunder">{{ $b['nama'] }}</span>
-                            {{-- Batang jumlah --}}
-                            <div class="h-2 flex-1 rounded-full bg-latar-tab"><div class="h-2 rounded-full bg-aksen" style="width: {{ round($b['jumlah'] / $maksBulan * 100) }}%"></div></div>
-                            {{-- Jumlah + berisiko --}}
-                            <span class="w-40 text-right tabular-nums">{{ number_format($b['jumlah'], 0, ',', '.') }} · <span class="{{ $b['berisiko'] ? 'text-rusak' : '' }}">{{ number_format($b['berisiko'], 0, ',', '.') }}</span></span>
+                <h2 class="text-base font-bold">Permintaan {{ $laporan->periode->judulTren() }}</h2>
+                {{-- Keterangan --}}
+                <div class="flex gap-3 text-xs text-teks-sekunder"><span><span class="inline-block h-2.5 w-2.5 rounded-sm bg-aksen"></span> semua</span><span><span class="inline-block h-2.5 w-2.5 rounded-sm bg-rusak"></span> berisiko</span></div>
+            </div>
+            {{-- Batang vertikal per kelompok --}}
+            <div class="flex h-40 items-end gap-[3px] overflow-x-auto">
+                @foreach ($tren as $k)
+                    {{-- Satu kelompok: tooltip angka; belum waktunya / tidak tercatat = garis abu --}}
+                    <div class="flex h-full min-w-[14px] flex-1 flex-col justify-end" title="{{ $k['nama'] }}: {{ $k['jumlah'] ? number_format($k['jumlah'], 0, ',', '.').' permintaan, '.number_format($k['berisiko'], 0, ',', '.').' berisiko' : ($k['belum'] ? 'belum waktunya' : 'tidak tercatat') }}">
+                        {{-- Batang total, bagian berisiko di bawah --}}
+                        <div class="flex w-full flex-col justify-end rounded-t bg-aksen" style="height: {{ $k['jumlah'] ? max(2, round($k['jumlah'] / $maksTren * 100)) : 0 }}%">
+                            {{-- Bagian berisiko --}}
+                            <div class="w-full bg-rusak" style="height: {{ $k['jumlah'] ? round($k['berisiko'] / $k['jumlah'] * 100) : 0 }}%"></div>
                         </div>
-                    @endforeach
-                </div>
-            </x-kartu>
-        </div>
+                        {{-- Garis dasar (abu = tidak tercatat) --}}
+                        <div class="mt-0.5 h-1 w-full rounded {{ $k['jumlah'] ? 'bg-aksen' : ($k['belum'] ? 'bg-latar-tab' : 'bg-garis') }}"></div>
+                        {{-- Label kelompok (per hari cukup nomor tanggal) --}}
+                        <span class="mt-0.5 whitespace-nowrap text-center text-[10px] tabular-nums text-teks-sekunder">{{ $laporan->periode->satuanTren() === 'hari' ? $k['awal']->day : $k['nama'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </x-kartu>
     </div>
 </x-app-layout>

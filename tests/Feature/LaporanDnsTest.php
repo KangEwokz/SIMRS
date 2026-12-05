@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 // Layanan rekap
 use Modules\Laporan\Services\LaporanDns;
+// Periode laporan (setahun)
+use Modules\Laporan\Support\Periode;
 // Service file log DNS harian
 use Modules\Monitoring\Services\LogDnsBerkas;
 // Class dasar test Laravel
@@ -162,8 +164,12 @@ class LaporanDnsTest extends TestCase
         $this->assertSame([['10.11.12.5', 150, 'YouTube'], ['10.11.12.9', 40, 'LK21 / Film ilegal']], $l->ipTeratas()->map(fn ($p) => [$p->ip, (int) $p->berisiko, $p->platform])->all());
         // Per hari: 18 & 19 Nov tercatat, total per hari sama dengan ringkasan
         $this->assertSame(240, $l->perHari()->sum('jumlah'));
-        // Per bulan: Okt 7, Nov 240
-        $this->assertSame([7, 240], [$l->perBulan()[9]['jumlah'], $l->perBulan()[10]['jumlah']]);
+        // Tren per hari (bulan penuh = 30 kelompok), total sama dengan ringkasan
+        $this->assertSame([30, 240], [$l->tren()->count(), $l->tren()->sum('jumlah')]);
+        // Tren setahun per bulan: Okt 7, Nov 240
+        $tahun = new LaporanDns(Periode::tahun(2026));
+        // Kelompok ke-10 & ke-11
+        $this->assertSame([7, 240], [$tahun->tren()[9]['jumlah'], $tahun->tren()[10]['jumlah']]);
 
         // Rentang dinonaktifkan: semua PC jadi "Tidak diketahui" (unit dicari saat laporan dibuka)
         IpUnit::query()->update(['is_active' => false]);
@@ -191,7 +197,7 @@ class LaporanDnsTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per platform', 'Per unit', 'Unit x platform', 'PC berisiko teratas', 'Per hari', 'Per bulan 2026'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per platform', 'Per unit', 'Unit x platform', 'PC berisiko teratas', 'Tren per hari'], $buku->getSheetNames());
         // Per platform 3 + judul
         $this->assertSame(4, $buku->getSheetByName('Per platform')->getHighestDataRow());
 
@@ -203,7 +209,7 @@ class LaporanDnsTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
 
         // Bulan tanpa data tetap terbuka
-        $this->actingAs($admin)->get('/laporan/dns?bulan=3&tahun=2026')->assertOk()->assertSee('Belum ada ringkasan log DNS bulan ini.');
+        $this->actingAs($admin)->get('/laporan/dns?bulan=3&tahun=2026')->assertOk()->assertSee('Belum ada ringkasan log DNS periode ini.');
     }
 
     // Staf IT awalnya hanya boleh melihat; tanpa izin lihat semuanya 403

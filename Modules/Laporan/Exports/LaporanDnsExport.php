@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // File Excel Laporan Platform Internet (langkah 10.10): ringkasan, per platform, per unit, unit × platform, PC teratas, per hari, per bulan
 class LaporanDnsExport implements WithMultipleSheets
 {
-    // Simpan objek laporan bulan terpilih
+    // Simpan objek laporan periode terpilih
     public function __construct(private readonly LaporanDns $laporan)
     {
     }
@@ -59,10 +59,8 @@ class LaporanDnsExport implements WithMultipleSheets
             new TabelSheet('Unit x platform', ['Unit', 'Platform', 'Kategori', 'Berisiko', 'Permintaan', 'PC berbeda'], $l->unitPlatform()->map(fn ($p) => [$p->unit, $p->platform, $kamus[$p->platform]['kategori'] ?? '–', ($kamus[$p->platform]['berisiko'] ?? false) ? 'Ya' : 'Tidak', (int) $p->jumlah, (int) $p->ip])->all()),
             // Sheet 5: PC teratas
             new TabelSheet('PC berisiko teratas', ['No', 'IP', 'Unit', 'Permintaan berisiko', 'Semua permintaan', 'Platform berisiko teratas'], $l->ipTeratas()->values()->map(fn ($p, $i) => [$i + 1, $p->ip, $p->unit, (int) $p->berisiko, (int) $p->jumlah, $p->platform])->all()),
-            // Sheet 6: per hari
-            new TabelSheet('Per hari', ['Tanggal', 'Tercatat', 'Permintaan', 'Berisiko'], $l->perHari()->map(fn ($h) => [$h['tanggal']->format('Y-m-d'), $h['ada'] ? 'Ya' : ($h['belum'] ? 'Belum waktunya' : 'Tidak'), $h['jumlah'], $h['berisiko']])->all()),
-            // Sheet 7: per bulan
-            new TabelSheet('Per bulan '.$l->tahun, ['Bulan', 'Permintaan', 'Berisiko'], $l->perBulan()->map(fn ($b) => [$b['nama'], $b['jumlah'], $b['berisiko']])->all()),
+            // Sheet 6: tren per hari / minggu / bulan (sesuai panjang rentang)
+            new TabelSheet('Tren '.$l->periode->judulTren(), ['Kelompok', 'Dari', 'Sampai', 'Hari tercatat', 'Permintaan', 'Berisiko'], $l->tren()->map(fn ($k) => [$k['nama'], $k['awal']->format('Y-m-d'), $k['akhir']->format('Y-m-d'), $k['hari'], $k['jumlah'], $k['berisiko']])->all()),
         ];
     }
 }

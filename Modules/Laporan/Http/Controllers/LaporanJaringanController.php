@@ -11,8 +11,6 @@ use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 use Modules\Laporan\Exports\LaporanJaringanExport;
 // Layanan rekap laporan jaringan
 use Modules\Laporan\Services\LaporanJaringan;
-// Model kasus (tanggal data paling awal)
-use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
 // Objek request dari browser
@@ -32,17 +30,14 @@ class LaporanJaringanController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
         $laporan = $this->laporanDari($request);
 
         // Tampilkan view dengan semua rekap
-        return view('laporan::jaringan.index', $this->dataLaporan($laporan) + [
-            // Pilihan tahun dari kasus paling awal
-            'pilihanTahun' => $this->pilihanTahun(PenyalahgunaanInternet::min('ditindak_at')),
-        ]);
+        return view('laporan::jaringan.index', $this->dataLaporan($laporan));
     }
 
     // Unduh Excel (satu sheet per rekap)
@@ -52,7 +47,7 @@ class LaporanJaringanController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-jaringan-server-2026-11.xlsx
-        return Excel::download(new LaporanJaringanExport($laporan), 'laporan-jaringan-server-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanJaringanExport($laporan), 'laporan-jaringan-server-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: penyalahgunaan + perangkat + voucher + tanda tangan, lampiran daftar kasus & perangkat
@@ -65,7 +60,7 @@ class LaporanJaringanController extends Controller
         return Pdf::loadView('laporan::pdf.laporan-jaringan', $this->dataLaporan($laporan) + [
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-jaringan-server-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-jaringan-server-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -84,8 +79,8 @@ class LaporanJaringanController extends Controller
             'kasusPerUnit' => $laporan->kasusPerUnit(),
             // Kasus per platform
             'kasusPerPlatform' => $laporan->kasusPerPlatform(),
-            // Kasus per bulan
-            'kasusPerBulan' => $laporan->kasusPerBulan(),
+            // Tren kasus per hari / minggu / bulan
+            'kasusTren' => $laporan->kasusTren(),
             // Pelaku berulang (NIK)
             'pelakuBerulang' => $laporan->pelakuBerulang(),
             // PC berulang (IP)
@@ -103,13 +98,10 @@ class LaporanJaringanController extends Controller
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanJaringan
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanJaringan($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanJaringan($this->periodeDari($request));
     }
 }

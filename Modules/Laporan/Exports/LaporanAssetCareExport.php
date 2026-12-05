@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // File Excel Laporan Asset Care (langkah 10.6): ringkasan, per unit, per petugas, titik belum dirawat, daftar perawatan
 class LaporanAssetCareExport implements WithMultipleSheets
 {
-    // Simpan objek laporan bulan terpilih
+    // Simpan objek laporan periode terpilih
     public function __construct(private readonly LaporanAssetCare $laporan)
     {
     }

@@ -3,8 +3,11 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
-// Helper tanggal
-use Illuminate\Support\Carbon;
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Koleksi
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
@@ -12,32 +15,13 @@ use Illuminate\Support\Facades\DB;
 // Model asset care
 use Modules\AssetCare\Models\AssetCare;
 
-// Rekap Laporan Asset Care satu bulan (langkah 10.6). Semua rekap memakai filter tanggal perawatan bulan terpilih
+// Rekap Laporan Asset Care untuk rentang tanggal awal – akhir (langkah 10.6). Semua rekap memakai filter tanggal perawatan periode terpilih
 // dan GROUP BY di database. "Disetujui" = perawatan yang punya baris persetujuan (approvable_type 'asset_care').
 // Titik yang dihitung "seharusnya dirawat" = titik lokasi aktif.
 class LaporanAssetCare
 {
-    // Tanggal awal bulan
-    public readonly Carbon $awal;
-
-    // Tanggal akhir bulan
-    public readonly Carbon $akhir;
-
-    // Siapkan rentang satu bulan
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
-    {
-        // Awal bulan
-        $this->awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        // Akhir bulan
-        $this->akhir = $this->awal->copy()->endOfMonth()->startOfDay();
-    }
-
-    // Nama periode, mis. "November 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan + tahun bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
     // Rentang tanggal sebagai teks [awal, akhir]
     private function rentang(): array
@@ -53,7 +37,7 @@ class LaporanAssetCare
         return "EXISTS (SELECT 1 FROM persetujuan p WHERE p.approvable_type = 'asset_care' AND p.approvable_id = c.id)";
     }
 
-    // Query dasar perawatan bulan ini (alias c)
+    // Query dasar perawatan periode ini (alias c)
     private function queryPerawatan()
     {
         // Perawatan yang tidak terhapus dalam rentang
@@ -69,7 +53,7 @@ class LaporanAssetCare
             ->selectRaw("COUNT(*) AS total, COUNT(*) FILTER (WHERE c.periode = 'mingguan') AS mingguan, COUNT(*) FILTER (WHERE c.periode = 'bulanan') AS bulanan, COUNT(DISTINCT c.titik_lokasi_id) AS titik, COUNT(*) FILTER (WHERE {$this->sqlDisetujui()}) AS disetujui")
             // Satu baris
             ->first();
-        // Titik aktif + berapa yang dirawat bulan ini (1 query)
+        // Titik aktif + berapa yang dirawat periode ini (1 query)
         $t = DB::table('titik_lokasi AS t')->where('t.is_active', true)->whereNull('t.deleted_at')
             // Jumlah titik aktif dan yang punya perawatan di rentang
             ->selectRaw('COUNT(*) AS aktif, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM asset_care c WHERE c.titik_lokasi_id = t.id AND c.deleted_at IS NULL AND c.tanggal BETWEEN ? AND ?)) AS dirawat', $this->rentang())
@@ -104,7 +88,7 @@ class LaporanAssetCare
     // Per unit: titik aktif, titik aktif yang dirawat, jumlah perawatan (mingguan/bulanan), disetujui
     public function perUnit(): Collection
     {
-        // Titik (semua, supaya perawatan di titik yang kini nonaktif tetap terhitung) + perawatan bulan ini
+        // Titik (semua, supaya perawatan di titik yang kini nonaktif tetap terhitung) + perawatan periode ini
         return DB::table('titik_lokasi AS t')
             // Nama unit
             ->join('units AS u', 'u.id', '=', 't.unit_id')
@@ -160,7 +144,7 @@ class LaporanAssetCare
             ->get();
     }
 
-    // Titik aktif yang belum dirawat bulan ini + tanggal perawatan terakhir sebelumnya
+    // Titik aktif yang belum dirawat periode ini + tanggal perawatan terakhir sebelumnya
     public function titikBelumDirawat(): Collection
     {
         // Titik aktif
@@ -171,7 +155,7 @@ class LaporanAssetCare
             ->where('t.is_active', true)->whereNull('t.deleted_at')
             // Tidak punya perawatan dalam rentang
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('asset_care AS c')->whereColumn('c.titik_lokasi_id', 't.id')->whereNull('c.deleted_at')->whereBetween('c.tanggal', $this->rentang()))
-            // Kode, lokasi, unit, perawatan terakhir sampai akhir bulan
+            // Kode, lokasi, unit, perawatan terakhir sampai tanggal akhir
             ->selectRaw('t.kode, t.nama_lokasi, u.nama AS unit, (SELECT MAX(c.tanggal) FROM asset_care c WHERE c.titik_lokasi_id = t.id AND c.deleted_at IS NULL AND c.tanggal <= ?) AS terakhir', [$this->akhir->toDateString()])
             // Urut unit lalu kode
             ->orderBy('u.nama')->orderBy('t.kode')
@@ -179,7 +163,7 @@ class LaporanAssetCare
             ->get();
     }
 
-    // Daftar perawatan bulan ini (tabel halaman, sheet Excel, lampiran PDF), relasi di-eager load
+    // Daftar perawatan periode ini (tabel halaman, sheet Excel, lampiran PDF), relasi di-eager load
     public function daftarPerawatan(): Collection
     {
         // Perawatan dalam rentang

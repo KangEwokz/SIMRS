@@ -1,4 +1,4 @@
-{{-- Halaman Laporan Asset Care (langkah 10.6). Variabel dari LaporanAssetCareController::dataLaporan() + $pilihanTahun --}}
+{{-- Halaman Laporan Asset Care (langkah 10.6). Variabel dari LaporanAssetCareController::dataLaporan() (rentang tanggal 10.11) --}}
 @use('App\Support\Format')
 <x-app-layout>
     {{-- Judul: "Laporan Asset Care November 2026" --}}
@@ -19,7 +19,7 @@
             {{-- Cakupan titik --}}
             <x-kpi label="Cakupan titik" :keterangan="$ringkasan['titikAktifDirawat'].' dari '.$ringkasan['titikAktif'].' titik aktif dirawat'">{{ $ringkasan['cakupan'] }}%</x-kpi>
             {{-- Titik belum dirawat --}}
-            <x-kpi label="Titik belum dirawat" keterangan="titik aktif tanpa perawatan bulan ini"><span class="{{ $ringkasan['titikBelum'] ? 'text-antri' : '' }}">{{ $ringkasan['titikBelum'] }}</span></x-kpi>
+            <x-kpi label="Titik belum dirawat" keterangan="titik aktif tanpa perawatan periode ini"><span class="{{ $ringkasan['titikBelum'] ? 'text-antri' : '' }}">{{ $ringkasan['titikBelum'] }}</span></x-kpi>
             {{-- Persetujuan --}}
             <x-kpi label="Disetujui" :keterangan="$ringkasan['belumDisetujui'].' belum disetujui'">{{ $ringkasan['disetujui'] }}</x-kpi>
         </section>
@@ -105,7 +105,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="4" class="py-8 text-center text-teks-sekunder">Belum ada perawatan bulan ini.</td></tr>
+                        <tr><td colspan="4" class="py-8 text-center text-teks-sekunder">Belum ada perawatan periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
@@ -138,7 +138,7 @@
                             </tr>
                         @empty
                             {{-- Semua dirawat --}}
-                            <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Semua titik aktif sudah dirawat bulan ini.</td></tr>
+                            <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Semua titik aktif sudah dirawat periode ini.</td></tr>
                         @endforelse
                     </x-tabel>
                 </div>
@@ -182,7 +182,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="5" class="py-8 text-center text-teks-sekunder">Belum ada perawatan bulan ini.</td></tr>
+                        <tr><td colspan="5" class="py-8 text-center text-teks-sekunder">Belum ada perawatan periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </div>

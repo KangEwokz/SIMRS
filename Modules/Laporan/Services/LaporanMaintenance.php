@@ -3,6 +3,11 @@
 // Lokasi class layanan (service) aplikasi
 namespace Modules\Laporan\Services;
 
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Enum jenis proses (urutan tampil)
 use App\Enums\JenisProses;
 // Enum status tiket (urutan tampil)
@@ -11,52 +16,36 @@ use App\Enums\StatusTiket;
 use Modules\Maintenance\Models\TiketMaintenance;
 // Query builder dasar (tanpa model)
 use Illuminate\Database\Query\Builder;
-// Helper tanggal
-use Illuminate\Support\Carbon;
 // Kumpulan data (collection)
 use Illuminate\Support\Collection;
 
-// Hitung semua rekap laporan bulanan maintenance (CLAUDE.md bagian 7).
-// Semua rekap memakai filter panggil_at yang SAMA (rentang 1 bulan), dan dihitung dengan GROUP BY di database,
+// Hitung semua rekap laporan maintenance (CLAUDE.md bagian 7) untuk rentang tanggal awal – akhir (langkah 10.11).
+// Semua rekap memakai filter panggil_at yang SAMA (rentang periode), dan dihitung dengan GROUP BY di database,
 // sehingga total setiap rekap selalu identik.
 class LaporanMaintenance
 {
-    // Tanggal 1 bulan terpilih jam 00:00
-    public readonly Carbon $awal;
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
     // Simpanan hasil ringkasan & per status, supaya tidak dihitung ulang saat dipakai beberapa kali
     // (mis. Excel memakai ringkasan di beberapa sheet)
     private array $simpanan = [];
 
-    // Simpan tahun dan bulan terpilih
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
+    // Query dasar: tiket (tanpa yang dihapus) yang dipanggil dalam periode (bawaan: periode laporan)
+    private function dasar(?Periode $periode = null): Builder
     {
-        // Awal bulan terpilih
-        $this->awal = Carbon::create($tahun, $bulan, 1, 0, 0, 0);
-    }
-
-    // Nama bulan + tahun, mis. "Oktober 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
-
-    // Query dasar: tiket (tanpa yang dihapus) yang dipanggil di bulan terpilih
-    private function dasar(?Carbon $awal = null): Builder
-    {
-        // Awal rentang (bawaan: bulan terpilih)
-        $awal ??= $this->awal;
+        // Periode yang dipakai
+        $periode ??= $this->periode;
 
         // toBase(): pakai query builder biasa, tetapi scope soft delete tetap diterapkan
         return TiketMaintenance::query()->toBase()
-            // panggil_at >= awal bulan
-            ->where('tiket_maintenance.panggil_at', '>=', $awal)
-            // panggil_at < awal bulan berikutnya
-            ->where('tiket_maintenance.panggil_at', '<', $awal->copy()->addMonth());
+            // panggil_at >= tanggal awal 00.00
+            ->where('tiket_maintenance.panggil_at', '>=', $periode->awal)
+            // panggil_at < besoknya tanggal akhir (memakai index panggil_at)
+            ->where('tiket_maintenance.panggil_at', '<', $periode->setelah());
     }
 
-    // Ringkasan angka: total, per status, bulan lalu, rata-rata respon dan penyelesaian (menit)
+    // Ringkasan angka: total, per status, periode sebelumnya, rata-rata respon dan penyelesaian (menit)
     public function ringkasan(): array
     {
         // Sudah pernah dihitung: pakai hasil yang tersimpan
@@ -68,7 +57,7 @@ class LaporanMaintenance
     {
         // Jumlah per status
         $status = $this->perStatus();
-        // Total tiket bulan ini
+        // Total tiket periode ini
         $total = (int) $status->sum();
 
         // Kumpulan angka ringkasan
@@ -83,8 +72,10 @@ class LaporanMaintenance
             'antri' => $status['antri'],
             // Persen selesai (0 kalau tidak ada tiket)
             'persenSelesai' => $total ? (int) round($status['selesai'] / $total * 100) : 0,
-            // Total bulan sebelumnya, untuk perbandingan
-            'totalBulanLalu' => $this->dasar($this->awal->copy()->subMonth())->count(),
+            // Total periode sebelumnya dengan panjang sama (bulan penuh = bulan lalu), untuk perbandingan
+            'totalSebelumnya' => $sebelumnya = $this->dasar($this->periode->sebelumnya())->count(),
+            // Nama lama (dipakai Dashboard, periode = bulan penuh sehingga sama dengan bulan lalu)
+            'totalBulanLalu' => $sebelumnya,
             // Rata-rata menit panggil → mulai (tiket yang sudah mulai)
             'rataRespon' => $this->rataMenit('panggil_at', 'mulai_at'),
             // Rata-rata menit mulai → selesai (tiket yang sudah selesai)
@@ -137,7 +128,7 @@ class LaporanMaintenance
     // Rekap jumlah tiket per baris master: hasil [{nama, jumlah}] urut terbanyak
     private function rekapMaster(string $tabel, string $kolomFk): Collection
     {
-        // Query dasar bulan ini
+        // Query dasar periode ini
         return $this->dasar()
             // Gabung ke tabel master (termasuk master yang sudah dihapus, supaya total tetap sama)
             ->join($tabel, "{$tabel}.id", '=', "tiket_maintenance.{$kolomFk}")
@@ -177,31 +168,23 @@ class LaporanMaintenance
             ->mapWithKeys(fn (JenisProses $j) => [$j->label() => (int) $hasil[$j->value]]);
     }
 
-    // Total per bulan Jan–Des untuk tahun terpilih (GROUP BY bulan dari panggil_at): [1 => n, ..., 12 => n]
-    public function perBulan(): Collection
+    // Tren jumlah tiket dalam periode: per hari (≤31 hari) / per minggu (≤±3 bulan) / per bulan (lebih).
+    // Hasil: [['kunci', 'awal', 'akhir', 'nama', 'belum', 'jumlah'], ...], GROUP BY di database
+    public function tren(): Collection
     {
-        // Awal tahun terpilih
-        $awalTahun = Carbon::create($this->tahun, 1, 1, 0, 0, 0);
+        // Kunci kelompok dari panggil_at
+        $kunci = $this->periode->sqlTren('panggil_at');
+        // Hitung per kelompok di database
+        $hasil = $this->dasar()->selectRaw("{$kunci} AS kunci, COUNT(*) AS jumlah")->groupByRaw($kunci)->get()->keyBy('kunci');
 
-        // Hitung per bulan di database
-        $hasil = TiketMaintenance::query()->toBase()
-            // Rentang 1 tahun (memakai index panggil_at)
-            ->where('panggil_at', '>=', $awalTahun)->where('panggil_at', '<', $awalTahun->copy()->addYear())
-            // Nomor bulan (EXTRACT = fungsi PostgreSQL, ::int supaya hasilnya bilangan bulat) dan jumlah tiket
-            ->selectRaw('EXTRACT(MONTH FROM panggil_at)::int AS bulan, COUNT(*) AS jumlah')
-            // Kelompokkan per bulan
-            ->groupByRaw('EXTRACT(MONTH FROM panggil_at)::int')
-            // Hasil: [nomor bulan => jumlah]
-            ->pluck('jumlah', 'bulan');
-
-        // Isi 12 bulan, 0 untuk bulan tanpa tiket
-        return collect(range(1, 12))->mapWithKeys(fn (int $b) => [$b => (int) ($hasil[$b] ?? 0)]);
+        // Semua kelompok, 0 untuk yang tanpa tiket
+        return $this->periode->isiTren($hasil, fn ($r) => ['jumlah' => (int) ($r->jumlah ?? 0)]);
     }
 
-    // Top 10 aset paling sering diperbaiki bulan ini: [{kode_asset, jenis, merk, unit, jumlah}]
+    // Top 10 aset paling sering diperbaiki dalam periode: [{kode_asset, jenis, merk, unit, jumlah}]
     public function topAset(): Collection
     {
-        // Query dasar bulan ini, hanya tiket yang punya aset
+        // Query dasar periode ini, hanya tiket yang punya aset
         return $this->dasar()->whereNotNull('tiket_maintenance.asset_id')
             // Gabung ke tabel aset
             ->join('assets', 'assets.id', '=', 'tiket_maintenance.asset_id')
@@ -219,13 +202,13 @@ class LaporanMaintenance
             ->get();
     }
 
-    // Daftar tiket mentah bulan ini (untuk lampiran PDF dan sheet Excel), relasi sudah di-load
+    // Daftar tiket mentah dalam periode (untuk lampiran PDF dan sheet Excel), relasi sudah di-load
     public function daftarTiket(): Collection
     {
-        // Tiket bulan ini dengan relasi yang dicetak
+        // Tiket dalam periode dengan relasi yang dicetak
         return TiketMaintenance::query()
-            // Rentang bulan terpilih
-            ->bulan($this->awal->format('Y-m'))
+            // Rentang periode (sama dengan dasar())
+            ->where('panggil_at', '>=', $this->awal)->where('panggil_at', '<', $this->periode->setelah())
             // Eager load relasi
             ->with(['unit:id,nama', 'perangkat:id,nama', 'kategoriPerbaikan:id,nama', 'petugas:id,nama', 'asset:id,kode_asset'])
             // Urut waktu panggil

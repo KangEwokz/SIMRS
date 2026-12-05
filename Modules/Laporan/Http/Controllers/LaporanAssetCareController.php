@@ -32,17 +32,14 @@ class LaporanAssetCareController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
         $laporan = $this->laporanDari($request);
 
         // Tampilkan view dengan semua rekap
-        return view('laporan::asset-care.index', $this->dataLaporan($laporan) + [
-            // Pilihan tahun dari perawatan paling awal
-            'pilihanTahun' => $this->pilihanTahun(AssetCare::min('tanggal')),
-        ]);
+        return view('laporan::asset-care.index', $this->dataLaporan($laporan));
     }
 
     // Unduh Excel (satu sheet per rekap)
@@ -52,7 +49,7 @@ class LaporanAssetCareController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-asset-care-2026-11.xlsx
-        return Excel::download(new LaporanAssetCareExport($laporan), 'laporan-asset-care-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanAssetCareExport($laporan), 'laporan-asset-care-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + per unit + per petugas + tanda tangan, lampiran daftar perawatan + titik belum dirawat
@@ -65,7 +62,7 @@ class LaporanAssetCareController extends Controller
         return Pdf::loadView('laporan::pdf.laporan-asset-care', $this->dataLaporan($laporan) + [
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-asset-care-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-asset-care-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -88,13 +85,10 @@ class LaporanAssetCareController extends Controller
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanAssetCare
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanAssetCare($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanAssetCare($this->periodeDari($request));
     }
 }

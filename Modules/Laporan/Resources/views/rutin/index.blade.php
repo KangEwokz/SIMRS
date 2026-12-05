@@ -1,4 +1,4 @@
-{{-- Halaman Laporan Pekerjaan Rutin (langkah 10.4). Variabel dari LaporanRutinController::dataLaporan() + $pilihanTahun --}}
+{{-- Halaman Laporan Pekerjaan Rutin (langkah 10.4, rentang tanggal 10.11). Variabel dari LaporanRutinController::dataLaporan() --}}
 @use('App\Support\Format')
 <x-app-layout>
     {{-- Judul: "Laporan Pekerjaan Rutin November 2026" --}}
@@ -24,13 +24,23 @@
             <x-kpi label="Temuan" :keterangan="$ringkasan['temuanTiket'].' diteruskan jadi tiket'">{{ $ringkasan['temuan'] }}</x-kpi>
         </section>
 
-        {{-- Grid kepatuhan shift × tanggal (komponen yang sama dengan halaman Pekerjaan Rutin) --}}
-        <x-kartu>
-            {{-- Judul --}}
-            <h2 class="mb-4 text-base font-bold">Kepatuhan per shift, {{ $laporan->namaPeriode() }}</h2>
-            {{-- Grid --}}
-            @include('rutin::rutin._grid', ['rekap' => $rekap])
-        </x-kartu>
+        @if ($laporan->periode->satuanTren() === 'hari')
+            {{-- Rentang ≤31 hari: grid kepatuhan shift × tanggal (komponen yang sama dengan halaman Pekerjaan Rutin) --}}
+            <x-kartu>
+                {{-- Judul --}}
+                <h2 class="mb-4 text-base font-bold">Kepatuhan per shift, {{ $laporan->namaPeriode() }}</h2>
+                {{-- Grid --}}
+                @include('rutin::rutin._grid', ['rekap' => $rekap])
+            </x-kartu>
+        @else
+            {{-- Rentang panjang: tabel tren kepatuhan per minggu / bulan --}}
+            <x-kartu :padding="false">
+                {{-- Judul --}}
+                <h2 class="px-5 pt-5 text-base font-bold">Kepatuhan {{ $laporan->periode->judulTren() }}</h2>
+                {{-- Tabel --}}
+                @include('laporan::rutin._tren', ['tren' => $tren])
+            </x-kartu>
+        @endif
 
         {{-- Per petugas dan per item berdampingan di layar lebar --}}
         <div class="grid gap-6 xl:grid-cols-2">
@@ -61,7 +71,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada checklist dicentang bulan ini.</td></tr>
+                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada checklist dicentang periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
@@ -99,9 +109,9 @@
                     <p class="text-sm text-teks-sekunder">Tidak ada shift terlewat.</p>
                 @else
                     <div class="flex flex-wrap gap-2">
-                        {{-- Satu chip per shift --}}
+                        {{-- Satu chip per shift; ditulis langsung (bukan <x-badge>) supaya rentang setahun (ratusan chip) tetap cepat, class sama dengan badge "rusak" --}}
                         @foreach ($shiftTerlewat as $s)
-                            <x-badge warna="rusak">{{ Format::tanggal($s['tanggal']) }} · {{ $s['shift']->label() }}</x-badge>
+                            <span class="inline-block whitespace-nowrap rounded-full bg-rusak-latar px-2.5 py-1 text-xs font-semibold text-rusak">{{ Format::tanggal($s['tanggal']) }} · {{ $s['shift']->label() }}</span>
                         @endforeach
                     </div>
                 @endif
@@ -134,7 +144,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada temuan bulan ini.</td></tr>
+                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada temuan periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>

@@ -1,5 +1,5 @@
 {{--
-    PDF Laporan Catatan Backup (A4, langkah 10.8). Halaman 1: ringkasan + per hari + per petugas + per bulan + tanda tangan.
+    PDF Laporan Catatan Backup (A4, langkah 10.8). Halaman 1: ringkasan + per hari (≤31 hari) atau tren per minggu/bulan + per petugas + tanda tangan.
     Lampiran: daftar backup (no urut, nama file, tanggal, waktu, kapasitas, hasil test restore, petugas).
 --}}
 @use('App\Support\Format')
@@ -7,8 +7,8 @@
 @php
     // Warna latar per status hari
     $warnaHari = ['ada' => '#D4EDDC', 'tanpa' => '#F8D4D0', 'belum_waktunya' => '#F5F7F8'];
-    // Pecah tanggal jadi 2 kolom tabel
-    $duaKolom = $perHari->chunk((int) ceil($perHari->count() / 2));
+    // Pecah tanggal jadi 2 kolom tabel (dipakai kalau rentang ≤31 hari)
+    $duaKolom = $perHari->chunk(max(1, (int) ceil($perHari->count() / 2)));
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -51,6 +51,7 @@
         </tr>
     </table>
 
+    @if ($laporan->periode->satuanTren() === 'hari')
     {{-- Per hari: 2 kolom tabel --}}
     <h2>Backup per hari</h2>
     <table>
@@ -80,12 +81,24 @@
     </table>
     {{-- Keterangan warna --}}
     <p class="kecil">Hijau = ada backup · merah = tanpa backup · abu = belum waktunya.</p>
+    @else
+    {{-- Tren per minggu / bulan (rentang > 31 hari) --}}
+    <h2>Backup {{ $laporan->periode->judulTren() }}</h2>
+    <table class="data rapat">
+        {{-- Judul kolom --}}
+        <tr><th>Periode</th><th class="kanan">Backup</th><th class="kanan">Kapasitas</th><th class="kanan">Berhasil / tidak / belum</th><th class="kanan">Hari tanpa backup</th></tr>
+        {{-- Satu baris per kelompok --}}
+        @foreach ($tren as $k)
+            <tr><td>{{ $k['nama'] }}</td><td class="kanan">{{ $k['jumlah'] }}</td><td class="kanan">{{ $k['jumlah'] ? LaporanBackup::ukuran($k['total_mb']) : '–' }}</td><td class="kanan">{{ $k['berhasil'] }} / {{ $k['tidak'] }} / {{ $k['belum'] }}</td><td class="kanan">{{ $k['hariTanpa'] }}</td></tr>
+        @endforeach
+    </table>
+    @endif
 
     {{-- Per petugas --}}
     <h2>Per petugas</h2>
     @if ($perPetugas->isEmpty())
         {{-- Tidak ada --}}
-        <p class="kecil">Belum ada catatan backup bulan ini.</p>
+        <p class="kecil">Belum ada catatan backup periode ini.</p>
     @else
         <table class="data">
             {{-- Judul kolom --}}
@@ -97,17 +110,6 @@
         </table>
     @endif
 
-    {{-- Per bulan tahun terpilih --}}
-    <h2>Per bulan {{ $laporan->tahun }}</h2>
-    <table class="data rapat">
-        {{-- Nama bulan --}}
-        <tr><th></th>@foreach ($perBulan as $b)<th class="kanan">{{ $b['nama'] }}</th>@endforeach</tr>
-        {{-- Jumlah --}}
-        <tr><td>Backup</td>@foreach ($perBulan as $b)<td class="kanan">{{ $b['jumlah'] }}</td>@endforeach</tr>
-        {{-- Restore tidak berhasil --}}
-        <tr><td>Restore gagal</td>@foreach ($perBulan as $b)<td class="kanan">{{ $b['tidak'] }}</td>@endforeach</tr>
-    </table>
-
     {{-- Tanda tangan --}}
     @include('pdf._ttd')
 
@@ -118,7 +120,7 @@
         <div class="subjudul">Daftar backup {{ $laporan->namaPeriode() }} ({{ $daftar->count() }})</div>
         @if ($daftar->isEmpty())
             {{-- Tidak ada --}}
-            <p class="kecil">Belum ada catatan backup bulan ini.</p>
+            <p class="kecil">Belum ada catatan backup periode ini.</p>
         @else
             <table class="data rapat">
                 {{-- Judul kolom --}}

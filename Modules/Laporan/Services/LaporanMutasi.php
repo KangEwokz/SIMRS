@@ -3,8 +3,11 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
-// Helper tanggal
-use Illuminate\Support\Carbon;
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Koleksi
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
@@ -14,33 +17,14 @@ use Modules\Asset\Models\Asset;
 // Model mutasi aset
 use Modules\Asset\Models\AssetMutasi;
 
-// Rekap Laporan Mutasi Asset satu bulan (langkah 10.5).
-// Mutasi memakai filter tanggal mutasi bulan terpilih. Kondisi aset (aktif/cadangan/rusak/tidak aktif) adalah keadaan SAAT INI,
-// karena status aset tidak punya riwayat; yang terikat periode hanya "rusak baru" (tgl_rusak di bulan terpilih).
+// Rekap Laporan Mutasi Asset untuk rentang tanggal awal – akhir (langkah 10.5, rentang 10.11).
+// Mutasi memakai filter tanggal mutasi periode terpilih. Kondisi aset (aktif/cadangan/rusak/tidak aktif) adalah keadaan SAAT INI,
+// karena status aset tidak punya riwayat; yang terikat periode hanya "rusak baru" (tgl_rusak di periode terpilih).
 // Semua rekap dihitung dengan GROUP BY di database.
 class LaporanMutasi
 {
-    // Tanggal awal bulan
-    public readonly Carbon $awal;
-
-    // Tanggal akhir bulan
-    public readonly Carbon $akhir;
-
-    // Siapkan rentang satu bulan
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
-    {
-        // Awal bulan
-        $this->awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        // Akhir bulan
-        $this->akhir = $this->awal->copy()->endOfMonth()->startOfDay();
-    }
-
-    // Nama periode, mis. "November 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan + tahun bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
     // Rentang tanggal sebagai teks [awal, akhir] untuk whereBetween
     private function rentang(): array
@@ -52,13 +36,13 @@ class LaporanMutasi
     // Ringkasan angka untuk kotak KPI
     public function ringkasan(): array
     {
-        // Mutasi bulan ini: jumlah + aset unik (1 query)
+        // Mutasi periode ini: jumlah + aset unik (1 query)
         $mutasi = DB::table('asset_mutasi')->whereNull('deleted_at')->whereBetween('tanggal', $this->rentang())
             // Jumlah baris + aset berbeda
             ->selectRaw('COUNT(*) AS total, COUNT(DISTINCT asset_id) AS aset')->first();
         // Kondisi aset saat ini per status (1 query, GROUP BY)
         $kondisi = DB::table('assets')->whereNull('deleted_at')->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status');
-        // Aset yang tanggal rusaknya di bulan ini
+        // Aset yang tanggal rusaknya di periode ini
         $rusakBaru = DB::table('assets')->whereNull('deleted_at')->whereBetween('tgl_rusak', $this->rentang())->count();
 
         // Gabungkan
@@ -67,7 +51,7 @@ class LaporanMutasi
             'mutasi' => (int) $mutasi->total,
             // Aset yang dipindah
             'asetDipindah' => (int) $mutasi->aset,
-            // Rusak baru bulan ini
+            // Rusak baru periode ini
             'rusakBaru' => $rusakBaru,
             // Aset aktif saat ini
             'aktif' => (int) ($kondisi['aktif'] ?? 0),
@@ -82,7 +66,7 @@ class LaporanMutasi
         ];
     }
 
-    // Daftar mutasi bulan ini, relasi di-eager load (tanpa N+1)
+    // Daftar mutasi periode ini, relasi di-eager load (tanpa N+1)
     public function daftarMutasi(): Collection
     {
         // Mutasi dalam rentang

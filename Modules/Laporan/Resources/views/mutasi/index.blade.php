@@ -1,4 +1,4 @@
-{{-- Halaman Laporan Mutasi Asset (langkah 10.5). Variabel dari LaporanMutasiController::dataLaporan() + $pilihanTahun --}}
+{{-- Halaman Laporan Mutasi Asset (langkah 10.5). Variabel dari LaporanMutasiController::dataLaporan() (rentang tanggal 10.11) --}}
 @use('App\Support\Format')
 <x-app-layout>
     {{-- Judul: "Laporan Mutasi Asset November 2026" --}}
@@ -16,15 +16,15 @@
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {{-- Jumlah mutasi --}}
             <x-kpi label="Mutasi" :keterangan="$ringkasan['asetDipindah'].' aset dipindah'">{{ $ringkasan['mutasi'] }}</x-kpi>
-            {{-- Rusak baru bulan ini --}}
-            <x-kpi label="Rusak baru" keterangan="tanggal rusak di bulan ini"><span class="{{ $ringkasan['rusakBaru'] ? 'text-rusak' : '' }}">{{ $ringkasan['rusakBaru'] }}</span></x-kpi>
+            {{-- Rusak baru periode ini --}}
+            <x-kpi label="Rusak baru" keterangan="tanggal rusak dalam periode"><span class="{{ $ringkasan['rusakBaru'] ? 'text-rusak' : '' }}">{{ $ringkasan['rusakBaru'] }}</span></x-kpi>
             {{-- Rusak saat ini --}}
             <x-kpi label="Aset rusak" :keterangan="$ringkasan['tidakAktif'].' tidak aktif · kondisi saat ini'"><span class="{{ $ringkasan['rusak'] ? 'text-rusak' : '' }}">{{ $ringkasan['rusak'] }}</span></x-kpi>
             {{-- Total aset --}}
             <x-kpi label="Total aset" :keterangan="$ringkasan['aktif'].' aktif · '.$ringkasan['cadangan'].' cadangan'">{{ $ringkasan['totalAset'] }}</x-kpi>
         </section>
 
-        {{-- Daftar mutasi bulan ini --}}
+        {{-- Daftar mutasi periode ini --}}
         <x-kartu :padding="false">
             {{-- Judul --}}
             <h2 class="px-5 pt-5 text-base font-bold">Daftar mutasi <span class="text-sm font-normal text-teks-sekunder">({{ $daftarMutasi->count() }})</span></h2>
@@ -63,7 +63,7 @@
                     </tr>
                 @empty
                     {{-- Tidak ada --}}
-                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Tidak ada mutasi aset bulan ini.</td></tr>
+                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Tidak ada mutasi aset periode ini.</td></tr>
                 @endforelse
             </x-tabel>
         </x-kartu>
@@ -97,7 +97,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada mutasi bulan ini.</td></tr>
+                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada mutasi periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
@@ -180,7 +180,7 @@
                         {{-- Badge status --}}
                         <td><x-badge :warna="$a->status->warna()">{{ $a->status->label() }}</x-badge></td>
                         {{-- Tanggal rusak + penanda baru --}}
-                        <td class="whitespace-nowrap">{{ $a->tgl_rusak ? Format::tanggal($a->tgl_rusak) : '–' }} @if ($laporan->rusakBulanIni($a))<x-badge warna="antri">Bulan ini</x-badge>@endif</td>
+                        <td class="whitespace-nowrap">{{ $a->tgl_rusak ? Format::tanggal($a->tgl_rusak) : '–' }} @if ($laporan->rusakBulanIni($a))<x-badge warna="antri">Dalam periode</x-badge>@endif</td>
                         {{-- Unit + titik --}}
                         <td>{{ $a->unit->nama }}<div class="text-xs text-teks-sekunder">{{ $a->titikLokasi?->kode ?? 'Tanpa titik' }}</div></td>
                         {{-- Keterangan --}}

@@ -7,8 +7,8 @@ namespace Modules\Laporan\Http\Controllers;
 use App\Http\Controllers\Controller;
 // Class ekspor Excel laporan
 use Modules\Laporan\Exports\LaporanMaintenanceExport;
-// Model tiket (untuk tahun data paling awal)
-use Modules\Maintenance\Models\TiketMaintenance;
+// Pembaca periode ?awal=&akhir= (bawaan hari ini, maks. 1 tahun)
+use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
 // Tipe response umum (PDF)
@@ -24,9 +24,12 @@ use Illuminate\Http\Request;
 // Tipe response halaman view
 use Illuminate\View\View;
 
-// Controller laporan bulanan maintenance: halaman rekap, ekspor Excel, cetak PDF
+// Controller Laporan Maintenance: halaman rekap, ekspor Excel, cetak PDF untuk rentang tanggal awal – akhir (10.11)
 class LaporanController extends Controller
 {
+    // Pembaca periode
+    use AmbilPeriode;
+
     // Halaman rekap bulanan
     public function index(Request $request): View
     {
@@ -51,12 +54,10 @@ class LaporanController extends Controller
             'perStatus' => $laporan->perStatus(),
             // Rekap per jenis proses
             'perJenisProses' => $laporan->perJenisProses(),
-            // Total per bulan dalam setahun
-            'perBulan' => $laporan->perBulan(),
+            // Tren per hari / minggu / bulan
+            'tren' => $laporan->tren(),
             // Top 10 aset
             'topAset' => $laporan->topAset(),
-            // Pilihan tahun: dari tahun data paling awal sampai tahun ini
-            'pilihanTahun' => range((int) (TiketMaintenance::min('panggil_at') ? substr(TiketMaintenance::min('panggil_at'), 0, 4) : now()->year), now()->year),
         ]);
     }
 
@@ -66,8 +67,8 @@ class LaporanController extends Controller
         // Layanan laporan untuk bulan + tahun terpilih
         $laporan = $this->laporanDari($request);
 
-        // Unduh file, mis. laporan-maintenance-2026-10.xlsx
-        return Excel::download(new LaporanMaintenanceExport($laporan), 'laporan-maintenance-'.$laporan->awal->format('Y-m').'.xlsx');
+        // Unduh file, mis. laporan-maintenance-2026-10.xlsx / laporan-maintenance-2026-12-05.xlsx
+        return Excel::download(new LaporanMaintenanceExport($laporan), 'laporan-maintenance-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak laporan dalam format PDF (ringkasan + grafik + tanda tangan, lampiran daftar tiket)
@@ -89,29 +90,19 @@ class LaporanController extends Controller
             'perPetugas' => $laporan->perPetugas(),
             'perStatus' => $laporan->perStatus(),
             'perJenisProses' => $laporan->perJenisProses(),
-            'perBulan' => $laporan->perBulan(),
+            'tren' => $laporan->tren(),
             'topAset' => $laporan->topAset(),
             // Daftar tiket untuk lampiran
             'daftarTiket' => $laporan->daftarTiket(),
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-maintenance-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-maintenance-'.$laporan->periode->slug().'.pdf');
     }
 
-    // Buat objek laporan dari parameter ?bulan=10&tahun=2026 (bawaan: bulan dan tahun ini)
+    // Buat objek laporan dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     protected function laporanDari(Request $request): LaporanMaintenance
     {
-        // Bulan 1–12, selain itu pakai bulan ini
-        $bulan = $request->integer('bulan', now()->month);
-        // Tahun 2000–2100, selain itu pakai tahun ini
-        $tahun = $request->integer('tahun', now()->year);
-
-        // Rapikan nilai di luar batas
-        return new LaporanMaintenance(
-            // Tahun valid
-            $tahun >= 2000 && $tahun <= 2100 ? $tahun : now()->year,
-            // Bulan valid
-            $bulan >= 1 && $bulan <= 12 ? $bulan : now()->month,
-        );
+        // Layanan rekap untuk periode itu
+        return new LaporanMaintenance($this->periodeDari($request));
     }
 }

@@ -9,6 +9,8 @@ use Modules\Maintenance\Models\TiketMaintenance;
 use App\Models\User;
 // Layanan laporan
 use Modules\Laporan\Services\LaporanMaintenance;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
 // Kosongkan database test sebelum setiap test
 use Illuminate\Foundation\Testing\RefreshDatabase;
 // Helper tanggal
@@ -57,23 +59,36 @@ class LaporanTest extends TestCase
             $this->assertSame($total, $laporan->perStatus()->sum(), "per status bulan {$bulan}");
             // Per jenis proses
             $this->assertSame($total, $laporan->perJenisProses()->sum(), "per jenis proses bulan {$bulan}");
-            // Total per bulan untuk bulan itu
-            $this->assertSame($total, $laporan->perBulan()[$bulan], "per bulan {$bulan}");
+            // Tren per hari bulan itu berjumlah sama
+            $this->assertSame($total, $laporan->tren()->sum('jumlah'), "tren bulan {$bulan}");
         }
     }
 
-    // Total per bulan setahun = 150 tiket, Januari dan Desember 0
+    // Rentang setahun: tren per bulan, total 150 tiket, Januari 0, November 18; semua rekap tetap identik (langkah 10.11)
     public function test_total_per_bulan_setahun(): void
     {
-        // Rekap per bulan 2026
-        $perBulan = (new LaporanMaintenance(2026, 10))->perBulan();
+        // Laporan 1 Jan – 31 Des 2026
+        $laporan = new LaporanMaintenance(Periode::tahun(2026));
+        // Tren otomatis per bulan (12 kelompok)
+        $tren = $laporan->tren();
 
-        // Jumlah setahun 150
-        $this->assertSame(150, $perBulan->sum());
+        // 12 bulan, judul "per bulan"
+        $this->assertSame([12, 'per bulan'], [$tren->count(), $laporan->periode->judulTren()]);
+        // Jumlah setahun 150, sama dengan ringkasan & per unit
+        $this->assertSame([150, 150, 150], [$tren->sum('jumlah'), $laporan->ringkasan()['total'], $laporan->perUnit()->sum('jumlah')]);
         // Januari 0
-        $this->assertSame(0, $perBulan[1]);
+        $this->assertSame(0, $tren[0]['jumlah']);
         // November 18
-        $this->assertSame(18, $perBulan[11]);
+        $this->assertSame(18, $tren[10]['jumlah']);
+        // Pembanding = tahun lalu (tidak ada tiket 2025)
+        $this->assertSame(0, $laporan->ringkasan()['totalSebelumnya']);
+
+        // Rentang bebas 15 Okt – 14 Nov (31 hari, per hari) = jumlah tiket di rentang itu
+        $bebas = new LaporanMaintenance(Periode::rentang('2026-10-15', '2026-11-14'));
+        // Hitung langsung dari tabel
+        $langsung = TiketMaintenance::where('panggil_at', '>=', '2026-10-15')->where('panggil_at', '<', '2026-11-15')->count();
+        // Sama di ringkasan dan tren
+        $this->assertSame([$langsung, $langsung, 31], [$bebas->ringkasan()['total'], $bebas->tren()->sum('jumlah'), $bebas->tren()->count()]);
     }
 
     // Rata-rata respon dari database sama dengan hitungan manual di PHP
@@ -126,7 +141,7 @@ class LaporanTest extends TestCase
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama-nama sheet sesuai urutan
         $this->assertSame(
-            ['Ringkasan', 'Per unit', 'Per perangkat', 'Per kategori', 'Per status', 'Per petugas', 'Per jenis proses', 'Per bulan 2026', 'Top 10 aset', 'Daftar tiket'],
+            ['Ringkasan', 'Per unit', 'Per perangkat', 'Per kategori', 'Per status', 'Per petugas', 'Per jenis proses', 'Tren per hari', 'Top 10 aset', 'Daftar tiket'],
             $buku->getSheetNames()
         );
         // Total di sheet ringkasan (baris 3 kolom B)
@@ -169,8 +184,11 @@ class LaporanTest extends TestCase
             // Judul, rekap, dan total tampil
             ->assertOk()->assertSee('Laporan Maintenance Oktober 2026')->assertSee('Per unit pemanggil')->assertSee('Top 10 aset')->assertSeeText("Total sama dengan rekap lain: {$total}");
 
-        // Tanpa parameter: bulan ini (November 2026)
-        $this->actingAs($staf)->get('/laporan/maintenance')->assertSee('Laporan Maintenance November 2026')
+        // Rentang tanggal awal – akhir (10.11): judul sebulan penuh sama dengan alamat lama
+        $this->actingAs($staf)->get('/laporan/maintenance?awal=2026-10-01&akhir=2026-10-31')->assertOk()->assertSee('Laporan Maintenance Oktober 2026')->assertSeeText("Total sama dengan rekap lain: {$total}");
+
+        // Tanpa parameter: hari ini (kunci waktu test)
+        $this->actingAs($staf)->get('/laporan/maintenance')->assertSee('Laporan Maintenance '.now()->translatedFormat('j M Y'))->assertSee('name="awal"', false)
             // Dua grafik Chart.js (komponen Alpine "grafik") ada di halaman (langkah 3.2)
             ->assertSee('x-data="grafik(', false)->assertSee('labelNilai', false);
     }

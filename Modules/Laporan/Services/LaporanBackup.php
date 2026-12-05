@@ -3,8 +3,11 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
-// Helper tanggal
-use Illuminate\Support\Carbon;
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Koleksi
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
@@ -12,15 +15,12 @@ use Illuminate\Support\Facades\DB;
 // Model catatan backup
 use Modules\Backup\Models\CatatanBackup;
 
-// Rekap Laporan Catatan Backup satu bulan (langkah 10.8). Periode = kolom tanggal backup.
+// Rekap Laporan Catatan Backup untuk rentang tanggal awal – akhir (langkah 10.8, rentang 10.11). Periode = kolom tanggal backup.
 // Hari tanpa backup dihitung sampai hari ini saja (hari yang belum datang tidak dianggap terlewat). GROUP BY di database.
 class LaporanBackup
 {
-    // Awal bulan
-    public readonly Carbon $awal;
-
-    // Akhir bulan
-    public readonly Carbon $akhir;
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
     // Hasil perHari (disimpan supaya tidak dihitung dua kali)
     private ?Collection $perHari = null;
@@ -28,23 +28,7 @@ class LaporanBackup
     // Potongan SQL jumlah, kapasitas, dan hasil test restore
     private const JUMLAH = "COUNT(*) AS jumlah, COALESCE(SUM(b.ukuran_mb), 0) AS total_mb, COUNT(*) FILTER (WHERE b.hasil_restore = 'berhasil') AS berhasil, COUNT(*) FILTER (WHERE b.hasil_restore = 'tidak') AS tidak, COUNT(*) FILTER (WHERE b.hasil_restore = 'belum_diuji') AS belum";
 
-    // Siapkan rentang satu bulan
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
-    {
-        // Awal bulan
-        $this->awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        // Akhir bulan
-        $this->akhir = $this->awal->copy()->endOfMonth()->startOfDay();
-    }
-
-    // Nama periode, mis. "November 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan + tahun bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
-
-    // Query dasar catatan backup bulan ini (alias b)
+    // Query dasar catatan backup periode ini (alias b)
     private function queryBackup()
     {
         // Tidak terhapus, dalam rentang
@@ -65,7 +49,7 @@ class LaporanBackup
         $r = $this->queryBackup()->selectRaw(self::JUMLAH.', COALESCE(MAX(b.ukuran_mb), 0) AS terbesar, COUNT(DISTINCT b.tanggal) AS hari_ada')->first();
         // Angka dasar
         $a = self::angka($r);
-        // Hari yang sudah lewat / sedang berjalan dalam bulan ini
+        // Hari yang sudah lewat / sedang berjalan dalam periode
         $hariLewat = $this->perHari()->filter(fn ($h) => $h['tanggal']->lessThanOrEqualTo(today()))->count();
         // Backup yang sudah diuji
         $diuji = $a['berhasil'] + $a['tidak'];
@@ -78,7 +62,7 @@ class LaporanBackup
             'terbesar_mb' => round((float) $r->terbesar, 2),
             // Hari yang punya backup
             'hariAda' => (int) $r->hari_ada,
-            // Hari sudah lewat dalam bulan
+            // Hari sudah lewat dalam periode
             'hariLewat' => $hariLewat,
             // Hari tanpa backup (hanya yang sudah lewat)
             'hariTanpa' => $this->perHari()->where('status', 'tanpa')->count(),
@@ -110,10 +94,10 @@ class LaporanBackup
         // Hari ini (batas hari yang sudah datang)
         $hariIni = today();
 
-        // Semua tanggal dalam bulan
-        return collect(range(1, $this->awal->daysInMonth))->map(function ($h) use ($data, $hariIni) {
-            // Tanggal ke-h
-            $tgl = $this->awal->copy()->day($h);
+        // Semua tanggal dalam periode (maks. 1 tahun)
+        return collect(range(0, $this->periode->jumlahHari() - 1))->map(function ($h) use ($data, $hariIni) {
+            // Tanggal ke-h sejak awal
+            $tgl = $this->awal->copy()->addDays($h);
             // Baris hari itu (kalau ada)
             $baris = $data->get($tgl->format('Y-m-d'));
             // Angka (0 kalau tidak ada)
@@ -143,33 +127,25 @@ class LaporanBackup
             ->get();
     }
 
-    // Per bulan Jan–Des tahun terpilih
-    public function perBulan(): Collection
+    // Tren per hari / minggu / bulan (sesuai panjang rentang, langkah 10.11): jumlah, kapasitas, hasil restore (GROUP BY di database)
+    // + hari tanpa backup per kelompok (dari perHari, hanya hari yang sudah lewat)
+    public function tren(): Collection
     {
-        // GROUP BY bulan dalam setahun
-        $data = DB::table('catatan_backup AS b')->whereNull('b.deleted_at')
-            // Rentang setahun
-            ->whereBetween('b.tanggal', [$this->awal->copy()->startOfYear()->toDateString(), $this->awal->copy()->endOfYear()->toDateString()])
-            // Nomor bulan + angka
-            ->selectRaw('EXTRACT(MONTH FROM b.tanggal)::int AS bln, '.self::JUMLAH)
-            // Per bulan
-            ->groupByRaw('EXTRACT(MONTH FROM b.tanggal)')
-            // [bln => baris]
-            ->get()->keyBy('bln');
+        // Kunci kelompok dari tanggal backup
+        $kunci = $this->periode->sqlTren('b.tanggal');
+        // GROUP BY kelompok
+        $data = $this->queryBackup()->selectRaw("{$kunci} AS kunci, ".self::JUMLAH)->groupByRaw($kunci)->get()->keyBy('kunci');
+        // Hari tanpa backup per kelompok
+        $tanpa = $this->periode->tren()->mapWithKeys(fn ($k) => [$k['kunci'] => $this->perHari()->filter(fn ($h) => $h['status'] === 'tanpa' && $h['tanggal']->between($k['awal'], $k['akhir']))->count()]);
 
-        // 12 bulan, kosong = 0
-        return collect(range(1, 12))->map(fn ($b) => [
-            // Nomor bulan
-            'bulan' => $b,
-            // Nama singkat, mis. "Nov"
-            'nama' => Carbon::create($this->tahun, $b, 1)->translatedFormat('M'),
-        ] + ($data->has($b) ? self::angka($data->get($b)) : ['jumlah' => 0, 'total_mb' => 0.0, 'berhasil' => 0, 'tidak' => 0, 'belum' => 0]));
+        // Semua kelompok, kosong = 0
+        return $this->periode->tren()->map(fn ($k) => $k + ($data->has($k['kunci']) ? self::angka($data->get($k['kunci'])) : ['jumlah' => 0, 'total_mb' => 0.0, 'berhasil' => 0, 'tidak' => 0, 'belum' => 0]) + ['hariTanpa' => $tanpa[$k['kunci']]]);
     }
 
-    // Query daftar backup bulan ini (paginate di halaman, get() di Excel/PDF)
+    // Query daftar backup periode ini (paginate di halaman, get() di Excel/PDF)
     public function queryDaftar()
     {
-        // Catatan bulan ini
+        // Catatan periode ini
         return CatatanBackup::query()
             // Rentang tanggal
             ->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])

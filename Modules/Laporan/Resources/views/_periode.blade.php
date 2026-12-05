@@ -1,39 +1,49 @@
 {{--
-    Bagian "aksi" header laporan per modul (langkah 10.4 dst.): pilih bulan + tahun (langsung dikirim), Ekspor Excel, Cetak PDF.
-    Variabel: $laporan (punya ->bulan, ->tahun), $pilihanTahun (array tahun), $modul (modul hak akses), $route (awalan nama route, mis. 'laporan.rutin')
+    Bagian "aksi" header semua laporan modul (langkah 10.11): tanggal awal – akhir (kalender) + Tampilkan + pintas,
+    lalu Ekspor Excel & Cetak PDF dengan rentang yang sama. Bawaan hari ini – hari ini, maksimal 1 tahun.
+    Variabel: $laporan (punya ->periode), $modul (modul hak akses), $route (awalan nama route, mis. 'laporan.rutin')
 --}}
-{{-- Form pilih periode, dikirim saat pilihan berubah --}}
-<form method="GET" class="flex flex-wrap items-center gap-2.5">
-    {{-- Pilihan bulan --}}
+@php
+    // Periode yang sedang ditampilkan
+    $periode = $laporan->periode;
+@endphp
+{{-- Form rentang tanggal (GET, supaya alamat bisa disimpan / dibagikan) --}}
+<form method="GET" action="{{ route($route) }}" class="flex flex-wrap items-center gap-2">
+    {{-- Tanggal awal --}}
     <label class="flex items-center gap-2 text-[13px] text-teks-sekunder">
         {{-- Label --}}
-        Bulan
-        {{-- Dropdown 12 bulan --}}
-        <x-select name="bulan" onchange="this.form.submit()">
-            {{-- Satu pilihan per bulan, nama lengkap --}}
-            @foreach (range(1, 12) as $b)
-                <option value="{{ $b }}" @selected($laporan->bulan === $b)>{{ \Illuminate\Support\Carbon::create(2000, $b, 1)->translatedFormat('F') }}</option>
-            @endforeach
-        </x-select>
+        Dari
+        {{-- Kalender tanggal awal --}}
+        <x-text-input type="date" name="awal" :value="$periode->awal->toDateString()" required aria-label="Tanggal awal" />
     </label>
-    {{-- Pilihan tahun --}}
+    {{-- Tanggal akhir --}}
     <label class="flex items-center gap-2 text-[13px] text-teks-sekunder">
         {{-- Label --}}
-        Tahun
-        {{-- Dropdown tahun yang punya data --}}
-        <x-select name="tahun" onchange="this.form.submit()">
-            {{-- Satu pilihan per tahun --}}
-            @foreach ($pilihanTahun as $t)
-                <option value="{{ $t }}" @selected($laporan->tahun === $t)>{{ $t }}</option>
-            @endforeach
-        </x-select>
+        s/d
+        {{-- Kalender tanggal akhir --}}
+        <x-text-input type="date" name="akhir" :value="$periode->akhir->toDateString()" required aria-label="Tanggal akhir" />
     </label>
+    {{-- Tombol tampilkan --}}
+    <x-secondary-button type="submit">Tampilkan</x-secondary-button>
+    {{-- Pintas rentang: pilih = langsung pindah alamat --}}
+    <select aria-label="Pintas periode" onchange="if (this.value) window.location = this.value" class="h-11 rounded-[10px] border-garis-input bg-white px-3 text-sm text-teks focus:border-aksen focus:ring-aksen">
+        {{-- Judul pilihan --}}
+        <option value="">Pintas…</option>
+        {{-- Hari ini / Bulan ini / Bulan lalu / Tahun ini --}}
+        @foreach (\Modules\Laporan\Support\Periode::pintas() as $label => $p)
+            <option value="{{ route($route, $p->parameter()) }}" @selected($p->sama($periode))>{{ $label }}</option>
+        @endforeach
+    </select>
 </form>
 {{-- Ekspor Excel: hanya grup dengan izin ekspor modul ini --}}
 @akses($modul, 'ekspor')
-    <x-secondary-button :href="route($route.'.excel', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun])">Ekspor Excel</x-secondary-button>
+    <x-secondary-button :href="route($route.'.excel', $periode->parameter())">Ekspor Excel</x-secondary-button>
 @endakses
 {{-- Cetak PDF: hanya grup dengan izin cetak modul ini --}}
 @akses($modul, 'cetak')
-    <x-primary-button :href="route($route.'.pdf', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun])" target="_blank">Cetak PDF</x-primary-button>
+    <x-primary-button :href="route($route.'.pdf', $periode->parameter())" target="_blank">Cetak PDF</x-primary-button>
 @endakses
+{{-- Rentang lebih dari 1 tahun sudah dipendekkan --}}
+@if ($periode->dipotong)
+    <p class="w-full text-xs font-semibold text-rusak">Rentang maksimal 1 tahun: tanggal akhir disesuaikan menjadi {{ $periode->akhir->translatedFormat('j M Y') }}.</p>
+@endif

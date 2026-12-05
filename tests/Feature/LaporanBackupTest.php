@@ -83,7 +83,7 @@ class LaporanBackupTest extends TestCase
         // Jumlah dan kapasitas
         $this->assertSame([4, 2224.0], [(int) $petugas->sum('jumlah'), round((float) $petugas->sum('total_mb'), 2)]);
         // Per bulan: Okt 1, Nov 4
-        $bulan = $l->perBulan();
+        $bulan = (new LaporanBackup(\Modules\Laporan\Support\Periode::tahun(2026)))->tren();
         // Oktober & November
         $this->assertSame([1, 4], [$bulan[9]['jumlah'], $bulan[10]['jumlah']]);
         // Daftar: 4 baris urut tanggal + jam
@@ -110,7 +110,7 @@ class LaporanBackupTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per hari', 'Per petugas', 'Per bulan 2026', 'Daftar backup'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per hari', 'Per petugas', 'Tren per hari', 'Daftar backup'], $buku->getSheetNames());
         // Daftar backup: 4 baris + judul
         $this->assertSame(5, $buku->getSheetByName('Daftar backup')->getHighestDataRow());
 

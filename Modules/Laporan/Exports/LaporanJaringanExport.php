@@ -14,7 +14,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // daftar kasus, perangkat jaringan, voucher. Data login SSH perangkat dan foto pelaku tidak ikut.
 class LaporanJaringanExport implements WithMultipleSheets
 {
-    // Simpan objek laporan bulan terpilih
+    // Simpan objek laporan periode terpilih
     public function __construct(private readonly LaporanJaringan $laporan)
     {
     }
@@ -71,7 +71,7 @@ class LaporanJaringanExport implements WithMultipleSheets
             // Sheet 3: kasus per platform
             new TabelSheet('Kasus per platform', ['Platform', 'Kategori', 'Kasus'], $l->kasusPerPlatform()->map(fn ($p) => [$p->nama, $p->kategori, (int) $p->total])->all()),
             // Sheet 4: kasus per bulan
-            new TabelSheet('Kasus per bulan '.$l->tahun, ['Bulan', 'Kasus'], $l->kasusPerBulan()->map(fn ($b) => [$b['nama'], $b['total']])->all()),
+            new TabelSheet('Kasus '.$l->periode->judulTren(), ['Kelompok', 'Dari', 'Sampai', 'Kasus'], $l->kasusTren()->map(fn ($b) => [$b['nama'], $b['awal']->format('Y-m-d'), $b['akhir']->format('Y-m-d'), $b['total']])->all()),
             // Sheet 5: pelaku berulang
             new TabelSheet('Pelaku berulang', ['NIK', 'Nama', 'Unit', 'Kasus (tahun berjalan)', 'Terakhir'], $l->pelakuBerulang()->map(fn ($p) => [$p->kunci, $p->nama ?? '', $p->unit ?? '', (int) $p->total, substr((string) $p->terakhir, 0, 16)])->all()),
             // Sheet 6: PC berulang

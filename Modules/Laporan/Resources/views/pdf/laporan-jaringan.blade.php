@@ -1,5 +1,5 @@
 {{--
-    PDF Laporan Jaringan & Server (A4, langkah 10.9). Halaman 1: ringkasan penyalahgunaan + per platform/unit/bulan + pelaku & PC berulang
+    PDF Laporan Jaringan & Server (A4, langkah 10.9). Halaman 1: ringkasan penyalahgunaan + per platform/unit + tren + pelaku & PC berulang
     + inventaris perangkat + voucher + tanda tangan. Lampiran: daftar kasus. Tanpa foto pelaku, log DNS, dan data login SSH.
 --}}
 @use('App\Support\Format')
@@ -83,21 +83,15 @@
         </tr>
     </table>
 
-    {{-- Per bulan --}}
-    <h2>Kasus per bulan {{ $laporan->tahun }}</h2>
-    <table class="data rapat">
-        {{-- Nama bulan --}}
-        <tr>@foreach ($kasusPerBulan as $b)<th class="kanan">{{ $b['nama'] }}</th>@endforeach</tr>
-        {{-- Jumlah --}}
-        <tr>@foreach ($kasusPerBulan as $b)<td class="kanan">{{ $b['total'] }}</td>@endforeach</tr>
-    </table>
+    {{-- Tren kasus per hari / minggu / bulan --}}
+    @include('laporan::pdf._tren', ['tren' => $kasusTren, 'nilai' => 'total', 'judul' => 'Kasus '.$laporan->periode->judulTren()])
 
     {{-- Pelaku & PC berulang berdampingan --}}
     <table>
         <tr>
             {{-- Pelaku berulang --}}
             <td style="width: 50%; vertical-align: top; padding-right: 8px;">
-                <h2>Pelaku berulang (NIK, Jan–{{ $laporan->awal->translatedFormat('M') }})</h2>
+                <h2>Pelaku berulang (NIK, {{ $laporan->periode->sejakAwalTahun()->nama() }})</h2>
                 <table class="data rapat">
                     {{-- Judul kolom --}}
                     <tr><th>Nama / NIK</th><th>Unit</th><th class="kanan">Kasus</th></tr>
@@ -111,7 +105,7 @@
             </td>
             {{-- PC berulang --}}
             <td style="width: 50%; vertical-align: top;">
-                <h2>PC berulang (IP, Jan–{{ $laporan->awal->translatedFormat('M') }})</h2>
+                <h2>PC berulang (IP, {{ $laporan->periode->sejakAwalTahun()->nama() }})</h2>
                 <table class="data rapat">
                     {{-- Judul kolom --}}
                     <tr><th>PC / IP</th><th>Unit</th><th class="kanan">Orang</th><th class="kanan">Kasus</th></tr>
@@ -155,7 +149,7 @@
         <div class="subjudul">Daftar kasus penyalahgunaan internet {{ $laporan->namaPeriode() }} ({{ $daftarKasus->count() }})</div>
         @if ($daftarKasus->isEmpty())
             {{-- Tidak ada --}}
-            <p class="kecil">Tidak ada kasus bulan ini.</p>
+            <p class="kecil">Tidak ada kasus periode ini.</p>
         @else
             <table class="data rapat">
                 {{-- Judul kolom --}}

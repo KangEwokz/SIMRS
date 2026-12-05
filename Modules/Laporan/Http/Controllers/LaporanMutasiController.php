@@ -11,8 +11,6 @@ use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 use Modules\Laporan\Exports\LaporanMutasiExport;
 // Layanan rekap laporan mutasi
 use Modules\Laporan\Services\LaporanMutasi;
-// Model mutasi (tanggal data paling awal)
-use Modules\Asset\Models\AssetMutasi;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
 // Objek request dari browser
@@ -32,17 +30,14 @@ class LaporanMutasiController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
         $laporan = $this->laporanDari($request);
 
         // Tampilkan view dengan semua rekap
-        return view('laporan::mutasi.index', $this->dataLaporan($laporan) + [
-            // Pilihan tahun dari mutasi paling awal
-            'pilihanTahun' => $this->pilihanTahun(AssetMutasi::min('tanggal')),
-        ]);
+        return view('laporan::mutasi.index', $this->dataLaporan($laporan));
     }
 
     // Unduh Excel (satu sheet per rekap)
@@ -52,7 +47,7 @@ class LaporanMutasiController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-mutasi-asset-2026-11.xlsx
-        return Excel::download(new LaporanMutasiExport($laporan), 'laporan-mutasi-asset-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanMutasiExport($laporan), 'laporan-mutasi-asset-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + daftar mutasi + per unit + tanda tangan, lampiran kondisi aset
@@ -65,7 +60,7 @@ class LaporanMutasiController extends Controller
         return Pdf::loadView('laporan::pdf.laporan-mutasi', $this->dataLaporan($laporan) + [
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-mutasi-asset-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-mutasi-asset-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -88,13 +83,10 @@ class LaporanMutasiController extends Controller
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanMutasi
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanMutasi($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanMutasi($this->periodeDari($request));
     }
 }

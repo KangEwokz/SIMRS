@@ -1,8 +1,8 @@
-{{-- Halaman Laporan Jaringan & Server (langkah 10.9). Variabel dari LaporanJaringanController::dataLaporan() + $pilihanTahun --}}
+{{-- Halaman Laporan Jaringan & Server (langkah 10.9). Variabel dari LaporanJaringanController::dataLaporan()  (rentang tanggal 10.11) --}}
 @use('App\Support\Format')
 @php
     // Nilai tertinggi per bulan untuk panjang batang
-    $maksBulan = max(1, $kasusPerBulan->max('total'));
+    $maksBulan = max(1, $kasusTren->max('total'));
 @endphp
 <x-app-layout>
     {{-- Judul: "Laporan Jaringan & Server November 2026" --}}
@@ -56,7 +56,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="2" class="py-8 text-center text-teks-sekunder">Tidak ada kasus bulan ini.</td></tr>
+                        <tr><td colspan="2" class="py-8 text-center text-teks-sekunder">Tidak ada kasus periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
                 {{-- Catatan cara hitung --}}
@@ -90,21 +90,21 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada kasus bulan ini.</td></tr>
+                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada kasus periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </x-kartu>
 
-            {{-- Per bulan --}}
+            {{-- Tren kasus per hari / minggu / bulan --}}
             <x-kartu>
                 {{-- Judul --}}
-                <h3 class="mb-4 text-base font-bold">Kasus per bulan {{ $laporan->tahun }}</h3>
-                {{-- Satu baris per bulan --}}
-                <div class="space-y-1.5">
-                    @foreach ($kasusPerBulan as $b)
-                        <div class="flex items-center gap-2 text-sm {{ $b['bulan'] === $laporan->bulan ? 'font-semibold' : '' }}">
-                            {{-- Nama bulan --}}
-                            <span class="w-9 text-teks-sekunder">{{ $b['nama'] }}</span>
+                <h3 class="mb-4 text-base font-bold">Kasus {{ $laporan->periode->judulTren() }}</h3>
+                {{-- Satu baris per kelompok (rentang panjang bisa di-scroll) --}}
+                <div class="max-h-96 space-y-1.5 overflow-y-auto">
+                    @foreach ($kasusTren as $b)
+                        <div class="flex items-center gap-2 text-sm">
+                            {{-- Nama kelompok --}}
+                            <span class="w-24 whitespace-nowrap text-teks-sekunder">{{ $b['nama'] }}</span>
                             {{-- Batang --}}
                             <div class="h-2 flex-1 rounded-full bg-latar-tab"><div class="h-2 rounded-full bg-rusak" style="width: {{ round($b['total'] / $maksBulan * 100) }}%"></div></div>
                             {{-- Angka --}}
@@ -120,7 +120,7 @@
             {{-- Pelaku berulang (NIK) --}}
             <x-kartu :padding="false">
                 {{-- Judul --}}
-                <h3 class="px-5 pt-5 text-base font-bold">Pelaku berulang <span class="text-sm font-normal text-teks-sekunder">(NIK sama ≥ 2 kasus, Jan–{{ $laporan->awal->translatedFormat('M Y') }})</span></h3>
+                <h3 class="px-5 pt-5 text-base font-bold">Pelaku berulang <span class="text-sm font-normal text-teks-sekunder">(NIK sama ≥ 2 kasus, {{ $laporan->periode->sejakAwalTahun()->nama() }})</span></h3>
                 {{-- Tabel --}}
                 <x-tabel>
                     {{-- Judul kolom --}}
@@ -156,7 +156,7 @@
             {{-- PC berulang (IP) --}}
             <x-kartu :padding="false">
                 {{-- Judul --}}
-                <h3 class="px-5 pt-5 text-base font-bold">PC berulang <span class="text-sm font-normal text-teks-sekunder">(IP sama ≥ 2 kasus, Jan–{{ $laporan->awal->translatedFormat('M Y') }})</span></h3>
+                <h3 class="px-5 pt-5 text-base font-bold">PC berulang <span class="text-sm font-normal text-teks-sekunder">(IP sama ≥ 2 kasus, {{ $laporan->periode->sejakAwalTahun()->nama() }})</span></h3>
                 {{-- Tabel --}}
                 <x-tabel>
                     {{-- Judul kolom --}}
@@ -190,7 +190,7 @@
             </x-kartu>
         </div>
 
-        {{-- Daftar kasus bulan ini --}}
+        {{-- Daftar kasus periode ini --}}
         <x-kartu :padding="false">
             {{-- Judul --}}
             <h3 class="px-5 pt-5 text-base font-bold">Daftar kasus <span class="text-sm font-normal text-teks-sekunder">({{ $daftarKasus->count() }})</span></h3>
@@ -232,7 +232,7 @@
                         </tr>
                     @empty
                         {{-- Tidak ada --}}
-                        <tr><td colspan="5" class="py-8 text-center text-teks-sekunder">Tidak ada kasus bulan ini.</td></tr>
+                        <tr><td colspan="5" class="py-8 text-center text-teks-sekunder">Tidak ada kasus periode ini.</td></tr>
                     @endforelse
                 </x-tabel>
             </div>
@@ -330,7 +330,7 @@
                 @endforeach
                 {{-- Tautan ke laporan lengkap --}}
                 @akses('laporan_voucher', 'lihat')
-                    <a href="{{ route('laporan.voucher', ['bulan' => $laporan->bulan, 'tahun' => $laporan->tahun]) }}" class="ml-auto font-semibold text-aksen hover:underline">Laporan voucher lengkap →</a>
+                    <a href="{{ route('laporan.voucher', $laporan->periode->parameter()) }}" class="ml-auto font-semibold text-aksen hover:underline">Laporan voucher lengkap →</a>
                 @endakses
             </div>
         </x-kartu>

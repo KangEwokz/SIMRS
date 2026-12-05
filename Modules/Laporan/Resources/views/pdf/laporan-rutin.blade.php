@@ -1,5 +1,5 @@
 {{--
-    PDF Laporan Pekerjaan Rutin (A4, langkah 10.4). Halaman 1: ringkasan + kepatuhan harian + per petugas + per item + temuan per unit + tanda tangan.
+    PDF Laporan Pekerjaan Rutin (A4, langkah 10.4, rentang tanggal 10.11). Grid harian hanya untuk rentang ≤31 hari, selebihnya tren. Halaman 1: ringkasan + kepatuhan harian + per petugas + per item + temuan per unit + tanda tangan.
     Lampiran: daftar temuan + shift terlewat. Tanpa JavaScript (dompdf), grid ditulis sebagai tabel.
 --}}
 @use('App\Enums\Shift')
@@ -67,35 +67,48 @@
         </tr>
     </table>
 
+    @if ($laporan->periode->satuanTren() === 'hari')
     {{-- Kepatuhan harian: 2 kolom tabel berdampingan --}}
-    <h2>Kepatuhan harian (item dicentang / {{ $rekap['totalItem'] }} item per shift)</h2>
-    <table>
-        <tr>
-            {{-- Setiap kolom tanggal --}}
-            @foreach ($duaKolom as $bagian)
-                <td style="width: 50%; vertical-align: top; padding-right: 6px;">
-                    <table class="data harian">
-                        {{-- Judul kolom --}}
-                        <tr><th>Tanggal</th>@foreach (Shift::cases() as $s)<th>{{ $s->label() }}</th>@endforeach</tr>
-                        {{-- Satu baris per tanggal --}}
-                        @foreach ($bagian as $tgl => $selShift)
-                            <tr>
-                                {{-- Tanggal --}}
-                                <td>{{ Format::tanggal(\Illuminate\Support\Carbon::parse($tgl)) }}</td>
-                                {{-- Satu sel per shift, berwarna sesuai status --}}
-                                @foreach (Shift::cases() as $s)
-                                    @php($sel = $selShift[$s->value])
-                                    <td style="background: {{ $warnaStatus[$sel['status']] }};">{{ $sel['status'] === 'belum' ? '–' : $sel['jumlah'] }}</td>
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </table>
-                </td>
-            @endforeach
-        </tr>
-    </table>
+        <h2>Kepatuhan harian (item dicentang / {{ $rekap['totalItem'] }} item per shift)</h2>
+        <table>
+            <tr>
+                {{-- Setiap kolom tanggal --}}
+                @foreach ($duaKolom as $bagian)
+                    <td style="width: 50%; vertical-align: top; padding-right: 6px;">
+                        <table class="data harian">
+                            {{-- Judul kolom --}}
+                            <tr><th>Tanggal</th>@foreach (Shift::cases() as $s)<th>{{ $s->label() }}</th>@endforeach</tr>
+                            {{-- Satu baris per tanggal --}}
+                            @foreach ($bagian as $tgl => $selShift)
+                                <tr>
+                                    {{-- Tanggal --}}
+                                    <td>{{ Format::tanggal(\Illuminate\Support\Carbon::parse($tgl)) }}</td>
+                                    {{-- Satu sel per shift, berwarna sesuai status --}}
+                                    @foreach (Shift::cases() as $s)
+                                        @php($sel = $selShift[$s->value])
+                                        <td style="background: {{ $warnaStatus[$sel['status']] }};">{{ $sel['status'] === 'belum' ? '–' : $sel['jumlah'] }}</td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        </table>
+                    </td>
+                @endforeach
+            </tr>
+        </table>
     {{-- Keterangan warna --}}
     <p class="kecil">Hijau = lengkap · oranye = sebagian · merah = terlewat · abu = belum waktunya.</p>
+    @else
+        {{-- Rentang panjang: tren kepatuhan per minggu / bulan --}}
+        <h2>Kepatuhan {{ $laporan->periode->judulTren() }}</h2>
+        <table class="data harian">
+            {{-- Judul kolom --}}
+            <tr><th>Periode</th><th>Kepatuhan</th><th>Item</th><th>Lengkap</th><th>Sebagian</th><th>Terlewat</th></tr>
+            {{-- Satu baris per kelompok --}}
+            @foreach ($tren as $k)
+                <tr><td>{{ $k['nama'] }}</td><td>{{ $k['persen'] === null ? '–' : $k['persen'].'%' }}</td><td>{{ $k['itemSelesai'] }}/{{ $k['itemSeharusnya'] }}</td><td>{{ $k['lengkap'] }}</td><td>{{ $k['sebagian'] }}</td><td>{{ $k['terlewat'] }}</td></tr>
+            @endforeach
+        </table>
+    @endif
 
     {{-- Per petugas + per item berdampingan --}}
     <table>
@@ -140,7 +153,7 @@
     <h2>Temuan per unit</h2>
     @if ($temuanPerUnit->isEmpty())
         {{-- Tidak ada --}}
-        <p class="kecil">Tidak ada temuan bulan ini.</p>
+        <p class="kecil">Tidak ada temuan periode ini.</p>
     @else
         <table class="data">
             {{-- Judul kolom --}}

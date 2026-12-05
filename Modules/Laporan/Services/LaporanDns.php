@@ -3,46 +3,30 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
-// Helper tanggal
-use Illuminate\Support\Carbon;
+// Periode laporan + jalan pintas awal/akhir
+use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Periode laporan (rentang tanggal)
+use Modules\Laporan\Support\Periode;
+
 // Koleksi
 use Illuminate\Support\Collection;
 // Facade database (query rekap)
 use Illuminate\Support\Facades\DB;
 
-// Rekap Laporan Platform Internet satu bulan (langkah 10.10). Sumber HANYA tabel kecil log_dns_ringkasan (bukan file log),
+// Rekap Laporan Platform Internet untuk rentang tanggal awal – akhir (langkah 10.10, rentang 10.11). Sumber HANYA tabel kecil log_dns_ringkasan (bukan file log),
 // jadi halaman cepat. Unit dicari saat laporan dibuka dari master ip_unit (rentang aktif, tidak terhapus), sehingga
 // perubahan master langsung berlaku; IP yang tidak masuk rentang mana pun = "Tidak diketahui".
-// Supaya join rentang IP ringan, ringkasan bulan ini dijumlahkan dulu per IP + platform, baru dicocokkan dengan ip_unit.
+// Supaya join rentang IP ringan, ringkasan periode ini dijumlahkan dulu per IP + platform, baru dicocokkan dengan ip_unit.
 class LaporanDns
 {
-    // Awal bulan
-    public readonly Carbon $awal;
-
-    // Akhir bulan
-    public readonly Carbon $akhir;
+    // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
+    use PunyaPeriode;
 
     // Nama unit untuk IP di luar master IP per unit
     public const TANPA_UNIT = 'Tidak diketahui';
 
     // Simpanan hasil yang dipakai lebih dari sekali
     private array $simpan = [];
-
-    // Siapkan rentang satu bulan
-    public function __construct(public readonly int $tahun, public readonly int $bulan)
-    {
-        // Awal bulan
-        $this->awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        // Akhir bulan
-        $this->akhir = $this->awal->copy()->endOfMonth()->startOfDay();
-    }
-
-    // Nama periode, mis. "November 2026"
-    public function namaPeriode(): string
-    {
-        // Nama bulan + tahun bahasa Indonesia
-        return $this->awal->translatedFormat('F Y');
-    }
 
     // Kamus platform dari config, diindeks nama: ['YouTube' => ['kategori' => ..., 'warna' => ..., 'berisiko' => bool], ...]
     public static function kamus(): array
@@ -75,14 +59,14 @@ class LaporanDns
         return $nama ? ["{$kolom} IN (".implode(',', array_fill(0, count($nama), '?')).')', $nama] : ['FALSE', []];
     }
 
-    // Subquery: ringkasan bulan ini dijumlahkan per IP + platform, lengkap dengan unit dari master ip_unit (alias a).
+    // Subquery: ringkasan periode ini dijumlahkan per IP + platform, lengkap dengan unit dari master ip_unit (alias a).
     // Kolom: ip, platform, jumlah, unit_id, unit
     private function queryIpPlatform()
     {
         // Jumlah per IP + platform dalam bulan
         $dasar = DB::table('log_dns_ringkasan')
             // Rentang bulan
-            ->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
+            ->whereBetween('tanggal', $this->periode->teks())
             // Kolom
             ->selectRaw('ip, platform, SUM(jumlah) AS jumlah')
             // Per IP + platform
@@ -228,7 +212,7 @@ class LaporanDns
         ])->sortBy([fn ($a, $b) => ($a->unit_id === null) <=> ($b->unit_id === null), fn ($a, $b) => $b->berisiko <=> $a->berisiko, fn ($a, $b) => $b->jumlah <=> $a->jumlah])->values();
     }
 
-    // Per hari dalam bulan: total + berisiko (hari tanpa ringkasan = 0, belum waktunya ditandai)
+    // Per hari dalam periode: total + berisiko (hari tanpa ringkasan = 0, belum waktunya ditandai)
     public function perHari(): Collection
     {
         // Potongan berisiko
@@ -236,7 +220,7 @@ class LaporanDns
         // GROUP BY tanggal
         $data = DB::table('log_dns_ringkasan')
             // Rentang bulan
-            ->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
+            ->whereBetween('tanggal', $this->periode->teks())
             // Kolom
             ->selectRaw("TO_CHAR(tanggal, 'YYYY-MM-DD') AS tgl, SUM(jumlah) AS jumlah, COALESCE(SUM(jumlah) FILTER (WHERE {$sql}), 0) AS berisiko", $ikat)
             // Per tanggal
@@ -244,10 +228,10 @@ class LaporanDns
             // [tgl => baris]
             ->get()->keyBy('tgl');
 
-        // Semua tanggal dalam bulan
-        return collect(range(1, $this->akhir->day))->map(function ($d) use ($data) {
-            // Tanggal
-            $t = $this->awal->copy()->day($d);
+        // Semua tanggal dalam periode (maks. 1 tahun)
+        return collect(range(0, $this->periode->jumlahHari() - 1))->map(function ($d) use ($data) {
+            // Tanggal ke-d sejak awal
+            $t = $this->awal->copy()->addDays($d);
             // Baris data
             $r = $data->get($t->toDateString());
 
@@ -267,33 +251,26 @@ class LaporanDns
         });
     }
 
-    // Per bulan Jan–Des tahun terpilih: total + berisiko
-    public function perBulan(): Collection
+    // Tren per hari / minggu / bulan (sesuai panjang rentang, langkah 10.11): total + berisiko + hari tercatat, GROUP BY di database
+    public function tren(): Collection
     {
         // Potongan berisiko
         [$sql, $ikat] = $this->sqlBerisiko('platform');
-        // GROUP BY bulan
+        // Kunci kelompok dari tanggal ringkasan
+        $kunci = $this->periode->sqlTren('tanggal');
+        // GROUP BY kelompok
         $data = DB::table('log_dns_ringkasan')
-            // Rentang setahun
-            ->whereBetween('tanggal', [$this->awal->copy()->startOfYear()->toDateString(), $this->awal->copy()->endOfYear()->toDateString()])
+            // Rentang periode
+            ->whereBetween('tanggal', $this->periode->teks())
             // Kolom
-            ->selectRaw("EXTRACT(MONTH FROM tanggal)::int AS bln, SUM(jumlah) AS jumlah, COALESCE(SUM(jumlah) FILTER (WHERE {$sql}), 0) AS berisiko", $ikat)
-            // Per bulan
-            ->groupByRaw('EXTRACT(MONTH FROM tanggal)')
-            // [bln => baris]
-            ->get()->keyBy('bln');
+            ->selectRaw("{$kunci} AS kunci, SUM(jumlah) AS jumlah, COALESCE(SUM(jumlah) FILTER (WHERE {$sql}), 0) AS berisiko, COUNT(DISTINCT tanggal) AS hari", $ikat)
+            // Per kelompok
+            ->groupByRaw($kunci)
+            // [kunci => baris]
+            ->get()->keyBy('kunci');
 
-        // 12 bulan, kosong = 0
-        return collect(range(1, 12))->map(fn ($b) => [
-            // Nomor bulan
-            'bulan' => $b,
-            // Nama singkat
-            'nama' => Carbon::create($this->tahun, $b, 1)->translatedFormat('M'),
-            // Total
-            'jumlah' => (int) ($data->get($b)->jumlah ?? 0),
-            // Berisiko
-            'berisiko' => (int) ($data->get($b)->berisiko ?? 0),
-        ]);
+        // Semua kelompok, kosong = 0
+        return $this->periode->isiTren($data, fn ($r) => ['jumlah' => (int) ($r->jumlah ?? 0), 'berisiko' => (int) ($r->berisiko ?? 0), 'hari' => (int) ($r->hari ?? 0)]);
     }
 
     // IP (PC) dengan permintaan berisiko terbanyak, maks. $batas: ip, unit, berisiko, jumlah, platform berisiko teratas
@@ -317,7 +294,7 @@ class LaporanDns
             // 3 platform berisiko teratas untuk IP-IP itu saja (1 query kecil, index unik tanggal+ip+platform)
             $platform = DB::table('log_dns_ringkasan')
                 // Rentang bulan
-                ->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
+                ->whereBetween('tanggal', $this->periode->teks())
                 // IP terpilih, platform berisiko
                 ->whereIn('ip', $ip->pluck('ip')->all())->whereRaw($sql, $ikat)
                 // Jumlah per IP + platform

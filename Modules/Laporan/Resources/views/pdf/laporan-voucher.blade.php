@@ -1,12 +1,8 @@
 {{--
-    PDF Laporan Voucher Hotspot (A4, langkah 10.7). Halaman 1: ringkasan + per profil + per pembuat + per hari + per bulan + tanda tangan.
+    PDF Laporan Voucher Hotspot (A4, langkah 10.7). Halaman 1: ringkasan + per profil + per pembuat + tren + tanda tangan.
     Lampiran: daftar voucher (TANPA password).
 --}}
 @use('App\Support\Format')
-@php
-    // Pecah 28–31 hari jadi 2 kolom tabel berdampingan
-    $duaKolom = $perHari->chunk((int) ceil($perHari->count() / 2));
-@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -82,35 +78,10 @@
         </tr>
     </table>
 
-    {{-- Per hari: 2 kolom tabel --}}
-    <h2>Per hari</h2>
-    <table>
-        <tr>
-            @foreach ($duaKolom as $bagian)
-                <td style="width: 50%; vertical-align: top; padding-right: 6px;">
-                    <table class="data rapat">
-                        {{-- Judul kolom --}}
-                        <tr><th>Tanggal</th><th class="kanan">Voucher</th><th class="kanan">Dipakai</th></tr>
-                        {{-- Satu baris per hari --}}
-                        @foreach ($bagian as $h)
-                            <tr><td>{{ Format::tanggal($h['tanggal']) }}</td><td class="kanan">{{ $h['total'] ?: '–' }}</td><td class="kanan">{{ $h['terpakai'] ?: '–' }}</td></tr>
-                        @endforeach
-                    </table>
-                </td>
-            @endforeach
-        </tr>
-    </table>
-
-    {{-- Per bulan tahun terpilih --}}
-    <h2>Per bulan {{ $laporan->tahun }}</h2>
-    <table class="data rapat">
-        {{-- Nama bulan --}}
-        <tr><th></th>@foreach ($perBulan as $b)<th class="kanan">{{ $b['nama'] }}</th>@endforeach</tr>
-        {{-- Voucher --}}
-        <tr><td>Voucher</td>@foreach ($perBulan as $b)<td class="kanan">{{ $b['total'] }}</td>@endforeach</tr>
-        {{-- Dipakai --}}
-        <tr><td>Dipakai</td>@foreach ($perBulan as $b)<td class="kanan">{{ $b['terpakai'] }}</td>@endforeach</tr>
-    </table>
+    {{-- Tren voucher dibuat (per hari / minggu / bulan) --}}
+    @include('laporan::pdf._tren', ['tren' => $tren, 'nilai' => 'total', 'judul' => 'Voucher dibuat '.$laporan->periode->judulTren()])
+    {{-- Jumlah terpakai --}}
+    <p class="kecil">Sudah dipakai: {{ $tren->sum('terpakai') }} dari {{ $tren->sum('total') }} voucher.</p>
 
     {{-- Tanda tangan --}}
     @include('pdf._ttd')
@@ -122,7 +93,7 @@
         <div class="subjudul">Daftar voucher {{ $laporan->namaPeriode() }} ({{ $daftar->count() }})</div>
         @if ($daftar->isEmpty())
             {{-- Tidak ada --}}
-            <p class="kecil">Belum ada voucher bulan ini.</p>
+            <p class="kecil">Belum ada voucher periode ini.</p>
         @else
             <table class="data rapat">
                 {{-- Judul kolom --}}

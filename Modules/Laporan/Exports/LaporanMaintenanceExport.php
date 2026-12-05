@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // File Excel laporan bulanan maintenance: satu sheet per rekap + sheet daftar tiket mentah (CLAUDE.md bagian 7)
 class LaporanMaintenanceExport implements WithMultipleSheets
 {
-    // Simpan objek laporan bulan terpilih
+    // Simpan objek laporan periode terpilih
     public function __construct(private readonly LaporanMaintenance $laporan)
     {
     }
@@ -51,8 +51,8 @@ class LaporanMaintenanceExport implements WithMultipleSheets
                 ['Rata-rata respon (menit)', $r['rataRespon'] === null ? '' : round($r['rataRespon'], 1)],
                 // Rata-rata penyelesaian
                 ['Rata-rata penyelesaian (menit)', $r['rataSelesai'] === null ? '' : round($r['rataSelesai'], 1)],
-                // Total bulan lalu
-                ['Total bulan sebelumnya', $r['totalBulanLalu']],
+                // Total periode sebelumnya
+                ['Total periode sebelumnya ('.$l->periode->sebelumnya()->nama().')', $r['totalSebelumnya']],
             ]),
             // Sheet 2: per unit
             new TabelSheet('Per unit', ['Unit', 'Jumlah'], $baris($l->perUnit())),
@@ -66,8 +66,8 @@ class LaporanMaintenanceExport implements WithMultipleSheets
             new TabelSheet('Per petugas', ['Petugas', 'Jumlah'], $baris($l->perPetugas())),
             // Sheet 7: per jenis proses
             new TabelSheet('Per jenis proses', ['Jenis proses', 'Jumlah'], $pasangan($l->perJenisProses())),
-            // Sheet 8: total per bulan setahun (nama bulan)
-            new TabelSheet("Per bulan {$l->tahun}", ['Bulan', 'Jumlah'], $l->perBulan()->map(fn ($j, $b) => [\Illuminate\Support\Carbon::create(2000, $b, 1)->translatedFormat('F'), $j])->values()->all()),
+            // Sheet 8: tren per hari / minggu / bulan (sesuai panjang rentang)
+            new TabelSheet('Tren '.$l->periode->judulTren(), ['Kelompok', 'Dari', 'Sampai', 'Jumlah'], $l->tren()->map(fn ($k) => [$k['nama'], $k['awal']->format('Y-m-d'), $k['akhir']->format('Y-m-d'), $k['jumlah']])->all()),
             // Sheet 9: top 10 aset
             new TabelSheet('Top 10 aset', ['Kode aset', 'Jenis', 'Merk', 'Unit', 'Jumlah tiket'], $l->topAset()->map(fn ($a) => [$a->kode_asset, $a->jenis, $a->merk, $a->unit, (int) $a->jumlah])->all()),
             // Sheet 10: daftar tiket mentah

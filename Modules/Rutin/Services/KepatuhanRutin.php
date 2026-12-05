@@ -59,6 +59,11 @@ class KepatuhanRutin
 
         // Waktu sekarang
         $sekarang = now();
+        // Hari ini & kemarin (teks): sebelum kemarin semua shift pasti sudah selesai, setelah hari ini pasti belum,
+        // jadi jam shift (2 objek Carbon per sel) hanya dihitung untuk kemarin & hari ini (rentang setahun tetap ringan)
+        $hariIni = $sekarang->toDateString();
+        // Kemarin (shift lewat tengah malam selesai di hari berikutnya)
+        $kemarin = $sekarang->copy()->subDay()->toDateString();
         // Penghitung ringkasan
         $ringkasan = ['itemSelesai' => 0, 'itemSeharusnya' => 0, 'terlewat' => 0, 'lengkap' => 0, 'shiftSelesai' => 0];
         // Baris per shift
@@ -68,15 +73,21 @@ class KepatuhanRutin
         foreach (Shift::cases() as $shift) {
             // Ulangi setiap hari
             foreach ($hari as $tgl) {
+                // Tanggal sebagai teks
+                $teks = $tgl->toDateString();
                 // Jumlah centang tanggal + shift ini
-                $n = $jumlah[$tgl->toDateString().'|'.$shift->value] ?? 0;
+                $n = $jumlah[$teks.'|'.$shift->value] ?? 0;
+                // Perlu cek jam shift hanya untuk kemarin & hari ini
+                $cekJam = $teks >= $kemarin && $teks <= $hariIni;
 
                 // Tentukan status sel
                 $status = match (true) {
+                    // Hari yang akan datang: belum dimulai
+                    $teks > $hariIni => 'belum',
                     // Shift belum dimulai
-                    $shift->mulaiPada($tgl)->greaterThan($sekarang) => 'belum',
+                    $cekJam && $shift->mulaiPada($tgl)->greaterThan($sekarang) => 'belum',
                     // Shift sedang berjalan
-                    $shift->selesaiPada($tgl)->greaterThan($sekarang) => 'berjalan',
+                    $cekJam && $shift->selesaiPada($tgl)->greaterThan($sekarang) => 'berjalan',
                     // Semua item dicentang
                     $this->totalItem > 0 && $n >= $this->totalItem => 'lengkap',
                     // Sebagian dicentang

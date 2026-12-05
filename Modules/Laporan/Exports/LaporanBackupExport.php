@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // File Excel Laporan Catatan Backup (langkah 10.8): ringkasan, per hari, per petugas, per bulan, daftar backup
 class LaporanBackupExport implements WithMultipleSheets
 {
-    // Simpan objek laporan bulan terpilih
+    // Simpan objek laporan periode terpilih
     public function __construct(private readonly LaporanBackup $laporan)
     {
     }
@@ -59,8 +59,8 @@ class LaporanBackupExport implements WithMultipleSheets
             new TabelSheet('Per hari', ['Tanggal', 'Status', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji'], $l->perHari()->map(fn ($h) => [$h['tanggal']->format('Y-m-d'), $labelHari[$h['status']], $h['jumlah'], $h['total_mb'], $h['berhasil'], $h['tidak'], $h['belum']])->all()),
             // Sheet 3: per petugas
             new TabelSheet('Per petugas', ['Petugas', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji'], $l->perPetugas()->map(fn ($p) => [$p->nama, (int) $p->jumlah, round((float) $p->total_mb, 2), (int) $p->berhasil, (int) $p->tidak, (int) $p->belum])->all()),
-            // Sheet 4: per bulan
-            new TabelSheet('Per bulan '.$l->tahun, ['Bulan', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji'], $l->perBulan()->map(fn ($b) => [$b['nama'], $b['jumlah'], $b['total_mb'], $b['berhasil'], $b['tidak'], $b['belum']])->all()),
+            // Sheet 4: tren per hari / minggu / bulan
+            new TabelSheet('Tren '.$l->periode->judulTren(), ['Kelompok', 'Dari', 'Sampai', 'Jumlah', 'Kapasitas (MB)', 'Berhasil', 'Tidak', 'Belum diuji', 'Hari tanpa backup'], $l->tren()->map(fn ($k) => [$k['nama'], $k['awal']->format('Y-m-d'), $k['akhir']->format('Y-m-d'), $k['jumlah'], $k['total_mb'], $k['berhasil'], $k['tidak'], $k['belum'], $k['hariTanpa']])->all()),
             // Sheet 5: daftar backup
             new TabelSheet('Daftar backup', ['No', 'Nama file', 'Tanggal', 'Waktu', 'Kapasitas (MB)', 'Hasil test restore', 'Petugas'], $l->queryDaftar()->get()->values()->map(fn ($b, $i) => [
                 // Nomor urut

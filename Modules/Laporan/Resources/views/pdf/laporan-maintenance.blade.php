@@ -1,15 +1,11 @@
 {{--
-    PDF laporan bulanan maintenance (A4). Halaman 1: ringkasan + grafik + rekap + tanda tangan. Lampiran: daftar tiket.
+    PDF laporan maintenance (A4, rentang tanggal awal – akhir). Halaman 1: ringkasan + grafik + rekap + tanda tangan. Lampiran: daftar tiket.
     Grafik digambar dengan tabel/div (dompdf tidak menjalankan JavaScript / Chart.js).
 --}}
 @use('App\Support\Format')
 @php
-    // Total tiket bulan ini
+    // Total tiket dalam periode
     $total = $ringkasan['total'];
-    // Nilai terbesar per bulan (patokan tinggi batang, minimal 1)
-    $maksBulan = max(1, $perBulan->max());
-    // Nama bulan pendek
-    $namaBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     // Rekap batang: [judul => koleksi {nama, jumlah}]
     $rekapBatang = ['Per unit pemanggil' => $perUnit, 'Per perangkat' => $perPerangkat, 'Per kategori perbaikan' => $perKategori, 'Per petugas' => $perPetugas];
 @endphp
@@ -43,14 +39,14 @@
     @include('pdf._kop')
 
     {{-- Judul dan periode --}}
-    <h1>LAPORAN BULANAN MAINTENANCE IT</h1>
+    <h1>LAPORAN MAINTENANCE IT</h1>
     <div class="subjudul">Periode {{ $laporan->namaPeriode() }}</div>
 
     {{-- Empat kotak ringkasan --}}
     <table class="kpi">
         <tr>
             {{-- Total --}}
-            <td><div class="kecil">Total perbaikan</div><div class="angka">{{ $total }}</div><div class="kecil">Bulan lalu: {{ $ringkasan['totalBulanLalu'] }}</div></td>
+            <td><div class="kecil">Total perbaikan</div><div class="angka">{{ $total }}</div><div class="kecil">{{ $laporan->periode->sebelumnya()->nama() }}: {{ $ringkasan['totalSebelumnya'] }}</div></td>
             {{-- Selesai --}}
             <td><div class="kecil">Selesai</div><div class="angka">{{ $ringkasan['selesai'] }} ({{ $ringkasan['persenSelesai'] }}%)</div><div class="kecil">{{ $ringkasan['dikerjakan'] }} dikerjakan · {{ $ringkasan['antri'] }} antri</div></td>
             {{-- Rata respon --}}
@@ -60,31 +56,8 @@
         </tr>
     </table>
 
-    {{-- Grafik batang per bulan (tabel 12 kolom, batang menempel di bawah) --}}
-    <h2>Total perbaikan per bulan, {{ $laporan->tahun }}</h2>
-    <table>
-        {{-- Baris batang --}}
-        <tr>
-            {{-- Ulangi 12 bulan --}}
-            @foreach ($perBulan as $b => $jumlah)
-                {{-- Satu kolom: angka lalu batang setinggi proporsional (maks 80px) --}}
-                <td style="height: 100px; vertical-align: bottom; text-align: center; width: 8.33%;">
-                    {{-- Angka di atas batang --}}
-                    <div class="kecil">{{ $jumlah ?: '' }}</div>
-                    {{-- Batang: tosca tua untuk bulan terpilih --}}
-                    <div style="margin: 0 auto; width: 70%; height: {{ round($jumlah / $maksBulan * 80) }}px; background: {{ $b === $laporan->bulan ? '#0F6E66' : '#A9CFC9' }};"></div>
-                </td>
-            @endforeach
-        </tr>
-        {{-- Baris nama bulan --}}
-        <tr>
-            {{-- Ulangi 12 bulan --}}
-            @foreach ($namaBulan as $i => $nama)
-                {{-- Nama bulan, garis atas sebagai sumbu --}}
-                <td class="kecil" style="text-align: center; border-top: 1px solid #C9D3D9; {{ $i + 1 === $laporan->bulan ? 'font-weight: bold; color: #0F6E66;' : '' }}">{{ $nama }}</td>
-            @endforeach
-        </tr>
-    </table>
+    {{-- Grafik tren (per hari / minggu / bulan sesuai panjang rentang) --}}
+    @include('laporan::pdf._tren', ['tren' => $tren, 'nilai' => 'jumlah', 'judul' => 'Total perbaikan '.$laporan->periode->judulTren()])
 
     {{-- Empat rekap batang dalam 2 kolom --}}
     <table style="margin-top: 8px;">
@@ -168,11 +141,13 @@
         {{-- Judul lampiran --}}
         <h1>LAMPIRAN: DAFTAR TIKET</h1>
         <div class="subjudul">{{ $laporan->namaPeriode() }} · {{ $daftarTiket->count() }} tiket</div>
+        {{-- Dipecah per 40 baris: dompdf sangat lambat kalau satu tabel panjang melintasi banyak halaman (rentang setahun) --}}
+        @foreach ($daftarTiket->chunk(20) as $potongan)
         <table class="data lampiran">
-            {{-- Judul kolom --}}
+            {{-- Judul kolom (diulang tiap potongan) --}}
             <tr><th>No</th><th>No. Reg</th><th>Waktu panggil</th><th>Unit</th><th>Perangkat</th><th>Masalah</th><th>Petugas</th><th>Status</th><th>Respon</th><th>Selesai</th></tr>
-            {{-- Satu baris per tiket --}}
-            @foreach ($daftarTiket as $i => $t)
+            {{-- Satu baris per tiket (kunci asli dipertahankan chunk, jadi nomor urut tetap berlanjut) --}}
+            @foreach ($potongan as $i => $t)
                 <tr>
                     {{-- Nomor urut --}}
                     <td>{{ $i + 1 }}</td>
@@ -197,6 +172,7 @@
                 </tr>
             @endforeach
         </table>
+        @endforeach
         {{-- Waktu cetak --}}
         <p class="kecil" style="margin-top: 12px;">Dicetak {{ Format::tanggalJam(now()) }} oleh {{ $pembuat->name }} dari aplikasi {{ config('app.name') }}.</p>
     </div>

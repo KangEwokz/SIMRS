@@ -11,8 +11,6 @@ use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 use Modules\Laporan\Exports\LaporanBackupExport;
 // Layanan rekap laporan catatan backup
 use Modules\Laporan\Services\LaporanBackup;
-// Model catatan backup (tanggal data paling awal)
-use Modules\Backup\Models\CatatanBackup;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
 // Objek request dari browser
@@ -32,7 +30,7 @@ class LaporanBackupController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
@@ -42,8 +40,6 @@ class LaporanBackupController extends Controller
         return view('laporan::backup.index', $this->dataLaporan($laporan) + [
             // Daftar backup bulan ini, 25 per halaman (filter periode ikut di tautan halaman)
             'daftar' => $laporan->queryDaftar()->paginate(25)->withQueryString(),
-            // Pilihan tahun dari backup paling awal
-            'pilihanTahun' => $this->pilihanTahun(CatatanBackup::min('tanggal')),
         ]);
     }
 
@@ -54,7 +50,7 @@ class LaporanBackupController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-catatan-backup-2026-11.xlsx
-        return Excel::download(new LaporanBackupExport($laporan), 'laporan-catatan-backup-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanBackupExport($laporan), 'laporan-catatan-backup-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + per hari + per petugas + per bulan + tanda tangan, lampiran daftar backup
@@ -69,7 +65,7 @@ class LaporanBackupController extends Controller
             'daftar' => $laporan->queryDaftar()->get(),
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-catatan-backup-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-catatan-backup-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -85,18 +81,15 @@ class LaporanBackupController extends Controller
             'perPetugas' => $laporan->perPetugas(),
             // Per hari dalam bulan
             'perHari' => $laporan->perHari(),
-            // Per bulan Jan–Des
-            'perBulan' => $laporan->perBulan(),
+            // Tren per hari / minggu / bulan
+            'tren' => $laporan->tren(),
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanBackup
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanBackup($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanBackup($this->periodeDari($request));
     }
 }

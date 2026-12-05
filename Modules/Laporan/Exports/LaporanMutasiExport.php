@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // File Excel Laporan Mutasi Asset (langkah 10.5): ringkasan, daftar mutasi, per unit, kondisi aset per unit, aset rusak & tidak aktif
 class LaporanMutasiExport implements WithMultipleSheets
 {
-    // Simpan objek laporan bulan terpilih
+    // Simpan objek laporan periode terpilih
     public function __construct(private readonly LaporanMutasi $laporan)
     {
     }
@@ -39,7 +39,7 @@ class LaporanMutasiExport implements WithMultipleSheets
                 // Aset dipindah
                 ['Aset yang dipindah', $r['asetDipindah']],
                 // Rusak baru
-                ['Aset rusak baru (tanggal rusak bulan ini)', $r['rusakBaru']],
+                ['Aset rusak baru (tanggal rusak dalam periode)', $r['rusakBaru']],
                 // Kondisi saat ini
                 ['Total aset (kondisi saat ini)', $r['totalAset']],
                 // Aktif

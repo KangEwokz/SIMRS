@@ -86,8 +86,12 @@ class LaporanJaringanTest extends TestCase
         $this->assertSame([['YouTube', 2], ['LK21 / Film ilegal', 1], ['Domain di luar kamus', 1]], $l->kasusPerPlatform()->map(fn ($p) => [$p->nama, (int) $p->total])->all());
         // Per unit: IGD 2, form belum diisi 1 (total sama dengan ringkasan)
         $this->assertSame(3, (int) $l->kasusPerUnit()->sum('total'));
-        // Per bulan: Okt 1, Nov 3
-        $this->assertSame([1, 3], [$l->kasusPerBulan()[9]['total'], $l->kasusPerBulan()[10]['total']]);
+        // Tren per hari November berjumlah 3 (kasus 30 Nov 23.59 ikut)
+        $this->assertSame([30, 3], [$l->kasusTren()->count(), $l->kasusTren()->sum('total')]);
+        // Rentang setahun (langkah 10.11): tren per bulan Okt 1, Nov 3, ringkasan 4
+        $t = new LaporanJaringan(\Modules\Laporan\Support\Periode::tahun(2026));
+        // Oktober, November, ringkasan
+        $this->assertSame([1, 3, 4], [$t->kasusTren()[9]['total'], $t->kasusTren()[10]['total'], $t->ringkasanKasus()['total']]);
         // Pelaku berulang: NIK 111 (Okt + Nov)
         $this->assertSame([['111', 2]], $l->pelakuBerulang()->map(fn ($p) => [$p->kunci, (int) $p->total])->all());
         // PC berulang: .5 dengan 3 kasus, 2 orang
@@ -123,7 +127,7 @@ class LaporanJaringanTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Kasus per unit', 'Kasus per platform', 'Kasus per bulan 2026', 'Pelaku berulang', 'PC berulang', 'Daftar kasus', 'Perangkat jaringan', 'Voucher per profil'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Kasus per unit', 'Kasus per platform', 'Kasus per hari', 'Pelaku berulang', 'PC berulang', 'Daftar kasus', 'Perangkat jaringan', 'Voucher per profil'], $buku->getSheetNames());
         // Daftar kasus 3 + judul
         $this->assertSame(4, $buku->getSheetByName('Daftar kasus')->getHighestDataRow());
 

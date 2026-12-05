@@ -11,8 +11,6 @@ use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 use Modules\Laporan\Exports\LaporanVoucherExport;
 // Layanan rekap laporan voucher
 use Modules\Laporan\Services\LaporanVoucher;
-// Model voucher (tanggal data paling awal)
-use Modules\Voucher\Models\VoucherHotspot;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
 // Objek request dari browser
@@ -32,7 +30,7 @@ class LaporanVoucherController extends Controller
     // Pembaca periode
     use AmbilPeriode;
 
-    // Halaman laporan bulan terpilih
+    // Halaman laporan untuk rentang tanggal terpilih
     public function index(Request $request): View
     {
         // Layanan rekap
@@ -42,8 +40,6 @@ class LaporanVoucherController extends Controller
         return view('laporan::voucher.index', $this->dataLaporan($laporan) + [
             // Daftar voucher bulan ini, 25 per halaman (filter periode ikut di tautan halaman)
             'daftar' => $laporan->queryDaftar()->paginate(25)->withQueryString(),
-            // Pilihan tahun dari voucher paling awal
-            'pilihanTahun' => $this->pilihanTahun(VoucherHotspot::min('created_at')),
         ]);
     }
 
@@ -54,7 +50,7 @@ class LaporanVoucherController extends Controller
         $laporan = $this->laporanDari($request);
 
         // Nama file, mis. laporan-voucher-hotspot-2026-11.xlsx
-        return Excel::download(new LaporanVoucherExport($laporan), 'laporan-voucher-hotspot-'.$laporan->awal->format('Y-m').'.xlsx');
+        return Excel::download(new LaporanVoucherExport($laporan), 'laporan-voucher-hotspot-'.$laporan->periode->slug().'.xlsx');
     }
 
     // Cetak PDF A4: ringkasan + per profil + per pembuat + per hari + tanda tangan, lampiran daftar voucher
@@ -69,7 +65,7 @@ class LaporanVoucherController extends Controller
             'daftar' => $laporan->queryDaftar()->get(),
             // Akun yang mencetak (kolom "Dibuat oleh")
             'pembuat' => $request->user(),
-        ])->setPaper('a4')->stream('laporan-voucher-hotspot-'.$laporan->awal->format('Y-m').'.pdf');
+        ])->setPaper('a4')->stream('laporan-voucher-hotspot-'.$laporan->periode->slug().'.pdf');
     }
 
     // Data yang dipakai halaman & PDF
@@ -85,20 +81,15 @@ class LaporanVoucherController extends Controller
             'perProfil' => $laporan->perProfil(),
             // Per petugas pembuat
             'perPembuat' => $laporan->perPembuat(),
-            // Per hari dalam bulan
-            'perHari' => $laporan->perHari(),
-            // Per bulan Jan–Des
-            'perBulan' => $laporan->perBulan(),
+            // Tren per hari / minggu / bulan
+            'tren' => $laporan->tren(),
         ];
     }
 
-    // Buat layanan rekap dari ?bulan=&tahun=
+    // Buat layanan rekap dari ?awal=&akhir= (alamat lama ?bulan=&tahun= = bulan penuh)
     private function laporanDari(Request $request): LaporanVoucher
     {
-        // Periode yang sudah dirapikan
-        [$tahun, $bulan] = $this->periodeDari($request);
-
-        // Layanan rekap
-        return new LaporanVoucher($tahun, $bulan);
+        // Layanan rekap untuk periode itu
+        return new LaporanVoucher($this->periodeDari($request));
     }
 }
