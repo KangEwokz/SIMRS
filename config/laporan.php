@@ -23,7 +23,7 @@ return [
         // Asset care
         'asset_care' => ['judul' => 'Laporan Asset Care', 'keterangan' => 'Perawatan per titik & unit, mingguan vs bulanan, titik belum dirawat, persetujuan.', 'ikon' => 'care', 'kelompok' => 'modul', 'route' => 'laporan.asset-care', 'modul' => 'laporan_asset_care', 'langkah' => '10.6'],
         // Voucher hotspot
-        'voucher' => ['judul' => 'Laporan Voucher Hotspot', 'keterangan' => 'Voucher per profil & petugas pembuat, terpakai vs belum, per hari / bulan.', 'ikon' => 'voucher', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.7'],
+        'voucher' => ['judul' => 'Laporan Voucher Hotspot', 'keterangan' => 'Voucher per profil & petugas pembuat, terpakai vs belum, per hari / bulan.', 'ikon' => 'voucher', 'kelompok' => 'modul', 'route' => 'laporan.voucher', 'modul' => 'laporan_voucher', 'langkah' => '10.7'],
         // Catatan backup
         'backup' => ['judul' => 'Laporan Catatan Backup', 'keterangan' => 'Jumlah backup, total kapasitas, hasil test restore.', 'ikon' => 'backup', 'kelompok' => 'modul', 'route' => null, 'modul' => null, 'langkah' => '10.8'],
         // Jaringan & server
