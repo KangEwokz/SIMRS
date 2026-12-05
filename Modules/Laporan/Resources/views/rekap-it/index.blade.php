@@ -31,7 +31,8 @@
             // Grafik batang
             'type' => 'bar',
             // Label + data
-            'data' => ['labels' => array_column($tren['baris'], 'nama'), 'datasets' => $data],
+            // Mendatar: nama panjang dipendekkan (maks. 17 huruf + "…", Chart.js membatasi label ±1/3 lebar grafik) supaya tidak terpotong di tepi kiri; nama lengkap tetap di aria-label & Excel
+            'data' => ['labels' => array_map(fn ($nama) => $mendatar ? mb_strimwidth((string) $nama, 0, 18, '…') : $nama, array_column($tren['baris'], 'nama')), 'datasets' => $data],
             // Tampilan
             'options' => [
                 // Tinggi mengikuti wadah
@@ -109,14 +110,11 @@
                     @endforeach
                 </div>
 
-                {{-- Grafik (kiri) + tabel ringkas (kanan) berdampingan di layar lebar --}}
-                @php($adaGrafik = $b['tren'] || $b['grafik'])
-                @if ($adaGrafik || $b['tabel'])
-                    <div class="mt-5 grid gap-5 {{ $adaGrafik && $b['tabel'] ? 'xl:grid-cols-2' : '' }}">
-                        {{-- Kolom grafik: tren lalu grafik kategori (batang mendatar) --}}
-                        @if ($adaGrafik)
-                            <div class="flex flex-col gap-6">
-                            @if ($b['tren'])
+                {{-- Baris 1: grafik tren (kiri) + tabel ringkas (kanan) berdampingan di layar lebar --}}
+                @if ($b['tren'] || $b['tabel'])
+                    <div class="mt-5 grid gap-5 {{ $b['tren'] && $b['tabel'] ? 'xl:grid-cols-2' : '' }}">
+                        {{-- Grafik tren --}}
+                        @if ($b['tren'])
                             <div>
                                 {{-- Judul grafik --}}
                                 <h3 class="mb-2 text-sm font-semibold">{{ $b['tren']['judul'] }}</h3>
@@ -125,20 +123,6 @@
                                     {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
                                     <canvas x-ref="kanvas" role="img" aria-label="{{ $b['tren']['judul'] }}: {{ collect($b['tren']['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
                                 </div>
-                            </div>
-                            @endif
-                            {{-- Grafik tambahan: kategori (batang mendatar, mis. tiket per unit) atau tren (batang tegak, mis. kasus per hari) --}}
-                            @foreach ($b['grafik'] as $g)
-                                <div>
-                                    {{-- Judul grafik --}}
-                                    <h3 class="mb-2 text-sm font-semibold">{{ $g['judul'] }}</h3>
-                                    {{-- Tinggi: mendatar mengikuti banyak batang (±28 px per batang), tegak tetap 208 px --}}
-                                    <div x-data="grafik(@js($grafik($g)))" class="relative" style="height: {{ $g['arah'] === 'mendatar' ? count($g['baris']) * 28 + 40 : 208 }}px">
-                                        {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
-                                        <canvas x-ref="kanvas" role="img" aria-label="{{ $g['judul'] }}: {{ collect($g['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
-                                    </div>
-                                </div>
-                            @endforeach
                             </div>
                         @endif
                         {{-- Tabel ringkas --}}
@@ -177,6 +161,32 @@
                                 @endforeach
                             </div>
                         @endif
+                    </div>
+                @endif
+
+                {{-- Baris 2: grafik tambahan berjajar (maks. 3 kolom), mis. tiket per unit / perangkat / kategori atau kasus per hari / platform / unit --}}
+                @if ($b['grafik'])
+                    <div class="mt-6 grid gap-5 lg:grid-cols-2 {{ count($b['grafik']) >= 3 ? 'xl:grid-cols-3' : '' }}">
+                        @foreach ($b['grafik'] as $g)
+                            <div class="min-w-0">
+                                {{-- Judul grafik + banyak batang (mendatar) --}}
+                                <h3 class="mb-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
+                                    <span>{{ $g['judul'] }}</span>
+                                    @if ($g['arah'] === 'mendatar' && count($g['baris']) * 22 + 36 > 404)
+                                        {{-- Petunjuk: grafik panjang bisa digulir di dalam kotak --}}
+                                        <span class="text-xs font-normal text-teks-sekunder">{{ count($g['baris']) }} baris, gulir untuk melihat semua</span>
+                                    @endif
+                                </h3>
+                                {{-- Kotak setinggi maks. 420 px; grafik mendatar yang lebih panjang digulir di dalam kotak, bukan memanjangkan halaman --}}
+                                <div class="max-h-[420px] overflow-y-auto rounded-lg border border-garis p-2">
+                                    {{-- Tinggi: mendatar ±22 px per batang, tegak tetap 208 px --}}
+                                    <div x-data="grafik(@js($grafik($g)))" class="relative" style="height: {{ $g['arah'] === 'mendatar' ? count($g['baris']) * 22 + 36 : 208 }}px">
+                                        {{-- Kanvas; aria-label berisi angka untuk pembaca layar --}}
+                                        <canvas x-ref="kanvas" role="img" aria-label="{{ $g['judul'] }}: {{ collect($g['baris'])->map(fn ($k) => $k['nama'].' '.$k['nilai'])->implode(', ') }}"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
 
