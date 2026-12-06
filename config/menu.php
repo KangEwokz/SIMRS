@@ -104,8 +104,8 @@ return [
             ['label' => 'Grup', 'ikon' => 'grup', 'route' => 'grup.index', 'aktif' => 'grup.*', 'modul' => 'grup'],
             // Privilege: matriks modul × fungsi per grup
             ['label' => 'Privilege', 'ikon' => 'privilege', 'route' => 'privilege.edit', 'aktif' => 'privilege.*', 'modul' => 'grup'],
-            // Preferences: tanda tangan laporan + kop surat (R10 / langkah 10.15)
-            ['label' => 'Preferences', 'ikon' => 'preferensi', 'route' => 'preferensi.edit', 'aktif' => 'preferensi.*', 'modul' => 'preferensi'],
+            // Setting Parameter: parameter rujukan kode → value (R10 6 Des 2026)
+            ['label' => 'Setting Parameter', 'ikon' => 'parameter', 'route' => 'setting-parameter.index', 'aktif' => 'setting-parameter.*', 'modul' => 'setting_parameter'],
         ],
     ],
 

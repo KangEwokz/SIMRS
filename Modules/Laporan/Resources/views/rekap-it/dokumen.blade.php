@@ -140,7 +140,7 @@
         </div>
     @endforeach
 
-    {{-- Tanda tangan: kiri Mengetahui Direktur, kanan Dibuat oleh Kepala Unit IT (Preferences, langkah 10.15) --}}
+    {{-- Tanda tangan: kiri Mengetahui Direktur, kanan Dibuat oleh Kepala Unit IT (Setting Parameter) --}}
     @include('pdf._ttd')
 
     {{-- Waktu cetak --}}

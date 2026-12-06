@@ -1,0 +1,73 @@
+<?php
+
+// Lokasi form request
+namespace App\Http\Requests;
+
+// Enum tipe nilai parameter
+use App\Enums\TipeParameter;
+// Class dasar Form Request
+use Illuminate\Foundation\Http\FormRequest;
+// Pembuat aturan validasi lanjutan (unique, enum)
+use Illuminate\Validation\Rule;
+
+// Validasi form tambah / ubah Setting Parameter (R10 6 Des 2026)
+class SettingParameterRequest extends FormRequest
+{
+    // Rapikan isian sebelum divalidasi
+    protected function prepareForValidation(): void
+    {
+        // Spasi di awal/akhir kode & value dibuang
+        $this->merge(['kode' => trim((string) $this->input('kode')), 'value' => trim((string) $this->input('value'))]);
+    }
+
+    // Aturan validasi
+    public function rules(): array
+    {
+        // Parameter yang sedang diubah (null saat tambah)
+        $parameter = $this->route('settingParameter');
+        // Tipe terpilih (untuk aturan value)
+        $tipe = TipeParameter::tryFrom((string) $this->input('tipe'));
+
+        // Daftar aturan per kolom
+        return [
+            // Kode: wajib saat tambah / parameter biasa; parameter sistem kodenya terkunci (tidak divalidasi, tidak disimpan)
+            'kode' => $parameter?->is_sistem ? [] : [
+                // Wajib
+                'required',
+                // Maksimal 100 huruf
+                'max:100',
+                // Hanya huruf, angka, garis bawah (dirujuk kode program), mis. kabid_hrd
+                'regex:/^[A-Za-z][A-Za-z0-9_]*$/',
+                // Unik tanpa beda huruf besar/kecil di antara parameter yang belum dihapus
+                Rule::unique('setting_parameter', 'kode')->ignore($parameter?->id)->whereNull('deleted_at'),
+            ],
+            // Tipe wajib, salah satu enum
+            'tipe' => ['required', Rule::enum(TipeParameter::class)],
+            // Value boleh kosong; angka harus bilangan, Ya/Tidak harus Y atau T
+            'value' => array_merge(['nullable', 'string', 'max:2000'], match ($tipe) {
+                // Bilangan
+                TipeParameter::Angka => ['numeric'],
+                // Y / T
+                TipeParameter::YaTidak => ['in:Y,T'],
+                // Teks bebas
+                default => [],
+            }),
+            // Keterangan boleh kosong
+            'keterangan' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    // Pesan khusus
+    public function messages(): array
+    {
+        // Pesan per aturan
+        return [
+            // Format kode
+            'kode.regex' => 'Kode hanya boleh huruf, angka, dan garis bawah (_), diawali huruf. Contoh: kabid_hrd.',
+            // Kode sudah ada
+            'kode.unique' => 'Kode parameter ini sudah dipakai.',
+            // Tipe Ya / Tidak
+            'value.in' => 'Value untuk tipe Ya / Tidak harus Y atau T.',
+        ];
+    }
+}

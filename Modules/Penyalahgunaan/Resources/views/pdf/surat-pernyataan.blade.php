@@ -74,11 +74,11 @@
             {{-- Identitas RS --}}
             <td class="id">
                 {{-- Nama rumah sakit --}}
-                <div class="rs-nama">{{ mb_strtoupper(\App\Support\Preferensi::ambil('kop_nama_rs')) }}</div>
+                <div class="rs-nama">{{ mb_strtoupper(\App\Support\Parameter::ambil('kop_nama_rs')) }}</div>
                 {{-- Kota --}}
-                <div class="rs-kota">{{ mb_strtoupper(\App\Support\Preferensi::ambil('kop_kota')) }}</div>
-                {{-- Alamat + telepon & fax (Preferences) satu paragraf, terlipat otomatis jadi 2 baris --}}
-                <div class="rs-alamat">{{ \App\Support\Preferensi::ambil('kop_alamat') }} {{ str_replace(' · ', ' ', \App\Support\Preferensi::kontak()) }}</div>
+                <div class="rs-kota">{{ mb_strtoupper(\App\Support\Parameter::ambil('kop_kota')) }}</div>
+                {{-- Alamat + telepon & fax (Setting Parameter) satu paragraf, terlipat otomatis jadi 2 baris --}}
+                <div class="rs-alamat">{{ \App\Support\Parameter::ambil('kop_alamat') }} {{ str_replace(' · ', ' ', \App\Support\Parameter::kontak()) }}</div>
             </td>
         </tr>
     </table>
@@ -92,7 +92,7 @@
         {{-- Sifat (statis) --}}
         <tr><td class="label">Sifat</td><td class="pisah">:</td><td>Penting</td></tr>
         {{-- Perihal (statis) --}}
-        <tr><td class="label">Perihal</td><td class="pisah">:</td><td class="perihal">Penyalahgunaan Internet {{ \App\Support\Preferensi::namaRs() }}</td></tr>
+        <tr><td class="label">Perihal</td><td class="pisah">:</td><td class="perihal">Penyalahgunaan Internet {{ \App\Support\Parameter::namaRs() }}</td></tr>
         {{-- Lampiran (statis) --}}
         <tr><td class="label">Lamp</td><td class="pisah">:</td><td>1 Berkas</td></tr>
     </table>
@@ -140,16 +140,16 @@
     <p class="rata">Dengan ini menyatakan dengan sesungguhnya dan tanpa paksaan dari pihak mana pun bahwa:</p>
 
     {{-- Pernyataan 1 (sebagian otomatis: hari, tanggal, temuan) --}}
-    <p class="isi">Saya mengakui telah melakukan pelanggaran penyalahgunaan fasilitas jaringan internet milik {{ \App\Support\Preferensi::namaRs() }} pada hari {{ $hari }}, tanggal {{ $tanggalPelanggaran }}, berupa akses ke {{ $kasus->temuan ?: '—' }}.</p>
+    <p class="isi">Saya mengakui telah melakukan pelanggaran penyalahgunaan fasilitas jaringan internet milik {{ \App\Support\Parameter::namaRs() }} pada hari {{ $hari }}, tanggal {{ $tanggalPelanggaran }}, berupa akses ke {{ $kasus->temuan ?: '—' }}.</p>
 
     {{-- Pernyataan 2 (statis) --}}
-    <p class="isi">Saya menyadari tindakan tersebut melanggar tata tertib serta kebijakan IT (IT Policy) {{ \App\Support\Preferensi::namaRs() }} sebagaimana diatur dalam SPO Pengawasan dan Pengendalian Akses Jaringan Internet.</p>
+    <p class="isi">Saya menyadari tindakan tersebut melanggar tata tertib serta kebijakan IT (IT Policy) {{ \App\Support\Parameter::namaRs() }} sebagaimana diatur dalam SPO Pengawasan dan Pengendalian Akses Jaringan Internet.</p>
 
     {{-- Pernyataan 3 (statis) --}}
     <p class="isi">Saya berjanji tidak akan mengulangi pelanggaran serupa maupun pelanggaran tata tertib lainnya, serta akan menggunakan fasilitas internet secara bijak sesuai ketentuan yang berlaku.</p>
 
     {{-- Pernyataan 4 (statis) --}}
-    <p class="isi">Apabila di kemudian hari terbukti melanggar kembali, saya bersedia menerima sanksi tegas sesuai peraturan yang berlaku di {{ \App\Support\Preferensi::namaRs() }}, termasuk sanksi administratif hingga pemutusan hubungan kerja tanpa menuntut ganti rugi dalam bentuk apa pun.</p>
+    <p class="isi">Apabila di kemudian hari terbukti melanggar kembali, saya bersedia menerima sanksi tegas sesuai peraturan yang berlaku di {{ \App\Support\Parameter::namaRs() }}, termasuk sanksi administratif hingga pemutusan hubungan kerja tanpa menuntut ganti rugi dalam bentuk apa pun.</p>
 
     {{-- Pernyataan penutup (statis) --}}
     <p class="isi">Demikian surat pernyataan ini saya buat dengan sebenar-benarnya dalam keadaan sadar dan sehat jasmani maupun rohani untuk dapat dipergunakan sebagaimana mestinya.</p>
@@ -163,8 +163,8 @@
             {{-- Kanan: Yang Mengajukan (pelaku) + tanggal surat --}}
             <td class="tengah">
                 Yang Mengajukan<br>
-                {{ \App\Support\Preferensi::ambil('kop_kota') }}, {{ $tanggalSurat }}<br>
-                {{ \App\Support\Preferensi::namaRs() }}
+                {{ \App\Support\Parameter::ambil('kop_kota') }}, {{ $tanggalSurat }}<br>
+                {{ \App\Support\Parameter::namaRs() }}
             </td>
         </tr>
         {{-- Ruang tanda tangan basah --}}

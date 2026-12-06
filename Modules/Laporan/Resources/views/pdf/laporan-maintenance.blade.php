@@ -118,7 +118,7 @@
         </table>
     @endif
 
-    {{-- Kolom tanda tangan: kiri Direktur, kanan Kepala Unit IT (Preferences) --}}
+    {{-- Kolom tanda tangan: kiri Direktur, kanan Kepala Unit IT (Setting Parameter) --}}
     @include('pdf._ttd')
 
     {{-- Lampiran: daftar tiket di halaman baru --}}

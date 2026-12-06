@@ -3,26 +3,27 @@
 // Lokasi helper aplikasi
 namespace App\Support;
 
-// Pengaturan kunci → nilai (tabel pengaturan, dibaca dari cache)
-use App\Models\Pengaturan;
+// Model setting parameter (dibaca dari cache)
+use App\Models\SettingParameter;
 
-// Pembaca Preferences (R10 / langkah 10.15): nilai dari tabel `pengaturan`, kalau belum diisi memakai bawaan di config/preferensi.php
-class Preferensi
+// Pembaca Setting Parameter (R10 6 Des 2026). Contoh: Parameter::ambil('direktur_rsbh2pwk').
+// Dokumen apa pun yang butuh TTD Direktur cukup merujuk kode parameter itu, nilainya diatur di Pengaturan › Setting Parameter.
+class Parameter
 {
-    // Nilai satu preference, mis. Preferensi::ambil('direktur_rsbh2pwk')
-    public static function ambil(string $nama): string
+    // Value satu parameter (kode tidak membedakan huruf besar/kecil). Kosong / tidak ada = $bawaan
+    public static function ambil(string $kode, string $bawaan = ''): string
     {
-        // Bawaan dari config (kolom ke-4), kosong kalau nama tidak terdaftar
-        $bawaan = (string) (config("preferensi.{$nama}")[3] ?? '');
+        // Value tersimpan, dirapikan spasinya
+        $value = trim(SettingParameter::semua()[mb_strtolower($kode)] ?? '');
 
-        // Nilai tersimpan, atau bawaan kalau kosong
-        return trim((string) Pengaturan::ambil($nama, $bawaan));
+        // Kosong → bawaan
+        return $value !== '' ? $value : $bawaan;
     }
 
     // Data kop surat: nama, kota, unit, alamat, telepon, fax
     public static function kop(): array
     {
-        // Ambil setiap isian kop
+        // Ambil setiap parameter kop
         return [
             // Nama rumah sakit
             'nama' => self::ambil('kop_nama_rs'),

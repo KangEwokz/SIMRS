@@ -1,10 +1,10 @@
-{{-- Kop surat bersama untuk dokumen PDF. Isi diambil dari Pengaturan › Preferences (R10 / langkah 10.15) --}}
-@use('App\Support\Preferensi')
+{{-- Kop surat bersama untuk dokumen PDF. Isi diambil dari Pengaturan › Setting Parameter (kode kop_*) --}}
+@use('App\Support\Parameter')
 @php
     // Identitas rumah sakit dari preferences
-    $rs = Preferensi::kop();
+    $rs = Parameter::kop();
     // Baris telepon + fax
-    $kontak = Preferensi::kontak();
+    $kontak = Parameter::kontak();
 @endphp
 <table class="kop">
     <tr>
@@ -13,7 +13,7 @@
         {{-- Kolom identitas --}}
         <td style="vertical-align: middle;">
             {{-- Nama rumah sakit + kota --}}
-            <div class="kop-nama">{{ Preferensi::namaRs() }}</div>
+            <div class="kop-nama">{{ Parameter::namaRs() }}</div>
             {{-- Unit IT --}}
             <div class="kop-kecil">{{ $rs['unit'] }}</div>
             {{-- Alamat (kalau diisi) --}}

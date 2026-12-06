@@ -89,11 +89,19 @@ Route::middleware('auth')->group(function () {
         }
     });
 
-    // ===== Preferences (R10 / langkah 10.15): tanda tangan laporan + kop surat =====
-    // Form semua preference
-    Route::get('preferensi', [\App\Http\Controllers\PreferensiController::class, 'edit'])->name('preferensi.edit')->middleware('akses:preferensi,lihat');
-    // Simpan
-    Route::put('preferensi', [\App\Http\Controllers\PreferensiController::class, 'update'])->name('preferensi.update')->middleware('akses:preferensi,ubah');
+    // ===== Setting Parameter (R10 6 Des 2026): parameter rujukan kode → value, mis. direktur_rsbh2pwk =====
+    // Daftar + cari kode / value
+    Route::get('setting-parameter', [\App\Http\Controllers\SettingParameterController::class, 'index'])->name('setting-parameter.index')->middleware('akses:setting_parameter,lihat');
+    // Form tambah
+    Route::get('setting-parameter/create', [\App\Http\Controllers\SettingParameterController::class, 'create'])->name('setting-parameter.create')->middleware('akses:setting_parameter,tambah');
+    // Simpan baru
+    Route::post('setting-parameter', [\App\Http\Controllers\SettingParameterController::class, 'store'])->name('setting-parameter.store')->middleware('akses:setting_parameter,tambah');
+    // Form ubah
+    Route::get('setting-parameter/{settingParameter}/edit', [\App\Http\Controllers\SettingParameterController::class, 'edit'])->name('setting-parameter.edit')->middleware('akses:setting_parameter,ubah');
+    // Simpan perubahan
+    Route::put('setting-parameter/{settingParameter}', [\App\Http\Controllers\SettingParameterController::class, 'update'])->name('setting-parameter.update')->middleware('akses:setting_parameter,ubah');
+    // Hapus (soft delete; parameter sistem ditolak)
+    Route::delete('setting-parameter/{settingParameter}', [\App\Http\Controllers\SettingParameterController::class, 'destroy'])->name('setting-parameter.destroy')->middleware('akses:setting_parameter,hapus');
 
     // ===== Pengaturan: pengguna, grup, privilege =====
     // Kelola akun pengguna: /pengguna (daftar, buat, ubah; tanpa hapus)
