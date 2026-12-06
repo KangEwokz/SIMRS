@@ -77,11 +77,10 @@ class TindakLanjutSpaTest extends TestCase
         // Waktu di masa depan ditolak
         $this->tahap($surat, 'kirim_logistik', ['tanggal' => '2026-12-07', 'jam' => '11:00'])->assertSessionHasErrors('tanggal');
 
-        // Tahap 1: tiga pengiriman berurutan
-        $this->tahap($surat, 'kirim_logistik', ['tanggal' => '2026-12-07', 'jam' => '08:00'])->assertSessionHasNoErrors();
-        // Sebelum pengiriman sebelumnya ditolak
-        $this->tahap($surat, 'kirim_keuangan', ['tanggal' => '2026-12-07', 'jam' => '07:30'])->assertSessionHasErrors('tanggal');
-        $this->tahap($surat, 'kirim_keuangan', ['tanggal' => '2026-12-07', 'jam' => '08:30'])->assertSessionHasNoErrors();
+        // Tahap 1: tiga pengiriman (kirim pertama sebelum tanggal surat tetap diterima)
+        $this->tahap($surat, 'kirim_logistik', ['tanggal' => '2026-12-01', 'jam' => '08:00'])->assertSessionHasNoErrors();
+        // Lebih awal dari pengiriman sebelumnya tetap diterima (fleksibel)
+        $this->tahap($surat, 'kirim_keuangan', ['tanggal' => '2026-12-07', 'jam' => '07:30'])->assertSessionHasNoErrors();
         // Tahap yang sudah disimpan terkunci
         $this->tahap($surat, 'kirim_logistik', ['tanggal' => '2026-12-07', 'jam' => '08:10'])->assertSessionHasErrors('tahap');
         $this->tahap($surat, 'kirim_pt', ['tanggal' => '2026-12-07', 'jam' => '09:00'])->assertSessionHasNoErrors();
@@ -89,7 +88,7 @@ class TindakLanjutSpaTest extends TestCase
         // Tindak lanjut
         $tl = $surat->tindakLanjut()->firstOrFail();
         // Waktu terkunci sesuai isian
-        $this->assertSame('2026-12-07 08:00', $tl->kirim_logistik_at->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-01 08:00', $tl->kirim_logistik_at->format('Y-m-d H:i'));
         // Status di PT
         $this->assertSame('Di PT', $tl->statusLabel()[0]);
 

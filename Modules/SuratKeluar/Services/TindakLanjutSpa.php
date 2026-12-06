@@ -97,7 +97,7 @@ class TindakLanjutSpa
         };
     }
 
-    // Tahap 1: gabung tanggal + jam, tidak boleh di masa depan / sebelum pengiriman sebelumnya
+    // Tahap 1: gabung tanggal + jam, hanya tidak boleh di masa depan
     private function dataKirim(SuratKeluarTindakLanjut $tl, string $tahap, Request $request): array
     {
         // Waktu kirim
@@ -107,19 +107,7 @@ class TindakLanjutSpa
             // Tolak
             throw ValidationException::withMessages(['tanggal' => 'Waktu pengiriman tidak boleh melewati waktu sekarang.']);
         }
-        // Waktu pengiriman sebelumnya (tahap 1 sebelumnya) atau tanggal surat
-        $sebelumnya = match ($tahap) {
-            // Kirim pertama: tidak sebelum tanggal surat
-            'kirim_logistik' => $tl->surat->tanggal->copy()->startOfDay(),
-            // Berikutnya: tidak sebelum pengiriman sebelumnya
-            'kirim_keuangan' => $tl->kirim_logistik_at,
-            'kirim_pt' => $tl->kirim_keuangan_at,
-        };
-        // Lebih awal dari sebelumnya → tolak
-        if ($waktu->lessThan($sebelumnya)) {
-            // Tolak
-            throw ValidationException::withMessages(['tanggal' => 'Waktu pengiriman tidak boleh sebelum '.Format::tanggalJam($sebelumnya).'.']);
-        }
+        // Tidak dibatasi urutan: boleh lebih awal dari tanggal surat / pengiriman sebelumnya (keputusan 7 Des 2026, supaya fleksibel)
 
         // Kolom + ringkasan
         return [[$tahap.'_at' => $waktu], 'Dikirim '.Format::tanggalJam($waktu)];
@@ -132,11 +120,7 @@ class TindakLanjutSpa
         $status = $request->input('status_pt');
         // Tanggal estimasi (boleh kosong untuk status penutup)
         $estimasi = $request->filled('estimasi_realisasi') ? Carbon::createFromFormat('Y-m-d', $request->input('estimasi_realisasi'))->startOfDay() : null;
-        // Tidak boleh sebelum tanggal kirim ke PT
-        if ($estimasi && $estimasi->lessThan($tl->kirim_pt_at->copy()->startOfDay())) {
-            // Tolak
-            throw ValidationException::withMessages(['estimasi_realisasi' => 'Tanggal estimasi tidak boleh sebelum surat dikirim ke PT ('.Format::tanggal($tl->kirim_pt_at).').']);
-        }
+        // Tanggal estimasi bebas (tidak dibandingkan dengan tanggal kirim ke PT, keputusan 7 Des 2026)
         // Sumber informasi hanya untuk Tidak realisasi
         $infoDari = $status === 'tidak_realisasi' ? $request->input('info_dari') : null;
         // Keterangan (kosong = null)
