@@ -125,29 +125,15 @@
         </table>
     @endif
 
-    {{-- Per petugas + per item berdampingan --}}
+    {{-- Per item checklist (kiri) + temuan per unit (kanan) berdampingan --}}
     <table>
         <tr>
-            {{-- Per petugas --}}
-            <td style="width: 50%; vertical-align: top; padding-right: 8px;">
-                <h2>Per petugas</h2>
-                <table class="data">
-                    {{-- Judul kolom --}}
-                    <tr><th>Petugas</th><th class="kanan">Item</th><th class="kanan">Shift</th></tr>
-                    {{-- Satu baris per petugas --}}
-                    @forelse ($perPetugas as $p)
-                        <tr><td>{{ $p->nama }}</td><td class="kanan">{{ $p->item }}</td><td class="kanan">{{ $p->shift }}</td></tr>
-                    @empty
-                        <tr><td colspan="3" class="kecil">Belum ada checklist dicentang.</td></tr>
-                    @endforelse
-                </table>
-            </td>
             {{-- Per item --}}
-            <td style="width: 50%; vertical-align: top;">
+            <td style="width: 55%; vertical-align: top; padding-right: 8px;">
                 <h2>Per item checklist</h2>
                 <table class="data">
                     {{-- Judul kolom --}}
-                    <tr><th>Item</th><th style="width: 30%;"></th><th class="kanan">%</th></tr>
+                    <tr><th>Item</th><th style="width: 22%;"></th><th class="kanan" style="width: 12%;">%</th></tr>
                     {{-- Satu baris per item --}}
                     @foreach ($perItem as $i)
                         <tr>
@@ -161,24 +147,25 @@
                     @endforeach
                 </table>
             </td>
+            {{-- Temuan per unit --}}
+            <td style="width: 45%; vertical-align: top;">
+                <h2>Temuan per unit</h2>
+                @if ($temuanPerUnit->isEmpty())
+                    {{-- Tidak ada --}}
+                    <p class="kecil">Tidak ada temuan periode ini.</p>
+                @else
+                    <table class="data">
+                        {{-- Judul kolom --}}
+                        <tr><th>Unit</th><th class="kanan">Temuan</th><th class="kanan">Jadi tiket</th></tr>
+                        {{-- Satu baris per unit --}}
+                        @foreach ($temuanPerUnit as $u)
+                            <tr><td>{{ $u->nama }}</td><td class="kanan">{{ $u->jumlah }}</td><td class="kanan">{{ $u->jadi_tiket }}</td></tr>
+                        @endforeach
+                    </table>
+                @endif
+            </td>
         </tr>
     </table>
-
-    {{-- Temuan per unit --}}
-    <h2>Temuan per unit</h2>
-    @if ($temuanPerUnit->isEmpty())
-        {{-- Tidak ada --}}
-        <p class="kecil">Tidak ada temuan periode ini.</p>
-    @else
-        <table class="data">
-            {{-- Judul kolom --}}
-            <tr><th>Unit</th><th class="kanan">Temuan</th><th class="kanan">Jadi tiket</th></tr>
-            {{-- Satu baris per unit --}}
-            @foreach ($temuanPerUnit as $u)
-                <tr><td>{{ $u->nama }}</td><td class="kanan">{{ $u->jumlah }}</td><td class="kanan">{{ $u->jadi_tiket }}</td></tr>
-            @endforeach
-        </table>
-    @endif
 
     {{-- Tanda tangan --}}
     @include('pdf._ttd')

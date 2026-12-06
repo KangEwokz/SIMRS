@@ -86,7 +86,7 @@
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($bagian as $b)
                 @continue(! $b['utama'])
-                @php($banding = LaporanRekapIt::pembanding($b['utama']))
+                @php $banding = LaporanRekapIt::pembanding($b['utama']); @endphp
                 {{-- Kotak: klik = loncat ke bagian --}}
                 <a href="#{{ $b['kunci'] }}" class="rounded-xl border border-garis bg-white p-4 transition hover:border-aksen">
                     {{-- Nama bagian --}}
@@ -128,23 +128,47 @@
                     @endforeach
                 </div>
 
-                {{-- Baris 1: grafik tren (kiri) + tabel ringkas (kanan) berdampingan di layar lebar --}}
-                @if ($b['tren'] || $b['tabel'])
-                    <div class="mt-5 grid gap-5 {{ $b['tren'] && $b['tabel'] ? 'xl:grid-cols-2' : '' }}">
+                @php
+                    // Tabel lebar (≥5 kolom) tampil selebar kartu supaya tidak sempit: tabel lebar yang berada di urutan pertama
+                    // (mis. Pekerjaan rutin per SDM) di atas grafik, sisanya di bawah baris 1
+                    $tabelLebar = collect($b['tabel'])->filter(fn ($t) => count($t['kolom']) >= 5);
+                    // Tabel kecil tetap di samping grafik tren
+                    $tabelKecil = collect($b['tabel'])->reject(fn ($t) => count($t['kolom']) >= 5);
+                    // Tidak ada tabel kecil (mis. Asset Care, Aset, Kontrak): susunan lama, semua tabel di samping / bawah grafik
+                    if ($tabelKecil->isEmpty()) {
+                        // Semua tabel diperlakukan seperti biasa
+                        [$tabelKecil, $tabelLebar] = [collect($b['tabel']), collect()];
+                    }
+                    // Tabel lebar urutan pertama (kunci 0) → di atas
+                    $lebarAtas = $tabelLebar->only([0]);
+                    // Tabel lebar lain → di bawah
+                    $tabelLebar = $tabelLebar->except([0]);
+                @endphp
+                {{-- Tabel lebar urutan pertama selebar kartu, di atas grafik --}}
+                @foreach ($lebarAtas as $t)
+                    <div class="mt-5">@include('laporan::rekap-it._tabel', ['t' => $t])</div>
+                @endforeach
+                {{-- Baris 1: grafik tren (kiri) + tabel kecil (kanan) berdampingan di layar lebar --}}
+                @if ($b['tren'] || $tabelKecil->isNotEmpty())
+                    <div class="mt-5 grid gap-5 {{ $b['tren'] && $tabelKecil->isNotEmpty() ? 'xl:grid-cols-2' : '' }}">
                         {{-- Grafik tren (tanpa kotak) --}}
                         @if ($b['tren'])
                             @include('laporan::rekap-it._grafik', ['g' => $b['tren'], 'kotak' => false])
                         @endif
-                        {{-- Tabel ringkas --}}
-                        @if ($b['tabel'])
+                        {{-- Tabel kecil --}}
+                        @if ($tabelKecil->isNotEmpty())
                             <div class="flex flex-col gap-4">
-                                @foreach ($b['tabel'] as $t)
+                                @foreach ($tabelKecil as $t)
                                     @include('laporan::rekap-it._tabel', ['t' => $t])
                                 @endforeach
                             </div>
                         @endif
                     </div>
                 @endif
+                {{-- Tabel lebar selebar kartu --}}
+                @foreach ($tabelLebar as $t)
+                    <div class="mt-5">@include('laporan::rekap-it._tabel', ['t' => $t])</div>
+                @endforeach
 
                 {{-- Baris 2: grafik tambahan berjajar (maks. 3 kolom), mis. tiket per unit / perangkat / kategori --}}
                 @if ($b['grafik'])

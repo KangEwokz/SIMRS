@@ -101,8 +101,6 @@ class LaporanRutinTest extends TestCase
         // Pembanding langsung dari database: baris selesai 1–20 Nov
         $selesai = MorningCheck::where('status', 'selesai')->whereBetween('tanggal', ['2026-11-01', '2026-11-30'])->count();
 
-        // Total per petugas sama dengan pembanding
-        $this->assertSame($selesai, (int) $l->perPetugas()->sum('item'));
         // Total per item sama dengan pembanding
         $this->assertSame($selesai, (int) $l->perItem()->sum('jumlah'));
 
@@ -128,7 +126,7 @@ class LaporanRutinTest extends TestCase
         // Item & shift tren = ringkasan; persen = item selesai / seharusnya
         $this->assertSame([$rt['itemSelesai'], $rt['itemSeharusnya'], (int) round($rt['itemSelesai'] / $rt['itemSeharusnya'] * 100)], [$t->tren()->sum('itemSelesai'), $t->tren()->sum('itemSeharusnya'), $rt['persen']]);
         // Baris selesai setahun = per petugas
-        $this->assertSame(MorningCheck::where('status', 'selesai')->whereBetween('tanggal', ['2026-01-01', '2026-12-31'])->count(), (int) $t->perPetugas()->sum('item'));
+        $this->assertSame(MorningCheck::where('status', 'selesai')->whereBetween('tanggal', ['2026-01-01', '2026-12-31'])->count(), (int) $t->perItem()->sum('jumlah'));
     }
 
     // Temuan dihitung per unit, temuan bulan lain tidak ikut, yang punya tiket dihitung "jadi tiket"
@@ -176,14 +174,14 @@ class LaporanRutinTest extends TestCase
             // Judul, bagian, tombol ekspor
             ->assertSee('Laporan Pekerjaan Rutin November 2026')->assertSee('Per item checklist')->assertSee('Temuan per unit')->assertSee('Ekspor Excel')->assertSee('Cetak PDF');
 
-        // Excel: 9 sheet sesuai urutan
+        // Excel: 8 sheet sesuai urutan
         $response = $this->actingAs($staf)->get('/laporan/rutin/excel?bulan=11&tahun=2026');
         // Berhasil, nama file sesuai periode
         $response->assertOk()->assertDownload('laporan-rutin-2026-11.xlsx');
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per SDM', 'Kepatuhan harian', 'Tren per hari', 'Per petugas', 'Per item checklist', 'Shift terlewat', 'Temuan per unit', 'Daftar temuan'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per SDM', 'Kepatuhan harian', 'Tren per hari', 'Per item checklist', 'Shift terlewat', 'Temuan per unit', 'Daftar temuan'], $buku->getSheetNames());
         // Kepatuhan harian: 30 hari × 2 shift + 1 baris judul
         $this->assertSame(61, $buku->getSheetByName('Kepatuhan harian')->getHighestDataRow());
 

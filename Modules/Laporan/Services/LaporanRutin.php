@@ -205,29 +205,6 @@ class LaporanRutin
         });
     }
 
-    // Per petugas: jumlah item dicentang + jumlah shift yang dikerjakan
-    public function perPetugas(): Collection
-    {
-        // GROUP BY petugas
-        return DB::table('morning_check AS m')
-            // Nama petugas
-            ->join('petugas AS p', 'p.id', '=', 'm.petugas_id')
-            // Hanya yang dicentang selesai
-            ->where('m.status', 'selesai')
-            // Abaikan baris terhapus
-            ->whereNull('m.deleted_at')
-            // Rentang bulan
-            ->whereBetween('m.tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
-            // Nama, jumlah item, jumlah shift unik (tanggal + shift)
-            ->selectRaw("p.nama, COUNT(*) AS item, COUNT(DISTINCT (m.tanggal::text || '|' || m.shift)) AS shift")
-            // Kelompokkan per petugas
-            ->groupBy('p.id', 'p.nama')
-            // Terbanyak di atas
-            ->orderByDesc('item')->orderBy('p.nama')
-            // Ambil hasil
-            ->get();
-    }
-
     // Per item checklist: berapa kali dicentang dibanding jumlah shift yang sudah lewat
     public function perItem(): Collection
     {
@@ -327,45 +304,5 @@ class LaporanRutin
             ->whereNull('t.deleted_at')->whereNull('m.deleted_at')
             // Rentang bulan
             ->whereBetween('m.tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()]);
-    }
-
-    // Kepatuhan per petugas (revisi Rekap IT 5 Des 2026): shift yang dikerjakan petugas (ada item yang ia centang), item dicentang,
-    // shift lengkap vs SEBAGIAN (total centang shift itu oleh siapa pun < item aktif), persen sebagian & kepatuhan (lengkap ÷ shift).
-    // Shift yang sama-sama dikerjakan 2 petugas dihitung untuk keduanya. GROUP BY di database (window function per shift).
-    public function kepatuhanPerPetugas(): Collection
-    {
-        // Banyak item aktif (patokan satu shift lengkap, minimal 1)
-        $totalItem = max(1, $this->kepatuhan()['totalItem']);
-        // Per petugas × tanggal × shift: item yang ia centang + total centang shift itu (semua petugas)
-        $perShift = DB::table('morning_check AS m')
-            // Hanya centang selesai yang tidak terhapus, dalam rentang
-            ->where('m.status', 'selesai')->whereNull('m.deleted_at')->whereBetween('m.tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])
-            // Item petugas + total item shift (SUM di atas GROUP BY, dibagi per tanggal + shift)
-            ->selectRaw('m.petugas_id, m.tanggal, m.shift, COUNT(*) AS item, SUM(COUNT(*)) OVER (PARTITION BY m.tanggal, m.shift) AS item_shift')
-            // Per petugas per shift
-            ->groupBy('m.petugas_id', 'm.tanggal', 'm.shift');
-
-        // Rekap per petugas dari subquery di atas
-        return DB::query()->fromSub($perShift, 's')
-            // Nama petugas
-            ->join('petugas AS p', 'p.id', '=', 's.petugas_id')
-            // Shift, item, shift lengkap, shift sebagian
-            ->selectRaw('p.nama, COUNT(*) AS shift, SUM(s.item) AS item, COUNT(*) FILTER (WHERE s.item_shift >= ?) AS lengkap, COUNT(*) FILTER (WHERE s.item_shift < ?) AS sebagian', [$totalItem, $totalItem])
-            // Per petugas
-            ->groupBy('p.id', 'p.nama')
-            // Shift terbanyak di atas
-            ->orderByDesc('shift')->orderBy('p.nama')
-            // Ambil hasil
-            ->get()
-            // Tambah persen
-            ->map(function ($r) {
-                // Shift sebagian ÷ shift yang dikerjakan
-                $r->persenSebagian = $r->shift ? (int) round($r->sebagian / $r->shift * 100) : 0;
-                // Kepatuhan = shift lengkap ÷ shift yang dikerjakan
-                $r->persen = $r->shift ? (int) round($r->lengkap / $r->shift * 100) : 0;
-
-                // Baris
-                return $r;
-            });
     }
 }

@@ -78,8 +78,6 @@ class LaporanRutinController extends Controller
             'rekap' => $laporan->kepatuhan(),
             // Tren kepatuhan per hari / minggu / bulan
             'tren' => $laporan->tren(),
-            // Per petugas
-            'perPetugas' => $laporan->perPetugas(),
             // Pekerjaan rutin per SDM: hari wajib, submit, tidak melakukan (patokan teguran)
             'perSdm' => $laporan->perSdm(),
             // Per item checklist

@@ -70,8 +70,6 @@ class LaporanRutinExport implements WithMultipleSheets
             new TabelSheet('Kepatuhan harian', ['Tanggal', 'Shift', 'Item dicentang', 'Item aktif', 'Status'], $harian),
             // Sheet 3: tren kepatuhan per hari / minggu / bulan (langkah 10.11)
             new TabelSheet('Tren '.$l->periode->judulTren(), ['Kelompok', 'Dari', 'Sampai', 'Item dicentang', 'Item seharusnya', 'Kepatuhan (%)', 'Lengkap', 'Sebagian', 'Terlewat'], $l->tren()->map(fn ($k) => [$k['nama'], $k['awal']->format('Y-m-d'), $k['akhir']->format('Y-m-d'), $k['itemSelesai'], $k['itemSeharusnya'], $k['persen'] ?? '', $k['lengkap'], $k['sebagian'], $k['terlewat']])->all()),
-            // Sheet 3: per petugas
-            new TabelSheet('Per petugas', ['Petugas', 'Item dicentang', 'Shift dikerjakan'], $l->perPetugas()->map(fn ($p) => [$p->nama, (int) $p->item, (int) $p->shift])->all()),
             // Sheet 4: per item
             new TabelSheet('Per item checklist', ['Item', 'Dicentang', 'Seharusnya', 'Persen (%)'], $l->perItem()->map(fn ($i) => [$i->nama, (int) $i->jumlah, $i->seharusnya, $i->persen])->all()),
             // Sheet 5: shift terlewat

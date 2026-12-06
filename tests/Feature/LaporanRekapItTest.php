@@ -106,12 +106,12 @@ class LaporanRekapItTest extends TestCase
         // Jumlah
         $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', 'aktif')->where('kategori', '<>', 'Komponen')->count(), $care['angka'][0]['nilai'] + $care['angka'][1]['nilai']);
 
-        // Pekerjaan rutin: item per petugas berjumlah sama dengan item tercentang
+        // Pekerjaan rutin: tabel per SDM dulu, lalu per item (kepatuhan per petugas dihapus)
         $rutin = $this->bagian($l, 'rutin');
-        // Tabel kepatuhan per petugas
-        $petugas = collect($rutin['tabel'])->firstWhere('judul', 'Kepatuhan per petugas');
-        // Kolom item (ke-3) dijumlah
-        $this->assertSame((new LaporanRutin(Periode::bulan(2026, 10)))->ringkasan()['itemSelesai'], array_sum(array_column($petugas['baris'], 2)));
+        // Urutan tabel
+        $this->assertSame(['Pekerjaan rutin per SDM', 'Per item checklist'], array_column($rutin['tabel'], 'judul'));
+        // Kotak "Tidak melakukan" = jumlah kolom tidak melakukan per SDM
+        $this->assertSame((int) (new LaporanRutin(Periode::bulan(2026, 10)))->perSdm()->sum('tidak'), $rutin['angka'][0]['nilai']);
 
         // Tautan detail membawa rentang yang sama
         $this->assertSame(['awal' => '2026-10-01', 'akhir' => '2026-10-31'], $m['parameter']);

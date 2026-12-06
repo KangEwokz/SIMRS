@@ -45,40 +45,8 @@
             </x-kartu>
         @endif
 
-        {{-- Per petugas dan per item berdampingan di layar lebar --}}
+        {{-- Per item checklist dan temuan per unit berdampingan di layar lebar --}}
         <div class="grid gap-6 xl:grid-cols-2">
-            {{-- Per petugas --}}
-            <x-kartu :padding="false">
-                {{-- Judul --}}
-                <h2 class="px-5 pt-5 text-base font-bold">Per petugas</h2>
-                {{-- Tabel --}}
-                <x-tabel>
-                    {{-- Judul kolom --}}
-                    <x-slot name="kepala">
-                        {{-- Nama --}}
-                        <th>Petugas</th>
-                        {{-- Item --}}
-                        <th class="text-right">Item dicentang</th>
-                        {{-- Shift --}}
-                        <th class="text-right">Shift dikerjakan</th>
-                    </x-slot>
-                    {{-- Satu baris per petugas --}}
-                    @forelse ($perPetugas as $p)
-                        <tr>
-                            {{-- Nama --}}
-                            <td>{{ $p->nama }}</td>
-                            {{-- Item --}}
-                            <td class="text-right tabular-nums">{{ $p->item }}</td>
-                            {{-- Shift --}}
-                            <td class="text-right tabular-nums">{{ $p->shift }}</td>
-                        </tr>
-                    @empty
-                        {{-- Tidak ada --}}
-                        <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Belum ada checklist dicentang periode ini.</td></tr>
-                    @endforelse
-                </x-tabel>
-            </x-kartu>
-
             {{-- Per item checklist --}}
             <x-kartu>
                 {{-- Judul --}}
@@ -98,28 +66,6 @@
                     @endforelse
                 </div>
             </x-kartu>
-        </div>
-
-        {{-- Shift terlewat dan temuan per unit --}}
-        <div class="grid gap-6 xl:grid-cols-2">
-            {{-- Shift terlewat --}}
-            <x-kartu>
-                {{-- Judul --}}
-                <h2 class="mb-4 text-base font-bold">Shift terlewat <span class="text-sm font-normal text-teks-sekunder">({{ $shiftTerlewat->count() }})</span></h2>
-                {{-- Daftar chip tanggal + shift --}}
-                @if ($shiftTerlewat->isEmpty())
-                    {{-- Tidak ada --}}
-                    <p class="text-sm text-teks-sekunder">Tidak ada shift terlewat.</p>
-                @else
-                    <div class="flex flex-wrap gap-2">
-                        {{-- Satu chip per shift; ditulis langsung (bukan <x-badge>) supaya rentang setahun (ratusan chip) tetap cepat, class sama dengan badge "rusak" --}}
-                        @foreach ($shiftTerlewat as $s)
-                            <span class="inline-block whitespace-nowrap rounded-full bg-rusak-latar px-2.5 py-1 text-xs font-semibold text-rusak">{{ Format::tanggal($s['tanggal']) }} · {{ $s['shift']->label() }}</span>
-                        @endforeach
-                    </div>
-                @endif
-            </x-kartu>
-
             {{-- Temuan per unit --}}
             <x-kartu :padding="false">
                 {{-- Judul --}}
@@ -152,5 +98,23 @@
                 </x-tabel>
             </x-kartu>
         </div>
+
+        {{-- Shift terlewat --}}
+        <x-kartu>
+            {{-- Judul --}}
+            <h2 class="mb-4 text-base font-bold">Shift terlewat <span class="text-sm font-normal text-teks-sekunder">({{ $shiftTerlewat->count() }})</span></h2>
+            {{-- Daftar chip tanggal + shift --}}
+            @if ($shiftTerlewat->isEmpty())
+                {{-- Tidak ada --}}
+                <p class="text-sm text-teks-sekunder">Tidak ada shift terlewat.</p>
+            @else
+                <div class="flex flex-wrap gap-2">
+                    {{-- Satu chip per shift; ditulis langsung (bukan <x-badge>) supaya rentang setahun (ratusan chip) tetap cepat, class sama dengan badge "rusak" --}}
+                    @foreach ($shiftTerlewat as $s)
+                        <span class="inline-block whitespace-nowrap rounded-full bg-rusak-latar px-2.5 py-1 text-xs font-semibold text-rusak">{{ Format::tanggal($s['tanggal']) }} · {{ $s['shift']->label() }}</span>
+                    @endforeach
+                </div>
+            @endif
+        </x-kartu>
     </div>
 </x-app-layout>
