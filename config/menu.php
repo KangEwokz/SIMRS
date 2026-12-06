@@ -38,6 +38,8 @@ return [
             ['label' => 'Agenda Rapat', 'ikon' => 'agenda', 'route' => 'agenda.index', 'aktif' => 'agenda.*', 'modul' => 'agenda'],
             // Catatan backup + hasil test restore (langkah 10.1)
             ['label' => 'Catatan Backup', 'ikon' => 'backup', 'route' => 'catatan-backup.index', 'aktif' => 'catatan-backup.*', 'modul' => 'backup'],
+            // Surat keluar: pengajuan anggaran, undangan, pemberitahuan (R10 6 Des 2026)
+            ['label' => 'Surat Keluar', 'ikon' => 'surat', 'route' => 'surat-keluar.index', 'aktif' => 'surat-keluar.*', 'modul' => 'surat_keluar'],
         ],
     ],
 
@@ -97,7 +99,7 @@ return [
         // Isi kelompok
         'item' => [
             // Master data: tampil kalau salah satu dari 6 tabel master boleh dilihat
-            ['label' => 'Master Data', 'ikon' => 'master', 'route' => 'master.index', 'aktif' => 'master.*', 'modul' => ['master_unit', 'master_titik_lokasi', 'master_petugas', 'master_perangkat', 'master_kategori', 'master_checklist', 'master_ip_unit', 'master_jenis_backup', 'master_hari_libur']],
+            ['label' => 'Master Data', 'ikon' => 'master', 'route' => 'master.index', 'aktif' => 'master.*', 'modul' => ['master_unit', 'master_titik_lokasi', 'master_petugas', 'master_perangkat', 'master_kategori', 'master_checklist', 'master_ip_unit', 'master_jenis_backup', 'master_hari_libur', 'master_jenis_surat']],
             // Kelola akun pengguna: pilih grup
             ['label' => 'Pengguna', 'ikon' => 'pengguna', 'route' => 'pengguna.index', 'aktif' => 'pengguna.*', 'modul' => 'pengguna'],
             // Grup hak akses

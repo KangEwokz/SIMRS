@@ -72,6 +72,8 @@ Route::middleware('auth')->group(function () {
             'jenis-backup' => [JenisBackupController::class, 'jenis_backup', 'master_jenis_backup'],
             // /master/hari-libur (R10 6 Des 2026)
             'hari-libur' => [HariLiburController::class, 'hari_libur', 'master_hari_libur'],
+            // /master/jenis-surat (modul Surat Keluar, R10 6 Des 2026)
+            'jenis-surat' => [\App\Http\Controllers\Master\JenisSuratController::class, 'jenis_surat', 'master_jenis_surat'],
         ];
 
         // Daftarkan route yang sama untuk setiap master
@@ -155,6 +157,8 @@ require __DIR__.'/web/program-kerja.php';
 require __DIR__.'/web/agenda.php';
 // Catatan backup (langkah 10.1)
 require __DIR__.'/web/backup.php';
+// Modul Surat Keluar (R10 6 Des 2026)
+require __DIR__.'/web/surat-keluar.php';
 // Laporan bulanan
 require __DIR__.'/web/laporan.php';
 // Monitoring jaringan, perangkat jaringan, peringatan layar (dari acj_nexus)

@@ -12,8 +12,8 @@ export default defineConfig({
         // Plugin Laravel
         laravel({
             // File utama CSS dan JS yang di-build ke public/build.
-            // monitoring.js hanya dimuat di halaman Monitoring (tidak memberatkan halaman lain)
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/monitoring.js'],
+            // monitoring.js hanya dimuat di halaman Monitoring, editor-surat.js (Jodit) hanya di form Surat Keluar & Jenis Surat
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/monitoring.js', 'resources/js/editor-surat.js'],
             // Muat ulang browser otomatis saat file Blade atau route berubah
             refresh: true,
         }),

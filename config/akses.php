@@ -46,6 +46,8 @@ return [
         'agenda' => ['label' => 'Agenda rapat', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'notulen PDF', 'ubah' => 'termasuk notulen & tindak lanjut']],
         // Catatan backup (langkah 10.1): nama file, tanggal, waktu, kapasitas, hasil test restore, petugas
         'backup' => ['label' => 'Catatan backup', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk isi hasil test restore']],
+        // Surat keluar (R10 6 Des 2026): pengajuan anggaran, undangan, pemberitahuan; nomor otomatis per jenis per tahun
+        'surat_keluar' => ['label' => 'Surat keluar', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['ubah' => 'termasuk unggah scan TTD & lampiran', 'cetak' => 'PDF', 'ekspor' => 'Word (.docx)']],
 
         // ===== Aset =====
         'asset' => ['label' => 'Asset IT', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'label kode', 'ubah' => 'termasuk status & mutasi']],
@@ -100,6 +102,8 @@ return [
         'master_jenis_backup' => ['label' => 'Jenis backup', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Master hari libur (tanggal merah / cuti bersama, dipakai kepatuhan Pekerjaan Rutin; R10 6 Des 2026)
         'master_hari_libur' => ['label' => 'Hari libur', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Jenis surat keluar: nama, kode nomor surat, template isi (R10 6 Des 2026)
+        'master_jenis_surat' => ['label' => 'Jenis surat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
 
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
@@ -128,6 +132,8 @@ return [
         'master.jenis-backup' => ['Jenis backup', 'master_jenis_backup'],
         // Tab hari libur
         'master.hari-libur' => ['Hari libur', 'master_hari_libur'],
+        // Tab jenis surat
+        'master.jenis-surat' => ['Jenis surat', 'master_jenis_surat'],
     ],
 
 ];

@@ -28,6 +28,8 @@ use Modules\Voucher\Providers\VoucherServiceProvider;
 use Modules\Penyalahgunaan\Providers\PenyalahgunaanServiceProvider;
 // Provider modul Catatan Backup (Modules/Backup)
 use Modules\Backup\Providers\BackupServiceProvider;
+// Provider modul Surat Keluar (Modules/SuratKeluar)
+use Modules\SuratKeluar\Providers\SuratKeluarServiceProvider;
 
 // Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
@@ -59,4 +61,6 @@ return [
     PenyalahgunaanServiceProvider::class,
     // Modul Catatan Backup
     BackupServiceProvider::class,
+    // Modul Surat Keluar
+    SuratKeluarServiceProvider::class,
 ];

@@ -20,6 +20,41 @@ class Parameter
         return $value !== '' ? $value : $bawaan;
     }
 
+    // Daftar pejabat penanda tangan dari Setting Parameter: [kode => ['nama' => ..., 'jabatan' => ...]].
+    // Pejabat = parameter X yang punya pasangan jabatan_X (mis. kabid_umum + jabatan_kabid_umum).
+    // Kalau jabatan_X tidak ada, dicoba jabatan_<X tanpa akhiran terakhir> (direktur_rsbh2pwk → jabatan_direktur).
+    public static function pejabat(): array
+    {
+        // Semua value [kode huruf kecil => value]
+        $semua = SettingParameter::semua();
+        // Hasil
+        $hasil = [];
+        // Periksa setiap kode
+        foreach ($semua as $kode => $nama) {
+            // Parameter jabatan sendiri bukan pejabat
+            if (str_starts_with($kode, 'jabatan_')) {
+                // Lewati
+                continue;
+            }
+            // Kode jabatan pasangan: jabatan_X, atau jabatan_ + X tanpa bagian setelah garis bawah terakhir
+            $kodeJabatan = isset($semua['jabatan_'.$kode]) ? 'jabatan_'.$kode
+                : (str_contains($kode, '_') && isset($semua['jabatan_'.substr($kode, 0, strrpos($kode, '_'))]) ? 'jabatan_'.substr($kode, 0, strrpos($kode, '_')) : null);
+            // Tanpa pasangan jabatan → bukan pejabat
+            if ($kodeJabatan === null) {
+                // Lewati
+                continue;
+            }
+            // Simpan nama & jabatan (dirapikan)
+            $hasil[$kode] = ['nama' => trim($nama), 'jabatan' => trim($semua[$kodeJabatan])];
+        }
+
+        // Urut abjad jabatan
+        uasort($hasil, fn ($a, $b) => strcasecmp($a['jabatan'], $b['jabatan']));
+
+        // Daftar pejabat
+        return $hasil;
+    }
+
     // Data kop surat: nama, kota, unit, alamat, telepon, fax
     public static function kop(): array
     {
