@@ -38,10 +38,16 @@ class TindakLanjutRequest extends FormRequest
                 'tanggal' => ['required', 'date_format:Y-m-d'],
                 'jam' => ['required', 'date_format:H:i'],
             ],
-            // Tahap 2: estimasi realisasi + status
+            // Tahap 2: status di PT (4 pilihan) + estimasi / sumber informasi
             'estimasi' => [
-                'estimasi_realisasi' => ['required', 'date_format:Y-m-d'],
-                'status_pt' => ['required', 'in:realisasi,menggantung'],
+                // Proses menunggu realisasi / Realisasi / Tidak realisasi / Menggantung
+                'status_pt' => ['required', 'in:proses,realisasi,tidak_realisasi,menggantung'],
+                // Tanggal estimasi wajib untuk Proses & Realisasi, boleh kosong untuk penutup
+                'estimasi_realisasi' => ['nullable', 'required_if:status_pt,proses,realisasi', 'date_format:Y-m-d'],
+                // Sumber informasi wajib kalau Tidak realisasi
+                'info_dari' => ['nullable', 'required_if:status_pt,tidak_realisasi', 'in:logistik_umum,keuangan'],
+                // Keterangan bebas
+                'status_pt_catatan' => ['nullable', 'string', 'max:1000'],
             ],
             // Tahap 3: nominal cair + sesuai / tidak sesuai
             'pencairan' => [
@@ -76,7 +82,7 @@ class TindakLanjutRequest extends FormRequest
         // Label ramah
         return [
             'tanggal' => 'tanggal pengiriman', 'jam' => 'jam pengiriman', 'estimasi_realisasi' => 'tanggal estimasi realisasi',
-            'status_pt' => 'status', 'nominal_cair' => 'nominal yang dicairkan', 'cair_sesuai' => 'validasi',
+            'status_pt' => 'status', 'info_dari' => 'sumber informasi', 'status_pt_catatan' => 'keterangan', 'nominal_cair' => 'nominal yang dicairkan', 'cair_sesuai' => 'validasi',
             'cair_catatan' => 'catatan', 'nominal_netto' => 'nominal netto', 'barang_dibelanjakan' => 'nama barang',
             'bukti_invoice' => 'bukti invoice', 'nominal_kembalian' => 'nominal kembalian',
             'penerima_kembalian' => 'nama penerima', 'bukti_serah_terima' => 'bukti serah terima',
@@ -87,6 +93,13 @@ class TindakLanjutRequest extends FormRequest
     public function messages(): array
     {
         // Catatan wajib saat tidak sesuai
-        return ['cair_catatan.required_if' => 'Catatan wajib diisi kalau nominal tidak sesuai.'];
+        return [
+            // Catatan wajib saat tidak sesuai
+            'cair_catatan.required_if' => 'Catatan wajib diisi kalau nominal tidak sesuai.',
+            // Estimasi wajib untuk proses / realisasi
+            'estimasi_realisasi.required_if' => 'Tanggal estimasi realisasi wajib diisi untuk status Proses menunggu realisasi / Realisasi.',
+            // Sumber informasi wajib saat tidak realisasi
+            'info_dari.required_if' => 'Pilih sumber informasi tidak realisasi (Logistik Umum / Keuangan).',
+        ];
     }
 }

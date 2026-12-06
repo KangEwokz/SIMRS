@@ -125,23 +125,33 @@ class TindakLanjutSpa
         return [[$tahap.'_at' => $waktu], 'Dikirim '.Format::tanggalJam($waktu)];
     }
 
-    // Tahap 2: estimasi tidak sebelum surat sampai di PT
+    // Tahap 2: status di PT (4 pilihan). Tidak realisasi / Menggantung menutup tracking (tahapAktif() jadi null → SELESAI)
     private function dataEstimasi(SuratKeluarTindakLanjut $tl, Request $request): array
     {
-        // Tanggal estimasi
-        $estimasi = Carbon::createFromFormat('Y-m-d', $request->input('estimasi_realisasi'))->startOfDay();
+        // Status terpilih
+        $status = $request->input('status_pt');
+        // Tanggal estimasi (boleh kosong untuk status penutup)
+        $estimasi = $request->filled('estimasi_realisasi') ? Carbon::createFromFormat('Y-m-d', $request->input('estimasi_realisasi'))->startOfDay() : null;
         // Tidak boleh sebelum tanggal kirim ke PT
-        if ($estimasi->lessThan($tl->kirim_pt_at->copy()->startOfDay())) {
+        if ($estimasi && $estimasi->lessThan($tl->kirim_pt_at->copy()->startOfDay())) {
             // Tolak
             throw ValidationException::withMessages(['estimasi_realisasi' => 'Tanggal estimasi tidak boleh sebelum surat dikirim ke PT ('.Format::tanggal($tl->kirim_pt_at).').']);
         }
-        // Status
-        $status = $request->input('status_pt');
+        // Sumber informasi hanya untuk Tidak realisasi
+        $infoDari = $status === 'tidak_realisasi' ? $request->input('info_dari') : null;
+        // Keterangan (kosong = null)
+        $catatan = trim((string) $request->input('status_pt_catatan')) ?: null;
+
+        // Ringkasan riwayat: label status + estimasi / sumber informasi
+        $ringkasan = SuratKeluarTindakLanjut::STATUS_PT[$status][0]
+            .($estimasi ? ', estimasi '.Format::tanggal($estimasi) : '')
+            .($infoDari ? ', info dari '.SuratKeluarTindakLanjut::INFO_DARI[$infoDari] : '')
+            .($catatan ? ' — '.$catatan : '');
 
         // Kolom + ringkasan
         return [
-            ['estimasi_realisasi' => $estimasi->toDateString(), 'status_pt' => $status],
-            ($status === 'realisasi' ? 'Realisasi' : 'Menggantung').', estimasi '.Format::tanggal($estimasi),
+            ['status_pt' => $status, 'estimasi_realisasi' => $estimasi?->toDateString(), 'info_dari' => $infoDari, 'status_pt_catatan' => $catatan],
+            mb_substr($ringkasan, 0, 1000),
         ];
     }
 

@@ -19,7 +19,7 @@ class SuratKeluarTindakLanjut extends Model
 
     // Kolom yang boleh diisi lewat create() / update()
     protected $fillable = [
-        'surat_keluar_id', 'kirim_logistik_at', 'kirim_keuangan_at', 'kirim_pt_at', 'estimasi_realisasi', 'status_pt',
+        'surat_keluar_id', 'kirim_logistik_at', 'kirim_keuangan_at', 'kirim_pt_at', 'estimasi_realisasi', 'status_pt', 'info_dari', 'status_pt_catatan',
         'nominal_cair', 'cair_sesuai', 'cair_catatan', 'nominal_netto', 'barang_dibelanjakan', 'bukti_invoice',
         'nominal_kembalian', 'penerima_kembalian', 'bukti_serah_terima', 'status', 'selesai_at',
     ];
@@ -49,6 +49,21 @@ class SuratKeluarTindakLanjut extends Model
         'serah_terima' => ['Tahap 6 · Serah terima', 'Serah terima kembalian'],
     ];
 
+    // Status di PT (tahap 2): nilai => [label, warna badge, keterangan]
+    public const STATUS_PT = [
+        // Masih menunggu, bisa diperbarui
+        'proses' => ['Proses menunggu realisasi', 'dikerjakan', 'Masih menunggu keputusan; bisa diperbarui nanti.'],
+        // Lanjut ke pencairan
+        'realisasi' => ['Realisasi', 'selesai', 'Disetujui, lanjut ke pencairan dana.'],
+        // Ada informasi tidak direalisasi → selesai
+        'tidak_realisasi' => ['Tidak realisasi', 'rusak', 'Ada informasi dari Logistik Umum / Keuangan bahwa SPA tidak direalisasi. Tracking SELESAI.'],
+        // Tidak ada informasi sama sekali → selesai
+        'menggantung' => ['Menggantung', 'antri', 'Tidak ada informasi sama sekali tentang kelanjutan SPA. Tracking SELESAI.'],
+    ];
+
+    // Sumber informasi tidak realisasi: nilai => label
+    public const INFO_DARI = ['logistik_umum' => 'Logistik Umum', 'keuangan' => 'Keuangan'];
+
     // Relasi: surat induk
     public function surat(): BelongsTo
     {
@@ -72,8 +87,8 @@ class SuratKeluarTindakLanjut extends Model
             'kirim_logistik' => $this->kirim_logistik_at !== null,
             'kirim_keuangan' => $this->kirim_keuangan_at !== null,
             'kirim_pt' => $this->kirim_pt_at !== null,
-            // Status di PT sudah Realisasi (Menggantung belum selesai, masih bisa diperbarui)
-            'estimasi' => $this->status_pt === 'realisasi',
+            // Status di PT sudah final (Proses masih bisa diperbarui)
+            'estimasi' => in_array($this->status_pt, ['realisasi', 'tidak_realisasi', 'menggantung'], true),
             // Nominal cair terisi
             'pencairan' => $this->nominal_cair !== null,
             // Netto terisi
@@ -87,6 +102,20 @@ class SuratKeluarTindakLanjut extends Model
         };
     }
 
+    // Tracking ditutup di PT (Tidak realisasi / Menggantung): tahap 3–6 tidak dilanjutkan
+    public function ditutupDiPt(): bool
+    {
+        // Dua status penutup
+        return in_array($this->status_pt, ['tidak_realisasi', 'menggantung'], true);
+    }
+
+    // Tahap tidak dilanjutkan (setelah tracking ditutup di PT)?
+    public function tidakDilanjutkan(string $tahap): bool
+    {
+        // Tahap sesudah estimasi saat ditutup di PT
+        return $this->ditutupDiPt() && in_array($tahap, ['pencairan', 'belanja', 'kembalian', 'serah_terima'], true);
+    }
+
     // Tahap serah terima dilewati (tidak ada kembalian)?
     public function serahTerimaDilewati(): bool
     {
@@ -97,6 +126,11 @@ class SuratKeluarTindakLanjut extends Model
     // Tahap yang sedang menunggu diisi (null kalau semua selesai)
     public function tahapAktif(): ?string
     {
+        // Ditutup di PT → tidak ada tahap lagi
+        if ($this->ditutupDiPt()) {
+            // Selesai
+            return null;
+        }
         // Tahap pertama yang belum selesai
         foreach (array_keys(self::TAHAP) as $tahap) {
             // Belum selesai
@@ -120,15 +154,19 @@ class SuratKeluarTindakLanjut extends Model
             // Posisi surat
             'kirim_keuangan' => ['Di Logistik Umum', 'dikerjakan'],
             'kirim_pt' => ['Di Keuangan', 'dikerjakan'],
-            // Di PT: belum ada status / menggantung
-            'estimasi' => $this->status_pt === 'menggantung' ? ['Menggantung', 'rusak'] : ['Di PT', 'dikerjakan'],
+            // Di PT: belum ada status / proses menunggu realisasi
+            'estimasi' => $this->status_pt === 'proses' ? ['Proses menunggu realisasi', 'dikerjakan'] : ['Di PT', 'dikerjakan'],
             // Setelah realisasi
             'pencairan' => ['Realisasi · menunggu pencairan', 'dikerjakan'],
             'belanja' => ['Dana cair · belum dibelanjakan', 'dikerjakan'],
             'kembalian' => ['Menunggu data kembalian', 'antri'],
             'serah_terima' => ['Menunggu serah terima kembalian', 'antri'],
-            // Semua selesai
-            default => ['Selesai', 'selesai'],
+            // Semua selesai: ditutup di PT (Tidak realisasi / Menggantung) atau lengkap
+            default => match ($this->status_pt) {
+                'tidak_realisasi' => ['Selesai · Tidak realisasi', 'rusak'],
+                'menggantung' => ['Selesai · Menggantung', 'antri'],
+                default => ['Selesai', 'selesai'],
+            },
         };
     }
 

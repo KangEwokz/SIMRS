@@ -93,10 +93,12 @@ class TindakLanjutSpaTest extends TestCase
         // Status di PT
         $this->assertSame('Di PT', $tl->statusLabel()[0]);
 
-        // Tahap 2: menggantung lalu diperbarui jadi realisasi
-        $this->tahap($surat, 'estimasi', ['estimasi_realisasi' => '2026-12-20', 'status_pt' => 'menggantung'])->assertSessionHasNoErrors();
-        $this->assertSame('Menggantung', $tl->fresh()->statusLabel()[0]);
-        // Pencairan belum boleh saat menggantung
+        // Tahap 2: proses tanpa estimasi ditolak
+        $this->tahap($surat, 'estimasi', ['status_pt' => 'proses'])->assertSessionHasErrors('estimasi_realisasi');
+        // Proses menunggu realisasi lalu diperbarui jadi realisasi
+        $this->tahap($surat, 'estimasi', ['estimasi_realisasi' => '2026-12-20', 'status_pt' => 'proses'])->assertSessionHasNoErrors();
+        $this->assertSame('Proses menunggu realisasi', $tl->fresh()->statusLabel()[0]);
+        // Pencairan belum boleh saat masih proses
         $this->tahap($surat, 'pencairan', ['nominal_cair' => '1.000.000', 'cair_sesuai' => 'sesuai'])->assertSessionHasErrors('tahap');
         $this->tahap($surat, 'estimasi', ['estimasi_realisasi' => '2026-12-27', 'status_pt' => 'realisasi'])->assertSessionHasNoErrors();
 
@@ -127,6 +129,57 @@ class TindakLanjutSpaTest extends TestCase
         // Detail & daftar tampil
         $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}")->assertOk()->assertSee('SELESAI / CLOSED');
         $this->actingAs($this->admin())->get('/surat-keluar')->assertOk()->assertSee('Selesai');
+    }
+
+    // Sampai di PT (tahap 1 lengkap)
+    private function sampaiPt(SuratKeluar $surat): void
+    {
+        // Tiga pengiriman
+        $this->tahap($surat, 'kirim_logistik', ['tanggal' => '2026-12-07', 'jam' => '08:00']);
+        $this->tahap($surat, 'kirim_keuangan', ['tanggal' => '2026-12-07', 'jam' => '08:10']);
+        $this->tahap($surat, 'kirim_pt', ['tanggal' => '2026-12-07', 'jam' => '08:20']);
+    }
+
+    // Tidak realisasi: wajib sumber informasi, tracking langsung selesai
+    public function test_tidak_realisasi_menutup_tracking(): void
+    {
+        // Surat SPA sampai di PT
+        $surat = $this->buatSurat('SPA');
+        $this->sampaiPt($surat);
+        // Tanpa sumber informasi ditolak
+        $this->tahap($surat, 'estimasi', ['status_pt' => 'tidak_realisasi'])->assertSessionHasErrors('info_dari');
+        // Dengan sumber informasi (tanpa tanggal estimasi) diterima
+        $this->tahap($surat, 'estimasi', ['status_pt' => 'tidak_realisasi', 'info_dari' => 'keuangan', 'status_pt_catatan' => 'Anggaran ditunda tahun depan'])->assertSessionHasNoErrors();
+
+        // Selesai / closed
+        $tl = $surat->tindakLanjut()->firstOrFail();
+        $this->assertSame(['selesai', 'Selesai · Tidak realisasi', 'keuangan'], [$tl->status, $tl->statusLabel()[0], $tl->info_dari]);
+        $this->assertNull($tl->estimasi_realisasi);
+        $this->assertNotNull($tl->selesai_at);
+        // Status terkunci & tahap berikutnya ditolak
+        $this->tahap($surat, 'estimasi', ['estimasi_realisasi' => '2026-12-20', 'status_pt' => 'realisasi'])->assertSessionHasErrors('tahap');
+        $this->tahap($surat, 'pencairan', ['nominal_cair' => '1.000.000', 'cair_sesuai' => 'sesuai'])->assertSessionHasErrors('tahap');
+        // Detail menampilkan penutupan
+        $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}")->assertOk()->assertSee('SELESAI / CLOSED')->assertSee('Tidak dilanjutkan')->assertSee('Anggaran ditunda tahun depan');
+        $this->actingAs($this->admin())->get('/surat-keluar')->assertOk()->assertSee('Selesai · Tidak realisasi');
+    }
+
+    // Menggantung: tanpa sumber informasi, tracking langsung selesai
+    public function test_menggantung_menutup_tracking(): void
+    {
+        // Surat SPA sampai di PT
+        $surat = $this->buatSurat('SPA');
+        $this->sampaiPt($surat);
+        // Proses dulu, lalu menggantung (sumber informasi yang terkirim diabaikan)
+        $this->tahap($surat, 'estimasi', ['estimasi_realisasi' => '2026-12-20', 'status_pt' => 'proses'])->assertSessionHasNoErrors();
+        $this->tahap($surat, 'estimasi', ['status_pt' => 'menggantung', 'info_dari' => 'keuangan'])->assertSessionHasNoErrors();
+
+        // Selesai / closed tanpa sumber informasi
+        $tl = $surat->tindakLanjut()->firstOrFail();
+        $this->assertSame(['selesai', 'Selesai · Menggantung', null], [$tl->status, $tl->statusLabel()[0], $tl->info_dari]);
+        $this->assertTrue($tl->tidakDilanjutkan('pencairan'));
+        // Tahap berikutnya ditolak
+        $this->tahap($surat, 'pencairan', ['nominal_cair' => '1.000.000', 'cair_sesuai' => 'sesuai'])->assertSessionHasErrors('tahap');
     }
 
     // Kembalian 0 → langsung selesai tanpa serah terima

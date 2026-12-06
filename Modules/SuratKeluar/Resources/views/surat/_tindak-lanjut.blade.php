@@ -9,8 +9,8 @@
     $aktif = $tl->tahapAktif();
     // Status saat ini [label, warna]
     [$labelStatus, $warnaStatus] = $tl->statusLabel();
-    // Jumlah tahap dihitung (serah terima tidak dihitung kalau dilewati)
-    $semuaTahap = collect(array_keys(TL::TAHAP))->reject(fn ($k) => $k === 'serah_terima' && $tl->serahTerimaDilewati());
+    // Jumlah tahap dihitung (serah terima dilewati / tahap sesudah ditutup di PT tidak dihitung)
+    $semuaTahap = collect(array_keys(TL::TAHAP))->reject(fn ($k) => ($k === 'serah_terima' && $tl->serahTerimaDilewati()) || $tl->tidakDilanjutkan($k));
     // Tahap selesai
     $jumlahSelesai = $semuaTahap->filter(fn ($k) => $tl->selesaiTahap($k))->count();
     // Persen progres
@@ -59,6 +59,8 @@
                 $selesai = $tl->selesaiTahap($kunci);
                 $dilewati = $kunci === 'serah_terima' && $tl->serahTerimaDilewati();
                 $sedang = $aktif === $kunci;
+                // Tidak dilanjutkan (tracking ditutup di PT: Tidak realisasi / Menggantung)
+                $tidakLanjut = $tl->tidakDilanjutkan($kunci);
                 // Catatan siapa & kapan
                 $log = $logTerakhir->get($kunci);
                 // Tahap terakhir (tanpa garis ke bawah)
@@ -77,11 +79,11 @@
             <li class="relative flex gap-4 {{ $terakhir ? '' : 'pb-5' }}">
                 {{-- Garis penghubung ke tahap berikutnya --}}
                 @unless ($terakhir)
-                    <span class="absolute left-[13px] top-7 h-full w-0.5 {{ $selesai ? 'bg-selesai' : 'bg-garis' }}" aria-hidden="true"></span>
+                    <span class="absolute left-[13px] top-7 h-full w-0.5 {{ $selesai && ! ($kunci === 'estimasi' && $tl->ditutupDiPt()) ? 'bg-selesai' : 'bg-garis' }}" aria-hidden="true"></span>
                 @endunless
                 {{-- Bulatan status (checklist) --}}
                 <span class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold
-                    {{ $selesai ? 'bg-selesai text-white' : ($sedang ? 'bg-aksen text-white ring-4 ring-aksen-tint' : 'border-2 border-garis bg-white text-teks-sekunder') }}">
+                    {{ $selesai ? 'bg-selesai text-white' : ($sedang ? 'bg-aksen text-white ring-4 ring-aksen-tint' : ($tidakLanjut ? 'border-2 border-dashed border-garis bg-latar text-teks-sekunder' : 'border-2 border-garis bg-white text-teks-sekunder')) }}">
                     @if ($selesai)
                         {{-- Centang --}}
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
@@ -103,9 +105,13 @@
                             </span>
                         @endif
                     </div>
+                    {{-- Tahap sesudah tracking ditutup di PT --}}
+                    @if ($tidakLanjut)
+                        <p class="mt-0.5 text-xs text-teks-sekunder">Tidak dilanjutkan ({{ TL::STATUS_PT[$tl->status_pt][0] }}).</p>
+                    @endif
 
-                    {{-- ===== Nilai tahap yang sudah diisi ===== --}}
-                    @if ($selesai || ($kunci === 'estimasi' && $tl->status_pt === 'menggantung'))
+                    {{-- ===== Nilai tahap yang sudah diisi (Proses menunggu realisasi juga ditampilkan) ===== --}}
+                    @if ($selesai || ($kunci === 'estimasi' && $tl->status_pt === 'proses'))
                         <div class="mt-1 text-sm">
                             @switch($kunci)
                                 @case('kirim_logistik') @case('kirim_keuangan') @case('kirim_pt')
@@ -113,9 +119,18 @@
                                     <span class="tabular-nums">{{ Format::tanggalJam($tl->{$kunci.'_at'}) }}</span>
                                     @break
                                 @case('estimasi')
-                                    {{-- Estimasi + status --}}
-                                    Estimasi realisasi <span class="tabular-nums font-semibold">{{ Format::tanggal($tl->estimasi_realisasi) }}</span> ·
-                                    <x-badge :warna="$tl->status_pt === 'realisasi' ? 'selesai' : 'rusak'">{{ $tl->status_pt === 'realisasi' ? 'Realisasi' : 'Menggantung' }}</x-badge>
+                                    {{-- Status di PT --}}
+                                    <x-badge :warna="TL::STATUS_PT[$tl->status_pt][1]">{{ TL::STATUS_PT[$tl->status_pt][0] }}</x-badge>
+                                    {{-- Estimasi (kalau diisi) --}}
+                                    @if ($tl->estimasi_realisasi)
+                                        · Estimasi realisasi <span class="tabular-nums font-semibold">{{ Format::tanggal($tl->estimasi_realisasi) }}</span>
+                                    @endif
+                                    {{-- Sumber informasi tidak realisasi --}}
+                                    @if ($tl->info_dari)
+                                        · Info dari <span class="font-semibold">{{ TL::INFO_DARI[$tl->info_dari] ?? $tl->info_dari }}</span>
+                                    @endif
+                                    {{-- Keterangan --}}
+                                    @if ($tl->status_pt_catatan)<div class="mt-1 whitespace-pre-line text-xs text-teks-sekunder">{{ $tl->status_pt_catatan }}</div>@endif
                                     @break
                                 @case('pencairan')
                                     {{-- Nominal + validasi --}}
@@ -154,7 +169,7 @@
                     {{-- ===== Form tahap aktif ===== --}}
                     @if ($sedang && $bolehUbah)
                         <form method="POST" action="{{ route('surat-keluar.tindak-lanjut', [$surat, $kunci]) }}" enctype="multipart/form-data"
-                              class="mt-3 rounded-xl border border-garis bg-latar/60 p-4" x-data="{ sesuai: @js(old('cair_sesuai', 'sesuai')) }">
+                              class="mt-3 rounded-xl border border-garis bg-latar/60 p-4" x-data="{ sesuai: @js(old('cair_sesuai', 'sesuai')), statusPt: @js(old('status_pt', $tl->status_pt === 'proses' ? 'proses' : '')) }">
                             {{-- Token keamanan --}}
                             @csrf
                             <div class="grid gap-4 sm:grid-cols-2">
@@ -175,23 +190,45 @@
                                         @break
 
                                     @case('estimasi')
-                                        {{-- Tanggal estimasi --}}
-                                        <div>
-                                            <label for="estimasi_realisasi" class="text-xs font-semibold">Tanggal estimasi realisasi <span class="text-rusak">*</span></label>
-                                            <input type="date" id="estimasi_realisasi" name="estimasi_realisasi" value="{{ old('estimasi_realisasi', $tl->estimasi_realisasi?->toDateString()) }}" required class="mt-1 {{ $kelasInput }}">
-                                            <x-input-error :messages="$errors->get('estimasi_realisasi')" class="mt-1" />
-                                        </div>
-                                        {{-- Status akhir --}}
-                                        <div>
-                                            <span class="text-xs font-semibold">Status <span class="text-rusak">*</span></span>
-                                            <div class="mt-2 flex gap-5 text-sm">
-                                                <label class="inline-flex items-center gap-2"><input type="radio" name="status_pt" value="realisasi" required class="text-aksen focus:ring-aksen" @checked(old('status_pt') === 'realisasi')> Realisasi</label>
-                                                <label class="inline-flex items-center gap-2"><input type="radio" name="status_pt" value="menggantung" class="text-aksen focus:ring-aksen" @checked(old('status_pt', $tl->status_pt) === 'menggantung')> Menggantung</label>
+                                        {{-- Status di PT: 4 pilihan --}}
+                                        <div class="sm:col-span-2">
+                                            <span class="text-xs font-semibold">Status di PT <span class="text-rusak">*</span></span>
+                                            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                                                @foreach (TL::STATUS_PT as $nilai => [$labelPt, $warnaPt, $ketPt])
+                                                    {{-- Satu pilihan + penjelasan singkat --}}
+                                                    <label class="flex cursor-pointer gap-2 rounded-[10px] border bg-white p-3 text-sm"
+                                                           x-bind:class="statusPt === @js($nilai) ? 'border-aksen ring-1 ring-aksen' : 'border-garis'">
+                                                        <input type="radio" name="status_pt" value="{{ $nilai }}" x-model="statusPt" required class="mt-0.5 text-aksen focus:ring-aksen">
+                                                        <span><span class="font-semibold">{{ $labelPt }}</span><span class="mt-0.5 block text-xs text-teks-sekunder">{{ $ketPt }}</span></span>
+                                                    </label>
+                                                @endforeach
                                             </div>
                                             <x-input-error :messages="$errors->get('status_pt')" class="mt-1" />
                                         </div>
+                                        {{-- Tanggal estimasi: wajib untuk Proses & Realisasi --}}
+                                        <div x-show="statusPt === 'proses' || statusPt === 'realisasi'" x-cloak>
+                                            <label for="estimasi_realisasi" class="text-xs font-semibold">Tanggal estimasi realisasi <span class="text-rusak">*</span></label>
+                                            <input type="date" id="estimasi_realisasi" name="estimasi_realisasi" value="{{ old('estimasi_realisasi', $tl->estimasi_realisasi?->toDateString()) }}" x-bind:required="statusPt === 'proses' || statusPt === 'realisasi'" x-bind:disabled="!(statusPt === 'proses' || statusPt === 'realisasi')" class="mt-1 {{ $kelasInput }}">
+                                            <x-input-error :messages="$errors->get('estimasi_realisasi')" class="mt-1" />
+                                        </div>
+                                        {{-- Sumber informasi: wajib untuk Tidak realisasi --}}
+                                        <div x-show="statusPt === 'tidak_realisasi'" x-cloak>
+                                            <span class="text-xs font-semibold">Informasi tidak realisasi dari <span class="text-rusak">*</span></span>
+                                            <div class="mt-2 flex gap-5 text-sm">
+                                                @foreach (TL::INFO_DARI as $nilai => $labelInfo)
+                                                    <label class="inline-flex items-center gap-2"><input type="radio" name="info_dari" value="{{ $nilai }}" x-bind:required="statusPt === 'tidak_realisasi'" class="text-aksen focus:ring-aksen" @checked(old('info_dari') === $nilai)> {{ $labelInfo }}</label>
+                                                @endforeach
+                                            </div>
+                                            <x-input-error :messages="$errors->get('info_dari')" class="mt-1" />
+                                        </div>
+                                        {{-- Keterangan (opsional) --}}
+                                        <div class="sm:col-span-2" x-show="statusPt !== ''" x-cloak>
+                                            <label for="status_pt_catatan" class="text-xs font-semibold">Keterangan</label>
+                                            <textarea id="status_pt_catatan" name="status_pt_catatan" rows="2" maxlength="1000" class="mt-1 {{ $kelasInput }}" placeholder="mis. isi informasi / alasan, nama pemberi informasi">{{ old('status_pt_catatan', $tl->status_pt_catatan) }}</textarea>
+                                            <x-input-error :messages="$errors->get('status_pt_catatan')" class="mt-1" />
+                                        </div>
                                         {{-- Penjelasan --}}
-                                        <p class="text-xs text-teks-sekunder sm:col-span-2">Menggantung masih bisa diperbarui. Setelah <strong>Realisasi</strong> disimpan, tahap ini terkunci dan lanjut ke pencairan.</p>
+                                        <p class="text-xs text-teks-sekunder sm:col-span-2"><strong>Proses menunggu realisasi</strong> masih bisa diperbarui. <strong>Realisasi</strong> lanjut ke pencairan. <strong>Tidak realisasi</strong> dan <strong>Menggantung</strong> langsung menutup tracking (SELESAI / CLOSED).</p>
                                         @break
 
                                     @case('pencairan')
@@ -276,7 +313,7 @@
                             </div>
                             {{-- Tombol simpan + peringatan kunci --}}
                             <div class="mt-4 flex flex-wrap items-center gap-3">
-                                <x-primary-button onclick="return confirm('Simpan tahap ini? Setelah disimpan tidak bisa diubah lagi.')">Simpan &amp; kunci</x-primary-button>
+                                <x-primary-button onclick="return confirm(@js($kunci === 'estimasi' ? 'Simpan status di PT? Proses menunggu realisasi masih bisa diperbarui; Realisasi / Tidak realisasi / Menggantung langsung terkunci.' : 'Simpan tahap ini? Setelah disimpan tidak bisa diubah lagi.'))">Simpan &amp; kunci</x-primary-button>
                                 <span class="text-xs text-teks-sekunder">Pastikan data benar, tahap yang disimpan terkunci.</span>
                             </div>
                         </form>
@@ -291,6 +328,12 @@
 
     {{-- Selesai --}}
     @if ($tl->status === 'selesai')
-        <p class="mt-5 rounded-xl bg-selesai-latar p-3 text-sm font-semibold text-selesai">Tindak lanjut SPA SELESAI / CLOSED pada {{ Format::tanggalJam($tl->selesai_at) }}.</p>
+        @if ($tl->ditutupDiPt())
+            {{-- Ditutup di PT --}}
+            <p class="mt-5 rounded-xl p-3 text-sm font-semibold {{ $tl->status_pt === 'tidak_realisasi' ? 'bg-rusak-latar text-rusak' : 'bg-antri-latar text-antri' }}">Tindak lanjut SPA SELESAI / CLOSED pada {{ Format::tanggalJam($tl->selesai_at) }} · {{ TL::STATUS_PT[$tl->status_pt][0] }}{{ $tl->info_dari ? ' (info dari '.(TL::INFO_DARI[$tl->info_dari] ?? $tl->info_dari).')' : '' }}.</p>
+        @else
+            {{-- Selesai lengkap --}}
+            <p class="mt-5 rounded-xl bg-selesai-latar p-3 text-sm font-semibold text-selesai">Tindak lanjut SPA SELESAI / CLOSED pada {{ Format::tanggalJam($tl->selesai_at) }}.</p>
+        @endif
     @endif
 </x-kartu>
