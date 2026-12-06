@@ -27,6 +27,15 @@
                 <x-isian label="Kode" name="kode" :value="old('kode', $jenis->kode)" required maxlength="20" class="font-mono uppercase" placeholder="mis. SPA" petunjuk="Dipakai di nomor surat. Mengganti kode tidak mengubah nomor surat yang sudah terbit." />
             </div>
 
+            {{-- Pakai Tindak Lanjut SPA --}}
+            <label class="flex items-start gap-3 text-sm">
+                {{-- Nilai 0 dikirim kalau tidak dicentang --}}
+                <input type="hidden" name="pakai_tindak_lanjut" value="0">
+                {{-- Centang --}}
+                <input type="checkbox" name="pakai_tindak_lanjut" value="1" class="mt-0.5 rounded text-aksen focus:ring-aksen" @checked(old('pakai_tindak_lanjut', $jenis->pakai_tindak_lanjut))>
+                <span><strong>Pakai Tindak Lanjut anggaran</strong><br><span class="text-xs text-teks-sekunder">Surat jenis ini dimonitor dengan timeline: kirim ke Logistik Umum → Keuangan → PT, estimasi realisasi, pencairan, belanja, kembalian, serah terima. Hanya untuk pengajuan anggaran (SPA).</span></span>
+            </label>
+
             {{-- Template isi --}}
             <div>
                 {{-- Label --}}

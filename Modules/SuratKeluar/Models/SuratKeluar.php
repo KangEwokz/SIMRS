@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 // Relasi "punya banyak"
 use Illuminate\Database\Eloquent\Relations\HasMany;
+// Relasi "punya satu"
+use Illuminate\Database\Eloquent\Relations\HasOne;
 // Fitur soft delete
 use Illuminate\Database\Eloquent\SoftDeletes;
 // Tanggal
@@ -78,6 +80,13 @@ class SuratKeluar extends Model
     {
         // surat_keluar_lampiran.surat_keluar_id
         return $this->hasMany(SuratKeluarLampiran::class, 'surat_keluar_id')->orderBy('id');
+    }
+
+    // Relasi: tindak lanjut anggaran (khusus jenis yang pakai_tindak_lanjut)
+    public function tindakLanjut(): HasOne
+    {
+        // surat_keluar_tindak_lanjut.surat_keluar_id
+        return $this->hasOne(SuratKeluarTindakLanjut::class, 'surat_keluar_id');
     }
 
     // Label sifat, mis. "Penting"

@@ -76,6 +76,8 @@
                 <th>Sifat</th>
                 {{-- Scan TTD --}}
                 <th>Scan TTD</th>
+                {{-- Posisi tindak lanjut (khusus SPA) --}}
+                <th>Tindak lanjut</th>
                 {{-- Aksi --}}
                 <th class="text-right">Aksi</th>
             </x-slot>
@@ -112,6 +114,18 @@
                             <x-badge warna="rusak">Belum</x-badge>
                         @endif
                     </td>
+                    {{-- Tindak lanjut SPA: posisi saat ini; jenis lain tidak dimonitor --}}
+                    <td class="whitespace-nowrap">
+                        @if ($s->jenis->pakai_tindak_lanjut)
+                            @php
+                                // Label & warna posisi
+                                [$labelTl, $warnaTl] = $s->tindakLanjut?->statusLabel() ?? \Modules\SuratKeluar\Models\SuratKeluarTindakLanjut::labelKosong();
+                            @endphp
+                            <a href="{{ route('surat-keluar.show', $s) }}#tindak-lanjut"><x-badge :warna="$warnaTl">{{ $labelTl }}</x-badge></a>
+                        @else
+                            <span class="text-teks-sekunder">—</span>
+                        @endif
+                    </td>
                     {{-- Aksi --}}
                     <td class="whitespace-nowrap text-right">
                         <div class="inline-flex items-center gap-3">
@@ -132,7 +146,7 @@
                 </tr>
             @empty
                 {{-- Pesan kalau tidak ada data --}}
-                <tr><td colspan="7" class="py-10 text-center text-teks-sekunder">Belum ada surat keluar.</td></tr>
+                <tr><td colspan="8" class="py-10 text-center text-teks-sekunder">Belum ada surat keluar.</td></tr>
             @endforelse
         </x-tabel>
 

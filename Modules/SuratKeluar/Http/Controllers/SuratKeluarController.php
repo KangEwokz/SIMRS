@@ -53,8 +53,8 @@ class SuratKeluarController extends Controller
 
         // Ambil data sesuai filter
         $daftar = SuratKeluar::query()
-            // Nama jenis + jumlah lampiran (hindari N+1)
-            ->with('jenis:id,nama,kode')->withCount('berkas')
+            // Nama jenis + tindak lanjut SPA + jumlah lampiran (hindari N+1)
+            ->with(['jenis:id,nama,kode,pakai_tindak_lanjut', 'tindakLanjut'])->withCount('berkas')
             // Tahun nomor
             ->when($request->query('tahun') !== 'semua', fn ($q) => $q->where('tahun', $tahun))
             // Jenis
@@ -108,7 +108,7 @@ class SuratKeluarController extends Controller
     public function show(SuratKeluar $suratKeluar): View
     {
         // Relasi yang ditampilkan
-        $suratKeluar->load(['jenis', 'berkas', 'pembuat:id,name', 'pengunggahScan:id,name']);
+        $suratKeluar->load(['jenis', 'berkas', 'pembuat:id,name', 'pengunggahScan:id,name', 'tindakLanjut.log.pencatat:id,name']);
 
         // Tampilkan detail
         return view('surat-keluar::surat.show', ['surat' => $suratKeluar]);

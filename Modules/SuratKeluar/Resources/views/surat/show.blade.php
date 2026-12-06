@@ -26,7 +26,8 @@
 
     <div class="grid items-start gap-6 lg:grid-cols-3">
         {{-- ===== Kiri (2/3): data surat ===== --}}
-        <x-kartu class="lg:col-span-2">
+        <div class="flex flex-col gap-6 lg:col-span-2">
+        <x-kartu>
             {{-- Kepala kartu: jenis + badge sifat & scan --}}
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis pb-4">
                 <div>
@@ -64,6 +65,12 @@
             {{-- Catatan nama TTD tersimpan --}}
             <p class="mt-5 border-t border-garis pt-4 text-xs text-teks-sekunder">Isi surat lengkap: klik <strong>Review</strong> (PDF terbuka di tab baru). Nama penanda tangan disimpan saat surat disimpan; kalau pejabat di Setting Parameter berganti, buka Ubah lalu Simpan untuk memperbarui.</p>
         </x-kartu>
+
+        {{-- Tindak Lanjut SPA: hanya jenis yang memakai alur ini (Pengajuan Anggaran) --}}
+        @if ($surat->jenis->pakai_tindak_lanjut)
+            @include('surat-keluar::surat._tindak-lanjut')
+        @endif
+        </div>
 
         {{-- ===== Kanan (1/3): scan, lampiran, hapus ===== --}}
         <div class="flex flex-col gap-6">

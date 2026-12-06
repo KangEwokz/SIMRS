@@ -6,6 +6,8 @@
 
 // Controller surat keluar
 use Modules\SuratKeluar\Http\Controllers\SuratKeluarController;
+// Controller tindak lanjut SPA
+use Modules\SuratKeluar\Http\Controllers\TindakLanjutController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -32,4 +34,8 @@ Route::middleware('auth')->group(function () {
     Route::get('surat-keluar/{suratKeluar}/berkas/{berkas}', [SuratKeluarController::class, 'unduhBerkas'])->whereNumber(['suratKeluar', 'berkas'])->name('surat-keluar.berkas')->middleware('akses:surat_keluar,lihat');
     // Hapus berkas lampiran (fungsi Ubah)
     Route::delete('surat-keluar/{suratKeluar}/berkas/{berkas}', [SuratKeluarController::class, 'hapusBerkas'])->whereNumber(['suratKeluar', 'berkas'])->name('surat-keluar.berkas.hapus')->middleware('akses:surat_keluar,ubah');
+    // Simpan satu tahap Tindak Lanjut SPA (fungsi Ubah); tahap dibatasi daftar tetap
+    Route::post('surat-keluar/{suratKeluar}/tindak-lanjut/{tahap}', [TindakLanjutController::class, 'simpan'])->whereNumber('suratKeluar')
+        ->whereIn('tahap', ['kirim_logistik', 'kirim_keuangan', 'kirim_pt', 'estimasi', 'pencairan', 'belanja', 'kembalian', 'serah_terima'])
+        ->name('surat-keluar.tindak-lanjut')->middleware('akses:surat_keluar,ubah');
 });

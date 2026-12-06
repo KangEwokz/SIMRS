@@ -20,12 +20,12 @@ class JenisSurat extends Model
     protected $table = 'jenis_surat';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['nama', 'kode', 'template', 'is_active'];
+    protected $fillable = ['nama', 'kode', 'template', 'pakai_tindak_lanjut', 'is_active'];
 
     // Konversi tipe kolom otomatis
     protected function casts(): array
     {
-        // Aktif menjadi true/false
-        return ['is_active' => 'boolean'];
+        // Aktif & pakai tindak lanjut menjadi true/false
+        return ['is_active' => 'boolean', 'pakai_tindak_lanjut' => 'boolean'];
     }
 }

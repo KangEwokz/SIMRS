@@ -15,7 +15,7 @@ class JenisSuratRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // Kode dibuat huruf besar tanpa spasi tepi, nama dirapikan
-        $this->merge(['kode' => mb_strtoupper(trim((string) $this->input('kode'))), 'nama' => trim((string) $this->input('nama'))]);
+        $this->merge(['kode' => mb_strtoupper(trim((string) $this->input('kode'))), 'nama' => trim((string) $this->input('nama')), 'pakai_tindak_lanjut' => $this->boolean('pakai_tindak_lanjut')]);
     }
 
     // Aturan validasi
@@ -30,6 +30,8 @@ class JenisSuratRequest extends FormRequest
             'nama' => ['required', 'string', 'max:100', Rule::unique('jenis_surat', 'nama')->ignore($jenis)],
             // Kode wajib, unik, huruf/angka/tanda hubung (tanpa garis miring karena pemisah nomor)
             'kode' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\-]+$/', Rule::unique('jenis_surat', 'kode')->ignore($jenis)],
+            // Pakai Tindak Lanjut SPA (timeline pengiriman → pencairan → kembalian)
+            'pakai_tindak_lanjut' => ['boolean'],
             // Template isi boleh kosong (HTML editor)
             'template' => ['nullable', 'string', 'max:2000000'],
         ];

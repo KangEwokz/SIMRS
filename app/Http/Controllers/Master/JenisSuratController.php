@@ -55,7 +55,7 @@ class JenisSuratController extends Controller
     public function store(JenisSuratRequest $request): RedirectResponse
     {
         // Buat (template disaring)
-        $jenis = JenisSurat::create(['template' => HtmlAman::bersihkan($request->validated('template'))] + $request->safe()->only(['nama', 'kode']));
+        $jenis = JenisSurat::create(['template' => HtmlAman::bersihkan($request->validated('template'))] + $request->safe()->only(['nama', 'kode', 'pakai_tindak_lanjut']));
 
         // Kembali ke daftar dengan pesan sukses
         return redirect()->route('master.jenis-surat.index')->with('sukses', "Jenis surat {$jenis->nama} berhasil ditambahkan.");
@@ -72,7 +72,7 @@ class JenisSuratController extends Controller
     public function update(JenisSuratRequest $request, JenisSurat $jenisSurat): RedirectResponse
     {
         // Perbarui (template disaring)
-        $jenisSurat->update(['template' => HtmlAman::bersihkan($request->validated('template'))] + $request->safe()->only(['nama', 'kode']));
+        $jenisSurat->update(['template' => HtmlAman::bersihkan($request->validated('template'))] + $request->safe()->only(['nama', 'kode', 'pakai_tindak_lanjut']));
 
         // Kembali ke daftar dengan pesan sukses
         return redirect()->route('master.jenis-surat.index')->with('sukses', "Jenis surat {$jenisSurat->nama} berhasil diperbarui.");
