@@ -63,6 +63,7 @@ class LaporanSuratKeluarTest extends TestCase
         $spa = $this->buatSurat('SPA', '2026-12-02', 'Pengajuan printer');
         $this->buatSurat('SPA', '2026-12-03', 'Pengajuan mouse');
         $this->buatSurat('SU', '2026-12-04', 'Undangan rapat');
+        $tutup = $this->buatSurat('SPA', '2026-12-05', 'Pengajuan keyboard');
         // SPA kedua sampai di PT, proses dengan estimasi
         $this->travelTo('2026-12-07 10:00');
         foreach (['kirim_logistik' => '08:00', 'kirim_keuangan' => '08:10', 'kirim_pt' => '08:20'] as $tahap => $jam) {
@@ -70,21 +71,32 @@ class LaporanSuratKeluarTest extends TestCase
             $this->actingAs($this->admin())->post("/surat-keluar/{$spa->id}/tindak-lanjut/{$tahap}", ['tanggal' => '2026-12-07', 'jam' => $jam])->assertSessionHasNoErrors();
         }
         $this->actingAs($this->admin())->post("/surat-keluar/{$spa->id}/tindak-lanjut/estimasi", ['status_pt' => 'proses', 'estimasi_realisasi' => '2026-12-20'])->assertSessionHasNoErrors();
+        // SPA keempat ditutup Menggantung
+        foreach (['kirim_logistik' => '08:00', 'kirim_keuangan' => '08:10', 'kirim_pt' => '08:20'] as $tahap => $jam) {
+            // Tahap 1
+            $this->actingAs($this->admin())->post("/surat-keluar/{$tutup->id}/tindak-lanjut/{$tahap}", ['tanggal' => '2026-12-07', 'jam' => $jam])->assertSessionHasNoErrors();
+        }
+        $this->actingAs($this->admin())->post("/surat-keluar/{$tutup->id}/tindak-lanjut/estimasi", ['status_pt' => 'menggantung'])->assertSessionHasNoErrors();
 
         // Bagian Desember
         $b = (new LaporanRekapIt(Periode::bulan(2026, 12)))->suratKeluar();
-        // Total 3, pembanding November 1
-        $this->assertSame([3, 1], [$b['utama']['nilai'], $b['utama']['sebelumnya']]);
-        // Per jenis: Pemberitahuan 0, Pengajuan Anggaran 2, Undangan 1
-        $this->assertSame([['Pemberitahuan', 'SP', 0], ['Pengajuan Anggaran', 'SPA', 2], ['Undangan', 'SU', 1]], $b['tabel'][0]['baris']);
+        // Total 4, pembanding November 1
+        $this->assertSame([4, 1], [$b['utama']['nilai'], $b['utama']['sebelumnya']]);
+        // Per jenis: Pemberitahuan 0, Pengajuan Anggaran 3, Undangan 1
+        $this->assertSame([['Pemberitahuan', 'SP', 0], ['Pengajuan Anggaran', 'SPA', 3], ['Undangan', 'SU', 1]], $b['tabel'][0]['baris']);
         // Grafik bulan ke bulan Jan–Des: Nov SPA 1, Des SPA 2 + SU 1
         $baris = collect($b['tren']['baris'])->keyBy('nama');
-        $this->assertSame([1, 2, 1], [$baris['Nov']['nilai2'], $baris['Des']['nilai2'], $baris['Des']['nilai3']]);
+        $this->assertSame([1, 3, 1], [$baris['Nov']['nilai2'], $baris['Des']['nilai2'], $baris['Des']['nilai3']]);
         // Daftar: kondisi tracking SPA kedua, SPA ketiga belum dikirim, undangan "—"
         $daftar = collect($b['tabel'][1]['baris']);
         $this->assertSame('Proses menunggu realisasi (estimasi 20 Des 2026)', $daftar->firstWhere(4, 'Pengajuan printer')[7]);
         $this->assertSame('Belum dikirim', $daftar->firstWhere(4, 'Pengajuan mouse')[7]);
         $this->assertSame('—', $daftar->firstWhere(4, 'Undangan rapat')[7]);
+        // Selesai: hasil akhir + tanggal selesai; judul kolom "Tindak Lanjut"
+        $this->assertSame('SELESAI · Menggantung (7 Des 2026)', $daftar->firstWhere(4, 'Pengajuan keyboard')[7]);
+        $this->assertSame('Tindak Lanjut', $b['tabel'][1]['kolom'][7]);
+        // Tautan Tracking per baris ke Detail surat (SPA langsung ke timeline)
+        $this->assertSame(route('surat-keluar.show', $spa).'#tindak-lanjut', $b['tabel'][1]['aksi'][0]['url']);
         $this->assertSame(['Kabid Umum, RSBH', 'Belum'], [$daftar->firstWhere(4, 'Undangan rapat')[5], $daftar->firstWhere(4, 'Undangan rapat')[6]]);
 
         // Rekap IT memuat bagian yang sama persis
@@ -93,11 +105,15 @@ class LaporanSuratKeluarTest extends TestCase
 
         // Halaman, Excel, PDF
         $q = '?awal=2026-12-01&akhir=2026-12-31';
-        $this->actingAs($this->admin())->get('/laporan/surat-keluar'.$q)->assertOk()->assertSee('Daftar surat keluar')->assertSee('Proses menunggu realisasi')->assertDontSee('Lihat detail');
+        $this->actingAs($this->admin())->get('/laporan/surat-keluar'.$q)->assertOk()->assertSee('Daftar surat keluar')->assertSee('Proses menunggu realisasi')->assertDontSee('Lihat detail')
+            // Kolom aksi Tracking ke Detail surat
+            ->assertSee('Tracking')->assertSee(route('surat-keluar.show', $spa).'#tindak-lanjut');
         $this->actingAs($this->admin())->get('/laporan/surat-keluar/excel'.$q)->assertOk();
         $this->actingAs($this->admin())->get('/laporan/surat-keluar/pdf'.$q)->assertOk()->assertHeader('content-type', 'application/pdf');
         // Rekap IT menampilkan bagian + tautan detail
         $this->actingAs($this->admin())->get('/laporan/rekap-it'.$q)->assertOk()->assertSee('Surat Keluar')->assertSee(route('laporan.surat-keluar', ['awal' => '2026-12-01', 'akhir' => '2026-12-31']));
+        // Rekap IT tanpa kolom aksi Tracking
+        $this->actingAs($this->admin())->get('/laporan/rekap-it'.$q)->assertDontSee('>Tracking<', false);
         // Kartu di halaman induk
         $this->actingAs($this->admin())->get('/laporan')->assertOk()->assertSee('Laporan Surat Keluar');
         // Staf IT boleh melihat

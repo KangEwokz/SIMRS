@@ -17,6 +17,7 @@
         {{-- Keterangan --}}
         <p class="text-[13px] text-teks-sekunder">Surat keluar dengan tanggal surat {{ $laporan->namaPeriode() }}. Isi laporan ini sama persis dengan bagian Surat Keluar di Laporan Rekap IT.</p>
         {{-- Bagian yang sama dengan Rekap IT (tanpa tautan "Lihat detail" ke halaman ini sendiri) --}}
-        @include('laporan::rekap-it._bagian', ['b' => $b, 'tanpaDetail' => true])
+        {{-- tampilAksi: kolom "Aksi" (Tracking ke Detail surat) di Daftar surat keluar, khusus halaman ini --}}
+        @include('laporan::rekap-it._bagian', ['b' => $b, 'tanpaDetail' => true, 'tampilAksi' => true])
     </div>
 </x-app-layout>

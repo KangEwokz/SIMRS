@@ -734,7 +734,7 @@ class LaporanRekapIt
                 // Jumlah per jenis
                 $this->tabel('Jumlah surat per jenis', ['Jenis surat', 'Kode', 'Jumlah'], $jenis->map(fn ($j) => [$j->nama, $j->kode, $j->jumlah])),
                 // Daftar surat + scan TTD + kondisi tracking SPA
-                $this->tabel('Daftar surat keluar', ['No.', 'Nomor', 'Tanggal', 'Jenis', 'Perihal', 'Tujuan', 'Scan TTD', 'Tindak lanjut SPA'], $daftar->values()->map(fn ($s, $i) => [
+                $this->tabel('Daftar surat keluar', ['No.', 'Nomor', 'Tanggal', 'Jenis', 'Perihal', 'Tujuan', 'Scan TTD', 'Tindak Lanjut'], $daftar->values()->map(fn ($s, $i) => [
                     // Nomor urut (teks supaya tidak dianggap kolom angka)
                     ($i + 1).'.',
                     // Nomor surat
@@ -751,7 +751,10 @@ class LaporanRekapIt
                     $s->file_scan ? 'Sudah' : 'Belum',
                     // Kondisi tracking Tindak Lanjut SPA ("—" untuk SU / SP)
                     LaporanSuratKeluar::kondisiTracking($s),
-                ]), 'Tidak ada surat keluar dalam periode ini'),
+                ]), 'Tidak ada surat keluar dalam periode ini') + [
+                    // Tautan "Tracking" per baris ke Detail surat (hanya ditampilkan di halaman Laporan Surat Keluar, lihat _tabel)
+                    'aksi' => $daftar->values()->map(fn ($s) => ['label' => 'Tracking', 'url' => route('surat-keluar.show', $s).($s->jenis?->pakai_tindak_lanjut ? '#tindak-lanjut' : ''), 'modul' => 'surat_keluar'])->all(),
+                ],
             ],
             // Keterangan
             catatan: 'Periode = tanggal surat. Tindak lanjut hanya dimonitor untuk jenis yang memakai alur tindak lanjut (SPA); jenis lain "—".',

@@ -101,10 +101,15 @@ class LaporanSuratKeluar
         }
         // Label posisi (belum ada baris = belum dikirim)
         [$label] = $surat->tindakLanjut?->statusLabel() ?? \Modules\SuratKeluar\Models\SuratKeluarTindakLanjut::labelKosong();
-        // Status SELESAI ditulis tegas
+        // Selesai: hasil akhir (Realisasi / Tidak realisasi / Menggantung) + tanggal selesai
         if ($surat->tindakLanjut?->status === 'selesai') {
-            // Mis. "SELESAI · Tidak realisasi"
-            return str_replace('Selesai', 'SELESAI', $label);
+            // Hasil akhir dari status di PT (alur lengkap = Realisasi)
+            $hasil = \Modules\SuratKeluar\Models\SuratKeluarTindakLanjut::STATUS_PT[$surat->tindakLanjut->status_pt][0] ?? 'Realisasi';
+            // Tanggal selesai
+            $tanggal = $surat->tindakLanjut->selesai_at?->translatedFormat('j M Y');
+
+            // Mis. "SELESAI · Tidak realisasi (7 Des 2026)"
+            return 'SELESAI · '.$hasil.($tanggal ? ' ('.$tanggal.')' : '');
         }
         // Estimasi realisasi (kalau sudah diisi dan masih berjalan)
         $estimasi = $surat->tindakLanjut?->estimasi_realisasi;
