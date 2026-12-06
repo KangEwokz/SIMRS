@@ -242,14 +242,40 @@ final class Periode
         return new self($this->awal->lessThan($awalTahun) ? $this->awal : $awalTahun, $this->akhir);
     }
 
-    // Satuan tren otomatis: ≤31 hari = per hari, ≤92 hari (±3 bulan) = per minggu, lebih = per bulan
+    // Satuan tren yang dipaksakan (null = otomatis dari panjang rentang); diisi oleh bulanan()
+    private ?string $satuanPaksa = null;
+
+    // Periode "dari bulan ke bulan" untuk grafik pembuka Rekap IT (R10 7 Des 2026): 1 Jan tahun tanggal akhir (atau bulan
+    // tanggal awal kalau lebih dulu) s/d akhir bulan tanggal akhir, tren SELALU per bulan. Mis. filter Des 2026 = Jan–Des 2026
+    public function bulanan(): self
+    {
+        // Awal: tanggal 1 bulan pertama (sejak awal tahun)
+        $periode = new self($this->sejakAwalTahun()->awal->copy()->startOfMonth(), $this->akhir->copy()->endOfMonth());
+        // Paksa per bulan walau rentangnya pendek (mis. Jan–Feb)
+        $periode->satuanPaksa = 'bulan';
+
+        // Periode bulanan
+        return $periode;
+    }
+
+    // Label rentang bulan, mis. "Jan – Des 2026", "Nov 2025 – Okt 2026", atau "Jan 2026" kalau satu bulan
+    public function namaBulan(): string
+    {
+        // Bulan awal
+        $a = $this->awal->translatedFormat($this->awal->year === $this->akhir->year ? 'M' : 'M Y');
+
+        // Satu bulan saja / rentang
+        return $this->awal->format('Y-m') === $this->akhir->format('Y-m') ? $this->akhir->translatedFormat('M Y') : $a.' – '.$this->akhir->translatedFormat('M Y');
+    }
+
+    // Satuan tren otomatis: ≤31 hari = per hari, ≤92 hari (±3 bulan) = per minggu, lebih = per bulan (kecuali dipaksa bulanan())
     public function satuanTren(): string
     {
         // Jumlah hari
         $n = $this->jumlahHari();
 
         // Pilih satuan
-        return $n <= 31 ? 'hari' : ($n <= 92 ? 'minggu' : 'bulan');
+        return $this->satuanPaksa ?? ($n <= 31 ? 'hari' : ($n <= 92 ? 'minggu' : 'bulan'));
     }
 
     // Judul tren, mis. "per hari"

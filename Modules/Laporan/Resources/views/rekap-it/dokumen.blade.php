@@ -118,7 +118,8 @@
 
             {{-- Grafik batang tren (bagian merah = data kedua kalau "berisiko") --}}
             @if ($b['tren'])
-                @include('laporan::pdf._tren', ['tren' => $b['tren']['baris'], 'nilai' => 'nilai', 'judul' => $b['tren']['judul'], 'berisiko' => $b['tren']['merah'] ? 'nilai2' : null])
+                {{-- Grafik pembuka dari bulan ke bulan (banyak deret, mis. CPU & RAM: batang mendatar berkelompok) --}}
+                @include('laporan::rekap-it._isi-dokumen', ['daftarGrafik' => [$b['tren']], 'daftarTabel' => []])
             @endif
 
             {{-- Grafik tambahan + tabel ringkas --}}

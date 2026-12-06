@@ -13,6 +13,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 // Periode laporan + jalan pintas awal/akhir
 use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Rentang tanggal laporan
+use Modules\Laporan\Support\Periode;
 // Model program kerja (progres tertimbang)
 use Modules\ProgramKerja\Models\ProgramKerja;
 // Daftar profil voucher resmi
@@ -92,6 +94,21 @@ class LaporanRekapIt
         return str_replace(',0%', '%', number_format((float) $x, 1, ',', '.').'%');
     }
 
+    // Periode grafik pembuka "dari bulan ke bulan": Jan tahun berjalan s/d bulan tanggal akhir, selalu per bulan (R10 7 Des 2026).
+    // Grafik pembuka setiap bagian memakai periode ini; kotak angka & tabel rincian tetap memakai periode filter
+    private function bulanan(): Periode
+    {
+        // Dihitung sekali
+        return $this->simpan['bulanan'] ??= $this->periode->bulanan();
+    }
+
+    // Judul grafik pembuka, mis. "Total perbaikan dari bulan ke bulan (Jan – Des 2026)"
+    private function judulBulanan(string $judul, string $akhiran = ''): string
+    {
+        // Judul + rentang bulan (+ satuan)
+        return $judul.' dari bulan ke bulan ('.$this->bulanan()->namaBulan().')'.$akhiran;
+    }
+
     // Teks perbandingan angka utama dengan periode sebelumnya: ['teks' => 'naik 5', 'baik' => true|false|null]
     // baik = null kalau sama / tidak ada pembanding; persen memakai "poin"
     public static function pembanding(?array $utama): array
@@ -149,9 +166,8 @@ class LaporanRekapIt
             // Pembanding: tiket naik bukan hal baik
             utama: ['label' => 'Total perbaikan', 'nilai' => $r['total'], 'sebelumnya' => $r['totalSebelumnya'], 'naikBaik' => false],
             // Tren: 1 hari per jam, selain itu per hari / minggu / bulan
-            // Judul "Total perbaikan · n tiket" (n = total periode filter, sama dengan Laporan Maintenance); batang per jam (1 hari)
-            // atau per hari / minggu / bulan, label waktunya sudah di sumbu sehingga tidak ditulis di judul (R10 7 Des 2026)
-            tren: $this->tren('Total perbaikan · '.number_format($r['total'], 0, ',', '.').' tiket', 'Tiket', $this->periode->satuHari() ? $l->perJam() : $l->tren(), 'jumlah'),
+            // Grafik pembuka: total perbaikan dari bulan ke bulan (rincian periode filter ada di kotak angka & grafik di bawahnya)
+            tren: $this->tren($this->judulBulanan('Total perbaikan'), 'Tiket', (new LaporanMaintenance($this->bulanan()))->tren(), 'jumlah'),
             // Grafik batang mendatar per unit / perangkat / kategori (semua baris; tanpa tabel, angka lengkap ada di Excel)
             grafik: [
                 // Per unit pemanggil
@@ -183,18 +199,8 @@ class LaporanRekapIt
         // Kepatuhan per petugas
         $petugas = $l->kepatuhanPerPetugas();
 
-        // Tren: 1 hari = kepatuhan per shift, selain itu per hari / minggu / bulan
-        if ($this->periode->satuHari()) {
-            // Item aktif per shift
-            $totalItem = max(1, $l->kepatuhan()['totalItem']);
-            // Satu baris per shift (shift yang belum lewat = 0)
-            $baris = collect($l->kepatuhan()['baris'])->map(fn ($sel, $shift) => ['nama' => ucfirst($shift), 'jumlah' => in_array($sel[0]['status'], ['lengkap', 'sebagian', 'terlewat'], true) ? (int) round(min($sel[0]['jumlah'], $totalItem) / $totalItem * 100) : 0])->values();
-            // Tren per shift
-            $tren = $this->tren('Kepatuhan per shift (%)', 'Kepatuhan %', $baris, 'jumlah');
-        } else {
-            // Tren per kelompok (kelompok tanpa shift lewat = 0)
-            $tren = $this->tren('Kepatuhan '.$this->periode->judulTren().' (%)', 'Kepatuhan %', $l->tren()->map(fn ($k) => $k + ['nilaiPersen' => (int) ($k['persen'] ?? 0)]), 'nilaiPersen');
-        }
+        // Grafik pembuka: kepatuhan dari bulan ke bulan (bulan tanpa shift lewat = 0)
+        $tren = $this->tren($this->judulBulanan('Total kepatuhan pekerjaan rutin', ' (%)'), 'Kepatuhan %', (new LaporanRutin($this->bulanan()))->tren()->map(fn ($k) => $k + ['nilaiPersen' => (int) ($k['persen'] ?? 0)]), 'nilaiPersen');
         // Persen shift sebagian dari shift yang sudah lewat
         $persenSebagian = $r['shiftSelesai'] ? (int) round($r['sebagian'] / $r['shiftSelesai'] * 100) : 0;
 
@@ -236,10 +242,10 @@ class LaporanRekapIt
         $p = $l->ringkasanPerangkat();
         // Cakupan perangkat periode sebelumnya
         $sebelum = (new LaporanAssetCare($this->periode->sebelumnya()))->ringkasanPerangkat()['persen'];
-        // Tren jumlah perawatan (GROUP BY di database)
-        $kunci = $this->periode->sqlTren('tanggal');
+        // Grafik pembuka: jumlah perawatan dari bulan ke bulan (GROUP BY di database)
+        $kunci = $this->bulanan()->sqlTren('tanggal');
         // [kunci => jumlah]
-        $data = DB::table('asset_care')->whereNull('deleted_at')->whereBetween('tanggal', $this->periode->teks())->selectRaw("{$kunci} AS kunci, COUNT(*) AS jumlah")->groupByRaw($kunci)->get()->keyBy('kunci');
+        $data = DB::table('asset_care')->whereNull('deleted_at')->whereBetween('tanggal', $this->bulanan()->teks())->selectRaw("{$kunci} AS kunci, COUNT(*) AS jumlah")->groupByRaw($kunci)->get()->keyBy('kunci');
 
         // Susun bagian
         return $this->susun('asset_care', 'Asset Care', 'laporan.asset-care', 'laporan_asset_care', [
@@ -255,7 +261,7 @@ class LaporanRekapIt
             // Pembanding: cakupan naik = baik
             utama: ['label' => 'Cakupan perangkat dirawat', 'nilai' => $p['persen'], 'sebelumnya' => $sebelum, 'satuan' => '%', 'naikBaik' => true],
             // Tren jumlah perawatan (tidak untuk 1 hari)
-            tren: $this->periode->satuHari() ? null : $this->tren('Perawatan '.$this->periode->judulTren(), 'Perawatan', $this->periode->isiTren($data, fn ($x) => ['jumlah' => (int) ($x->jumlah ?? 0)]), 'jumlah'),
+            tren: $this->tren($this->judulBulanan('Total perawatan asset care'), 'Perawatan', $this->bulanan()->isiTren($data, fn ($x) => ['jumlah' => (int) ($x->jumlah ?? 0)]), 'jumlah'),
             // Per unit: total, sudah, belum, persen
             tabel: [$this->tabel('Perangkat dirawat per unit', ['Unit', 'Total perangkat', 'Sudah dirawat', 'Belum dirawat', 'Cakupan'], $l->perangkatPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->dirawat, (int) $u->belum, $u->persen.'%']))],
             // Keterangan
@@ -332,7 +338,7 @@ class LaporanRekapIt
             // Pembanding: mutasi tidak dinilai baik / buruk
             utama: ['label' => 'Item dimutasi', 'nilai' => $r['mutasi'], 'sebelumnya' => $sebelum, 'naikBaik' => null],
             // Grafik jumlah item dimutasi (tidak untuk 1 hari)
-            tren: $this->periode->satuHari() ? null : $this->tren('Item dimutasi '.$this->periode->judulTren(), 'Item', $l->mutasiTren(), 'jumlah'),
+            tren: $this->tren($this->judulBulanan('Total mutasi'), 'Item', (new LaporanMutasi($this->bulanan()))->mutasiTren(), 'jumlah'),
             // Rincian di bawah grafik
             tabel: [$this->tabel('Item dimutasi dari → ke', ['Dari', 'Ke', 'Jenis barang', 'Jumlah item'], $rute->map(fn ($m) => [$m->dari, $m->ke, $m->jenis, (int) $m->jumlah]))],
         );
@@ -364,7 +370,7 @@ class LaporanRekapIt
             // Pembanding
             utama: ['label' => 'Total backup', 'nilai' => $r['jumlah'], 'sebelumnya' => $sebelum, 'naikBaik' => true],
             // Tren (tidak untuk 1 hari)
-            tren: $this->periode->satuHari() ? null : $this->tren('Backup '.$this->periode->judulTren(), 'Backup', $l->tren(), 'jumlah'),
+            tren: $this->tren($this->judulBulanan('Total backup'), 'Backup', (new LaporanBackup($this->bulanan()))->tren(), 'jumlah'),
             // 3 & 4. Total & kapasitas per jenis
             tabel: [$this->tabel('Total & kapasitas per jenis backup', ['Jenis', 'Backup', 'Kapasitas', 'Rata-rata'], $jenis->map(fn ($j) => [$j->nama, (int) $j->jumlah, LaporanBackup::ukuran((float) $j->total_mb), LaporanBackup::ukuran($j->jumlah ? (float) $j->total_mb / $j->jumlah : 0)]))],
         );
@@ -393,6 +399,8 @@ class LaporanRekapIt
         $v = $voucher->ringkasan();
         // MikroTik yang punya cek dalam periode (grafik performa hanya untuk yang ini)
         $tercatat = $mikrotik->whereNotNull('cpu')->values();
+        // Service yang sama untuk grafik pembuka "dari bulan ke bulan"
+        $lb = new LaporanJaringan($this->bulanan());
 
         // Susun bagian; isi dikelompokkan A. Monitoring, B. Penyalahgunaan Internet, C. Platform Internet, D. Voucher (R10 6 Des 2026)
         return $this->susun('jaringan', 'Jaringan (Networking RSBH2PWK)', 'laporan.jaringan', 'laporan_jaringan', [
@@ -413,14 +421,19 @@ class LaporanRekapIt
             sub: [
                 // A. Monitoring: grafik performa per MikroTik (angka sama persis dengan tabel di sampingnya)
                 $this->sub('Monitoring',
-                    grafik: [$this->grafikSeri('Performa MikroTik (rata-rata dari cek tombol, %)', $tercatat->map(fn ($m) => ['nama' => $m->nama, 'nilai' => $m->cpu, 'nilai2' => $m->cpu_maks, 'nilai3' => $m->ram, 'nilai4' => $m->disk]), ['CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], 'Belum ada cek MikroTik dalam periode ini')],
+                    grafik: [
+                        // Grafik pembuka: CPU & RAM rata-rata semua MikroTik dari bulan ke bulan
+                        $this->tren($this->judulBulanan('Total performa MikroTik', ' (%)'), 'CPU %', $lb->performaTren('mikrotik'), 'cpu', 'RAM %', 'ram'),
+                        // Rincian periode filter: per MikroTik
+                        $this->grafikSeri('Performa per MikroTik periode ini (rata-rata dari cek tombol, %)', $tercatat->map(fn ($m) => ['nama' => $m->nama, 'nilai' => $m->cpu, 'nilai2' => $m->cpu_maks, 'nilai3' => $m->ram, 'nilai4' => $m->disk]), ['CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], 'Belum ada cek MikroTik dalam periode ini'),
+                    ],
                     tabel: [$this->tabel('Performa MikroTik (rata-rata dari cek tombol)', ['MikroTik', 'Hari dicek', 'CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai'], $mikrotik->map(fn ($m) => [$m->nama, (int) $m->hari, $this->persen($m->cpu), $this->persen($m->cpu_maks), $this->persen($m->ram), $this->persen($m->disk)]))],
                 ),
                 // B. Penyalahgunaan Internet
                 $this->sub('Penyalahgunaan Internet',
                     grafik: [
-                        // 1. Kasus per hari / minggu / bulan (judul tanpa "per minggu": label tanggal sudah di sumbu); 1 hari: tanpa tren
-                        $this->periode->satuHari() ? null : $this->tren('Kasus penyalahgunaan internet', 'Kasus', $l->kasusTren(), 'total', merah: false),
+                        // 1. Grafik pembuka: kasus dari bulan ke bulan
+                        $this->tren($this->judulBulanan('Total kasus penyalahgunaan internet'), 'Kasus', $lb->kasusTren(), 'total', merah: false),
                         // 2. Rekap blok akses per unit; tetap tampil walau tidak ada kasus
                         $this->grafikKategori('Rekap blok akses per unit', 'Kasus', $l->kasusPerUnit(), 'total', 'Tidak ada kasus dalam periode ini'),
                     ],
@@ -445,10 +458,34 @@ class LaporanRekapIt
                 ),
                 // D. Voucher hotspot
                 $this->sub('Voucher Hotspot',
+                    // Grafik pembuka: order (batch) per profil dari bulan ke bulan
+                    grafik: [$this->grafikOrderProfil($lb->voucher())],
                     tabel: [$this->tabel('Order voucher hotspot per profil', ['Profil', 'Order (batch)', 'Voucher', 'Sudah dipakai'], $this->voucherPerProfil($voucher))],
                 ),
             ],
         );
+    }
+
+    // Grafik pembuka voucher: order (batch) per profil dari bulan ke bulan, satu deret per profil resmi (+ profil lama yang ada
+    // datanya, maks. 4 deret). Null kalau tidak ada order sama sekali
+    private function grafikOrderProfil(LaporanVoucher $voucher): ?array
+    {
+        // [kunci bulan => [profil => order]]
+        $data = $voucher->trenOrderPerProfil();
+        // Profil resmi lebih dulu, lalu profil lain yang ada di data; maks. 4 deret
+        $profil = collect(array_keys(VoucherHotspotService::PROFIL))->merge($data->flatMap(fn ($g) => $g->keys()))->unique()->take(4)->values();
+        // Kunci nilai tiap deret
+        $kunci = ['nilai', 'nilai2', 'nilai3', 'nilai4'];
+        // Satu baris per bulan: nama bulan + order tiap profil
+        $baris = $this->bulanan()->tren()->map(fn ($k) => ['nama' => $k['nama']] + $profil->mapWithKeys(fn ($p, $i) => [$kunci[$i] => (int) ($data[$k['kunci']][$p] ?? 0)])->all())->values()->all();
+        // Tidak ada order sama sekali: grafik tidak ditampilkan
+        if (array_sum(array_map(fn ($b) => array_sum(array_slice($b, 1)), $baris)) === 0) {
+            // Tanpa grafik
+            return null;
+        }
+
+        // Batang tegak berkelompok, satu deret per profil
+        return ['judul' => $this->judulBulanan('Total order voucher hotspot per profil'), 'nama1' => $profil[0], 'nama2' => null, 'merah' => false, 'arah' => 'tegak', 'seri' => $profil->map(fn ($p, $i) => ['nama' => $p, 'kunci' => $kunci[$i]])->all(), 'baris' => $baris];
     }
 
     // Voucher per profil: semua profil yang bisa dibuat tetap tampil (0 kalau tidak ada order), profil lama di luar daftar ditambahkan
@@ -492,7 +529,7 @@ class LaporanRekapIt
             // Pembanding: CPU naik bukan hal baik (hanya kalau periode ini punya cek)
             utama: $tercatat->isEmpty() ? null : ['label' => 'CPU server rata-rata', 'nilai' => (int) round($tercatat->avg('cpu')), 'sebelumnya' => $sebelum->isEmpty() ? null : (int) round($sebelum->avg('cpu')), 'satuan' => '%', 'naikBaik' => false],
             // Tren CPU & RAM semua server (tidak untuk 1 hari)
-            tren: $this->periode->satuHari() ? null : $this->tren('CPU & RAM server rata-rata '.$this->periode->judulTren().' (%)', 'CPU %', $l->performaTren('server_linux'), 'cpu', 'RAM %', 'ram'),
+            tren: $this->tren($this->judulBulanan('Total CPU & RAM server rata-rata', ' (%)'), 'CPU %', (new LaporanJaringan($this->bulanan()))->performaTren('server_linux'), 'cpu', 'RAM %', 'ram'),
             // Satu baris per server
             tabel: [$this->tabel('Kapasitas & performa per server', ['Server', 'IP', 'RAM', 'RAM terpakai', 'Disk', 'Disk terpakai', 'CPU rata-rata', 'Status'], $server->map(fn ($s) => [
                 // Nama

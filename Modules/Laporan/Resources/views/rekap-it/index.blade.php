@@ -43,7 +43,7 @@
                 'maintainAspectRatio' => false,
                 // Legenda hanya kalau ada 2 data; angka di ujung batang kalau mendatar atau kelompok sedikit
                 // Banyak deret mendatar (mis. performa %): angka di ujung setiap batang + akhiran "%"
-                'plugins' => ['legend' => ['display' => $banyak, 'position' => 'bottom'], 'labelNilai' => ['tampil' => (! $banyak && ($mendatar || count($tren['baris']) <= 31)) || ($banyak && $mendatar), 'semua' => $banyak, 'akhiran' => $tren['akhiran'] ?? '']],
+                'plugins' => ['legend' => ['display' => $banyak, 'position' => 'bottom'], 'labelNilai' => ['tampil' => (! $banyak && ($mendatar || count($tren['baris']) <= 31)) || ($banyak && ($mendatar || count($tren['baris']) <= 13)), 'semua' => $banyak, 'akhiran' => $tren['akhiran'] ?? '']],
                 // Mendatar: nama kategori di sumbu Y
                 'indexAxis' => $mendatar ? 'y' : 'x',
                 // Ruang angka di atas batang (tegak) / di kanan batang (mendatar)

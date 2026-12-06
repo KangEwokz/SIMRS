@@ -5,8 +5,8 @@
 @use('Modules\Laporan\Services\LaporanRekapIt')
 {{-- Grafik tambahan: kategori (batang mendatar) atau tren (batang tegak) --}}
 @foreach ($daftarGrafik as $g)
-    @if ($g['arah'] === 'mendatar')
-        {{-- Mis. tiket per unit / performa MikroTik --}}
+    @if ($g['arah'] === 'mendatar' || (count(LaporanRekapIt::seri($g)) > 1 && ! $g['merah']))
+        {{-- Mis. tiket per unit / performa MikroTik; tren banyak deret (CPU & RAM, order per profil) digambar mendatar berkelompok --}}
         @include('laporan::pdf._kategori', ['g' => $g])
     @else
         {{-- Mis. kasus penyalahgunaan per hari --}}

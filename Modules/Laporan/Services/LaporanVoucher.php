@@ -100,6 +100,18 @@ class LaporanVoucher
         return $this->periode->isiTren($data, fn ($r) => ['total' => (int) ($r->total ?? 0), 'terpakai' => (int) ($r->terpakai ?? 0)]);
     }
 
+    // Tren jumlah order (batch) per profil per kelompok (bulan di Rekap IT): [kunci => [profil => order]], GROUP BY di database
+    public function trenOrderPerProfil(): Collection
+    {
+        // Kunci kelompok dari tanggal dibuat
+        $kunci = $this->periode->sqlTren('v.created_at');
+
+        // GROUP BY kelompok + profil
+        return $this->queryVoucher()->selectRaw("{$kunci} AS kunci, v.profil, COUNT(DISTINCT v.kode_batch) AS batch")->groupByRaw("{$kunci}, v.profil")->get()
+            // [kunci => [profil => order]]
+            ->groupBy('kunci')->map(fn ($g) => $g->mapWithKeys(fn ($r) => [$r->profil => (int) $r->batch]));
+    }
+
     // Query daftar voucher periode ini (tanpa password), urut dibuat; dipakai paginate di halaman dan get() di Excel/PDF
     public function queryDaftar()
     {

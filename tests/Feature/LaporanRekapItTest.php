@@ -76,14 +76,14 @@ class LaporanRekapItTest extends TestCase
         $m = $this->bagian($l, 'maintenance');
         // Periode ini
         $this->assertSame((new LaporanMaintenance(2026, 10))->ringkasan()['total'], $m['utama']['nilai']);
-        // Grafik tren berjudul "Total perbaikan · n tiket" (n = total periode), jumlah semua batang = total periode
-        $this->assertSame(['Total perbaikan · '.$m['utama']['nilai'].' tiket', $m['utama']['nilai']], [$m['tren']['judul'], array_sum(array_column($m['tren']['baris'], 'nilai'))]);
+        // Grafik pembuka "dari bulan ke bulan" Jan–Okt 2026 (10 batang); batang Oktober = total periode filter
+        $this->assertSame(['Total perbaikan dari bulan ke bulan (Jan – Okt 2026)', 10, $m['utama']['nilai']], [$m['tren']['judul'], count($m['tren']['baris']), end($m['tren']['baris'])['nilai']]);
+        // Setiap batang = total Laporan Maintenance bulan itu
+        $this->assertSame(array_map(fn ($b) => (new LaporanMaintenance(2026, $b))->ringkasan()['total'], range(1, 10)), array_column($m['tren']['baris'], 'nilai'));
         // Periode sebelumnya (September)
         $this->assertSame((new LaporanMaintenance(2026, 9))->ringkasan()['total'], $m['utama']['sebelumnya']);
         // Kotak angka "Total perbaikan" sama
         $this->assertEquals($m['utama']['nilai'], $m['angka'][0]['nilai']);
-        // Total tren per hari = total tiket
-        $this->assertSame($m['utama']['nilai'], array_sum(array_column($m['tren']['baris'], 'nilai')));
 
         // Pekerjaan rutin: kepatuhan sama dengan Laporan Pekerjaan Rutin
         $this->assertSame((new LaporanRutin(Periode::bulan(2026, 10)))->ringkasan()['persen'], $this->bagian($l, 'rutin')['utama']['nilai']);
@@ -117,19 +117,26 @@ class LaporanRekapItTest extends TestCase
         $this->assertSame(['awal' => '2026-10-01', 'akhir' => '2026-10-31'], $m['parameter']);
     }
 
-    // Tren mengikuti rentang: 1 hari = per jam (maintenance) & per shift (rutin), setahun = 12 bulan
-    public function test_tren_mengikuti_rentang(): void
+    // Grafik pembuka selalu dari bulan ke bulan (Jan tahun berjalan s/d bulan tanggal akhir), apa pun rentang filternya
+    public function test_grafik_pembuka_dari_bulan_ke_bulan(): void
     {
         // Satu hari yang punya tiket
-        $hari = TiketMaintenance::orderBy('panggil_at')->value('panggil_at')->toDateString();
+        $hari = TiketMaintenance::orderBy('panggil_at')->value('panggil_at');
         // Rekap sehari
-        $l = new LaporanRekapIt(Periode::rentang($hari, $hari));
-        // Maintenance per jam: 24 kelompok, total = tiket hari itu
+        $l = new LaporanRekapIt(Periode::rentang($hari->toDateString(), $hari->toDateString()));
+        // Maintenance: satu batang per bulan Jan s/d bulan hari itu (bukan per jam)
         $tren = $this->bagian($l, 'maintenance')['tren'];
-        // Jumlah kelompok + total
-        $this->assertSame([24, TiketMaintenance::whereDate('panggil_at', $hari)->count()], [count($tren['baris']), array_sum(array_column($tren['baris'], 'nilai'))]);
-        // Bagian lain tanpa grafik untuk 1 hari
-        $this->assertNull($this->bagian($l, 'backup')['tren']);
+        // Banyak batang + batang terakhir = total bulan itu (bukan hanya hari itu)
+        $this->assertSame([$hari->month, TiketMaintenance::whereYear('panggil_at', $hari->year)->whereMonth('panggil_at', $hari->month)->count()], [count($tren['baris']), end($tren['baris'])['nilai']]);
+        // Rekap hari ini (checklist & performa seeder = 30 hari terakhir): rutin & server juga dari bulan ke bulan
+        $hariIni = new LaporanRekapIt(Periode::rentang(today(), today()));
+        // Judul
+        $this->assertSame([true, true], [str_starts_with($this->bagian($hariIni, 'rutin')['tren']['judul'], 'Total kepatuhan pekerjaan rutin dari bulan ke bulan'), str_starts_with($this->bagian($hariIni, 'server')['tren']['judul'], 'Total CPU & RAM server rata-rata dari bulan ke bulan')]);
+
+        // Rentang melintasi tahun (Nov 2025 – Feb 2026): mulai bulan tanggal awal, 4 batang
+        $lintas = new LaporanRekapIt(Periode::rentang('2025-11-15', '2026-02-10'));
+        // Label rentang + banyak batang
+        $this->assertSame(['Total perbaikan dari bulan ke bulan (Nov 2025 – Feb 2026)', 4], [$this->bagian($lintas, 'maintenance')['tren']['judul'], count($this->bagian($lintas, 'maintenance')['tren']['baris'])]);
 
         // Rekap setahun: maintenance 12 bulan
         $tahun = new LaporanRekapIt(Periode::tahun(2026));
@@ -166,11 +173,13 @@ class LaporanRekapItTest extends TestCase
         // Kelompok A
         $a = $jaringan['sub'][0];
         // Judul kelompok, tabel, grafik
-        $this->assertSame(['Monitoring', 'Performa MikroTik (rata-rata dari cek tombol)', ['CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai']], [$a['judul'], $a['tabel'][0]['judul'], array_column($a['grafik'][0]['seri'], 'nama')]);
+        $this->assertSame(['Monitoring', 'Performa MikroTik (rata-rata dari cek tombol)', ['CPU rata-rata', 'CPU tertinggi', 'RAM terpakai', 'Storage terpakai']], [$a['judul'], $a['tabel'][0]['judul'], array_column($a['grafik'][1]['seri'], 'nama')]);
+        // Grafik pembuka A: CPU & RAM semua MikroTik dari bulan ke bulan
+        $this->assertSame(['CPU %', 'RAM %'], [$a['grafik'][0]['nama1'], $a['grafik'][0]['nama2']]);
         // Baris grafik pertama = baris tabel pertama (CPU rata-rata "12,5%" ↔ 12.5)
         $t = $a['tabel'][0]['baris'][0];
         // Grafik
-        $g = $a['grafik'][0]['baris'][0];
+        $g = $a['grafik'][1]['baris'][0];
         // Sama
         $this->assertSame([$t[0], $t[2], $t[3], $t[4], $t[5]], [$g['nama'], ...array_map(fn ($x) => str_replace(',0%', '%', number_format($x, 1, ',', '.').'%'), [$g['nilai'], $g['nilai2'], $g['nilai3'], $g['nilai4']])]);
     }
@@ -230,7 +239,7 @@ class LaporanRekapItTest extends TestCase
         // B: grafik tren kasus (judul tanpa "per hari") + rekap blok per unit, masing-masing 2 kasus
         $b = $sub['Penyalahgunaan Internet'];
         // Judul
-        $this->assertSame(['Kasus penyalahgunaan internet', 'Rekap blok akses per unit'], array_column($b['grafik'], 'judul'));
+        $this->assertSame(['Total kasus penyalahgunaan internet dari bulan ke bulan (Jan – Nov 2026)', 'Rekap blok akses per unit'], array_column($b['grafik'], 'judul'));
         // Total batang
         $this->assertSame([2, 2], array_map(fn ($g) => array_sum(array_column($g['baris'], 'nilai')), $b['grafik']));
         // Platform yang diakses: satu baris per kasus (unit sama berulang), sanksi = tindakan + status
