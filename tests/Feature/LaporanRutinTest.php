@@ -46,6 +46,53 @@ class LaporanRutinTest extends TestCase
         return User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
     }
 
+    // Pekerjaan rutin per SDM (R10 6 Des 2026): hari kerja tanpa Minggu & tanggal merah, submit minimal 1 centang per hari
+    public function test_per_sdm(): void
+    {
+        // Mulai dari checklist kosong
+        MorningCheck::query()->forceDelete();
+        // Id petugas wajib rutin dari seeder (PTG-02, PTG-03) + item pertama
+        $p2 = \App\Models\Petugas::where('kode', 'PTG-02')->value('id');
+        // Petugas kedua
+        $p3 = \App\Models\Petugas::where('kode', 'PTG-03')->value('id');
+        // Item checklist
+        $item = \App\Models\ChecklistItem::orderBy('urutan')->value('id');
+        // Pencatat centang
+        $catat = fn ($p, $tgl, $shift, $status = 'selesai') => MorningCheck::create(['tanggal' => $tgl, 'shift' => $shift, 'checklist_item_id' => $item, 'status' => $status, 'petugas_id' => $p, 'jam' => '08:00:00']);
+        // PTG-02: 2 & 3 Nov + Minggu 8 Nov (kerja saat libur tetap dihitung)
+        $catat($p2, '2026-11-02', 'pagi');
+        // Hari kedua
+        $catat($p2, '2026-11-03', 'pagi');
+        // Hari Minggu
+        $catat($p2, '2026-11-08', 'siang');
+        // PTG-03: hanya hari ini (20 Nov) + baris "tidak tercatat" 4 Nov (tidak dihitung submit)
+        $catat($p3, '2026-11-20', 'siang');
+        // Tidak tercatat
+        $catat($p3, '2026-11-04', 'siang', 'tidak_tercatat');
+        // 17 Nov tanggal merah
+        \App\Models\HariLibur::create(['tanggal' => '2026-11-17', 'keterangan' => 'Libur uji']);
+
+        // Laporan November: 1–19 Nov (hari ini hanya kalau submit), tanpa Minggu 1/8/15 & 17 Nov = 15 hari kerja
+        $sdm = (new LaporanRutin(2026, 11))->perSdm()->keyBy('nama');
+        // Nama petugas
+        $n2 = \App\Models\Petugas::find($p2)->nama;
+        // Nama petugas kedua
+        $n3 = \App\Models\Petugas::find($p3)->nama;
+        // Hanya SDM wajib (2 orang, Administrator tidak)
+        $this->assertCount(2, $sdm);
+        // PTG-02: 15 + Minggu 8 Nov = 16 hari kerja, 3 submit, 13 tidak
+        $this->assertSame([16, 3, 13], [$sdm[$n2]->wajib, $sdm[$n2]->submit, $sdm[$n2]->tidak]);
+        // PTG-03: 15 + hari ini = 16, 1 submit, 15 tidak (4 Nov termasuk)
+        $this->assertSame([16, 1, 15], [$sdm[$n3]->wajib, $sdm[$n3]->submit, $sdm[$n3]->tidak]);
+        // Teks tanggal ringkas
+        $this->assertStringStartsWith('4, 5, 6, 7, 9', LaporanRutin::teksTanggal($sdm[$n2]->tanggalLewat));
+
+        // Tampil di halaman laporan & Rekap IT
+        $this->actingAs($this->staf())->get('/laporan/rutin?awal=2026-11-01&akhir=2026-11-30')->assertOk()->assertSee('Pekerjaan rutin per SDM')->assertSee('13 kali');
+        // Rekap IT
+        $this->actingAs($this->staf())->get('/laporan/rekap-it?awal=2026-11-01&akhir=2026-11-30')->assertOk()->assertSee('Tidak melakukan pekerjaan rutin')->assertSee('Pekerjaan rutin per SDM');
+    }
+
     // Angka rekap konsisten: item tercentang = jumlah per petugas = jumlah per item = jumlah baris selesai di database
     public function test_rekap_konsisten(): void
     {
@@ -129,14 +176,14 @@ class LaporanRutinTest extends TestCase
             // Judul, bagian, tombol ekspor
             ->assertSee('Laporan Pekerjaan Rutin November 2026')->assertSee('Per item checklist')->assertSee('Temuan per unit')->assertSee('Ekspor Excel')->assertSee('Cetak PDF');
 
-        // Excel: 7 sheet sesuai urutan
+        // Excel: 9 sheet sesuai urutan
         $response = $this->actingAs($staf)->get('/laporan/rutin/excel?bulan=11&tahun=2026');
         // Berhasil, nama file sesuai periode
         $response->assertOk()->assertDownload('laporan-rutin-2026-11.xlsx');
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Kepatuhan harian', 'Tren per hari', 'Per petugas', 'Per item checklist', 'Shift terlewat', 'Temuan per unit', 'Daftar temuan'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per SDM', 'Kepatuhan harian', 'Tren per hari', 'Per petugas', 'Per item checklist', 'Shift terlewat', 'Temuan per unit', 'Daftar temuan'], $buku->getSheetNames());
         // Kepatuhan harian: 30 hari × 2 shift + 1 baris judul
         $this->assertSame(61, $buku->getSheetByName('Kepatuhan harian')->getHighestDataRow());
 

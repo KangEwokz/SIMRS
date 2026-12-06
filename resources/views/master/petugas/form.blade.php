@@ -30,6 +30,19 @@
                 <x-isian label="Tanggal masuk" name="tgl_masuk" type="date" :value="old('tgl_masuk', $petugas->tgl_masuk?->format('Y-m-d'))" />
             </div>
 
+            {{-- Wajib pekerjaan rutin (R10 6 Des 2026) --}}
+            <div>
+                {{-- Kotak centang + teks --}}
+                <label for="wajib_rutin" class="inline-flex items-center gap-2">
+                    {{-- Tercentang sesuai isian lama / data petugas --}}
+                    <input id="wajib_rutin" type="checkbox" name="wajib_rutin" value="1" @checked(old('wajib_rutin', $petugas->wajib_rutin)) class="rounded border-garis-input text-aksen focus:ring-aksen">
+                    {{-- Teks di samping kotak --}}
+                    <span class="text-sm font-semibold">Wajib pekerjaan rutin</span>
+                </label>
+                {{-- Petunjuk --}}
+                <p class="mt-1 text-xs text-teks-sekunder">Centang untuk SDM IT yang wajib submit checklist Pekerjaan Rutin setiap hari kerja. Hari tanpa submit (selain Minggu & tanggal merah, mulai tanggal masuk) dihitung "tidak melakukan" di laporan.</p>
+            </div>
+
             {{-- Pilihan akun login yang terhubung --}}
             <div>
                 {{-- Label kolom --}}

@@ -10,6 +10,8 @@ use Modules\Laporan\Support\Periode;
 
 // Enum shift
 use App\Enums\Shift;
+// Master hari libur (Minggu otomatis + tanggal merah)
+use App\Models\HariLibur;
 // Helper tanggal
 use Illuminate\Support\Carbon;
 // Koleksi
@@ -36,6 +38,99 @@ class LaporanRutin
     {
         // Hitung sekali
         return $this->kepatuhan ??= (new KepatuhanRutin())->rentang($this->awal, $this->akhir);
+    }
+
+    // Hasil perSdm() (disimpan supaya tidak dihitung dua kali)
+    private ?Collection $perSdm = null;
+
+    // Pekerjaan rutin per SDM (R10 6 Des 2026, patokan teguran): SDM = petugas aktif bertanda "wajib pekerjaan rutin".
+    // Setiap hari kerja SDM wajib submit checklist minimal sekali (shift apa pun, lengkap/sebagian tidak dipermasalahkan).
+    // Hari wajib = hari dalam periode s/d kemarin (hari ini hanya kalau sudah submit), mulai tanggal masuk, selain Minggu & tanggal merah;
+    // hari libur yang tetap ia submit ikut dihitung. Tidak melakukan = hari wajib − hari submit. Panjang bulan (28/30/31) otomatis dari kalender.
+    public function perSdm(): Collection
+    {
+        // Hitung sekali
+        if ($this->perSdm !== null) {
+            // Pakai hasil tersimpan
+            return $this->perSdm;
+        }
+        // Batas akhir hitungan: tidak melewati hari ini
+        $akhir = $this->akhir->copy()->min(now()->startOfDay());
+        // Hari ini (teks): belum selesai, jadi hanya dihitung kalau sudah submit
+        $hariIni = now()->toDateString();
+        // Peta hari libur dalam periode (1 query)
+        $libur = HariLibur::peta($this->awal, $this->akhir);
+        // SDM wajib pekerjaan rutin (aktif)
+        $sdm = DB::table('petugas')->where('wajib_rutin', true)->where('is_active', true)->whereNull('deleted_at')->orderBy('nama')->get(['id', 'nama', 'tgl_masuk']);
+        // Tanggal submit per SDM: [petugas_id => [Y-m-d => true]] (GROUP BY di database, minimal 1 item dicentang)
+        $submit = DB::table('morning_check')
+            // Centang selesai yang tidak terhapus dalam periode, milik SDM di atas
+            ->where('status', 'selesai')->whereNull('deleted_at')->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()])->whereIn('petugas_id', $sdm->pluck('id'))
+            // Satu baris per petugas + tanggal
+            ->groupBy('petugas_id', 'tanggal')->get(['petugas_id', 'tanggal'])
+            // Kelompokkan per petugas
+            ->groupBy('petugas_id')->map(fn ($g) => $g->mapWithKeys(fn ($r) => [substr((string) $r->tanggal, 0, 10) => true])->all());
+
+        // Hitung per SDM
+        return $this->perSdm = $sdm->map(function ($p) use ($akhir, $hariIni, $libur, $submit) {
+            // Tanggal submit SDM ini
+            $sudah = $submit->get($p->id, []);
+            // Mulai hitung: tanggal awal periode atau tanggal masuk (yang lebih akhir)
+            $mulai = $p->tgl_masuk && $p->tgl_masuk > $this->awal->toDateString() ? Carbon::parse($p->tgl_masuk) : $this->awal->copy();
+            // Penghitung
+            $wajib = 0;
+            // Hari submit
+            $hariSubmit = 0;
+            // Tanggal yang dilewatkan
+            $lewat = [];
+            // Setiap hari dalam periode
+            for ($t = $mulai->copy()->startOfDay(); $t->lte($akhir); $t->addDay()) {
+                // Tanggal teks
+                $teks = $t->toDateString();
+                // Sudah submit hari itu?
+                $ada = isset($sudah[$teks]);
+                // Hari libur tanpa submit, atau hari ini yang belum submit: tidak dihitung
+                if (! $ada && (isset($libur[$teks]) || $teks === $hariIni)) {
+                    // Lewati
+                    continue;
+                }
+                // Hari wajib
+                $wajib++;
+                // Submit / tidak
+                $ada ? $hariSubmit++ : $lewat[] = $t->copy();
+            }
+
+            // Baris SDM
+            return (object) [
+                // Nama SDM
+                'nama' => $p->nama,
+                // Hari wajib submit
+                'wajib' => $wajib,
+                // Hari submit
+                'submit' => $hariSubmit,
+                // Tidak melakukan pekerjaan rutin
+                'tidak' => count($lewat),
+                // Tanggal yang dilewatkan (Carbon)
+                'tanggalLewat' => $lewat,
+            ];
+        });
+    }
+
+    // Teks tanggal dilewatkan yang ringkas, mis. "2, 9, 23 Nov" atau "30 Nov, 1 Des"
+    public static function teksTanggal(array $tanggal): string
+    {
+        // Kosong
+        if (! $tanggal) {
+            // Tanda strip
+            return '–';
+        }
+
+        // Kelompokkan per bulan-tahun, tulis tanggal lalu nama bulan
+        return collect($tanggal)->groupBy(fn ($t) => $t->format('Y-m'))
+            // "2, 9, 23 Nov 2026"
+            ->map(fn ($g) => $g->map(fn ($t) => $t->day)->implode(', ').' '.$g->first()->translatedFormat('M Y'))
+            // Gabungkan antarbulan
+            ->implode(' · ');
     }
 
     // Ringkasan angka untuk kotak KPI

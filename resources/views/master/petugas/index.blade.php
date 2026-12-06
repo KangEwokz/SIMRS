@@ -33,6 +33,8 @@
                 <th>No HP</th>
                 {{-- Kolom akun login --}}
                 <th>Akun login</th>
+                {{-- Kolom wajib pekerjaan rutin --}}
+                <th>Pekerjaan rutin</th>
                 {{-- Kolom status --}}
                 <th>Status</th>
                 {{-- Kolom aksi --}}
@@ -50,6 +52,8 @@
                     <td class="tabular-nums whitespace-nowrap">{{ $petugas->no_hp ?? '—' }}</td>
                     {{-- Email akun login (dari relasi yang sudah di-eager load), "—" kalau belum punya akun --}}
                     <td class="text-teks-sekunder">{{ $petugas->user?->email ?? '—' }}</td>
+                    {{-- Wajib pekerjaan rutin --}}
+                    <td class="{{ $petugas->wajib_rutin ? 'font-semibold text-aksen' : 'text-teks-sekunder' }}">{{ $petugas->wajib_rutin ? 'Wajib' : '—' }}</td>
                     {{-- Badge aktif / nonaktif --}}
                     <td><x-badge-status :aktif="$petugas->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan (terkunci untuk baris "Belum diisi") --}}
@@ -59,7 +63,7 @@
                 </tr>
             @empty
                 {{-- Pesan kalau tidak ada data --}}
-                <tr><td colspan="6" class="py-10 text-center text-teks-sekunder">Tidak ada petugas yang cocok.</td></tr>
+                <tr><td colspan="7" class="py-10 text-center text-teks-sekunder">Tidak ada petugas yang cocok.</td></tr>
             @endforelse
         </x-tabel>
 

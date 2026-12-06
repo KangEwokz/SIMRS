@@ -53,6 +53,8 @@ class PenggunaSeeder extends Seeder
                 'nama' => $nama,
                 // Email sama dengan email akun
                 'email' => $email,
+                // Staf IT wajib pekerjaan rutin (PTG-02 pagi & PTG-03 siang di MorningCheckSeeder)
+                'wajib_rutin' => $grup === 'Staf IT',
             ]);
         }
 

@@ -24,6 +24,9 @@
             <x-kpi label="Temuan" :keterangan="$ringkasan['temuanTiket'].' diteruskan jadi tiket'">{{ $ringkasan['temuan'] }}</x-kpi>
         </section>
 
+        {{-- Pekerjaan rutin per SDM (R10 6 Des 2026): patokan teguran, paling atas --}}
+        @include('laporan::rutin._per-sdm', ['perSdm' => $perSdm])
+
         @if ($laporan->periode->satuanTren() === 'hari')
             {{-- Rentang ≤31 hari: grid kepatuhan shift × tanggal (komponen yang sama dengan halaman Pekerjaan Rutin) --}}
             <x-kartu>

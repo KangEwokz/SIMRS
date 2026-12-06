@@ -16,6 +16,8 @@ class PetugasRequest extends FormRequest
     {
         // Kode petugas: hapus spasi di awal/akhir dan jadikan huruf kapital
         $this->merge(['kode' => strtoupper(trim((string) $this->input('kode')))]);
+        // Kotak centang tidak dikirim browser kalau tidak dicentang → jadikan true / false
+        $this->merge(['wajib_rutin' => $this->boolean('wajib_rutin')]);
     }
 
     // Aturan validasi
@@ -38,6 +40,8 @@ class PetugasRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:255'],
             // Tanggal masuk boleh kosong, harus tanggal
             'tgl_masuk' => ['nullable', 'date'],
+            // Wajib pekerjaan rutin (true / false)
+            'wajib_rutin' => ['boolean'],
             // Akun login boleh kosong; kalau diisi harus ada dan belum dipakai petugas lain
             'user_id' => [
                 // Boleh kosong

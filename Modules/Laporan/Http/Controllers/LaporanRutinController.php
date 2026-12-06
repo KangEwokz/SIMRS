@@ -80,6 +80,8 @@ class LaporanRutinController extends Controller
             'tren' => $laporan->tren(),
             // Per petugas
             'perPetugas' => $laporan->perPetugas(),
+            // Pekerjaan rutin per SDM: hari wajib, submit, tidak melakukan (patokan teguran)
+            'perSdm' => $laporan->perSdm(),
             // Per item checklist
             'perItem' => $laporan->perItem(),
             // Shift terlewat

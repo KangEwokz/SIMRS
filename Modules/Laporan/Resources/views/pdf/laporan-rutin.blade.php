@@ -67,6 +67,21 @@
         </tr>
     </table>
 
+    {{-- Pekerjaan rutin per SDM (R10 6 Des 2026): patokan teguran --}}
+    <h2>Pekerjaan rutin per SDM</h2>
+    <table class="data">
+        {{-- Judul kolom --}}
+        <tr><th>SDM</th><th>Hari kerja</th><th>Submit</th><th>Tidak melakukan</th><th>Tanggal tidak submit</th></tr>
+        {{-- Satu baris per SDM --}}
+        @forelse ($perSdm as $s)
+            <tr><td>{{ $s->nama }}</td><td>{{ $s->wajib }}</td><td>{{ $s->submit }}</td><td><strong style="color: {{ $s->tidak ? '#B42318' : '#1A6B35' }};">{{ $s->tidak }} kali</strong></td><td class="kecil">{{ \Modules\Laporan\Services\LaporanRutin::teksTanggal($s->tanggalLewat) }}</td></tr>
+        @empty
+            <tr><td colspan="5" class="kecil">Belum ada SDM bertanda "Wajib pekerjaan rutin".</td></tr>
+        @endforelse
+    </table>
+    {{-- Penjelasan --}}
+    <p class="kecil">Hari kerja = hari tanpa Minggu & tanggal merah (hari libur yang tetap submit ikut dihitung). Tidak melakukan = hari kerja tanpa submit checklist sama sekali.</p>
+
     @if ($laporan->periode->satuanTren() === 'hari')
     {{-- Kepatuhan harian: 2 kolom tabel berdampingan --}}
         <h2>Kepatuhan harian (item dicentang / {{ $rekap['totalItem'] }} item per shift)</h2>

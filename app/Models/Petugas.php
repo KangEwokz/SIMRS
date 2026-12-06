@@ -31,7 +31,7 @@ class Petugas extends Model
     protected $table = 'petugas';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['user_id', 'kode', 'nama', 'nik', 'no_hp', 'email', 'tgl_masuk', 'is_active'];
+    protected $fillable = ['user_id', 'kode', 'nama', 'nik', 'no_hp', 'email', 'tgl_masuk', 'wajib_rutin', 'is_active'];
 
     // Ubah tipe data kolom secara otomatis
     protected function casts(): array
@@ -42,6 +42,8 @@ class Petugas extends Model
             'tgl_masuk' => 'date',
             // is_active dibaca sebagai true / false
             'is_active' => 'boolean',
+            // Wajib pekerjaan rutin dibaca sebagai true / false
+            'wajib_rutin' => 'boolean',
         ];
     }
 
