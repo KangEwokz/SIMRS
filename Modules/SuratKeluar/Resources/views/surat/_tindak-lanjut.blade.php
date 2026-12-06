@@ -2,6 +2,7 @@
      Variabel: $surat (relasi tindakLanjut.log.pencatat sudah di-load). Tahap selesai = terkunci, hanya tahap aktif yang punya form. --}}
 @use('App\Support\Format')
 @use('Modules\SuratKeluar\Models\SuratKeluarTindakLanjut', 'TL')
+@use('Modules\SuratKeluar\Models\SuratKeluarTindakLanjutFollowUp', 'FU')
 @php
     // Baris tindak lanjut (objek kosong kalau belum ada tahap yang diisi)
     $tl = $surat->tindakLanjut ?? new TL(['status' => 'proses']);
@@ -25,6 +26,10 @@
     $formatRupiah = "\$el.value = \$el.value.replace(/[^0-9]/g, '').replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.')";
     // Kelompok tahap yang sudah ditulis judulnya
     $kelompokTertulis = [];
+    // Riwayat follow up (terbaru di atas)
+    $riwayatFollowUp = $tl->exists ? $tl->followUp : collect();
+    // Galat form follow up (kantong terpisah)
+    $galatFu = $errors->getBag('followUp');
 @endphp
 
 <x-kartu id="tindak-lanjut" class="scroll-mt-6">
@@ -121,9 +126,14 @@
                                 @case('estimasi')
                                     {{-- Status di PT --}}
                                     <x-badge :warna="TL::STATUS_PT[$tl->status_pt][1]">{{ TL::STATUS_PT[$tl->status_pt][0] }}</x-badge>
-                                    {{-- Estimasi (kalau diisi) --}}
+                                    {{-- Estimasi (kalau diisi); sudah lewat & masih proses = merah berkedip --}}
                                     @if ($tl->estimasi_realisasi)
-                                        · Estimasi realisasi <span class="tabular-nums font-semibold">{{ Format::tanggal($tl->estimasi_realisasi) }}</span>
+                                        · Estimasi realisasi
+                                        @if ($tl->lewatEstimasi())
+                                            <span class="inline-flex animate-kedip items-center gap-1 rounded-md bg-rusak-latar px-1.5 py-0.5 font-bold tabular-nums text-rusak">{{ Format::tanggal($tl->estimasi_realisasi) }} · lewat {{ (int) $tl->estimasi_realisasi->diffInDays(today()) }} hari</span>
+                                        @else
+                                            <span class="tabular-nums font-semibold">{{ Format::tanggal($tl->estimasi_realisasi) }}</span>
+                                        @endif
                                     @endif
                                     {{-- Sumber informasi tidak realisasi --}}
                                     @if ($tl->info_dari)
@@ -131,6 +141,36 @@
                                     @endif
                                     {{-- Keterangan --}}
                                     @if ($tl->status_pt_catatan)<div class="mt-1 whitespace-pre-line text-xs text-teks-sekunder">{{ $tl->status_pt_catatan }}</div>@endif
+                                    {{-- Riwayat follow up --}}
+                                    @if ($riwayatFollowUp->isNotEmpty())
+                                        <div class="mt-3 rounded-[10px] border border-garis bg-white">
+                                            <p class="border-b border-garis px-3 py-2 text-xs font-bold uppercase tracking-wide text-teks-sekunder">Riwayat follow up ({{ $riwayatFollowUp->count() }})</p>
+                                            <ul class="divide-y divide-garis">
+                                                @foreach ($riwayatFollowUp as $fu)
+                                                    <li class="px-3 py-2 text-xs">
+                                                        {{-- Waktu, tujuan, hasil --}}
+                                                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                            <span class="font-semibold tabular-nums">{{ Format::tanggalJam($fu->follow_up_at) }}</span>
+                                                            <span>ke {{ TL::INFO_DARI[$fu->ke] ?? $fu->ke }}</span>
+                                                            <x-badge :warna="FU::HASIL[$fu->hasil][1]">{{ FU::HASIL[$fu->hasil][0] }}</x-badge>
+                                                            {{-- Estimasi lama → baru --}}
+                                                            @if ($fu->estimasi_baru)
+                                                                <span class="tabular-nums text-teks-sekunder">estimasi {{ Format::tanggal($fu->estimasi_lama) }} → <span class="font-semibold text-teks">{{ Format::tanggal($fu->estimasi_baru) }}</span></span>
+                                                            @endif
+                                                            {{-- Bukti --}}
+                                                            @if ($fu->bukti)
+                                                                <a href="{{ asset('storage/'.$fu->bukti) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti</a>
+                                                            @endif
+                                                        </div>
+                                                        {{-- Keterangan --}}
+                                                        @if ($fu->keterangan)<div class="mt-0.5 whitespace-pre-line text-teks-sekunder">{{ $fu->keterangan }}</div>@endif
+                                                        {{-- Pencatat --}}
+                                                        <div class="mt-0.5 text-[11px] text-teks-sekunder">Dicatat {{ $fu->pencatat?->name }}</div>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </div>
+                                    @endif
                                     @break
                                 @case('pencairan')
                                     {{-- Nominal + validasi --}}
@@ -164,6 +204,88 @@
                         @if ($log)
                             <p class="mt-0.5 text-[11px] text-teks-sekunder">Dicatat {{ $log->pencatat?->name }} · {{ Format::tanggalJam($log->created_at) }}</p>
                         @endif
+                    @endif
+
+                    {{-- ===== Follow Up: estimasi realisasi lewat & belum ada kepastian ===== --}}
+                    @if ($kunci === 'estimasi' && $tl->lewatEstimasi() && $bolehUbah)
+                        <div class="mt-3" x-data="{ buka: @js($galatFu->any()), hasil: @js(old('hasil', '')) }">
+                            {{-- Peringatan + tombol --}}
+                            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-rusak/30 bg-rusak-latar p-3">
+                                <p class="flex-1 text-sm text-rusak"><span class="font-bold">Tanggal estimasi realisasi sudah lewat</span> dan belum ada kepastian. Lakukan follow up ke Logistik Umum / Keuangan.</p>
+                                <button type="button" x-on:click="buka = ! buka" class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-rusak px-4 text-sm font-semibold text-white hover:opacity-90">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+                                    Follow Up
+                                </button>
+                            </div>
+                            {{-- Form follow up --}}
+                            <form method="POST" action="{{ route('surat-keluar.follow-up', $surat) }}" enctype="multipart/form-data" x-show="buka" x-cloak
+                                  class="mt-3 rounded-xl border border-garis bg-latar/60 p-4">
+                                {{-- Token keamanan --}}
+                                @csrf
+                                <p class="mb-3 text-sm font-bold">Follow up</p>
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    {{-- Tujuan follow up --}}
+                                    <div class="sm:col-span-2">
+                                        <span class="text-xs font-semibold">Follow up ke <span class="text-rusak">*</span></span>
+                                        <div class="mt-2 flex gap-5 text-sm">
+                                            @foreach (TL::INFO_DARI as $nilai => $labelKe)
+                                                <label class="inline-flex items-center gap-2"><input type="radio" name="ke" value="{{ $nilai }}" required class="text-aksen focus:ring-aksen" @checked(old('ke') === $nilai)> {{ $labelKe }}</label>
+                                            @endforeach
+                                        </div>
+                                        <x-input-error :messages="$galatFu->get('ke')" class="mt-1" />
+                                    </div>
+                                    {{-- Tanggal (opsional) --}}
+                                    <div>
+                                        <label for="fu-tanggal" class="text-xs font-semibold">Tanggal follow up</label>
+                                        <input type="date" id="fu-tanggal" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" max="{{ now()->toDateString() }}" class="mt-1 {{ $kelasInput }}">
+                                        <x-input-error :messages="$galatFu->get('tanggal')" class="mt-1" />
+                                    </div>
+                                    {{-- Jam (opsional) --}}
+                                    <div>
+                                        <label for="fu-jam" class="text-xs font-semibold">Jam follow up</label>
+                                        <input type="time" id="fu-jam" name="jam" value="{{ old('jam', now()->format('H:i')) }}" class="mt-1 {{ $kelasInput }}">
+                                        <x-input-error :messages="$galatFu->get('jam')" class="mt-1" />
+                                    </div>
+                                    {{-- Bukti (opsional) --}}
+                                    <div class="sm:col-span-2">
+                                        <label for="fu-bukti" class="text-xs font-semibold">Bukti follow up (jika ada)</label>
+                                        <input type="file" id="fu-bukti" name="bukti" accept="application/pdf,image/jpeg,image/png" class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-semibold">
+                                        <p class="mt-1 text-xs text-teks-sekunder">Opsional. PDF / JPG / PNG, maks. 8 MB (mis. tangkapan layar chat, memo).</p>
+                                        <x-input-error :messages="$galatFu->get('bukti')" class="mt-1" />
+                                    </div>
+                                    {{-- Hasil follow up --}}
+                                    <div class="sm:col-span-2">
+                                        <span class="text-xs font-semibold">Hasil follow up <span class="text-rusak">*</span></span>
+                                        <div class="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                                            @foreach (FU::HASIL as $nilai => [$labelHasil])
+                                                <label class="inline-flex items-center gap-2"><input type="radio" name="hasil" value="{{ $nilai }}" x-model="hasil" required class="text-aksen focus:ring-aksen"> {{ $labelHasil }}</label>
+                                            @endforeach
+                                        </div>
+                                        <x-input-error :messages="$galatFu->get('hasil')" class="mt-1" />
+                                        {{-- Penjelasan hasil tidak realisasi --}}
+                                        <p class="mt-1 text-xs text-rusak" x-show="hasil === 'tidak_realisasi'" x-cloak>Status di PT otomatis menjadi <strong>Tidak realisasi</strong> (info dari tujuan follow up) dan tracking SELESAI / CLOSED.</p>
+                                    </div>
+                                    {{-- Tanggal estimasi baru: wajib kalau diperpanjang --}}
+                                    <div x-show="hasil === 'perpanjang'" x-cloak>
+                                        <label for="fu-estimasi" class="text-xs font-semibold">Tanggal estimasi realisasi baru <span class="text-rusak">*</span></label>
+                                        <input type="date" id="fu-estimasi" name="estimasi_baru" value="{{ old('estimasi_baru') }}" x-bind:required="hasil === 'perpanjang'" x-bind:disabled="hasil !== 'perpanjang'" class="mt-1 {{ $kelasInput }}">
+                                        <p class="mt-1 text-xs text-teks-sekunder">Estimasi lama {{ Format::tanggal($tl->estimasi_realisasi) }} tetap tersimpan di riwayat.</p>
+                                        <x-input-error :messages="$galatFu->get('estimasi_baru')" class="mt-1" />
+                                    </div>
+                                    {{-- Keterangan --}}
+                                    <div class="sm:col-span-2">
+                                        <label for="fu-keterangan" class="text-xs font-semibold">Keterangan</label>
+                                        <textarea id="fu-keterangan" name="keterangan" rows="2" maxlength="1000" class="mt-1 {{ $kelasInput }}" placeholder="mis. kata Keuangan menunggu dana dari PT minggu depan">{{ old('keterangan') }}</textarea>
+                                        <x-input-error :messages="$galatFu->get('keterangan')" class="mt-1" />
+                                    </div>
+                                </div>
+                                {{-- Tombol simpan --}}
+                                <div class="mt-4 flex flex-wrap items-center gap-3">
+                                    <x-primary-button>Simpan follow up</x-primary-button>
+                                    <button type="button" x-on:click="buka = false" class="text-sm font-semibold text-teks-sekunder hover:text-teks">Batal</button>
+                                </div>
+                            </form>
+                        </div>
                     @endif
 
                     {{-- ===== Form tahap aktif ===== --}}

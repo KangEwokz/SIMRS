@@ -121,7 +121,8 @@
                                 // Label & warna posisi
                                 [$labelTl, $warnaTl] = $s->tindakLanjut?->statusLabel() ?? \Modules\SuratKeluar\Models\SuratKeluarTindakLanjut::labelKosong();
                             @endphp
-                            <a href="{{ route('surat-keluar.show', $s) }}#tindak-lanjut"><x-badge :warna="$warnaTl">{{ $labelTl }}</x-badge></a>
+                            {{-- Estimasi lewat = berkedip --}}
+                            <a href="{{ route('surat-keluar.show', $s) }}#tindak-lanjut" @class(['inline-block', 'animate-kedip' => $s->tindakLanjut?->lewatEstimasi()])><x-badge :warna="$warnaTl">{{ $labelTl }}</x-badge></a>
                         @else
                             <span class="text-teks-sekunder">—</span>
                         @endif

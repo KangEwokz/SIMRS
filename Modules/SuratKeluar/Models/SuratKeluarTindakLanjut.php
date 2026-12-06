@@ -78,6 +78,20 @@ class SuratKeluarTindakLanjut extends Model
         return $this->hasMany(SuratKeluarTindakLanjutLog::class, 'surat_keluar_tindak_lanjut_id')->orderBy('id');
     }
 
+    // Relasi: riwayat follow up (terbaru di atas)
+    public function followUp(): HasMany
+    {
+        // Urut waktu follow up terbaru
+        return $this->hasMany(SuratKeluarTindakLanjutFollowUp::class, 'surat_keluar_tindak_lanjut_id')->orderByDesc('follow_up_at')->orderByDesc('id');
+    }
+
+    // Masih "Proses menunggu realisasi" dan tanggal estimasi sudah lewat (sebelum hari ini) → tampil berkedip + tombol Follow Up
+    public function lewatEstimasi(): bool
+    {
+        // Proses + estimasi terisi + sebelum hari ini
+        return $this->status_pt === 'proses' && $this->status !== 'selesai' && $this->estimasi_realisasi !== null && $this->estimasi_realisasi->lt(today());
+    }
+
     // Tahap sudah selesai (terkunci)?
     public function selesaiTahap(string $tahap): bool
     {
@@ -155,7 +169,14 @@ class SuratKeluarTindakLanjut extends Model
             'kirim_keuangan' => ['Di Logistik Umum', 'dikerjakan'],
             'kirim_pt' => ['Di Keuangan', 'dikerjakan'],
             // Di PT: belum ada status / proses menunggu realisasi
-            'estimasi' => $this->status_pt === 'proses' ? ['Proses menunggu realisasi', 'dikerjakan'] : ['Di PT', 'dikerjakan'],
+            'estimasi' => match (true) {
+                // Estimasi sudah lewat → perlu follow up
+                $this->lewatEstimasi() => ['Lewat estimasi · perlu follow up', 'rusak'],
+                // Masih menunggu
+                $this->status_pt === 'proses' => ['Proses menunggu realisasi', 'dikerjakan'],
+                // Baru sampai di PT
+                default => ['Di PT', 'dikerjakan'],
+            },
             // Setelah realisasi
             'pencairan' => ['Realisasi · menunggu pencairan', 'dikerjakan'],
             'belanja' => ['Dana cair · belum dibelanjakan', 'dikerjakan'],

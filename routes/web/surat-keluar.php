@@ -38,4 +38,7 @@ Route::middleware('auth')->group(function () {
     Route::post('surat-keluar/{suratKeluar}/tindak-lanjut/{tahap}', [TindakLanjutController::class, 'simpan'])->whereNumber('suratKeluar')
         ->whereIn('tahap', ['kirim_logistik', 'kirim_keuangan', 'kirim_pt', 'estimasi', 'pencairan', 'belanja', 'kembalian', 'serah_terima'])
         ->name('surat-keluar.tindak-lanjut')->middleware('akses:surat_keluar,ubah');
+    // Follow up saat estimasi realisasi lewat (fungsi Ubah)
+    Route::post('surat-keluar/{suratKeluar}/tindak-lanjut-follow-up', [TindakLanjutController::class, 'followUp'])->whereNumber('suratKeluar')
+        ->name('surat-keluar.follow-up')->middleware('akses:surat_keluar,ubah');
 });

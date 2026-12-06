@@ -30,6 +30,8 @@
 
     /* Animasi muncul halus: dari agak bawah + transparan ke posisi normal */
     --animate-muncul: muncul 0.25s ease-out both;
+    /* Animasi berkedip: penanda tanggal estimasi realisasi yang sudah lewat (Tindak Lanjut SPA) */
+    --animate-kedip: kedip 1s ease-in-out infinite;
 
     /* Aksen utama tosca: tombol utama, menu aktif, tautan */
     --color-aksen: #0F6E66;
@@ -149,6 +151,18 @@
             /* Transisi langsung selesai */
             transition-duration: 0.01ms !important;
         }
+    }
+}
+
+/* Gerakan animasi "kedip" (dipakai class animate-kedip): redup lalu terang lagi */
+@keyframes kedip {
+    /* Awal & akhir: terlihat penuh */
+    0%, 100% {
+        opacity: 1;
+    }
+    /* Tengah: redup */
+    50% {
+        opacity: 0.25;
     }
 }
 

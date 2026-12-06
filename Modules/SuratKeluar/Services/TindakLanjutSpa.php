@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 use Modules\SuratKeluar\Models\SuratKeluar;
 // Model tindak lanjut
 use Modules\SuratKeluar\Models\SuratKeluarTindakLanjut;
+// Model riwayat follow up
+use Modules\SuratKeluar\Models\SuratKeluarTindakLanjutFollowUp;
 
 // Penyimpan Tindak Lanjut SPA (7 Des 2026): hanya tahap aktif yang boleh diisi, tahap yang sudah disimpan terkunci,
 // status Menggantung masih boleh diperbarui sampai Realisasi, kembalian 0 = serah terima dilewati, semua lengkap = SELESAI.
@@ -137,6 +139,71 @@ class TindakLanjutSpa
             ['status_pt' => $status, 'estimasi_realisasi' => $estimasi?->toDateString(), 'info_dari' => $infoDari, 'status_pt_catatan' => $catatan],
             mb_substr($ringkasan, 0, 1000),
         ];
+    }
+
+    // Follow Up (7 Des 2026): hanya saat status "Proses menunggu realisasi" dan tanggal estimasi sudah lewat.
+    // Hasil perpanjang = estimasi diganti tanggal baru (lama tetap di riwayat); tidak realisasi = status di PT jadi Tidak realisasi
+    // (sumber informasi = tujuan follow up) dan tracking SELESAI; belum ada kepastian = hanya dicatat.
+    public function followUp(SuratKeluar $surat, Request $request): string
+    {
+        // Satu transaksi + kunci baris
+        return DB::transaction(function () use ($surat, $request) {
+            // Baris tindak lanjut dikunci
+            $tl = SuratKeluarTindakLanjut::query()->where('surat_keluar_id', $surat->id)->lockForUpdate()->first();
+            // Hanya saat estimasi lewat
+            if (! $surat->jenis->pakai_tindak_lanjut || ! $tl || ! $tl->lewatEstimasi()) {
+                // Tolak
+                throw ValidationException::withMessages(['tahap' => 'Follow up hanya untuk status Proses menunggu realisasi yang tanggal estimasinya sudah lewat.']);
+            }
+            // Surat induk sudah ada di tangan
+            $tl->setRelation('surat', $surat);
+
+            // Waktu follow up: tanggal/jam kosong = saat ini
+            $waktu = Carbon::createFromFormat('Y-m-d H:i|', ($request->input('tanggal') ?: now()->toDateString()).' '.($request->input('jam') ?: now()->format('H:i')));
+            // Tidak boleh di masa depan
+            if ($waktu->greaterThan(now())) {
+                // Tolak
+                throw ValidationException::withMessages(['tanggal' => 'Waktu follow up tidak boleh melewati waktu sekarang.'])->errorBag('followUp');
+            }
+            // Hasil & tujuan
+            $hasil = $request->input('hasil');
+            $ke = $request->input('ke');
+            // Estimasi baru (hanya kalau diperpanjang)
+            $estimasiBaru = $hasil === 'perpanjang' ? $request->input('estimasi_baru') : null;
+            // Keterangan (kosong = null)
+            $catatan = trim((string) $request->input('keterangan')) ?: null;
+
+            // Simpan riwayat follow up
+            $tl->followUp()->create([
+                'ke' => $ke, 'follow_up_at' => $waktu, 'hasil' => $hasil,
+                // Bukti opsional
+                'bukti' => $request->hasFile('bukti') ? $this->simpanBukti($request, 'bukti') : null,
+                // Estimasi lama → baru
+                'estimasi_lama' => $tl->estimasi_realisasi?->toDateString(), 'estimasi_baru' => $estimasiBaru,
+                'keterangan' => $catatan, 'created_by' => $request->user()->id,
+            ]);
+
+            // Terapkan hasil ke tindak lanjut
+            match ($hasil) {
+                // Estimasi diperpanjang
+                'perpanjang' => $tl->update(['estimasi_realisasi' => $estimasiBaru]),
+                // Tidak realisasi → tutup tracking (sumber informasi = tujuan follow up)
+                'tidak_realisasi' => $tl->update(['status_pt' => 'tidak_realisasi', 'info_dari' => $ke, 'status_pt_catatan' => $catatan ?? $tl->status_pt_catatan, 'status' => 'selesai', 'selesai_at' => now()]),
+                // Belum ada kepastian → hanya dicatat
+                default => null,
+            };
+
+            // Ringkasan riwayat timeline
+            $ringkasan = 'Follow up ke '.SuratKeluarTindakLanjut::INFO_DARI[$ke].' '.Format::tanggalJam($waktu).': '
+                .SuratKeluarTindakLanjutFollowUp::HASIL[$hasil][0]
+                .($estimasiBaru ? ' sampai '.Format::tanggal(Carbon::parse($estimasiBaru)) : '')
+                .($catatan ? ' — '.$catatan : '');
+            // Catat di log tahap estimasi
+            $tl->log()->create(['tahap' => 'estimasi', 'keterangan' => mb_substr($ringkasan, 0, 1000), 'created_by' => $request->user()->id]);
+
+            // Pesan
+            return 'Follow up tersimpan: '.SuratKeluarTindakLanjutFollowUp::HASIL[$hasil][0].'.'.($tl->status === 'selesai' ? ' Tindak lanjut SPA SELESAI.' : '');
+        });
     }
 
     // Simpan berkas bukti ke disk public surat-keluar/tindak-lanjut/<YYYY-MM>/

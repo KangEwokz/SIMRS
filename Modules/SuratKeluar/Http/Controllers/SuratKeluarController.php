@@ -108,7 +108,7 @@ class SuratKeluarController extends Controller
     public function show(SuratKeluar $suratKeluar): View
     {
         // Relasi yang ditampilkan
-        $suratKeluar->load(['jenis', 'berkas', 'pembuat:id,name', 'pengunggahScan:id,name', 'tindakLanjut.log.pencatat:id,name']);
+        $suratKeluar->load(['jenis', 'berkas', 'pembuat:id,name', 'pengunggahScan:id,name', 'tindakLanjut.log.pencatat:id,name', 'tindakLanjut.followUp.pencatat:id,name']);
 
         // Tampilkan detail
         return view('surat-keluar::surat.show', ['surat' => $suratKeluar]);

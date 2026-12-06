@@ -181,6 +181,54 @@ class TindakLanjutSpaTest extends TestCase
         $this->tahap($surat, 'pencairan', ['nominal_cair' => '1.000.000', 'cair_sesuai' => 'sesuai'])->assertSessionHasErrors('tahap');
     }
 
+    // Follow up: hanya saat Proses + estimasi lewat; perpanjang jadi riwayat; tidak realisasi menutup tracking
+    public function test_follow_up_estimasi_lewat(): void
+    {
+        // Surat SPA sampai di PT, status proses estimasi 10 Des
+        $surat = $this->buatSurat('SPA');
+        $this->sampaiPt($surat);
+        $this->tahap($surat, 'estimasi', ['estimasi_realisasi' => '2026-12-10', 'status_pt' => 'proses'])->assertSessionHasNoErrors();
+        // Alamat follow up
+        $url = "/surat-keluar/{$surat->id}/tindak-lanjut-follow-up";
+
+        // Estimasi belum lewat → follow up ditolak, tombol tidak tampil
+        $this->actingAs($this->admin())->post($url, ['ke' => 'keuangan', 'hasil' => 'belum_ada_kepastian'])->assertSessionHasErrors('tahap');
+        $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}")->assertOk()->assertDontSee('Simpan follow up');
+
+        // Lewat estimasi
+        $this->travelTo('2026-12-12 09:00');
+        $tl = $surat->tindakLanjut()->firstOrFail();
+        $this->assertTrue($tl->lewatEstimasi());
+        $this->assertSame('Lewat estimasi · perlu follow up', $tl->statusLabel()[0]);
+        // Tombol + tanda berkedip tampil
+        $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}")->assertOk()->assertSee('Simpan follow up')->assertSee('animate-kedip', false);
+        $this->actingAs($this->admin())->get('/surat-keluar')->assertOk()->assertSee('animate-kedip', false);
+
+        // Perpanjang tanpa tanggal baru ditolak (kantong galat followUp)
+        $this->actingAs($this->admin())->post($url, ['ke' => 'logistik_umum', 'hasil' => 'perpanjang'])->assertSessionHasErrorsIn('followUp', 'estimasi_baru');
+        // Perpanjang tanpa tanggal/jam/bukti diterima
+        $this->actingAs($this->admin())->post($url, ['ke' => 'logistik_umum', 'hasil' => 'perpanjang', 'estimasi_baru' => '2026-12-20', 'keterangan' => 'Menunggu dana PT'])->assertSessionHasNoErrors();
+        // Estimasi diganti, lama tersimpan di riwayat, waktu = saat disimpan
+        $tl = $tl->fresh();
+        $this->assertSame('2026-12-20', $tl->estimasi_realisasi->toDateString());
+        $fu = $tl->followUp()->firstOrFail();
+        $this->assertSame(['2026-12-10', '2026-12-20', '2026-12-12 09:00'], [$fu->estimasi_lama->toDateString(), $fu->estimasi_baru->toDateString(), $fu->follow_up_at->format('Y-m-d H:i')]);
+        $this->assertNull($fu->bukti);
+        // Sudah tidak lewat → follow up ditolak lagi
+        $this->assertFalse($tl->lewatEstimasi());
+        $this->actingAs($this->admin())->post($url, ['ke' => 'keuangan', 'hasil' => 'belum_ada_kepastian'])->assertSessionHasErrors('tahap');
+
+        // Lewat lagi → follow up hasil tidak realisasi dengan bukti
+        $this->travelTo('2026-12-22 10:00');
+        $this->actingAs($this->admin())->post($url, ['ke' => 'keuangan', 'tanggal' => '2026-12-22', 'jam' => '09:30', 'hasil' => 'tidak_realisasi', 'bukti' => UploadedFile::fake()->create('chat.png', 50, 'image/png')])->assertSessionHasNoErrors();
+        // Tracking selesai, sumber informasi = Keuangan
+        $tl = $tl->fresh();
+        $this->assertSame(['selesai', 'tidak_realisasi', 'keuangan'], [$tl->status, $tl->status_pt, $tl->info_dari]);
+        Storage::disk('public')->assertExists($tl->followUp()->firstOrFail()->bukti);
+        // Riwayat 2 follow up tampil
+        $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}")->assertOk()->assertSee('Riwayat follow up (2)')->assertSee('Menunggu dana PT')->assertSee('SELESAI / CLOSED');
+    }
+
     // Kembalian 0 → langsung selesai tanpa serah terima
     public function test_tanpa_kembalian_langsung_selesai(): void
     {
