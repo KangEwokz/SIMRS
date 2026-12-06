@@ -64,6 +64,8 @@ class LaporanRekapIt
             $this->agenda(),
             // Service agreement
             $this->kontrak(),
+            // Surat keluar (+ kondisi Tindak Lanjut SPA)
+            $this->suratKeluar(),
         ];
     }
 
@@ -690,6 +692,151 @@ class LaporanRekapIt
             // Keterangan
             catatan: 'Status kontrak dihitung dari tanggal hari ini; sisa hari negatif = sudah berakhir.',
         );
+    }
+
+    // Surat keluar (R10 7 Des 2026): jumlah per jenis (SPA / SU / SP), total dari bulan ke bulan per jenis, daftar surat + kondisi
+    // tracking Tindak Lanjut SPA. Publik karena Laporan Surat Keluar menampilkan bagian yang PERSIS sama.
+    public function suratKeluar(): array
+    {
+        // Hitung sekali
+        return $this->simpan['surat_keluar'] ??= $this->susunSuratKeluar();
+    }
+
+    // Susun bagian surat keluar
+    private function susunSuratKeluar(): array
+    {
+        // Service laporan modul
+        $l = new LaporanSuratKeluar($this->periode);
+        // Per jenis {id, nama, kode, jumlah}
+        $jenis = $l->perJenis();
+        // Total periode ini & sebelumnya
+        $total = $l->total();
+        $sebelum = (new LaporanSuratKeluar($this->periode->sebelumnya()))->total();
+        // Daftar surat
+        $daftar = $l->daftar();
+
+        // Kotak: total + maks. 3 jenis
+        $angka = [['label' => 'Total surat keluar', 'nilai' => $total, 'keterangan' => $jenis->count().' jenis surat']];
+        // Satu kotak per jenis (maks. 3 supaya total 4 kotak)
+        foreach ($jenis->take(3) as $j) {
+            // Jenis + kode
+            $angka[] = ['label' => $j->nama, 'nilai' => $j->jumlah, 'keterangan' => 'kode '.$j->kode];
+        }
+
+        // Susun bagian
+        return $this->susun('surat_keluar', 'Surat Keluar', 'laporan.surat-keluar', 'laporan_surat_keluar', $angka,
+            // Pembanding: jumlah surat tidak dinilai baik / buruk
+            utama: ['label' => 'Total surat keluar', 'nilai' => $total, 'sebelumnya' => $sebelum, 'naikBaik' => null],
+            // Grafik pembuka dari bulan ke bulan, satu deret per jenis
+            tren: $this->grafikSuratPerJenis($jenis),
+            // Tabel per jenis + daftar surat
+            tabel: [
+                // Jumlah per jenis
+                $this->tabel('Jumlah surat per jenis', ['Jenis surat', 'Kode', 'Jumlah'], $jenis->map(fn ($j) => [$j->nama, $j->kode, $j->jumlah])),
+                // Daftar surat + scan TTD + kondisi tracking SPA
+                $this->tabel('Daftar surat keluar', ['No.', 'Nomor', 'Tanggal', 'Jenis', 'Perihal', 'Tujuan', 'Scan TTD', 'Tindak lanjut SPA'], $daftar->values()->map(fn ($s, $i) => [
+                    // Nomor urut (teks supaya tidak dianggap kolom angka)
+                    ($i + 1).'.',
+                    // Nomor surat
+                    $s->nomor,
+                    // Tanggal surat
+                    $s->tanggal->translatedFormat('j M Y'),
+                    // Kode jenis
+                    $s->jenis?->kode ?? '–',
+                    // Perihal
+                    $s->perihal,
+                    // Tujuan (baris digabung koma)
+                    preg_replace('/\s*\n\s*/', ', ', trim($s->tujuan)),
+                    // Status scan TTD
+                    $s->file_scan ? 'Sudah' : 'Belum',
+                    // Kondisi tracking Tindak Lanjut SPA ("—" untuk SU / SP)
+                    LaporanSuratKeluar::kondisiTracking($s),
+                ]), 'Tidak ada surat keluar dalam periode ini'),
+            ],
+            // Keterangan
+            catatan: 'Periode = tanggal surat. Tindak lanjut hanya dimonitor untuk jenis yang memakai alur tindak lanjut (SPA); jenis lain "—".',
+        );
+    }
+
+    // Grafik pembuka surat keluar: total dari bulan ke bulan, satu deret per jenis (maks. 4). Null kalau tidak ada surat sama sekali
+    private function grafikSuratPerJenis(Collection $jenis): ?array
+    {
+        // [kunci bulan => [kode => jumlah]]
+        $data = (new LaporanSuratKeluar($this->bulanan()))->trenPerJenis();
+        // Jenis (maks. 4 deret)
+        $deret = $jenis->take(4)->values();
+        // Kunci nilai tiap deret
+        $kunci = ['nilai', 'nilai2', 'nilai3', 'nilai4'];
+        // Satu baris per bulan: nama bulan + jumlah tiap jenis
+        $baris = $this->bulanan()->tren()->map(fn ($k) => ['nama' => $k['nama']] + $deret->mapWithKeys(fn ($j, $i) => [$kunci[$i] => (int) ($data[$k['kunci']][$j->kode] ?? 0)])->all())->values()->all();
+        // Tidak ada surat sama sekali: grafik tidak ditampilkan
+        if ($deret->isEmpty() || array_sum(array_map(fn ($b) => array_sum(array_slice($b, 1)), $baris)) === 0) {
+            // Tanpa grafik
+            return null;
+        }
+
+        // Batang tegak berkelompok, satu deret per jenis
+        return ['judul' => $this->judulBulanan('Total surat keluar per jenis'), 'nama1' => $deret[0]->nama, 'nama2' => null, 'merah' => false, 'arah' => 'tegak', 'seri' => $deret->map(fn ($j, $i) => ['nama' => $j->nama, 'kunci' => $kunci[$i]])->all(), 'baris' => $baris];
+    }
+
+    // ===== Tampilan grafik halaman (dipakai partial rekap-it._grafik di Rekap IT & laporan modul) =====
+
+    // Konfigurasi Chart.js satu grafik (batang; 1 deret, 1 + bagian berisiko, atau banyak deret)
+    public static function konfigurasiGrafik(array $tren): array
+    {
+        // Deret, warna dari seri()
+        $seri = self::seri($tren);
+        // Satu dataset Chart.js per deret
+        $data = array_map(fn ($d) => ['label' => $d['nama'], 'data' => array_column($tren['baris'], $d['kunci']), 'backgroundColor' => $d['warna'], 'maxBarThickness' => 40], $seri);
+        // Banyak deret?
+        $banyak = count($seri) > 1;
+        // Batang mendatar (grafik kategori): sumbu nilai di bawah, nama di kiri
+        $mendatar = ($tren['arah'] ?? 'tegak') === 'mendatar';
+        // Sumbu nilai (angka bulat, garis bantu)
+        $sumbuNilai = ['beginAtZero' => true, 'ticks' => ['precision' => 0], 'grid' => ['color' => '#EEF2F4']];
+        // Grafik persen: sumbu 0–100
+        if (($tren['akhiran'] ?? '') === '%') {
+            // Batas atas
+            $sumbuNilai['max'] = 100;
+        }
+        // Sumbu nama (tanpa garis bantu)
+        $sumbuNama = ['grid' => ['display' => false]];
+
+        // Konfigurasi lengkap
+        return [
+            // Grafik batang
+            'type' => 'bar',
+            // Mendatar: nama panjang dipendekkan (maks. 17 huruf + "…") supaya tidak terpotong; nama lengkap di aria-label & Excel
+            'data' => ['labels' => array_map(fn ($nama) => $mendatar ? mb_strimwidth((string) $nama, 0, 18, '…') : $nama, array_column($tren['baris'], 'nama')), 'datasets' => $data],
+            // Tampilan
+            'options' => [
+                // Tinggi mengikuti wadah
+                'maintainAspectRatio' => false,
+                // Legenda kalau banyak deret; angka di ujung batang kalau mendatar atau kelompok sedikit
+                'plugins' => ['legend' => ['display' => $banyak, 'position' => 'bottom'], 'labelNilai' => ['tampil' => (! $banyak && ($mendatar || count($tren['baris']) <= 31)) || ($banyak && ($mendatar || count($tren['baris']) <= 13)), 'semua' => $banyak, 'akhiran' => $tren['akhiran'] ?? '']],
+                // Mendatar: nama kategori di sumbu Y
+                'indexAxis' => $mendatar ? 'y' : 'x',
+                // Ruang angka di atas batang (tegak) / di kanan batang (mendatar)
+                'layout' => ['padding' => $mendatar ? ['right' => ($tren['akhiran'] ?? '') ? 44 : 28] : ['top' => 18]],
+                // Sumbu
+                'scales' => $mendatar ? ['x' => $sumbuNilai, 'y' => $sumbuNama] : ['y' => $sumbuNilai, 'x' => $sumbuNama],
+            ],
+        ];
+    }
+
+    // Tinggi grafik (px): tegak tetap 208; mendatar 22 px per batang, banyak deret 14 px per deret + legenda
+    public static function tinggiGrafik(array $g): int
+    {
+        // Tegak
+        if ($g['arah'] !== 'mendatar') {
+            // Tetap
+            return 208;
+        }
+        // Banyak deret
+        $n = count(self::seri($g));
+
+        // Per kelompok: 22 px (1 deret) atau 14 px × deret + jarak 12; ruang sumbu 36 (+ legenda 28)
+        return count($g['baris']) * ($n > 1 ? $n * 14 + 12 : 22) + 36 + ($n > 1 ? 28 : 0);
     }
 
     // ===== Pembentuk struktur =====

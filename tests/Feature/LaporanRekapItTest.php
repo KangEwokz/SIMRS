@@ -70,7 +70,7 @@ class LaporanRekapItTest extends TestCase
         // Rekap Oktober
         $l = new LaporanRekapIt(Periode::bulan(2026, 10));
         // 11 bagian urut
-        $this->assertSame(['maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'program_kerja', 'agenda', 'kontrak'], array_column($l->bagian(), 'kunci'));
+        $this->assertSame(['maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'program_kerja', 'agenda', 'kontrak', 'surat_keluar'], array_column($l->bagian(), 'kunci'));
 
         // Maintenance: tiket Oktober & September sama dengan Laporan Maintenance
         $m = $this->bagian($l, 'maintenance');
@@ -311,7 +311,7 @@ class LaporanRekapItTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel->getFile()->getPathname());
         // Ringkasan + satu sheet per bagian
-        $this->assertSame(['Ringkasan', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement', 'Surat Keluar'], $buku->getSheetNames());
         // Baris ringkasan maintenance (baris 5: judul, periode, pembanding, kosong): tiket setahun sama dengan Laporan Maintenance
         $this->assertSame((new LaporanMaintenance(Periode::tahun(2026)))->ringkasan()['total'], (int) $buku->getSheetByName('Ringkasan')->getCell('C5')->getValue());
     }

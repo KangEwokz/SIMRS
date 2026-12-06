@@ -18,6 +18,8 @@ use Modules\Laporan\Http\Controllers\LaporanAssetCareController;
 use Modules\Laporan\Http\Controllers\LaporanVoucherController;
 // Controller Laporan Catatan Backup
 use Modules\Laporan\Http\Controllers\LaporanBackupController;
+// Controller Laporan Surat Keluar
+use Modules\Laporan\Http\Controllers\LaporanSuratKeluarController;
 // Controller Laporan Jaringan & Server
 use Modules\Laporan\Http\Controllers\LaporanJaringanController;
 // Controller Laporan Platform Internet (ringkasan DNS)
@@ -95,6 +97,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/dns/excel', [LaporanDnsController::class, 'excel'])->name('laporan.dns.excel')->middleware('akses:laporan_dns,ekspor');
     // Cetak PDF
     Route::get('/laporan/dns/pdf', [LaporanDnsController::class, 'pdf'])->name('laporan.dns.pdf')->middleware('akses:laporan_dns,cetak');
+
+    // Laporan Surat Keluar (R10 7 Des 2026): isi sama persis dengan bagian Surat Keluar di Rekap IT
+    Route::get('/laporan/surat-keluar', [LaporanSuratKeluarController::class, 'index'])->name('laporan.surat-keluar')->middleware('akses:laporan_surat_keluar,lihat');
+    // Excel (fungsi Export)
+    Route::get('/laporan/surat-keluar/excel', [LaporanSuratKeluarController::class, 'excel'])->name('laporan.surat-keluar.excel')->middleware('akses:laporan_surat_keluar,ekspor');
+    // PDF ber-kop (fungsi Cetak)
+    Route::get('/laporan/surat-keluar/pdf', [LaporanSuratKeluarController::class, 'pdf'])->name('laporan.surat-keluar.pdf')->middleware('akses:laporan_surat_keluar,cetak');
 
     // Laporan Rekap IT (langkah 10.13): halaman, Print out (cetak browser), PDF ber-kop, Excel
     Route::get('/laporan/rekap-it', [LaporanRekapItController::class, 'index'])->name('laporan.rekap-it')->middleware('akses:laporan_rekap_it,lihat');

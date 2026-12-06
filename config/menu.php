@@ -88,7 +88,7 @@ return [
         // Isi kelompok
         'item' => [
             // Halaman induk Laporan (langkah 10.3). Daftar modul = semua modul laporan; menu tampil kalau salah satunya boleh dilihat
-            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_rekap_it']],
+            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_surat_keluar', 'laporan_rekap_it']],
         ],
     ],
 

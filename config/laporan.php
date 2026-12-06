@@ -30,6 +30,8 @@ return [
         'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => 'laporan.jaringan', 'modul' => 'laporan_jaringan', 'langkah' => '10.9'],
         // Platform internet per unit (ringkasan DNS harian)
         'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => 'laporan.dns', 'modul' => 'laporan_dns', 'langkah' => '10.10'],
+        // Surat keluar (R10 7 Des 2026): isi sama persis dengan bagian Surat Keluar di Rekap IT
+        'surat_keluar' => ['judul' => 'Laporan Surat Keluar', 'keterangan' => 'Jumlah surat per jenis (SPA / SU / SP), tren per bulan, daftar surat + kondisi Tindak Lanjut SPA.', 'ikon' => 'surat', 'kelompok' => 'modul', 'route' => 'laporan.surat-keluar', 'modul' => 'laporan_surat_keluar'],
         // Laporan Rekap IT (muara, pengganti Laporan Bulanan + Tahunan, keputusan 5 Des 2026): rentang tanggal bebas maks. 1 tahun
         'rekap_it' => ['judul' => 'Laporan Rekap IT', 'keterangan' => 'Rekap + grafik semua modul untuk rentang tanggal bebas (sehari, sebulan, setahun) + kondisi aset per unit & kategori.', 'ikon' => 'laporan', 'kelompok' => 'rekap', 'route' => 'laporan.rekap-it', 'modul' => 'laporan_rekap_it', 'langkah' => '10.13'],
     ],

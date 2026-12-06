@@ -36,16 +36,21 @@
             <td style="width: 30%; padding: 1px 6px 1px 0; text-align: right; font-size: 7.5pt; color: #3D4C56; {{ count($seriKategori) > 1 ? 'border-bottom: 1px solid #EEF2F4;' : '' }}">{{ $k['nama'] }}</td>
             {{-- Satu batang per deret, panjang proporsional (maks 85% lebar kolom) + angka di kanannya --}}
             <td style="padding: 1px 0; {{ count($seriKategori) > 1 ? 'border-bottom: 1px solid #EEF2F4;' : '' }}">
-                <table style="width: 100%;">
-                    @foreach ($seriKategori as $d)
+                {{-- Satu tabel per deret: kolom tabel berbagi lebar antar-baris, jadi batang beberapa deret dalam satu tabel akan sama panjang --}}
+                @foreach ($seriKategori as $d)
+                    @php
+                        // Lebar batang (minimal 1% supaya nilai kecil tetap terlihat, maks. 85%)
+                        $lebarBatang = max(1, round(($k[$d['kunci']] ?? 0) / $maksKategori * 85, 1));
+                    @endphp
+                    <table style="width: 100%;">
                         <tr>
-                            {{-- Batang (lebar minimal 1% supaya nilai kecil tetap terlihat) --}}
-                            <td style="width: {{ max(1, round(($k[$d['kunci']] ?? 0) / $maksKategori * 85, 1)) }}%; height: {{ count($seriKategori) > 1 ? 6 : 9 }}px; background: {{ $d['warna'] }};"></td>
+                            {{-- Batang --}}
+                            <td style="width: {{ $lebarBatang }}%; height: {{ count($seriKategori) > 1 ? 6 : 9 }}px; background: {{ $d['warna'] }};"></td>
                             {{-- Angka --}}
-                            <td style="padding-left: 4px; font-size: {{ count($seriKategori) > 1 ? '6.5pt' : '7.5pt' }}; color: #3D4C56;">{{ $angkaKategori($k[$d['kunci']] ?? 0) }}</td>
+                            <td style="width: {{ 100 - $lebarBatang }}%; padding-left: 4px; font-size: {{ count($seriKategori) > 1 ? '6.5pt' : '7.5pt' }}; color: #3D4C56;">{{ $angkaKategori($k[$d['kunci']] ?? 0) }}</td>
                         </tr>
-                    @endforeach
-                </table>
+                    </table>
+                @endforeach
             </td>
         </tr>
     @endforeach

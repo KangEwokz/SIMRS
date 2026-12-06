@@ -2,7 +2,8 @@
     Dokumen Laporan Rekap IT (langkah 10.13) untuk PDF (dompdf) DAN Print out (browser). Satu view supaya isinya selalu sama.
     Halaman: kop, judul + periode, tabel pembanding, lalu per modul: kotak angka + grafik batang (tabel HTML, tanpa JavaScript)
     + tabel ringkas + catatan; terakhir tanda tangan Mengetahui Direktur (kiri) / Dibuat oleh Kepala Unit IT (kanan).
-    Variabel: $laporan (LaporanRekapIt), $bagian, $pembuat (User), $modeBrowser (true = Print out: dialog cetak dibuka otomatis)
+    Variabel: $laporan (LaporanRekapIt), $bagian, $pembuat (User), $modeBrowser (true = Print out: dialog cetak dibuka otomatis),
+    $judulDokumen (opsional, bawaan "Laporan Rekap IT"; laporan modul satu bagian mis. "Laporan Surat Keluar": tabel ringkasan & nomor bagian tidak ditulis)
 --}}
 @use('App\Support\Format')
 @use('Modules\Laporan\Services\LaporanRekapIt')
@@ -11,6 +12,10 @@
     $namaSebelumnya = $laporan->namaSebelumnya();
     // Format angka Indonesia
     $n = fn ($x) => is_numeric($x) ? number_format($x, 0, ',', '.') : $x;
+    // Judul dokumen
+    $judulDokumen ??= 'Laporan Rekap IT';
+    // Laporan modul satu bagian (bukan Rekap IT)
+    $satuBagian = $judulDokumen !== 'Laporan Rekap IT';
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -18,7 +23,7 @@
     {{-- Karakter UTF-8 --}}
     <meta charset="utf-8">
     {{-- Judul dokumen (juga nama file saat "Simpan sebagai PDF" di browser) --}}
-    <title>Laporan Rekap IT {{ $laporan->namaPeriode() }}</title>
+    <title>{{ $judulDokumen }} {{ $laporan->namaPeriode() }}</title>
     {{-- Gaya bersama PDF --}}
     @include('pdf._gaya')
     {{-- Gaya khusus laporan ini --}}
@@ -67,10 +72,11 @@
     @include('pdf._kop')
 
     {{-- Judul dan periode --}}
-    <h1>LAPORAN REKAP IT</h1>
+    <h1>{{ mb_strtoupper($judulDokumen) }}</h1>
     <div class="subjudul">Periode {{ $laporan->namaPeriode() }} · pembanding {{ $namaSebelumnya }}</div>
 
-    {{-- Ringkasan pembanding --}}
+    {{-- Ringkasan pembanding (khusus Rekap IT) --}}
+    @unless ($satuBagian)
     <h2>Ringkasan</h2>
     <table class="data rapat">
         {{-- Judul kolom --}}
@@ -94,12 +100,14 @@
             </tr>
         @endforeach
     </table>
+    @endunless
 
     {{-- Satu blok per bagian --}}
     @foreach ($bagian as $b)
         <div class="bagian">
             {{-- Judul bagian --}}
-            <h2>{{ $loop->iteration }}. {{ $b['judul'] }}</h2>
+            {{-- Judul bagian (Rekap IT bernomor; laporan modul tanpa nomor) --}}
+            <h2>{{ $satuBagian ? '' : $loop->iteration.'. ' }}{{ $b['judul'] }}</h2>
             {{-- Kotak angka --}}
             <table class="kpi">
                 <tr>

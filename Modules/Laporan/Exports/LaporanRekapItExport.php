@@ -14,8 +14,9 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 // berisi kotak angka, tren, dan tabel ringkas. Angka diambil dari LaporanRekapIt (tidak query ulang).
 class LaporanRekapItExport implements WithMultipleSheets
 {
-    // Simpan objek laporan
-    public function __construct(private readonly LaporanRekapIt $laporan)
+    // Simpan objek laporan. $bagian diisi = laporan modul satu bagian (mis. Laporan Surat Keluar): sheet Ringkasan
+    // diganti keterangan periode, sheet bagian sama persis dengan Rekap IT
+    public function __construct(private readonly LaporanRekapIt $laporan, private readonly ?array $bagian = null)
     {
     }
 
@@ -26,6 +27,20 @@ class LaporanRekapItExport implements WithMultipleSheets
         $l = $this->laporan;
         // Nama periode pembanding
         $sebelumnya = $l->namaSebelumnya();
+
+        // Laporan modul satu bagian: sheet keterangan periode + sheet bagian
+        if ($this->bagian !== null) {
+            // Periode + pembanding
+            $sheet = [new TabelSheet('Ringkasan', ['Keterangan', 'Nilai'], [['Periode', $l->namaPeriode()], ['Pembanding', $sebelumnya]])];
+            // Sheet bagian
+            foreach ($this->bagian as $b) {
+                // Sama dengan Rekap IT
+                $sheet[] = $this->sheetBagian($b);
+            }
+
+            // Semua sheet
+            return $sheet;
+        }
 
         // Sheet 1: ringkasan pembanding
         $ringkasan = [['Periode', $l->namaPeriode(), '', '', ''], ['Pembanding', $sebelumnya, '', '', ''], ['', '', '', '', '']];
@@ -44,28 +59,35 @@ class LaporanRekapItExport implements WithMultipleSheets
 
         // Satu sheet per bagian
         foreach ($l->bagian() as $b) {
-            // Kotak angka
-            $baris = array_map(fn ($a) => [$a['label'], $a['nilai'], $a['keterangan']], $b['angka']);
-            // Tren + grafik tambahan + tabel ringkas
-            $this->tulisIsi($baris, array_filter([$b['tren'], ...$b['grafik']]), $b['tabel']);
-            // Kelompok isi bertajuk A, B, C, ... (mis. Jaringan: Monitoring, Penyalahgunaan, Platform, Voucher)
-            foreach ($b['sub'] as $i => $kelompok) {
-                // Pemisah + judul kelompok
-                array_push($baris, [''], [chr(65 + $i).'. '.mb_strtoupper($kelompok['judul'])]);
-                // Isi kelompok
-                $this->tulisIsi($baris, $kelompok['grafik'], $kelompok['tabel']);
-            }
-            // Catatan
-            if ($b['catatan']) {
-                // Pemisah + catatan
-                array_push($baris, [''], [$b['catatan']]);
-            }
-            // Sheet bagian (nama sheet = judul bagian, maks. 31 huruf)
-            $sheet[] = new TabelSheet($b['judul'], ['Keterangan', 'Nilai', 'Rincian'], $baris);
+            // Sheet bagian
+            $sheet[] = $this->sheetBagian($b);
         }
 
         // Semua sheet
         return $sheet;
+    }
+
+    // Satu sheet bagian: kotak angka, tren, grafik tambahan, tabel ringkas, kelompok A/B/C, catatan
+    private function sheetBagian(array $b): TabelSheet
+    {
+        // Kotak angka
+        $baris = array_map(fn ($a) => [$a['label'], $a['nilai'], $a['keterangan']], $b['angka']);
+        // Tren + grafik tambahan + tabel ringkas
+        $this->tulisIsi($baris, array_filter([$b['tren'], ...$b['grafik']]), $b['tabel']);
+        // Kelompok isi bertajuk A, B, C, ... (mis. Jaringan: Monitoring, Penyalahgunaan, Platform, Voucher)
+        foreach ($b['sub'] as $i => $kelompok) {
+            // Pemisah + judul kelompok
+            array_push($baris, [''], [chr(65 + $i).'. '.mb_strtoupper($kelompok['judul'])]);
+            // Isi kelompok
+            $this->tulisIsi($baris, $kelompok['grafik'], $kelompok['tabel']);
+        }
+        // Catatan
+        if ($b['catatan']) {
+            // Pemisah + catatan
+            array_push($baris, [''], [$b['catatan']]);
+        }
+        // Sheet bagian (nama sheet = judul bagian, maks. 31 huruf)
+        return new TabelSheet($b['judul'], ['Keterangan', 'Nilai', 'Rincian'], $baris);
     }
 
     // Tulis data lengkap setiap grafik (satu kolom per deret) lalu tabel ringkas ke baris sheet
