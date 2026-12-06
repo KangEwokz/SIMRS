@@ -149,9 +149,9 @@ class LaporanRekapIt
             // Pembanding: tiket naik bukan hal baik
             utama: ['label' => 'Total perbaikan', 'nilai' => $r['total'], 'sebelumnya' => $r['totalSebelumnya'], 'naikBaik' => false],
             // Tren: 1 hari per jam, selain itu per hari / minggu / bulan
-            tren: $this->periode->satuHari()
-                ? $this->tren('Perbaikan per jam panggil', 'Tiket', $l->perJam(), 'jumlah')
-                : $this->tren('Perbaikan '.$this->periode->judulTren(), 'Tiket', $l->tren(), 'jumlah'),
+            // Judul "Total perbaikan · n tiket" (n = total periode filter, sama dengan Laporan Maintenance); batang per jam (1 hari)
+            // atau per hari / minggu / bulan, label waktunya sudah di sumbu sehingga tidak ditulis di judul (R10 7 Des 2026)
+            tren: $this->tren('Total perbaikan · '.number_format($r['total'], 0, ',', '.').' tiket', 'Tiket', $this->periode->satuHari() ? $l->perJam() : $l->tren(), 'jumlah'),
             // Grafik batang mendatar per unit / perangkat / kategori (semua baris; tanpa tabel, angka lengkap ada di Excel)
             grafik: [
                 // Per unit pemanggil

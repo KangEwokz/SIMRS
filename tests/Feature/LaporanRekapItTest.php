@@ -76,6 +76,8 @@ class LaporanRekapItTest extends TestCase
         $m = $this->bagian($l, 'maintenance');
         // Periode ini
         $this->assertSame((new LaporanMaintenance(2026, 10))->ringkasan()['total'], $m['utama']['nilai']);
+        // Grafik tren berjudul "Total perbaikan · n tiket" (n = total periode), jumlah semua batang = total periode
+        $this->assertSame(['Total perbaikan · '.$m['utama']['nilai'].' tiket', $m['utama']['nilai']], [$m['tren']['judul'], array_sum(array_column($m['tren']['baris'], 'nilai'))]);
         // Periode sebelumnya (September)
         $this->assertSame((new LaporanMaintenance(2026, 9))->ringkasan()['total'], $m['utama']['sebelumnya']);
         // Kotak angka "Total perbaikan" sama
