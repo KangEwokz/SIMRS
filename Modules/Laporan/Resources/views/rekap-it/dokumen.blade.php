@@ -1,7 +1,7 @@
 {{--
     Dokumen Laporan Rekap IT (langkah 10.13) untuk PDF (dompdf) DAN Print out (browser). Satu view supaya isinya selalu sama.
     Halaman: kop, judul + periode, tabel pembanding, lalu per modul: kotak angka + grafik batang (tabel HTML, tanpa JavaScript)
-    + tabel ringkas + catatan; terakhir tanda tangan Dibuat oleh / Kepala IT / Direktur.
+    + tabel ringkas + catatan; terakhir tanda tangan Mengetahui Direktur (kiri) / Dibuat oleh Kepala Unit IT (kanan).
     Variabel: $laporan (LaporanRekapIt), $bagian, $pembuat (User), $modeBrowser (true = Print out: dialog cetak dibuka otomatis)
 --}}
 @use('App\Support\Format')
@@ -140,8 +140,8 @@
         </div>
     @endforeach
 
-    {{-- Tanda tangan: Dibuat oleh, Kepala IT, Direktur (nama dinamis lewat Preferences di langkah 10.15) --}}
-    @include('laporan::pdf._ttd-rekap')
+    {{-- Tanda tangan: kiri Mengetahui Direktur, kanan Dibuat oleh Kepala Unit IT (Preferences, langkah 10.15) --}}
+    @include('pdf._ttd')
 
     {{-- Waktu cetak --}}
     <p class="kecil" style="margin-top: 12px;">Dicetak {{ Format::tanggalJam(now()) }} oleh {{ $pembuat->name }} dari aplikasi {{ config('app.name') }}.</p>

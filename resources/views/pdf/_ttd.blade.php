@@ -1,20 +1,33 @@
 {{--
-    Kolom tanda tangan bersama untuk PDF laporan (langkah 10.4): "Dibuat oleh" (akun yang mencetak) dan "Diketahui oleh".
-    Variabel: $pembuat (User yang mencetak)
+    Kolom tanda tangan bersama semua laporan IT (R10 / langkah 10.15, permintaan Mas Rahman 6 Des 2026):
+    kiri "Mengetahui," Direktur (preference direktur_rsbh2pwk), kanan "Dibuat oleh," Kepala Unit IT (preference kanit_it).
+    Nama kosong = garis titik-titik untuk diisi tangan. Dipakai PDF laporan modul, Laporan Maintenance, Rekap IT (PDF & Print out), rekap Penyalahgunaan.
 --}}
-<table class="ttd" style="margin-top: 22px;">
+@use('App\Support\Preferensi')
+@php
+    // Penanda tangan: [judul, jabatan, nama] kiri lalu kanan
+    $penandaTangan = [
+        // Kiri: direktur
+        ['Mengetahui,', Preferensi::ambil('jabatan_direktur'), Preferensi::ambil('direktur_rsbh2pwk')],
+        // Kanan: kepala unit IT
+        ['Dibuat oleh,', Preferensi::ambil('jabatan_kanit_it'), Preferensi::ambil('kanit_it')],
+    ];
+@endphp
+<table class="ttd" style="margin-top: 22px; page-break-inside: avoid;">
+    {{-- Baris judul + jabatan --}}
     <tr>
-        {{-- Dibuat oleh --}}
-        <td style="width: 50%;">Dibuat oleh,</td>
-        {{-- Diketahui oleh + jabatan dari config --}}
-        <td style="width: 50%;">Diketahui oleh,<br>{{ config('worklog.rs.jabatan_mengetahui') }}</td>
+        @foreach ($penandaTangan as [$judul, $jabatan])
+            {{-- Satu kolom per penanda tangan --}}
+            <td style="width: 50%;">{{ $judul }}<br>{{ $jabatan }}</td>
+        @endforeach
     </tr>
     {{-- Ruang tanda tangan --}}
     <tr><td class="ruang"></td><td class="ruang"></td></tr>
+    {{-- Baris nama --}}
     <tr>
-        {{-- Nama pembuat (akun yang mencetak) + grup --}}
-        <td><strong>{{ $pembuat->name }}</strong><br><span class="kecil">{{ $pembuat->nama_grup }}</span></td>
-        {{-- Nama yang mengetahui (diisi tangan) --}}
-        <td><strong>(.................................)</strong></td>
+        @foreach ($penandaTangan as [, , $nama])
+            {{-- Nama bergaris bawah, atau garis titik-titik kalau belum diisi --}}
+            <td><strong>{!! $nama !== '' ? '<u>'.e($nama).'</u>' : '(.................................)' !!}</strong></td>
+        @endforeach
     </tr>
 </table>

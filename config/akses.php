@@ -104,6 +104,8 @@ return [
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
         'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan']],
+        // Preferences: nama penanda tangan laporan + kop surat (R10 / langkah 10.15)
+        'preferensi' => ['label' => 'Preferences', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'ubah tanda tangan & kop surat']],
     ],
 
     // Tab Master Data (urutan tab): awalan nama route => [label tab, modul hak akses]

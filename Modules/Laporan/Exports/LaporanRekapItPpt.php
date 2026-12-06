@@ -83,7 +83,7 @@ class LaporanRekapItPpt
         // Ukuran slide layar lebar 16:9
         $this->ppt->getLayout()->setDocumentLayout(DocumentLayout::LAYOUT_SCREEN_16X9);
         // Properti dokumen (File › Info di PowerPoint)
-        $this->ppt->getDocumentProperties()->setCreator($this->pembuat)->setTitle('Laporan Rekap IT '.$this->laporan->namaPeriode())->setCompany(config('worklog.rs.nama'));
+        $this->ppt->getDocumentProperties()->setCreator($this->pembuat)->setTitle('Laporan Rekap IT '.$this->laporan->namaPeriode())->setCompany(\App\Support\Preferensi::namaRs());
 
         // Semua bagian (dihitung sekali, disimpan di objek laporan)
         $bagian = $this->laporan->bagian();
@@ -112,7 +112,7 @@ class LaporanRekapItPpt
         // Logo SIMRS
         $slide->createDrawingShape()->setName('Logo')->setPath(public_path('Theme/assets/img/logosimrsaja.png'))->setHeight(70)->setOffsetX(70)->setOffsetY(110);
         // Nama RS + unit IT
-        $this->teks($slide, 160, 112, 720, 70, [[config('worklog.rs.nama'), 20, true, self::TEKS], [config('worklog.rs.unit'), 13, false, self::SEKUNDER]]);
+        $this->teks($slide, 160, 112, 720, 70, [[\App\Support\Preferensi::namaRs(), 20, true, self::TEKS], [\App\Support\Preferensi::ambil('kop_unit'), 13, false, self::SEKUNDER]]);
         // Judul besar
         $this->teks($slide, 70, 230, 820, 60, [['LAPORAN REKAP IT', 36, true, self::TOSCA]]);
         // Periode + pembanding
@@ -285,7 +285,7 @@ class LaporanRekapItPpt
         // Subjudul (periode) di kanan
         $this->teks($slide, 680, 26, 240, 30, [[$subjudul, 11, false, self::SEKUNDER]], Alignment::HORIZONTAL_RIGHT);
         // Kaki: nama RS + nomor slide
-        $this->teks($slide, 40, 512, 880, 22, [[config('worklog.rs.nama').' · Laporan Rekap IT · '.$this->ppt->getSlideCount(), 9, false, self::SEKUNDER]], Alignment::HORIZONTAL_RIGHT);
+        $this->teks($slide, 40, 512, 880, 22, [[\App\Support\Preferensi::namaRs().' · Laporan Rekap IT · '.$this->ppt->getSlideCount(), 9, false, self::SEKUNDER]], Alignment::HORIZONTAL_RIGHT);
 
         // Slide siap diisi
         return $slide;

@@ -89,6 +89,12 @@ Route::middleware('auth')->group(function () {
         }
     });
 
+    // ===== Preferences (R10 / langkah 10.15): tanda tangan laporan + kop surat =====
+    // Form semua preference
+    Route::get('preferensi', [\App\Http\Controllers\PreferensiController::class, 'edit'])->name('preferensi.edit')->middleware('akses:preferensi,lihat');
+    // Simpan
+    Route::put('preferensi', [\App\Http\Controllers\PreferensiController::class, 'update'])->name('preferensi.update')->middleware('akses:preferensi,ubah');
+
     // ===== Pengaturan: pengguna, grup, privilege =====
     // Kelola akun pengguna: /pengguna (daftar, buat, ubah; tanpa hapus)
     Route::resource('pengguna', PenggunaController::class)->except(['show', 'destroy'])->parameters(['pengguna' => 'pengguna'])

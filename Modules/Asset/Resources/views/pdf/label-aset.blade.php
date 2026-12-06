@@ -36,7 +36,7 @@
                 @foreach ($baris as $a)
                     <td class="label">
                         {{-- Nama RS + unit IT --}}
-                        <div class="rs">{{ config('worklog.rs.nama') }} · ASET IT</div>
+                        <div class="rs">{{ \App\Support\Preferensi::ambil('kop_nama_rs') }} · ASET IT</div>
                         {{-- Kode aset --}}
                         <div class="kode">{{ $a->kode_asset }}</div>
                         {{-- Jenis + merk --}}

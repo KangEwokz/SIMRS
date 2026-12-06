@@ -68,22 +68,7 @@
         @endforelse
     </table>
 
-    {{-- Kolom tanda tangan --}}
-    <table class="ttd" style="margin-top: 22px;">
-        <tr>
-            {{-- Dibuat oleh --}}
-            <td style="width: 50%;">Dibuat oleh,</td>
-            {{-- Diketahui oleh --}}
-            <td style="width: 50%;">Diketahui oleh,<br>{{ config('worklog.rs.jabatan_mengetahui') }}</td>
-        </tr>
-        {{-- Ruang tanda tangan --}}
-        <tr><td class="ruang"></td><td class="ruang"></td></tr>
-        <tr>
-            {{-- Nama pembuat (akun yang mencetak) --}}
-            <td><strong>{{ $pembuat->name }}</strong><br><span class="kecil">{{ $pembuat->nama_grup }}</span></td>
-            {{-- Nama yang mengetahui (diisi tangan) --}}
-            <td><strong>(.................................)</strong></td>
-        </tr>
-    </table>
+    {{-- Kolom tanda tangan: kiri Direktur, kanan Kepala Unit IT (Preferences) --}}
+    @include('pdf._ttd')
 </body>
 </html>
