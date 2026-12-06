@@ -8,9 +8,11 @@
     <x-slot name="breadcrumb">Pekerjaan › Surat Keluar › Detail</x-slot>
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
-        {{-- Cetak PDF --}}
         @akses('surat_keluar', 'cetak')
-            <x-secondary-button :href="route('surat-keluar.pdf', $surat)" target="_blank">Cetak PDF</x-secondary-button>
+            {{-- Review: PDF dibuka di tab baru --}}
+            <x-secondary-button :href="route('surat-keluar.pdf', $surat)" target="_blank" rel="noopener">Review</x-secondary-button>
+            {{-- Unduh PDF --}}
+            <x-secondary-button :href="route('surat-keluar.pdf', [$surat, 'unduh' => 1])">Unduh PDF</x-secondary-button>
         @endakses
         {{-- Unduh Word --}}
         @akses('surat_keluar', 'ekspor')
@@ -22,46 +24,49 @@
         @endakses
     </x-slot>
 
-    <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
-        {{-- ===== Kiri: pratinjau surat ===== --}}
-        <x-kartu :padding="false">
-            @akses('surat_keluar', 'cetak')
-                {{-- PDF tampil langsung di halaman --}}
-                <iframe src="{{ route('surat-keluar.pdf', $surat) }}#view=FitH" title="Pratinjau surat {{ $surat->nomor }}" class="h-[80vh] w-full rounded-xl"></iframe>
-            @else
-                {{-- Tanpa izin cetak --}}
-                <p class="p-6 text-sm text-teks-sekunder">Pratinjau surat butuh izin Cetak.</p>
-            @endakses
+    <div class="grid items-start gap-6 lg:grid-cols-3">
+        {{-- ===== Kiri (2/3): data surat ===== --}}
+        <x-kartu class="lg:col-span-2">
+            {{-- Kepala kartu: jenis + badge sifat & scan --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis pb-4">
+                <div>
+                    {{-- Jenis --}}
+                    <p class="text-xs font-semibold uppercase tracking-wide text-teks-sekunder">{{ $surat->jenis->nama }}</p>
+                    {{-- Perihal --}}
+                    <h2 class="mt-1 text-lg font-bold">{{ $surat->perihal }}</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    {{-- Sifat --}}
+                    <x-badge :warna="$surat->sifat === 'penting' ? 'antri' : 'netral'">{{ $surat->labelSifat() }}</x-badge>
+                    {{-- Status scan --}}
+                    <x-badge :warna="$surat->file_scan ? 'selesai' : 'rusak'">{{ $surat->file_scan ? 'Scan TTD ada' : 'Belum discan' }}</x-badge>
+                </div>
+            </div>
+
+            {{-- Rincian dua kolom: label kecil di atas, nilai di bawah --}}
+            <dl class="mt-4 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+                {{-- Nomor --}}
+                <div><dt class="text-xs text-teks-sekunder">Nomor</dt><dd class="mt-0.5 font-mono font-semibold">{{ $surat->nomor }}</dd></div>
+                {{-- Tanggal --}}
+                <div><dt class="text-xs text-teks-sekunder">Tanggal surat</dt><dd class="mt-0.5 tabular-nums">{{ Format::tanggal($surat->tanggal) }}</dd></div>
+                {{-- Kepada --}}
+                <div><dt class="text-xs text-teks-sekunder">Kepada</dt><dd class="mt-0.5">{!! nl2br(e($surat->tujuan)) !!}</dd></div>
+                {{-- Lamp --}}
+                <div><dt class="text-xs text-teks-sekunder">Lamp</dt><dd class="mt-0.5">{{ $surat->lampiran ?: '-' }}</dd></div>
+                {{-- Mengetahui --}}
+                <div><dt class="text-xs text-teks-sekunder">Mengetahui (TTD kiri)</dt><dd class="mt-0.5">{{ $surat->mengetahui_nama ?: '(nama belum diisi)' }}<div class="text-xs text-teks-sekunder">{{ $surat->mengetahui_jabatan }}</div></dd></div>
+                {{-- Dibuat oleh --}}
+                <div><dt class="text-xs text-teks-sekunder">Dibuat oleh (TTD kanan)</dt><dd class="mt-0.5">{{ $surat->pembuat_nama ?: '(nama belum diisi)' }}<div class="text-xs text-teks-sekunder">{{ $surat->pembuat_jabatan }}</div></dd></div>
+                {{-- Dicatat --}}
+                <div class="sm:col-span-2"><dt class="text-xs text-teks-sekunder">Dicatat</dt><dd class="mt-0.5">{{ $surat->pembuat?->name }} · {{ Format::tanggalJam($surat->created_at) }}</dd></div>
+            </dl>
+
+            {{-- Catatan nama TTD tersimpan --}}
+            <p class="mt-5 border-t border-garis pt-4 text-xs text-teks-sekunder">Isi surat lengkap: klik <strong>Review</strong> (PDF terbuka di tab baru). Nama penanda tangan disimpan saat surat disimpan; kalau pejabat di Setting Parameter berganti, buka Ubah lalu Simpan untuk memperbarui.</p>
         </x-kartu>
 
-        {{-- ===== Kanan: data, scan, lampiran ===== --}}
+        {{-- ===== Kanan (1/3): scan, lampiran, hapus ===== --}}
         <div class="flex flex-col gap-6">
-            {{-- Data surat --}}
-            <x-kartu>
-                <dl class="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-sm">
-                    {{-- Jenis --}}
-                    <dt class="text-teks-sekunder">Jenis</dt><dd>{{ $surat->jenis->nama }}</dd>
-                    {{-- Tanggal --}}
-                    <dt class="text-teks-sekunder">Tanggal</dt><dd class="tabular-nums">{{ Format::tanggal($surat->tanggal) }}</dd>
-                    {{-- Sifat --}}
-                    <dt class="text-teks-sekunder">Sifat</dt><dd>{{ $surat->labelSifat() }}</dd>
-                    {{-- Perihal --}}
-                    <dt class="text-teks-sekunder">Perihal</dt><dd class="font-semibold">{{ $surat->perihal }}</dd>
-                    {{-- Lamp --}}
-                    <dt class="text-teks-sekunder">Lamp</dt><dd>{{ $surat->lampiran ?: '-' }}</dd>
-                    {{-- Tujuan --}}
-                    <dt class="text-teks-sekunder">Kepada</dt><dd>{!! nl2br(e($surat->tujuan)) !!}</dd>
-                    {{-- Mengetahui --}}
-                    <dt class="text-teks-sekunder">Mengetahui</dt><dd>{{ $surat->mengetahui_jabatan }}<br><span class="text-teks-sekunder">{{ $surat->mengetahui_nama ?: '(nama belum diisi)' }}</span></dd>
-                    {{-- Dibuat oleh --}}
-                    <dt class="text-teks-sekunder">Dibuat oleh</dt><dd>{{ $surat->pembuat_jabatan }}<br><span class="text-teks-sekunder">{{ $surat->pembuat_nama ?: '(nama belum diisi)' }}</span></dd>
-                    {{-- Akun pembuat --}}
-                    <dt class="text-teks-sekunder">Dicatat</dt><dd>{{ $surat->pembuat?->name }} · {{ Format::tanggalJam($surat->created_at) }}</dd>
-                </dl>
-                {{-- Catatan nama TTD tersimpan --}}
-                <p class="mt-3 text-xs text-teks-sekunder">Nama penanda tangan disimpan saat surat disimpan. Kalau pejabat di Setting Parameter berganti, buka Ubah lalu Simpan untuk memperbarui.</p>
-            </x-kartu>
-
             {{-- Scan surat ber-TTD --}}
             <x-kartu>
                 {{-- Judul --}}

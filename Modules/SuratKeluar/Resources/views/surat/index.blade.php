@@ -115,9 +115,9 @@
                     {{-- Aksi --}}
                     <td class="whitespace-nowrap text-right">
                         <div class="inline-flex items-center gap-3">
-                            {{-- PDF --}}
+                            {{-- Review: PDF di tab baru --}}
                             @akses('surat_keluar', 'cetak')
-                                <a href="{{ route('surat-keluar.pdf', $s) }}" target="_blank" class="text-sm font-semibold text-aksen hover:underline">PDF</a>
+                                <a href="{{ route('surat-keluar.pdf', $s) }}" target="_blank" rel="noopener" class="text-sm font-semibold text-aksen hover:underline">Review</a>
                             @endakses
                             {{-- Word --}}
                             @akses('surat_keluar', 'ekspor')
