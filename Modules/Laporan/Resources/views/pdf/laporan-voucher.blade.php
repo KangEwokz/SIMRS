@@ -123,7 +123,7 @@
         @endif
 
         {{-- Waktu cetak --}}
-        <p class="kecil" style="margin-top: 12px;">Status "dipakai" sesuai cek pemakaian terakhir di modul Voucher. Dicetak {{ Format::tanggalJam(now()) }} oleh {{ $pembuat->name }} dari aplikasi {{ config('app.name') }}.</p>
+        <p class="kecil" style="margin-top: 12px;">Status "dipakai" sesuai cek pemakaian terakhir di modul Voucher.</p>
     </div>
 </body>
 </html>

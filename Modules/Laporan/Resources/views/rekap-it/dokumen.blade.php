@@ -144,7 +144,6 @@
     @include('pdf._ttd')
 
     {{-- Waktu cetak --}}
-    <p class="kecil" style="margin-top: 12px;">Dicetak {{ Format::tanggalJam(now()) }} oleh {{ $pembuat->name }} dari aplikasi {{ config('app.name') }}.</p>
 
     @if ($modeBrowser)
         {{-- Print out: buka dialog cetak browser setelah halaman (dan logo) selesai dimuat --}}

@@ -177,7 +177,7 @@
         @endif
 
         {{-- Waktu cetak --}}
-        <p class="kecil" style="margin-top: 12px;">Dicetak {{ Format::tanggalJam(now()) }} oleh {{ $pembuat->name }} dari aplikasi {{ config('app.name') }}. Berisi data pribadi pegawai, jangan disebarkan di luar keperluan dinas.</p>
+        <p class="kecil" style="margin-top: 12px;">Berisi data pribadi pegawai, jangan disebarkan di luar keperluan dinas.</p>
     </div>
 </body>
 </html>

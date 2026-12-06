@@ -159,7 +159,6 @@
         </table>
         @endforeach
         {{-- Waktu cetak --}}
-        <p class="kecil" style="margin-top: 12px;">Dicetak {{ Format::tanggalJam(now()) }} oleh {{ $pembuat->name }} dari aplikasi {{ config('app.name') }}.</p>
     </div>
 </body>
 </html>
