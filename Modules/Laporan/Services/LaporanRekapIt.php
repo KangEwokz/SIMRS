@@ -209,7 +209,7 @@ class LaporanRekapIt
             // Kepatuhan
             ['label' => 'Kepatuhan', 'nilai' => $r['persen'].'%', 'keterangan' => $r['itemSelesai'].' dari '.$r['itemSeharusnya'].' item tercentang'],
             // Shift lengkap
-            ['label' => 'Shift lengkap', 'nilai' => $r['lengkap'], 'keterangan' => 'dari '.$r['shiftSelesai'].' shift yang sudah lewat'],
+            ['label' => 'Shift lengkap', 'nilai' => $r['lengkap'], 'keterangan' => 'dari '.$r['shiftSelesai'].' shift yang sudah lewat'.($r['libur'] ? ' · '.$r['libur'].' shift libur tidak dihitung' : '')],
             // Shift sebagian (dikerjakan petugas tapi tidak lengkap)
             ['label' => 'Shift sebagian', 'nilai' => $r['sebagian'], 'keterangan' => $persenSebagian.'% dari shift · dirinci per petugas', 'warna' => $r['sebagian'] ? 'antri' : null],
             // Shift terlewat
@@ -227,7 +227,7 @@ class LaporanRekapIt
                 $this->tabel('Kepatuhan per petugas', ['Petugas', 'Shift', 'Item', 'Lengkap', 'Sebagian', 'Sebagian %', 'Kepatuhan'], $petugas->map(fn ($p) => [$p->nama, (int) $p->shift, (int) $p->item, (int) $p->lengkap, (int) $p->sebagian, $p->persenSebagian.'%', $p->persen.'%'])),
             ],
             // Keterangan
-            catatan: 'Kepatuhan petugas = shift lengkap ÷ shift yang ia kerjakan. Shift sebagian = ada item dicentang tapi belum semua; shift yang dikerjakan 2 petugas dihitung untuk keduanya. Shift terlewat tidak punya petugas (belum ada jadwal jaga).',
+            catatan: 'Kepatuhan petugas = shift lengkap ÷ shift yang ia kerjakan. Shift sebagian = ada item dicentang tapi belum semua; shift yang dikerjakan 2 petugas dihitung untuk keduanya. Shift terlewat tidak punya petugas (belum ada jadwal jaga). Hari Minggu & tanggal merah (Master Data › Hari libur) tidak dihitung, kecuali shift itu tetap diisi.',
         );
     }
 

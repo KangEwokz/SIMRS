@@ -17,7 +17,7 @@
             {{-- Persen kepatuhan --}}
             <x-kpi label="Kepatuhan" :keterangan="$ringkasan['itemSelesai'].' dari '.$ringkasan['itemSeharusnya'].' item tercentang'">{{ $ringkasan['persen'] }}%</x-kpi>
             {{-- Shift lengkap / sebagian --}}
-            <x-kpi label="Shift lengkap" :keterangan="$ringkasan['sebagian'].' sebagian · dari '.$ringkasan['shiftSelesai'].' shift yang sudah lewat'">{{ $ringkasan['lengkap'] }}</x-kpi>
+            <x-kpi label="Shift lengkap" :keterangan="$ringkasan['sebagian'].' sebagian · dari '.$ringkasan['shiftSelesai'].' shift yang sudah lewat'.($ringkasan['libur'] ? ' · '.$ringkasan['libur'].' shift libur tidak dihitung' : '')">{{ $ringkasan['lengkap'] }}</x-kpi>
             {{-- Shift terlewat --}}
             <x-kpi label="Shift terlewat" keterangan="tidak ada item dicentang"><span class="{{ $ringkasan['terlewat'] ? 'text-rusak' : '' }}">{{ $ringkasan['terlewat'] }}</span></x-kpi>
             {{-- Temuan --}}

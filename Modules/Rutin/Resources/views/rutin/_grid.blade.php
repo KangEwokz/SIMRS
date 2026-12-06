@@ -15,7 +15,11 @@
         'berjalan' => 'bg-aksen-tint text-aksen border border-aksen',
         // Belum waktunya: abu dengan garis putus-putus
         'belum' => 'bg-latar-tab text-teks-sekunder border border-dashed border-[#B9C6CD]',
+        // Libur (Minggu / tanggal merah) tanpa centang: abu bergaris, tidak dihitung
+        'libur' => 'bg-[repeating-linear-gradient(135deg,#EEF1F3_0_6px,#F7F9FA_6px_12px)] text-teks-sekunder',
     ];
+    // Label status untuk keterangan saat kursor di atas sel
+    $label = ['lengkap' => 'lengkap', 'sebagian' => 'sebagian', 'terlewat' => 'terlewat', 'berjalan' => 'sedang berjalan', 'belum' => 'belum waktunya', 'libur' => 'libur'];
     // Jumlah kolom hari
     $jumlahHari = count($rekap['hari']);
 @endphp
@@ -32,6 +36,8 @@
     <span class="flex items-center gap-1.5"><span class="size-3.5 rounded border border-aksen bg-aksen-tint"></span>Sedang berjalan</span>
     {{-- Belum waktunya --}}
     <span class="flex items-center gap-1.5"><span class="size-3.5 rounded border border-dashed border-[#B9C6CD] bg-latar-tab"></span>Belum waktunya</span>
+    {{-- Libur: Minggu / tanggal merah, tidak dihitung kecuali diisi --}}
+    <span class="flex items-center gap-1.5"><span class="size-3.5 rounded bg-[repeating-linear-gradient(135deg,#E3E8EC_0_3px,#F7F9FA_3px_6px)]"></span>Libur (Minggu / tanggal merah, tidak dihitung)</span>
 </div>
 
 {{-- Grid bisa digeser ke samping di layar sempit --}}
@@ -44,7 +50,7 @@
             <span></span>
             {{-- Satu judul per hari; hari ini tosca --}}
             @foreach ($rekap['hari'] as $tgl)
-                <span class="text-center text-xs font-semibold {{ $tgl->isSameDay(Shift::tanggalUntuk()) ? 'text-aksen' : 'text-teks-sekunder' }}">{{ $jumlahHari > 10 ? $tgl->format('j') : $tgl->translatedFormat('D j') }}</span>
+                <span title="{{ $rekap['libur'][$tgl->toDateString()] ?? '' }}" class="text-center text-xs font-semibold {{ $tgl->isSameDay(Shift::tanggalUntuk()) ? 'text-aksen' : (isset($rekap['libur'][$tgl->toDateString()]) ? 'text-rusak' : 'text-teks-sekunder') }}">{{ $jumlahHari > 10 ? $tgl->format('j') : $tgl->translatedFormat('D j') }}</span>
             @endforeach
         </div>
 
@@ -56,10 +62,10 @@
                 {{-- Satu sel per hari --}}
                 @foreach ($rekap['baris'][$shift->value] as $sel)
                     {{-- Sel berwarna sesuai status; title untuk keterangan saat kursor di atasnya --}}
-                    <div title="{{ $sel['tanggal']->translatedFormat('j M') }} · {{ $shift->label() }}: {{ $sel['status'] }}"
+                    <div title="{{ $sel['tanggal']->translatedFormat('j M') }} · {{ $shift->label() }}: {{ $label[$sel['status']] }}{{ $sel['libur'] ? ' · libur: '.$sel['libur'] : '' }}"
                          class="flex h-11 items-center justify-center rounded-lg text-[13px] font-semibold tabular-nums {{ $gaya[$sel['status']] }}">
-                        {{-- Belum waktunya: tanda strip; lainnya jumlah/total --}}
-                        {{ $sel['status'] === 'belum' ? '–' : $sel['jumlah'].'/'.$rekap['totalItem'] }}
+                        {{-- Belum waktunya: tanda strip; libur: "L"; lainnya jumlah/total --}}
+                        {{ match ($sel['status']) { 'belum' => '–', 'libur' => 'L', default => $sel['jumlah'].'/'.$rekap['totalItem'] } }}
                     </div>
                 @endforeach
             </div>

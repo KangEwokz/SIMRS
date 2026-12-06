@@ -98,6 +98,8 @@ return [
         'master_ip_unit' => ['label' => 'IP per unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Jenis backup (revisi Rekap IT 5 Des 2026), pilihan di form Catatan Backup
         'master_jenis_backup' => ['label' => 'Jenis backup', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Master hari libur (tanggal merah / cuti bersama, dipakai kepatuhan Pekerjaan Rutin; R10 6 Des 2026)
+        'master_hari_libur' => ['label' => 'Hari libur', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
 
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
@@ -122,6 +124,8 @@ return [
         'master.ip-unit' => ['IP per unit', 'master_ip_unit'],
         // Tab jenis backup
         'master.jenis-backup' => ['Jenis backup', 'master_jenis_backup'],
+        // Tab hari libur
+        'master.hari-libur' => ['Hari libur', 'master_hari_libur'],
     ],
 
 ];

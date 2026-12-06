@@ -225,15 +225,51 @@ class RutinTest extends TestCase
         $this->assertSame('sebagian', $rekap['baris']['siang'][1]['status']);
         // 8 Nov pagi sedang berjalan
         $this->assertSame('berjalan', $rekap['baris']['pagi'][2]['status']);
-        // 8 Nov siang belum waktunya
-        $this->assertSame('belum', $rekap['baris']['siang'][2]['status']);
-        // Ringkasan: 4 shift lewat, 7 dari 12 item = 58%, 1 terlewat, 2 lengkap
-        $this->assertSame(['itemSelesai' => 7, 'itemSeharusnya' => 12, 'terlewat' => 1, 'lengkap' => 2, 'shiftSelesai' => 4, 'persen' => 58], $rekap['ringkasan']);
+        // 8 Nov (hari Minggu) siang belum dicentang: libur, bukan "belum waktunya"
+        $this->assertSame('libur', $rekap['baris']['siang'][2]['status']);
+        // Ringkasan: 4 shift lewat, 7 dari 12 item = 58%, 1 terlewat, 2 lengkap, 1 shift libur kosong
+        $this->assertSame(['itemSelesai' => 7, 'itemSeharusnya' => 12, 'terlewat' => 1, 'lengkap' => 2, 'shiftSelesai' => 4, 'libur' => 1, 'persen' => 58], $rekap['ringkasan']);
 
         // Halaman checklist menampilkan grid dan ringkasan
         $this->actingAs($this->staf)->get('/rutin')->assertSee('Kepatuhan per shift')->assertSee('Shift terlewat');
         // Halaman rekap bulanan terbuka
         $this->actingAs($this->staf)->get('/rutin/rekap?bulan=2026-11')->assertOk()->assertSee('Rekap kepatuhan November 2026');
+    }
+
+    // Hari libur (R10 6 Des 2026): Minggu & tanggal di master Hari Libur tanpa centang tidak dihitung; yang tetap diisi dihitung
+    public function test_hari_libur_tidak_dihitung(): void
+    {
+        // Id item checklist (3 item)
+        $items = ChecklistItem::orderBy('urutan')->pluck('id');
+        // Id petugas
+        $petugas = Petugas::where('kode', 'PTG-02')->value('id');
+        // Fungsi pencentang: tanggal, shift, jumlah item
+        $centang = fn (string $tgl, string $shift, int $n) => $items->take($n)->each(fn ($id) => MorningCheck::create(['tanggal' => $tgl, 'shift' => $shift, 'checklist_item_id' => $id, 'status' => 'selesai', 'petugas_id' => $petugas, 'jam' => '08:00:00']));
+        // 2 Nov (Senin) dicatat sebagai tanggal merah
+        \App\Models\HariLibur::create(['tanggal' => '2026-11-02', 'keterangan' => 'Libur uji']);
+        // 3 Nov (Selasa) libur tapi nonaktif → tetap hari kerja
+        \App\Models\HariLibur::create(['tanggal' => '2026-11-03', 'keterangan' => 'Nonaktif', 'is_active' => false]);
+        // 1 Nov (Minggu): pagi tetap dikerjakan lengkap, siang kosong
+        $centang('2026-11-01', 'pagi', 3);
+        // 3 Nov: pagi lengkap, siang kosong (terlewat)
+        $centang('2026-11-03', 'pagi', 3);
+
+        // Rekap 1–3 Nov
+        $rekap = (new \Modules\Rutin\Services\KepatuhanRutin())->rentang(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-03'));
+
+        // Minggu pagi yang diisi tetap dihitung lengkap, siang kosong = libur
+        $this->assertSame(['lengkap', 'libur'], [$rekap['baris']['pagi'][0]['status'], $rekap['baris']['siang'][0]['status']]);
+        // Tanggal merah kosong = libur (dengan keterangan)
+        $this->assertSame(['libur', 'Libur uji'], [$rekap['baris']['pagi'][1]['status'], $rekap['baris']['pagi'][1]['libur']]);
+        // Libur nonaktif tidak berlaku: siang 3 Nov terlewat
+        $this->assertSame('terlewat', $rekap['baris']['siang'][2]['status']);
+        // Seharusnya hanya 3 shift (Minggu pagi + 3 Nov pagi & siang), 6 dari 9 item = 67%, 3 shift libur kosong
+        $this->assertSame(['itemSelesai' => 6, 'itemSeharusnya' => 9, 'terlewat' => 1, 'lengkap' => 2, 'shiftSelesai' => 3, 'libur' => 3, 'persen' => 67], $rekap['ringkasan']);
+
+        // Per item laporan: seharusnya = 3 shift
+        $item = (new \Modules\Laporan\Services\LaporanRutin(\Modules\Laporan\Support\Periode::rentang('2026-11-01', '2026-11-03')))->perItem()->first();
+        // Dicentang 2 dari 3
+        $this->assertSame([2, 3], [(int) $item->jumlah, $item->seharusnya]);
     }
 
     // Seeder 30 hari: ada data, dan tidak ada centang di shift masa depan

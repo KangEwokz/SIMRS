@@ -6,7 +6,7 @@
 @use('App\Support\Format')
 @php
     // Warna latar per status sel kepatuhan
-    $warnaStatus = ['lengkap' => '#D4EDDC', 'sebagian' => '#FBE3CC', 'terlewat' => '#F8D4D0', 'berjalan' => '#E3F1EF', 'belum' => '#F5F7F8'];
+    $warnaStatus = ['lengkap' => '#D4EDDC', 'sebagian' => '#FBE3CC', 'terlewat' => '#F8D4D0', 'berjalan' => '#E3F1EF', 'belum' => '#F5F7F8', 'libur' => '#E3E8EC'];
     // Sel per tanggal: [Y-m-d => [shift => sel]]
     $perTanggal = [];
     // Isi dari baris KepatuhanRutin
@@ -59,7 +59,7 @@
             {{-- Kepatuhan --}}
             <td><div class="kecil">Kepatuhan</div><div class="angka">{{ $ringkasan['persen'] }}%</div><div class="kecil">{{ $ringkasan['itemSelesai'] }} dari {{ $ringkasan['itemSeharusnya'] }} item</div></td>
             {{-- Lengkap --}}
-            <td><div class="kecil">Shift lengkap</div><div class="angka">{{ $ringkasan['lengkap'] }}</div><div class="kecil">{{ $ringkasan['sebagian'] }} sebagian · {{ $ringkasan['shiftSelesai'] }} shift lewat</div></td>
+            <td><div class="kecil">Shift lengkap</div><div class="angka">{{ $ringkasan['lengkap'] }}</div><div class="kecil">{{ $ringkasan['sebagian'] }} sebagian · {{ $ringkasan['shiftSelesai'] }} shift lewat{{ $ringkasan['libur'] ? ' · '.$ringkasan['libur'].' libur tidak dihitung' : '' }}</div></td>
             {{-- Terlewat --}}
             <td><div class="kecil">Shift terlewat</div><div class="angka">{{ $ringkasan['terlewat'] }}</div><div class="kecil">tidak ada item dicentang</div></td>
             {{-- Temuan --}}
@@ -86,7 +86,7 @@
                                     {{-- Satu sel per shift, berwarna sesuai status --}}
                                     @foreach (Shift::cases() as $s)
                                         @php($sel = $selShift[$s->value])
-                                        <td style="background: {{ $warnaStatus[$sel['status']] }};">{{ $sel['status'] === 'belum' ? '–' : $sel['jumlah'] }}</td>
+                                        <td style="background: {{ $warnaStatus[$sel['status']] }};">{{ match ($sel['status']) { 'belum' => '–', 'libur' => 'L', default => $sel['jumlah'] } }}</td>
                                     @endforeach
                                 </tr>
                             @endforeach
@@ -96,7 +96,7 @@
             </tr>
         </table>
     {{-- Keterangan warna --}}
-    <p class="kecil">Hijau = lengkap · oranye = sebagian · merah = terlewat · abu = belum waktunya.</p>
+    <p class="kecil">Hijau = lengkap · oranye = sebagian · merah = terlewat · abu = belum waktunya · L = libur (Minggu / tanggal merah, tidak dihitung kecuali diisi).</p>
     @else
         {{-- Rentang panjang: tren kepatuhan per minggu / bulan --}}
         <h2>Kepatuhan {{ $laporan->periode->judulTren() }}</h2>

@@ -26,7 +26,7 @@ class LaporanRutinExport implements WithMultipleSheets
         // Ringkasan angka
         $r = $l->ringkasan();
         // Label status sel grid
-        $labelStatus = ['lengkap' => 'Lengkap', 'sebagian' => 'Sebagian', 'terlewat' => 'Terlewat', 'berjalan' => 'Sedang berjalan', 'belum' => 'Belum waktunya'];
+        $labelStatus = ['lengkap' => 'Lengkap', 'sebagian' => 'Sebagian', 'terlewat' => 'Terlewat', 'berjalan' => 'Sedang berjalan', 'belum' => 'Belum waktunya', 'libur' => 'Libur (tidak dihitung)'];
 
         // Baris kepatuhan harian: satu baris per tanggal × shift
         $harian = collect($l->kepatuhan()['baris'])
@@ -57,6 +57,8 @@ class LaporanRutinExport implements WithMultipleSheets
                 ['Shift sebagian', $r['sebagian']],
                 // Terlewat
                 ['Shift terlewat', $r['terlewat']],
+                // Shift libur kosong (Minggu / tanggal merah, tidak dihitung)
+                ['Shift libur tidak dihitung', $r['libur']],
                 // Temuan
                 ['Temuan', $r['temuan']],
                 // Temuan jadi tiket

@@ -6,6 +6,8 @@ use App\Http\Controllers\Master\ChecklistItemController;
 use App\Http\Controllers\Master\IpUnitController;
 // Controller master jenis backup (revisi Rekap IT 5 Des 2026)
 use App\Http\Controllers\Master\JenisBackupController;
+// Controller master hari libur (R10 6 Des 2026)
+use App\Http\Controllers\Master\HariLiburController;
 // Controller master kategori perbaikan
 use App\Http\Controllers\Master\KategoriPerbaikanController;
 // Controller master perangkat
@@ -68,6 +70,8 @@ Route::middleware('auth')->group(function () {
             'ip-unit' => [IpUnitController::class, 'ip_unit', 'master_ip_unit'],
             // /master/jenis-backup (revisi Rekap IT 5 Des 2026)
             'jenis-backup' => [JenisBackupController::class, 'jenis_backup', 'master_jenis_backup'],
+            // /master/hari-libur (R10 6 Des 2026)
+            'hari-libur' => [HariLiburController::class, 'hari_libur', 'master_hari_libur'],
         ];
 
         // Daftarkan route yang sama untuk setiap master
