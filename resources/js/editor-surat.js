@@ -11,6 +11,8 @@ import 'jodit/esm/plugins/all.js';
 import bahasaIndonesia from 'jodit/esm/langs/id.js';
 // Gaya tampilan editor
 import 'jodit/es2021/jodit.min.css';
+// Gaya tambahan: tombol Template & Hari/Tanggal dibuat menonjol (kontras)
+import '../css/editor-surat.css';
 
 // Daftarkan bahasa Indonesia
 Jodit.lang.id = bahasaIndonesia;
@@ -167,7 +169,9 @@ document.querySelectorAll('textarea[data-editor-surat]').forEach((area) => {
             // Tombol "Template": ganti isi editor dengan template jenis surat terpilih
             templateSurat: {
                 // Tulisan tombol
-                text: 'Template',
+                text: '📄 Template',
+                // Kelas gaya: tombol sekunder menonjol (garis tosca), lihat editor-surat.css
+                mods: { simrs: 'template' },
                 // Keterangan saat kursor di atas tombol
                 tooltip: 'Isi dengan template jenis surat yang dipilih',
                 // Saat diklik
@@ -193,7 +197,9 @@ document.querySelectorAll('textarea[data-editor-surat]').forEach((area) => {
             // Tombol "Hari/Tanggal": sisipkan penanda [HARI_TANGGAL] di posisi kursor (Berita Acara)
             hariTanggal: {
                 // Tulisan tombol
-                text: 'Hari/Tanggal',
+                text: '📅 Hari/Tanggal',
+                // Kelas gaya: tombol utama tosca, lihat editor-surat.css
+                mods: { simrs: 'hari-tanggal' },
                 // Keterangan
                 tooltip: 'Sisipkan "Pada hari … Tanggal … Bulan … Tahun … Di …" (Berita Acara)',
                 // Saat diklik

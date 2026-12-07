@@ -17,6 +17,8 @@ use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Element\Section;
 // Satuan ukuran
 use PhpOffice\PhpWord\Shared\Converter;
+// Pengaturan global PhpWord (escape karakter XML)
+use PhpOffice\PhpWord\Settings;
 
 // Surat Keluar sebagai file Word .docx (R10 6 Des 2026) yang masih bisa diedit: kop, nomor, tujuan, isi (dari HTML editor), TTD.
 class SuratKeluarWord
@@ -35,6 +37,9 @@ class SuratKeluarWord
     // Buat file .docx di folder sementara, kembalikan path-nya
     public function simpanSementara(): string
     {
+        // Karakter khusus XML (&, <, >) di teks wajib di-escape; bawaan PhpWord TIDAK, sehingga isi berisi "&"
+        // (mis. "Medis & Penunjang") membuat file .docx rusak dan tidak bisa dibuka Word (perbaikan 7 Des 2026)
+        Settings::setOutputEscapingEnabled(true);
         // Dokumen baru
         $word = new PhpWord();
         // Font bawaan 11 pt
@@ -219,6 +224,21 @@ class SuratKeluarWord
                 // Atribut width lama dibuang
                 $s->removeAttribute('width');
             }
+        }
+
+        // Nama font hasil tempel (mis. Google Docs: font-family:'Google Sans Text', sans-serif) dirapikan jadi satu nama tanpa
+        // tanda kutip; font web yang tidak umum di Word diganti Times New Roman supaya tampilan surat tetap seragam
+        foreach ((new \DOMXPath($dom))->query('//*[@style]') as $el) {
+            // Ganti font-family di style
+            $el->setAttribute('style', preg_replace_callback('/font-family\s*:\s*([^;]+)/i', function ($m) {
+                // Nama pertama tanpa kutip
+                $nama = trim(explode(',', $m[1])[0], " '\"");
+                // Font yang tersedia di Word kantor dipertahankan, selain itu Times New Roman
+                $nama = in_array(mb_strtolower($nama), ['arial', 'calibri', 'cambria', 'times new roman', 'tahoma', 'verdana', 'georgia', 'courier new', 'segoe ui', 'bookman old style', 'century gothic'], true) ? $nama : self::FONT;
+
+                // Style baru
+                return 'font-family:'.$nama;
+            }, $el->getAttribute('style')));
         }
 
         // Judul kolom: tebal & rata tengah kalau belum diatur

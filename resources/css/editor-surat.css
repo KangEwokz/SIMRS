@@ -1,0 +1,66 @@
+/* Gaya tambahan editor Jodit Surat Keluar (11.2, permintaan Mas Rahman 7 Des 2026):
+   tombol buatan sendiri dibuat menonjol supaya mudah ditemukan di antara ikon toolbar.
+   Kelas dari opsi mods Jodit: jodit-toolbar-button_simrs_<nilai> */
+
+/* Tombol Hari/Tanggal: latar tosca, tulisan putih tebal (tombol utama) */
+.jodit-toolbar-button_simrs_hari-tanggal .jodit-toolbar-button__button {
+    /* Latar aksen tosca */
+    background: #0F6E66 !important;
+    /* Tulisan putih */
+    color: #FFFFFF !important;
+    /* Tebal */
+    font-weight: 700;
+    /* Sudut membulat */
+    border-radius: 8px;
+    /* Ruang kiri-kanan */
+    padding: 0 12px;
+    /* Bayangan tipis supaya terlihat bisa ditekan */
+    box-shadow: 0 1px 0 rgb(10 79 73 / 0.9), 0 3px 8px -3px rgb(15 110 102 / 0.55);
+}
+
+/* Tulisan di dalam tombol ikut putih */
+.jodit-toolbar-button_simrs_hari-tanggal .jodit-toolbar-button__text {
+    /* Putih */
+    color: #FFFFFF !important;
+}
+
+/* Saat kursor di atas: tosca lebih gelap */
+.jodit-toolbar-button_simrs_hari-tanggal .jodit-toolbar-button__button:hover {
+    /* Tosca gelap */
+    background: #0A4F49 !important;
+}
+
+/* Tombol Template: latar tosca muda + garis tosca (tombol sekunder menonjol) */
+.jodit-toolbar-button_simrs_template .jodit-toolbar-button__button {
+    /* Latar tint */
+    background: #E3F1EF !important;
+    /* Garis tosca */
+    border: 1px solid #0F6E66 !important;
+    /* Tulisan tosca */
+    color: #0F6E66 !important;
+    /* Tebal */
+    font-weight: 700;
+    /* Sudut membulat */
+    border-radius: 8px;
+    /* Ruang kiri-kanan */
+    padding: 0 12px;
+}
+
+/* Tulisan Template ikut tosca */
+.jodit-toolbar-button_simrs_template .jodit-toolbar-button__text {
+    /* Tosca */
+    color: #0F6E66 !important;
+}
+
+/* Saat kursor di atas: latar sedikit lebih gelap */
+.jodit-toolbar-button_simrs_template .jodit-toolbar-button__button:hover {
+    /* Tint gelap */
+    background: #CFE7E3 !important;
+}
+
+/* Jarak antar dua tombol */
+.jodit-toolbar-button_simrs_template,
+.jodit-toolbar-button_simrs_hari-tanggal {
+    /* Jarak kiri-kanan */
+    margin: 0 3px;
+}

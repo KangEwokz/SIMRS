@@ -107,6 +107,16 @@ class BeritaAcaraTest extends TestCase
         $this->actingAs($this->admin())->get("/surat-keluar/{$ba->id}")->assertOk()->assertSee('Penanda tangan')->assertSee('Budi Santoso')->assertSee('Pada hari Selasa');
         $this->actingAs($this->admin())->get("/surat-keluar/{$ba->id}/pdf")->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($this->admin())->get("/surat-keluar/{$ba->id}/word")->assertOk();
+        // Word: isi berisi "&" + font hasil tempel Google Docs tetap menghasilkan XML yang sah (dulu file rusak, tidak bisa dibuka Word)
+        $ba->update(['isi' => "<p style=\"font-family:'Google Sans Text', sans-serif;\">[HARI_TANGGAL] Direktur Pelayanan Medis &amp; Penunjang</p>"]);
+        $berkas = $this->actingAs($this->admin())->get("/surat-keluar/{$ba->id}/word")->assertOk()->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive();
+        $zip->open($berkas);
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+        $this->assertTrue((new \DOMDocument())->loadXML($xml));
+        $this->assertStringContainsString('Medis &amp; Penunjang', $xml);
+        $this->assertStringNotContainsString('Google Sans', $xml);
         // Form ubah memuat daftar penanda tangan lama
         $this->actingAs($this->admin())->get("/surat-keluar/{$ba->id}/edit")->assertOk()->assertSee('Budi Santoso');
 
