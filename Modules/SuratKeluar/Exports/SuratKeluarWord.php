@@ -54,10 +54,21 @@ class SuratKeluarWord
 
         // Isi dokumen berurutan
         $this->kop($bagian);
-        $this->rincian($bagian);
-        $this->tujuan($bagian);
-        $this->isi($bagian);
-        $this->ttd($bagian);
+        // Berita Acara (11.2): judul tengah, isi, daftar penanda tangan
+        if ($this->surat->beritaAcara()) {
+            // Judul
+            $this->judulBa($bagian);
+            // Isi (penanda hari-tanggal diganti kalimat)
+            $this->isi($bagian);
+            // Penanda tangan
+            $this->ttdBa($bagian);
+        } else {
+            // Surat biasa
+            $this->rincian($bagian);
+            $this->tujuan($bagian);
+            $this->isi($bagian);
+            $this->ttd($bagian);
+        }
 
         // Path file sementara
         $path = tempnam(sys_get_temp_dir(), 'surat').'.docx';
@@ -135,8 +146,10 @@ class SuratKeluarWord
     // Isi surat: HTML editor diubah ke elemen Word (paragraf, tebal, daftar, tabel, gambar)
     private function isi(Section $bagian): void
     {
+        // Isi yang dicetak (BA: penanda [HARI_TANGGAL] diganti kalimat hari-tanggal-tempat)
+        $isi = $this->surat->beritaAcara() ? $this->surat->isiCetak() : (string) $this->surat->isi;
         // HTML aman (sudah disaring saat disimpan); entitas HTML diubah ke karakter supaya terbaca parser XML
-        $html = $this->siapkanHtml($this->surat->isi);
+        $html = $this->siapkanHtml($isi);
 
         // Ubah ke elemen Word
         try {
@@ -144,7 +157,7 @@ class SuratKeluarWord
             Html::addHtml($bagian, $html, false, false);
         } catch (\Throwable) {
             // HTML tidak terbaca parser → isi ditulis sebagai teks biasa per paragraf
-            foreach (preg_split('/\n{2,}/', trim(html_entity_decode(strip_tags(preg_replace('/<\/(p|div|li|tr|h\d)>/i', "\n\n", $this->surat->isi)), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) as $paragraf) {
+            foreach (preg_split('/\n{2,}/', trim(html_entity_decode(strip_tags(preg_replace('/<\/(p|div|li|tr|h\d)>/i', "\n\n", $isi)), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) as $paragraf) {
                 // Satu paragraf
                 $bagian->addText(trim($paragraf), [], ['spaceAfter' => 120, 'alignment' => 'both']);
             }
@@ -249,6 +262,53 @@ class SuratKeluarWord
     {
         // Cari width xx%
         return preg_match('/(?:^|;)\s*width\s*:\s*([0-9.]+)%/i', $gaya, $m) ? (float) $m[1] : null;
+    }
+
+    // Judul Berita Acara: BERITA ACARA / judul / nomor, tebal di tengah
+    private function judulBa(Section $bagian): void
+    {
+        // Gaya tebal tengah
+        $tengah = ['alignment' => 'center', 'spaceAfter' => 120];
+        // BERITA ACARA (nama jenis)
+        $bagian->addText(mb_strtoupper($this->surat->jenis->nama), ['bold' => true], $tengah + ['spaceBefore' => 120]);
+        // Judul BA
+        $bagian->addText(mb_strtoupper($this->surat->perihal), ['bold' => true], $tengah);
+        // Nomor
+        $bagian->addText($this->surat->nomor, ['bold' => true], $tengah + ['spaceAfter' => 240]);
+    }
+
+    // Tanda tangan Berita Acara: 2 kolom per baris, yang ganjil terakhir di tengah
+    private function ttdBa(Section $bagian): void
+    {
+        // Jarak sebelum TTD
+        $bagian->addText('', [], ['spaceAfter' => 240]);
+        // Lebar setengah area tulis
+        $lebar = Converter::cmToTwip(8.5);
+        // Gaya rata tengah
+        $tengah = ['alignment' => 'center', 'keepNext' => true];
+        // Setiap pasangan penanda tangan
+        foreach ($this->surat->ttd->chunk(2) as $pasangan) {
+            // Satu tabel per baris supaya baris 1 orang bisa di tengah
+            $tabel = $bagian->addTable(['cellMargin' => 0, 'alignment' => 'center']);
+            // Baris peran + jabatan + ruang + nama (tidak terpotong halaman)
+            $tabel->addRow(null, ['cantSplit' => true]);
+            // Setiap penanda tangan
+            foreach ($pasangan as $t) {
+                // Sel
+                $sel = $tabel->addCell($lebar);
+                // Peran
+                $sel->addText($t->peran.',', [], $tengah);
+                // Jabatan
+                $sel->addText((string) $t->jabatan, [], $tengah);
+                // Ruang tanda tangan
+                $sel->addText('', [], ['spaceAfter' => 1100, 'keepNext' => true]);
+                // Nama bergaris bawah atau garis titik-titik
+                $ada = trim((string) $t->nama) !== '';
+                $sel->addText($ada ? $t->nama : '(.................................)', ['bold' => true, 'underline' => $ada ? 'single' : 'none'], ['alignment' => 'center']);
+            }
+            // Jarak antar baris TTD
+            $bagian->addText('', [], ['spaceAfter' => 200]);
+        }
     }
 
     // Tanda tangan: kanan tempat-tanggal + Dibuat oleh, kiri Mengetahui

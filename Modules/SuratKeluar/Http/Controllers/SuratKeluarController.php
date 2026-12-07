@@ -97,6 +97,8 @@ class SuratKeluarController extends Controller
         $jenis = JenisSurat::findOrFail($request->integer('jenis_surat_id'));
         // Simpan dengan nomor urut berikutnya (tanggal surat = hari ini)
         $surat = SuratKeluar::buatBernomor($data + ['created_by' => $request->user()->id], $jenis, now());
+        // Berita Acara: simpan daftar penanda tangan
+        $this->simpanTtd($request, $surat);
         // Simpan berkas lampiran (kalau ada)
         $this->simpanBerkas($request, $surat);
 
@@ -108,7 +110,7 @@ class SuratKeluarController extends Controller
     public function show(SuratKeluar $suratKeluar): View
     {
         // Relasi yang ditampilkan
-        $suratKeluar->load(['jenis', 'berkas', 'pembuat:id,name', 'pengunggahScan:id,name', 'tindakLanjut.log.pencatat:id,name', 'tindakLanjut.followUp.pencatat:id,name']);
+        $suratKeluar->load(['jenis', 'berkas', 'ttd', 'pembuat:id,name', 'pengunggahScan:id,name', 'tindakLanjut.log.pencatat:id,name', 'tindakLanjut.followUp.pencatat:id,name']);
 
         // Tampilkan detail
         return view('surat-keluar::surat.show', ['surat' => $suratKeluar]);
@@ -118,7 +120,7 @@ class SuratKeluarController extends Controller
     public function edit(SuratKeluar $suratKeluar): View
     {
         // Form diisi data lama
-        return $this->form($suratKeluar->load('jenis', 'berkas'));
+        return $this->form($suratKeluar->load('jenis', 'berkas', 'ttd'));
     }
 
     // Simpan perubahan (jenis, tanggal, dan nomor tetap)
@@ -126,6 +128,8 @@ class SuratKeluarController extends Controller
     {
         // Perbarui isi + penanda tangan terbaru
         $suratKeluar->update($this->dataSurat($request));
+        // Berita Acara: ganti daftar penanda tangan
+        $this->simpanTtd($request, $suratKeluar);
         // Tambah berkas lampiran (kalau ada)
         $this->simpanBerkas($request, $suratKeluar);
 
@@ -147,7 +151,7 @@ class SuratKeluarController extends Controller
     public function pdf(Request $request, SuratKeluar $suratKeluar): Response
     {
         // Susun PDF A4 tegak
-        $pdf = Pdf::loadView('surat-keluar::pdf.surat', ['surat' => $suratKeluar->load('jenis')])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('surat-keluar::pdf.surat', ['surat' => $suratKeluar->load('jenis', 'ttd')])->setPaper('a4', 'portrait');
         // Nama file dari nomor surat
         $namaFile = 'surat-'.str_replace('/', '-', $suratKeluar->nomor).'.pdf';
 
@@ -159,7 +163,7 @@ class SuratKeluarController extends Controller
     public function word(SuratKeluar $suratKeluar): BinaryFileResponse
     {
         // Buat file sementara
-        $path = (new SuratKeluarWord($suratKeluar->load('jenis')))->simpanSementara();
+        $path = (new SuratKeluarWord($suratKeluar->load('jenis', 'ttd')))->simpanSementara();
 
         // Unduh lalu hapus file sementara
         return response()->download($path, 'surat-'.str_replace('/', '-', $suratKeluar->nomor).'.docx')->deleteFileAfterSend();
@@ -210,7 +214,7 @@ class SuratKeluarController extends Controller
     private function form(SuratKeluar $surat): View
     {
         // Jenis aktif (saat ubah, jenis surat itu tetap ikut walau sudah nonaktif)
-        $daftarJenis = JenisSurat::query()->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $surat->jenis_surat_id))->orderBy('nama')->get(['id', 'nama', 'kode', 'template']);
+        $daftarJenis = JenisSurat::query()->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $surat->jenis_surat_id))->orderBy('nama')->get(['id', 'nama', 'kode', 'format', 'template']);
 
         // Tampilkan form
         return view('surat-keluar::surat.form', [
@@ -232,6 +236,28 @@ class SuratKeluarController extends Controller
             throw ValidationException::withMessages(['isi' => 'Isi surat wajib diisi.']);
         }
 
+        // Berita Acara: tanpa sifat / tujuan / lamp / Mengetahui, ada hari-tanggal-tempat; TTD di tabel surat_keluar_ttd
+        if ($request->beritaAcara()) {
+            // Kolom BA
+            return [
+                // Sifat tidak dipakai (nilai bawaan)
+                'sifat' => 'biasa',
+                // Judul BA
+                'perihal' => trim($request->validated('perihal')),
+                // Tidak dipakai BA
+                'lampiran' => null, 'tujuan' => null,
+                // Isi yang sudah disaring
+                'isi' => $isi,
+                // "Pada hari … Tanggal … Bulan … Tahun … Di …" (teks bebas, spasi tepi dirapikan)
+                'ba_hari' => trim($request->validated('ba_hari')), 'ba_tanggal' => trim($request->validated('ba_tanggal')),
+                'ba_bulan' => trim($request->validated('ba_bulan')), 'ba_tahun' => trim($request->validated('ba_tahun')),
+                'ba_tempat' => trim($request->validated('ba_tempat')),
+                // Mengetahui tidak dipakai; pembuat tetap Kepala Unit IT (untuk arsip)
+                'mengetahui_kode' => null, 'mengetahui_nama' => null, 'mengetahui_jabatan' => null,
+                'pembuat_nama' => Parameter::ambil('kanit_it'), 'pembuat_jabatan' => Parameter::ambil('jabatan_kanit_it', 'Kepala Unit IT'),
+            ];
+        }
+
         // Kolom surat
         return [
             // Sifat
@@ -245,6 +271,38 @@ class SuratKeluarController extends Controller
             // Isi yang sudah disaring
             'isi' => $isi,
         ] + SuratKeluar::penandaTangan($request->validated('mengetahui_kode'));
+    }
+
+    // Berita Acara: ganti daftar penanda tangan dengan isian form. Nama & jabatan dari Setting Parameter diambil di server
+    // (snapshot, arsip tidak berubah kalau pejabat berganti); baris manual memakai ketikan user
+    private function simpanTtd(SuratKeluarRequest $request, SuratKeluar $surat): void
+    {
+        // Bukan BA: tidak ada daftar penanda tangan
+        if (! $request->beritaAcara()) {
+            // Selesai
+            return;
+        }
+        // Daftar pejabat Setting Parameter
+        $pejabat = Parameter::pejabat();
+        // Baris lama dihapus
+        $surat->ttd()->delete();
+        // Baris baru sesuai urutan form
+        foreach (array_values($request->validated('ttd')) as $i => $baris) {
+            // Kode parameter (kosong = manual)
+            $kode = filled($baris['kode'] ?? null) ? mb_strtolower($baris['kode']) : null;
+            // Simpan
+            $surat->ttd()->create([
+                // Urutan tampil
+                'urutan' => $i + 1,
+                // Peran
+                'peran' => trim($baris['peran']),
+                // Sumber
+                'kode_parameter' => $kode,
+                // Nama & jabatan: dari parameter atau ketikan
+                'nama' => $kode ? ($pejabat[$kode]['nama'] ?? null) : (trim((string) ($baris['nama'] ?? '')) ?: null),
+                'jabatan' => $kode ? ($pejabat[$kode]['jabatan'] ?? null) : (trim((string) ($baris['jabatan'] ?? '')) ?: null),
+            ]);
+        }
     }
 
     // Simpan berkas lampiran yang diunggah

@@ -47,7 +47,7 @@
                     {{-- Kode --}}
                     <td class="font-mono">{{ $jenis->kode }}</td>
                     {{-- Ada template? --}}
-                    <td class="text-teks-sekunder">{{ filled($jenis->template) ? 'Ada' : '—' }}@if ($jenis->pakai_tindak_lanjut) · <x-badge warna="aksen">Tindak lanjut</x-badge>@endif</td>
+                    <td class="text-teks-sekunder">{{ filled($jenis->template) ? 'Ada' : '—' }}@if ($jenis->pakai_tindak_lanjut) · <x-badge warna="aksen">Tindak lanjut</x-badge>@endif @if ($jenis->format === 'berita_acara') · <x-badge warna="dikerjakan">Berita acara</x-badge>@endif</td>
                     {{-- Badge aktif / nonaktif --}}
                     <td><x-badge-status :aktif="$jenis->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan --}}

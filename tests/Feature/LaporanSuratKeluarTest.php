@@ -82,11 +82,11 @@ class LaporanSuratKeluarTest extends TestCase
         $b = (new LaporanRekapIt(Periode::bulan(2026, 12)))->suratKeluar();
         // Total 4, pembanding November 1
         $this->assertSame([4, 1], [$b['utama']['nilai'], $b['utama']['sebelumnya']]);
-        // Per jenis: Pemberitahuan 0, Pengajuan Anggaran 3, Undangan 1
-        $this->assertSame([['Pemberitahuan', 'SP', 0], ['Pengajuan Anggaran', 'SPA', 3], ['Undangan', 'SU', 1]], $b['tabel'][0]['baris']);
+        // Per jenis (semua jenis aktif, urut nama): Berita Acara 0, Pemberitahuan 0, Pengajuan Anggaran 3, Undangan 1
+        $this->assertSame([['Berita Acara', 'BA', 0], ['Pemberitahuan', 'SP', 0], ['Pengajuan Anggaran', 'SPA', 3], ['Undangan', 'SU', 1]], $b['tabel'][0]['baris']);
         // Grafik bulan ke bulan Jan–Des: Nov SPA 1, Des SPA 2 + SU 1
         $baris = collect($b['tren']['baris'])->keyBy('nama');
-        $this->assertSame([1, 3, 1], [$baris['Nov']['nilai2'], $baris['Des']['nilai2'], $baris['Des']['nilai3']]);
+        $this->assertSame([1, 3, 1], [$baris['Nov']['nilai3'], $baris['Des']['nilai3'], $baris['Des']['nilai4']]);
         // Daftar: kondisi tracking SPA kedua, SPA ketiga belum dikirim, undangan "—"
         $daftar = collect($b['tabel'][1]['baris']);
         $this->assertSame('Proses menunggu realisasi (estimasi 20 Des 2026)', $daftar->firstWhere(4, 'Pengajuan printer')[7]);

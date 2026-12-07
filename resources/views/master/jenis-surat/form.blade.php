@@ -28,6 +28,14 @@
             </div>
 
             {{-- Pakai Tindak Lanjut SPA --}}
+            {{-- Format cetak (11.2): surat biasa atau berita acara --}}
+            <x-isian-pilihan label="Format cetak" name="format" required petunjuk="Berita Acara: tanpa Yang terhormat / Sifat / Lamp; ada isian hari-tanggal-tempat dan daftar penanda tangan (Pihak Pertama, Pihak Kedua, dst.).">
+                @foreach (\App\Models\JenisSurat::FORMAT as $nilai => $label)
+                    {{-- Satu pilihan --}}
+                    <option value="{{ $nilai }}" @selected(old('format', $jenis->format ?? 'surat') === $nilai)>{{ $label }}</option>
+                @endforeach
+            </x-isian-pilihan>
+
             <label class="flex items-start gap-3 text-sm">
                 {{-- Nilai 0 dikirim kalau tidak dicentang --}}
                 <input type="hidden" name="pakai_tindak_lanjut" value="0">

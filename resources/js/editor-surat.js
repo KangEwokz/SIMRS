@@ -15,6 +15,89 @@ import 'jodit/es2021/jodit.min.css';
 // Daftarkan bahasa Indonesia
 Jodit.lang.id = bahasaIndonesia;
 
+// Penanda di isi Berita Acara yang diganti kalimat "Pada hari … Tanggal … Bulan … Tahun … Di …" saat dicetak (sama dengan SuratKeluar::PENANDA_HARI_TANGGAL)
+const PENANDA_HARI_TANGGAL = '[HARI_TANGGAL]';
+
+// Nama hari & bulan bahasa Indonesia
+const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'];
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+// Angka → huruf bahasa Indonesia, mis. 26 → "Dua Puluh Enam", 2026 → "Dua Ribu Dua Puluh Enam" (0–999.999)
+function terbilang(n) {
+    // Satuan 0–11
+    const satuan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+    // Bilangan bulat
+    n = Math.floor(n);
+    // 0–11
+    if (n < 12) return satuan[n];
+    // 12–19: "... Belas"
+    if (n < 20) return satuan[n - 10] + ' Belas';
+    // 20–99: "... Puluh ..."
+    if (n < 100) return (satuan[Math.floor(n / 10)] + ' Puluh ' + terbilang(n % 10)).trim();
+    // 100–199: "Seratus ..."
+    if (n < 200) return ('Seratus ' + terbilang(n - 100)).trim();
+    // 200–999: "... Ratus ..."
+    if (n < 1000) return (satuan[Math.floor(n / 100)] + ' Ratus ' + terbilang(n % 100)).trim();
+    // 1000–1999: "Seribu ..."
+    if (n < 2000) return ('Seribu ' + terbilang(n - 1000)).trim();
+    // 2000–999999: "... Ribu ..."
+    return (terbilang(Math.floor(n / 1000)) + ' Ribu ' + terbilang(n % 1000)).trim();
+}
+
+// Komponen Alpine form surat: jenis/format, isian hari-tanggal-tempat BA, daftar penanda tangan BA
+document.addEventListener('alpine:init', () => {
+    // Didaftarkan sebelum Alpine memindai halaman
+    window.Alpine.data('formSurat', (awal) => ({
+        // Kode jenis (contoh nomor)
+        kode: awal.kode,
+        // Format cetak: surat / berita_acara
+        format: awal.format,
+        // Hari, tanggal, bulan, tahun, tempat (teks bebas)
+        ba: awal.ba,
+        // Daftar penanda tangan [{peran, kode, nama, jabatan}]
+        ttd: awal.ttd,
+        // Pejabat Setting Parameter {kode: {nama, jabatan}}
+        pejabat: awal.pejabat,
+
+        // Kalender bantuan: tanggal "YYYY-MM-DD" → hari, tanggal, bulan, tahun dalam huruf (tetap bisa diubah)
+        isiDariKalender(nilai) {
+            // Kosong → abaikan
+            if (!nilai) return;
+            // Pecah tanggal (tanpa zona waktu supaya hari tidak bergeser)
+            const [t, b, h] = nilai.split('-').map(Number);
+            // Objek tanggal lokal
+            const tgl = new Date(t, b - 1, h);
+            // Isi kolom
+            this.ba.hari = NAMA_HARI[tgl.getDay()];
+            this.ba.tanggal = terbilang(h);
+            this.ba.bulan = NAMA_BULAN[b - 1];
+            this.ba.tahun = terbilang(t);
+        },
+
+        // Pratinjau kalimat seperti saat dicetak
+        kalimat() {
+            // Bagian yang terisi saja
+            return [
+                this.ba.hari ? 'Pada hari ' + this.ba.hari + ',' : '',
+                this.ba.tanggal ? 'Tanggal ' + this.ba.tanggal : '',
+                this.ba.bulan ? 'Bulan ' + this.ba.bulan : '',
+                this.ba.tahun ? 'Tahun ' + this.ba.tahun : '',
+                this.ba.tempat ? 'Di ' + this.ba.tempat : '',
+            ].filter(Boolean).join(' ').replace(/,$/, '') || '(isi kolom di atas)';
+        },
+
+        // Pindahkan penanda tangan ke atas (-1) / bawah (+1)
+        geser(i, arah) {
+            // Posisi tujuan
+            const j = i + arah;
+            // Di luar daftar
+            if (j < 0 || j >= this.ttd.length) return;
+            // Tukar
+            [this.ttd[i], this.ttd[j]] = [this.ttd[j], this.ttd[i]];
+        },
+    }));
+});
+
 // Ambil daftar template {id jenis: html} dari tag <script type="application/json" id="template-surat">
 function daftarTemplate() {
     // Tag data
@@ -76,8 +159,8 @@ document.querySelectorAll('textarea[data-editor-surat]').forEach((area) => {
             'left', 'center', 'right', 'justify', '|',
             // Tautan, gambar, video, tabel, garis, karakter khusus, dikte suara
             'link', 'image', 'video', 'table', 'hr', 'symbols', 'speechRecognize',
-            // Tombol Template (khusus form surat)
-            ...(pakaiTemplate ? ['|', 'templateSurat'] : []),
+            // Tombol Template + Hari/Tanggal (khusus form surat)
+            ...(pakaiTemplate ? ['|', 'templateSurat', 'hariTanggal'] : []),
         ],
         // Tombol tambahan buatan sendiri
         controls: {
@@ -105,6 +188,18 @@ document.querySelectorAll('textarea[data-editor-surat]').forEach((area) => {
                     }
                     // Ganti isi
                     ed.value = html;
+                },
+            },
+            // Tombol "Hari/Tanggal": sisipkan penanda [HARI_TANGGAL] di posisi kursor (Berita Acara)
+            hariTanggal: {
+                // Tulisan tombol
+                text: 'Hari/Tanggal',
+                // Keterangan
+                tooltip: 'Sisipkan "Pada hari … Tanggal … Bulan … Tahun … Di …" (Berita Acara)',
+                // Saat diklik
+                exec: (ed) => {
+                    // Sisipkan penanda sebagai teks
+                    ed.s.insertHTML(PENANDA_HARI_TANGGAL);
                 },
             },
         },

@@ -1,11 +1,17 @@
 {{-- Surat Keluar (A4 tegak), format surat resmi RSBH II Purwakarta (R10 6 Des 2026).
-     Variabel: $surat (relasi jenis sudah di-load). Kop dari Setting Parameter (kop_*), isi = HTML editor yang sudah disaring. --}}
+     Variabel: $surat (relasi jenis & ttd sudah di-load). Kop dari Setting Parameter (kop_*), isi = HTML editor yang sudah disaring.
+     Berita Acara (11.2): judul tengah (BERITA ACARA / judul / nomor), isi dengan kalimat hari-tanggal-tempat, TTD daftar penanda tangan
+     2 kolom per baris (yang ganjil terakhir di tengah). --}}
 @use('App\Support\Parameter')
 @php
     // Logo RSBH disisipkan base64 supaya dompdf tidak perlu membaca file saat render
     $logo = base64_encode(file_get_contents(public_path('Theme/assets/img/rsbh_logo.png')));
     // Kota + tanggal surat, mis. "Purwakarta, 6 Desember 2026"
     $tempatTanggal = trim(Parameter::ambil('kop_kota').', '.$surat->tanggal->locale('id')->translatedFormat('j F Y'), ', ');
+    // Berita Acara?
+    $ba = $surat->beritaAcara();
+    // Penanda tangan BA dikelompokkan 2 per baris
+    $barisTtd = $ba ? $surat->ttd->chunk(2) : collect();
     // Penanda tangan: [judul, jabatan, nama] kiri (Mengetahui) lalu kanan (Dibuat oleh)
     $penandaTangan = [
         // Kiri: pejabat dari Setting Parameter
@@ -60,6 +66,11 @@
         .ttd td { vertical-align: top; width: 50%; text-align: center; }
         /* Ruang tanda tangan basah */
         .ruang { height: 70px; }
+        /* Judul Berita Acara: 3 baris tebal di tengah */
+        .judul-ba { text-align: center; font-weight: bold; margin: 6px 0 0; }
+        /* TTD Berita Acara: satu tabel per baris (2 kolom, atau 1 di tengah) */
+        .ttd-ba { width: 100%; border-collapse: collapse; margin-top: 18px; page-break-inside: avoid; }
+        .ttd-ba td { vertical-align: top; text-align: center; }
     </style>
 </head>
 <body>
@@ -82,6 +93,38 @@
     {{-- Garis pemisah --}}
     <div class="garis"></div>
 
+    @if ($ba)
+    {{-- ===== Judul Berita Acara: BERITA ACARA / judul / nomor ===== --}}
+    <p class="judul-ba" style="margin-top: 14px;">{{ mb_strtoupper($surat->jenis->nama) }}</p>
+    {{-- Judul BA, mis. PEMANGGILAN MABES POLRI --}}
+    <p class="judul-ba">{{ mb_strtoupper($surat->perihal) }}</p>
+    {{-- Nomor --}}
+    <p class="judul-ba">{{ $surat->nomor }}</p>
+
+    {{-- ===== Isi BA: penanda [HARI_TANGGAL] diganti kalimat hari-tanggal-tempat ===== --}}
+    <div class="isi" style="margin-top: 16px;">{!! $surat->isiCetak() !!}</div>
+
+    {{-- ===== Tanda tangan BA: 2 kolom per baris, ganjil terakhir di tengah ===== --}}
+    @foreach ($barisTtd as $pasangan)
+        <table class="ttd-ba">
+            <tr>
+                {{-- Baris berisi 1 penanda tangan: kolom kosong 25% kiri & kanan supaya di tengah --}}
+                @if ($pasangan->count() === 1)<td style="width: 25%;"></td>@endif
+                @foreach ($pasangan as $t)
+                    <td style="width: 50%;">
+                        {{-- Peran + jabatan --}}
+                        {{ $t->peran }},<br>{{ $t->jabatan }}
+                        {{-- Ruang tanda tangan basah --}}
+                        <div class="ruang"></div>
+                        {{-- Nama bergaris bawah, atau garis titik-titik --}}
+                        <strong>{!! trim((string) $t->nama) !== '' ? '<u>'.e($t->nama).'</u>' : '(.................................)' !!}</strong>
+                    </td>
+                @endforeach
+                @if ($pasangan->count() === 1)<td style="width: 25%;"></td>@endif
+            </tr>
+        </table>
+    @endforeach
+    @else
     {{-- ===== Nomor, sifat, perihal, lamp ===== --}}
     <table class="rincian">
         {{-- Nomor otomatis --}}
@@ -133,5 +176,6 @@
             @endforeach
         </tr>
     </table>
+    @endif
 </body>
 </html>

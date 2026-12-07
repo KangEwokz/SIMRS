@@ -717,8 +717,8 @@ class LaporanRekapIt
 
         // Kotak: total + maks. 3 jenis
         $angka = [['label' => 'Total surat keluar', 'nilai' => $total, 'keterangan' => $jenis->count().' jenis surat']];
-        // Satu kotak per jenis (maks. 3 supaya total 4 kotak)
-        foreach ($jenis->take(3) as $j) {
+        // Satu kotak per jenis: 3 jenis terbanyak di periode ini (sama banyak = urut nama) supaya total 4 kotak; semua jenis ada di tabel
+        foreach ($jenis->sortBy([['jumlah', 'desc'], ['nama', 'asc']])->take(3) as $j) {
             // Jenis + kode
             $angka[] = ['label' => $j->nama, 'nilai' => $j->jumlah, 'keterangan' => 'kode '.$j->kode];
         }
@@ -746,7 +746,7 @@ class LaporanRekapIt
                     // Perihal
                     $s->perihal,
                     // Tujuan (baris digabung koma)
-                    preg_replace('/\s*\n\s*/', ', ', trim($s->tujuan)),
+                    filled($s->tujuan) ? preg_replace('/\s*\n\s*/', ', ', trim($s->tujuan)) : '–',
                     // Status scan TTD
                     $s->file_scan ? 'Sudah' : 'Belum',
                     // Kondisi tracking Tindak Lanjut SPA ("—" untuk SU / SP)

@@ -172,11 +172,11 @@ class SuratKeluarTest extends TestCase
         $this->actingAs($staf)->get('/master/jenis-surat')->assertForbidden();
 
         // Administrator menambah jenis baru (kode dibuat huruf besar)
-        $this->actingAs($this->admin())->post('/master/jenis-surat', ['nama' => 'Berita Acara', 'kode' => 'ba', 'template' => '<p>Pada hari ini</p>'])->assertRedirect('/master/jenis-surat');
+        $this->actingAs($this->admin())->post('/master/jenis-surat', ['nama' => 'Nota Dinas', 'kode' => 'nd', 'format' => 'surat', 'template' => '<p>Dengan ini</p>'])->assertRedirect('/master/jenis-surat');
         // Tersimpan
-        $this->assertSame('BA', JenisSurat::where('nama', 'Berita Acara')->value('kode'));
+        $this->assertSame('ND', JenisSurat::where('nama', 'Nota Dinas')->value('kode'));
         // Kode dobel ditolak
-        $this->actingAs($this->admin())->post('/master/jenis-surat', ['nama' => 'Lain', 'kode' => 'SPA'])->assertSessionHasErrors('kode');
+        $this->actingAs($this->admin())->post('/master/jenis-surat', ['nama' => 'Lain', 'kode' => 'SPA', 'format' => 'surat'])->assertSessionHasErrors('kode');
         // Daftar master tampil
         $this->actingAs($this->admin())->get('/master/jenis-surat')->assertOk()->assertSee('Pengajuan Anggaran');
     }

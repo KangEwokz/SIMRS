@@ -96,7 +96,7 @@
                         {{-- Perihal --}}
                         <div class="font-semibold">{{ $s->perihal }}</div>
                         {{-- Tujuan + jumlah lampiran --}}
-                        <div class="text-xs text-teks-sekunder">Kepada {{ strtok($s->tujuan, "\n") }}@if ($s->berkas_count) · {{ $s->berkas_count }} lampiran @endif</div>
+                        <div class="text-xs text-teks-sekunder">{{ filled($s->tujuan) ? 'Kepada '.strtok($s->tujuan, "\n") : 'Berita acara' }}@if ($s->berkas_count) · {{ $s->berkas_count }} lampiran @endif</div>
                     </td>
                     {{-- Sifat: Penting oranye --}}
                     <td>

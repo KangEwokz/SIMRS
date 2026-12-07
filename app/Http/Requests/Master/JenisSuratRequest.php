@@ -30,6 +30,8 @@ class JenisSuratRequest extends FormRequest
             'nama' => ['required', 'string', 'max:100', Rule::unique('jenis_surat', 'nama')->ignore($jenis)],
             // Kode wajib, unik, huruf/angka/tanda hubung (tanpa garis miring karena pemisah nomor)
             'kode' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\-]+$/', Rule::unique('jenis_surat', 'kode')->ignore($jenis)],
+            // Format cetak: surat / berita acara (11.2)
+            'format' => ['required', Rule::in(array_keys(\App\Models\JenisSurat::FORMAT))],
             // Pakai Tindak Lanjut SPA (timeline pengiriman → pencairan → kembalian)
             'pakai_tindak_lanjut' => ['boolean'],
             // Template isi boleh kosong (HTML editor)

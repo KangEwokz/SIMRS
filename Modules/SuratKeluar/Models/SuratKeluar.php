@@ -37,6 +37,7 @@ class SuratKeluar extends Model
     // Kolom yang boleh diisi lewat create() / update()
     protected $fillable = [
         'jenis_surat_id', 'tahun', 'nomor_urut', 'nomor', 'tanggal', 'sifat', 'perihal', 'lampiran', 'tujuan', 'isi',
+        'ba_hari', 'ba_tanggal', 'ba_bulan', 'ba_tahun', 'ba_tempat',
         'mengetahui_kode', 'mengetahui_nama', 'mengetahui_jabatan', 'pembuat_nama', 'pembuat_jabatan',
         'file_scan', 'scan_oleh', 'scan_at', 'created_by',
     ];
@@ -50,6 +51,9 @@ class SuratKeluar extends Model
 
     // Pilihan sifat surat: nilai => label
     public const SIFAT = ['penting' => 'Penting', 'biasa' => 'Biasa'];
+
+    // Penanda di isi Berita Acara yang diganti kalimat "Pada hari … Tanggal … Bulan … Tahun … Di …" saat dicetak
+    public const PENANDA_HARI_TANGGAL = '[HARI_TANGGAL]';
 
     // Angka bulan (1–12) ke angka Romawi
     public const BULAN_ROMAWI = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
@@ -87,6 +91,48 @@ class SuratKeluar extends Model
     {
         // surat_keluar_tindak_lanjut.surat_keluar_id
         return $this->hasOne(SuratKeluarTindakLanjut::class, 'surat_keluar_id');
+    }
+
+    // Relasi: daftar penanda tangan Berita Acara (urut tampil)
+    public function ttd(): HasMany
+    {
+        // surat_keluar_ttd.surat_keluar_id
+        return $this->hasMany(SuratKeluarTtd::class, 'surat_keluar_id')->orderBy('urutan')->orderBy('id');
+    }
+
+    // Surat ini Berita Acara? (format cetak dari jenis surat)
+    public function beritaAcara(): bool
+    {
+        // Format jenis
+        return $this->jenis?->format === 'berita_acara';
+    }
+
+    // Kalimat hari & tempat BA, mis. "Pada hari Selasa, Tanggal Dua Puluh Enam Bulan Agustus Tahun Dua Ribu Dua Puluh Enam Di RS Bhakti Husada II Purwakarta"
+    public function kalimatHariTanggal(): string
+    {
+        // Bagian yang terisi saja
+        return trim(implode(' ', array_filter([
+            // Hari (diakhiri koma seperti contoh)
+            $this->ba_hari ? 'Pada hari '.$this->ba_hari.',' : null,
+            // Tanggal
+            $this->ba_tanggal ? 'Tanggal '.$this->ba_tanggal : null,
+            // Bulan
+            $this->ba_bulan ? 'Bulan '.$this->ba_bulan : null,
+            // Tahun
+            $this->ba_tahun ? 'Tahun '.$this->ba_tahun : null,
+            // Tempat
+            $this->ba_tempat ? 'Di '.$this->ba_tempat : null,
+        ])), ' ,');
+    }
+
+    // Isi untuk dicetak: penanda [HARI_TANGGAL] diganti kalimat hari & tempat tebal miring (PDF & Word)
+    public function isiCetak(): string
+    {
+        // Kalimat (di-escape karena teks bebas)
+        $kalimat = '<strong><em>'.e($this->kalimatHariTanggal()).'</em></strong>';
+
+        // Ganti semua penanda
+        return str_replace(self::PENANDA_HARI_TANGGAL, $kalimat, (string) $this->isi);
     }
 
     // Label sifat, mis. "Penting"

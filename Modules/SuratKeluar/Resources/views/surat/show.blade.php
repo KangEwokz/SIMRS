@@ -37,8 +37,10 @@
                     <h2 class="mt-1 text-lg font-bold">{{ $surat->perihal }}</h2>
                 </div>
                 <div class="flex items-center gap-2">
-                    {{-- Sifat --}}
-                    <x-badge :warna="$surat->sifat === 'penting' ? 'antri' : 'netral'">{{ $surat->labelSifat() }}</x-badge>
+                    {{-- Sifat (Berita Acara tidak memakai sifat) --}}
+                    @unless ($surat->beritaAcara())
+                        <x-badge :warna="$surat->sifat === 'penting' ? 'antri' : 'netral'">{{ $surat->labelSifat() }}</x-badge>
+                    @endunless
                     {{-- Status scan --}}
                     <x-badge :warna="$surat->file_scan ? 'selesai' : 'rusak'">{{ $surat->file_scan ? 'Scan TTD ada' : 'Belum discan' }}</x-badge>
                 </div>
@@ -50,6 +52,24 @@
                 <div><dt class="text-xs text-teks-sekunder">Nomor</dt><dd class="mt-0.5 font-mono font-semibold">{{ $surat->nomor }}</dd></div>
                 {{-- Tanggal --}}
                 <div><dt class="text-xs text-teks-sekunder">Tanggal surat</dt><dd class="mt-0.5 tabular-nums">{{ Format::tanggal($surat->tanggal) }}</dd></div>
+                @if ($surat->beritaAcara())
+                {{-- Berita Acara: kalimat hari-tanggal-tempat --}}
+                <div class="sm:col-span-2"><dt class="text-xs text-teks-sekunder">Hari, tanggal &amp; tempat (penanda {{ \Modules\SuratKeluar\Models\SuratKeluar::PENANDA_HARI_TANGGAL }})</dt><dd class="mt-0.5 font-semibold italic">{{ $surat->kalimatHariTanggal() }}</dd></div>
+                {{-- Berita Acara: daftar penanda tangan --}}
+                <div class="sm:col-span-2">
+                    <dt class="text-xs text-teks-sekunder">Penanda tangan</dt>
+                    <dd class="mt-1 grid gap-2 sm:grid-cols-2">
+                        @foreach ($surat->ttd as $t)
+                            {{-- Satu penanda tangan --}}
+                            <div class="rounded-lg bg-latar px-3 py-2">
+                                <span class="text-xs font-semibold text-teks-sekunder">{{ $loop->iteration }}. {{ $t->peran }}</span>
+                                <div>{{ $t->nama ?: '(nama dikosongkan)' }}</div>
+                                <div class="text-xs text-teks-sekunder">{{ $t->jabatan ?: '—' }}{{ $t->kode_parameter ? ' · Setting Parameter' : ' · diketik manual' }}</div>
+                            </div>
+                        @endforeach
+                    </dd>
+                </div>
+                @else
                 {{-- Kepada --}}
                 <div><dt class="text-xs text-teks-sekunder">Kepada</dt><dd class="mt-0.5">{!! nl2br(e($surat->tujuan)) !!}</dd></div>
                 {{-- Lamp --}}
@@ -58,6 +78,7 @@
                 <div><dt class="text-xs text-teks-sekunder">Mengetahui (TTD kiri)</dt><dd class="mt-0.5">{{ $surat->mengetahui_nama ?: '(nama belum diisi)' }}<div class="text-xs text-teks-sekunder">{{ $surat->mengetahui_jabatan }}</div></dd></div>
                 {{-- Dibuat oleh --}}
                 <div><dt class="text-xs text-teks-sekunder">Dibuat oleh (TTD kanan)</dt><dd class="mt-0.5">{{ $surat->pembuat_nama ?: '(nama belum diisi)' }}<div class="text-xs text-teks-sekunder">{{ $surat->pembuat_jabatan }}</div></dd></div>
+                @endif
                 {{-- Dicatat --}}
                 <div class="sm:col-span-2"><dt class="text-xs text-teks-sekunder">Dicatat</dt><dd class="mt-0.5">{{ $surat->pembuat?->name }} · {{ Format::tanggalJam($surat->created_at) }}</dd></div>
             </dl>
