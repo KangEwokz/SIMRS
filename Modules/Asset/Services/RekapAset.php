@@ -144,27 +144,35 @@ class RekapAset
 
     // ===== 2. Per perangkat (Asset per Unit, hanya aktif) =====
 
-    // Total perangkat aktif per jenis perangkat, semua unit (atau satu unit): koleksi {perangkat, jumlah}, Komputer paling atas
+    // Unit yang dihitung per perangkat: unit aktif di Asset per Unit (units.aset_aktif, 8 Des 2026). Satu unit tertentu tetap dihitung
+    private function unitDihitung($query, ?int $unitId)
+    {
+        // Semua unit: hanya yang aktif di Asset per Unit
+        return $unitId ? $query : $query->whereExists(fn ($q) => $q->selectRaw('1')->from('units AS ua')->whereColumn('ua.id', 'a.unit_id')->where('ua.aset_aktif', true));
+    }
+
+    // Total perangkat aktif per jenis perangkat, semua unit aktif di Asset per Unit (atau satu unit): koleksi {perangkat, jumlah}, Komputer paling atas
     public function totalPerangkat(?int $unitId = null): Collection
     {
         // GROUP BY nama perangkat
         $perangkat = self::sqlPerangkat();
 
-        // Aktif, bukan komponen
-        return $this->query($unitId)->where('a.status', 'aktif')->whereRaw('NOT '.self::sqlKomponen())
+        // Aktif, bukan komponen, unit aktif di Asset per Unit
+        return $this->unitDihitung($this->query($unitId), $unitId)->where('a.status', 'aktif')->whereRaw('NOT '.self::sqlKomponen())
             ->selectRaw("{$perangkat} AS perangkat, COUNT(*) AS jumlah")->groupByRaw($perangkat)->get()
             ->map(fn ($r) => (object) ['perangkat' => $r->perangkat, 'jumlah' => (int) $r->jumlah])
             ->sortBy(fn ($r) => [$r->perangkat === 'Komputer' ? 0 : 1, mb_strtolower($r->perangkat)])->values();
     }
 
-    // Perangkat aktif per unit kerja: koleksi {unit, perangkat: [nama => jumlah]} urut nama unit; unit tanpa perangkat aktif tidak ikut
+    // Perangkat aktif per unit kerja: koleksi {unit, perangkat: [nama => jumlah]} urut nama unit; unit tanpa perangkat aktif
+    // dan unit yang dinonaktifkan di Asset per Unit tidak ikut
     public function perangkatPerUnit(): Collection
     {
         // GROUP BY unit + nama perangkat
         $perangkat = self::sqlPerangkat();
         // Satu query
         $baris = $this->query()->join('units AS u', 'u.id', '=', 'a.unit_id')
-            ->where('a.status', 'aktif')->whereRaw('NOT '.self::sqlKomponen())
+            ->where('a.status', 'aktif')->whereRaw('NOT '.self::sqlKomponen())->where('u.aset_aktif', true)
             ->selectRaw("u.id AS unit_id, u.nama AS unit, {$perangkat} AS perangkat, COUNT(*) AS jumlah")
             ->groupByRaw("u.id, u.nama, {$perangkat}")->orderBy('u.nama')->get();
 

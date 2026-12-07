@@ -98,5 +98,22 @@ class RekapAsetTest extends TestCase
         $this->actingAs($admin)->get('/laporan/aset/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
         // Staf IT boleh melihat
         $this->actingAs(User::whereRelation('grup', 'is_sistem', false)->firstOrFail())->get('/laporan/aset')->assertOk();
+
+        // Nonaktifkan unit KHUSUS di Asset per Unit: Staf IT ditolak (hanya Lihat), Administrator boleh
+        $this->actingAs(User::whereRelation('grup', 'is_sistem', false)->firstOrFail())->patch("/asset-unit/{$unit->id}/status")->assertForbidden();
+        $this->actingAs($admin)->patch("/asset-unit/{$unit->id}/status")->assertRedirect(route('asset-unit.index', ['unit' => $unit->id]));
+        $unit->refresh();
+        // Master Data tetap aktif, Asset per Unit nonaktif
+        $this->assertSame([true, false], [$unit->is_active, $unit->aset_aktif]);
+        // Tidak dihitung lagi di total perangkat per unit kerja (semua unit), tapi per item (Asset IT) tetap
+        $this->assertNull($rekap->perangkatPerUnit()->firstWhere('unit', 'Unit IT Uji'));
+        $this->assertSame(0, $rekap->totalPerangkat()->sum('jumlah'));
+        $this->assertSame(9, RekapAset::totalItem($rekap->perItem())->total);
+        // Halaman: masuk kelompok "Nonaktif di Asset per Unit" + keterangan; unit masih bisa dipilih di form aset
+        $this->actingAs($admin)->get("/asset-unit?unit={$unit->id}")->assertOk()->assertSee('Nonaktif di Asset per Unit (1)')->assertSee('Unit IT Uji nonaktif di Asset per Unit')->assertSee('Aktifkan di Asset per Unit');
+        $this->actingAs($admin)->get('/asset/create')->assertOk()->assertSee('Unit IT Uji');
+        // Aktifkan kembali → dihitung lagi
+        $this->actingAs($admin)->patch("/asset-unit/{$unit->id}/status");
+        $this->assertSame(3, $rekap->totalPerangkat()->sum('jumlah'));
     }
 }

@@ -39,13 +39,13 @@ class Unit extends Model
     protected $table = 'units';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['kode', 'nama', 'is_active'];
+    protected $fillable = ['kode', 'nama', 'is_active', 'aset_aktif'];
 
     // Ubah tipe data kolom secara otomatis
     protected function casts(): array
     {
-        // is_active dibaca sebagai true / false
-        return ['is_active' => 'boolean'];
+        // is_active & aset_aktif (status khusus Asset per Unit, 8 Des 2026) dibaca sebagai true / false
+        return ['is_active' => 'boolean', 'aset_aktif' => 'boolean'];
     }
 
     // Relasi: titik-titik lokasi di dalam unit ini

@@ -193,8 +193,8 @@ class LaporanAssetCare
         return $this->simpanPerangkat ??= DB::table('assets AS a')
             // Nama unit
             ->join('units AS u', 'u.id', '=', 'a.unit_id')
-            // Perangkat aktif (tanpa komponen) yang belum dihapus
-            ->whereNull('a.deleted_at')->where('a.status', 'aktif')->where('a.kategori', '<>', \Modules\Asset\Models\Asset::KATEGORI_KOMPONEN)
+            // Perangkat aktif (tanpa komponen) yang belum dihapus, di unit yang aktif di Asset per Unit (8 Des 2026)
+            ->whereNull('a.deleted_at')->where('a.status', 'aktif')->where('a.kategori', '<>', \Modules\Asset\Models\Asset::KATEGORI_KOMPONEN)->where('u.aset_aktif', true)
             // Total + dirawat (titiknya punya perawatan dalam periode)
             ->selectRaw('u.nama, COUNT(*) AS total, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM asset_care c WHERE c.deleted_at IS NULL AND c.titik_lokasi_id = a.titik_lokasi_id AND c.tanggal BETWEEN ? AND ?)) AS dirawat', $this->rentang())
             // Per unit

@@ -18,6 +18,8 @@ Route::middleware('auth')->group(function () {
     // ===== Aset =====
     // Asset per unit (titik lokasi + aset per unit)
     Route::get('/asset-unit', [AssetUnitController::class, 'index'])->name('asset-unit.index')->middleware('akses:asset_unit,lihat');
+    // Aktifkan / nonaktifkan unit KHUSUS di Asset per Unit (tidak mengubah status unit di Master Data), fungsi Ubah
+    Route::patch('/asset-unit/{unit}/status', [AssetUnitController::class, 'status'])->whereNumber('unit')->name('asset-unit.status')->middleware('akses:asset_unit,ubah');
 
     // Cetak label kode aset (PDF). Ditulis sebelum resource supaya "label" tidak dianggap id aset
     Route::get('/asset/label', [AssetController::class, 'label'])->name('asset.label')->middleware('akses:asset,cetak');

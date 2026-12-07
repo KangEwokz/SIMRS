@@ -51,7 +51,7 @@ return [
 
         // ===== Aset =====
         'asset' => ['label' => 'Asset IT', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'label kode', 'ubah' => 'termasuk status & mutasi']],
-        'asset_unit' => ['label' => 'Asset per unit', 'kelompok' => 'Aset', 'aksi' => ['lihat']],
+        'asset_unit' => ['label' => 'Asset per unit', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'Aktif/nonaktif unit di Asset per Unit']],
         'asset_care' => ['label' => 'Asset care', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk persetujuan']],
         'kontrak' => ['label' => 'Service agreement', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
 

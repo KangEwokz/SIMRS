@@ -11,6 +11,8 @@ use Modules\Asset\Models\Asset;
 use App\Models\Unit;
 // Objek request dari browser
 use Illuminate\Http\Request;
+// Tipe response "pindah halaman"
+use Illuminate\Http\RedirectResponse;
 // Facade database (tabel asset_care)
 use Illuminate\Support\Facades\DB;
 // Helper tanggal
@@ -28,18 +30,20 @@ class AssetUnitController extends Controller
     // Halaman Asset per Unit, unit dipilih lewat ?unit=ID
     public function index(Request $request): View
     {
-        // Semua unit aktif + jumlah perangkat aktif (aset aktif selain monitor/keyboard/mouse, dihitung di database)
-        $daftarUnit = Unit::aktif()->withCount(['assets as perangkat_count' => fn ($q) => $q->where('status', 'aktif')
+        // Semua unit aktif (Master Data) + jumlah perangkat aktif (aset aktif selain monitor/keyboard/mouse, dihitung di database)
+        $semuaUnit = Unit::aktif()->withCount(['assets as perangkat_count' => fn ($q) => $q->where('status', 'aktif')
             // Komponen komputer tidak dihitung sebagai perangkat
-            ->whereRaw("LOWER(TRIM(jenis)) NOT IN ('".implode("', '", RekapAset::JENIS_KOMPONEN)."')")])->orderBy('nama')->get(['id', 'kode', 'nama']);
+            ->whereRaw("LOWER(TRIM(jenis)) NOT IN ('".implode("', '", RekapAset::JENIS_KOMPONEN)."')")])->orderBy('nama')->get(['id', 'kode', 'nama', 'aset_aktif']);
+        // Unit aktif di Asset per Unit (daftar utama) dan yang dinonaktifkan khusus di Asset per Unit (kelompok terpisah)
+        [$daftarUnit, $unitNonaktif] = $semuaUnit->partition(fn ($u) => $u->aset_aktif);
 
-        // Unit terpilih: dari parameter, atau unit pertama yang punya aset
-        $unit = $daftarUnit->firstWhere('id', $request->integer('unit')) ?? $daftarUnit->firstWhere('perangkat_count', '>', 0) ?? $daftarUnit->first();
+        // Unit terpilih: dari parameter (boleh unit nonaktif di Asset per Unit), atau unit aktif pertama yang punya perangkat
+        $unit = $semuaUnit->firstWhere('id', $request->integer('unit')) ?? $daftarUnit->firstWhere('perangkat_count', '>', 0) ?? $daftarUnit->first();
 
         // Belum ada unit sama sekali
         if (! $unit) {
             // Tampilkan halaman kosong
-            return view('asset::asset-unit.index', ['daftarUnit' => $daftarUnit, 'unit' => null]);
+            return view('asset::asset-unit.index', ['daftarUnit' => $daftarUnit, 'unitNonaktif' => $unitNonaktif, 'unit' => null]);
         }
 
         // Titik lokasi unit ini beserta aset AKTIF-nya (eager load, urut kode)
@@ -63,8 +67,10 @@ class AssetUnitController extends Controller
 
         // Tampilkan view
         return view('asset::asset-unit.index', [
-            // Daftar unit (kiri)
+            // Daftar unit aktif di Asset per Unit (kiri)
             'daftarUnit' => $daftarUnit,
+            // Unit yang dinonaktifkan khusus di Asset per Unit (kiri, kelompok bawah)
+            'unitNonaktif' => $unitNonaktif,
             // Unit terpilih
             'unit' => $unit,
             // Titik + aset
@@ -87,5 +93,18 @@ class AssetUnitController extends Controller
             // Monitor/Keyboard/Mouse aktif tanpa CPU aktif di titiknya
             'komponenLepas' => $rekap->komponenLepas($unit->id),
         ]);
+    }
+
+    // Aktifkan / nonaktifkan unit KHUSUS di Asset per Unit (8 Des 2026). Status unit di Master Data tidak berubah, jadi unit
+    // tetap bisa dipilih di tiket, aset, dll. Unit nonaktif tidak dihitung di total perangkat per unit kerja.
+    public function status(Unit $unit): RedirectResponse
+    {
+        // Balik status
+        $unit->update(['aset_aktif' => ! $unit->aset_aktif]);
+
+        // Kembali ke unit itu + pesan
+        return redirect()->route('asset-unit.index', ['unit' => $unit->id])->with('sukses', $unit->aset_aktif
+            ? "{$unit->nama} diaktifkan kembali di Asset per Unit."
+            : "{$unit->nama} dinonaktifkan di Asset per Unit: tidak dihitung di total perangkat per unit kerja (unit di Master Data tetap aktif).");
     }
 }

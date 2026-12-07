@@ -13,6 +13,23 @@
         @akses('master_titik_lokasi', 'tambah')
             <x-secondary-button :href="route('master.titik-lokasi.create')">+ Titik lokasi</x-secondary-button>
         @endakses
+        {{-- Aktifkan / nonaktifkan unit KHUSUS di Asset per Unit (unit di Master Data tidak berubah) --}}
+        @if ($unit)
+            @akses('asset_unit', 'ubah')
+                <form method="POST" action="{{ route('asset-unit.status', $unit) }}"
+                      onsubmit="return confirm(@js($unit->aset_aktif
+                          ? 'Nonaktifkan '.$unit->nama.' di Asset per Unit? Unit tidak dihitung lagi di total perangkat per unit kerja (Dashboard, Rekap IT, Laporan Aset, Asset Care). Unit di Master Data TETAP aktif, data aset tidak berubah.'
+                          : 'Aktifkan kembali '.$unit->nama.' di Asset per Unit?'))">
+                    {{-- Token & method --}}
+                    @csrf
+                    @method('PATCH')
+                    {{-- Tombol --}}
+                    <button type="submit" class="inline-flex h-11 items-center rounded-[10px] border px-4 text-sm font-semibold {{ $unit->aset_aktif ? 'border-rusak/40 bg-white text-rusak hover:bg-rusak-latar' : 'border-aksen bg-aksen-tint text-aksen hover:bg-white' }}">
+                        {{ $unit->aset_aktif ? 'Nonaktifkan di Asset per Unit' : 'Aktifkan di Asset per Unit' }}
+                    </button>
+                </form>
+            @endakses
+        @endif
         {{-- Tambah aset ke unit terpilih --}}
         @if ($unit)
             @akses('asset', 'tambah')
@@ -54,6 +71,32 @@
                     </a>
                 @endforeach
             </nav>
+
+            {{-- Unit yang dinonaktifkan khusus di Asset per Unit (tidak dihitung), bisa dibuka/tutup --}}
+            @if ($unitNonaktif->isNotEmpty())
+                <div class="mt-3 border-t border-garis pt-3" x-data="{ buka: @js($unit && ! $unit->aset_aktif) }">
+                    {{-- Judul kelompok --}}
+                    <button type="button" class="flex w-full items-center justify-between px-3 py-1 text-xs font-bold uppercase tracking-wide text-teks-sekunder" x-on:click="buka = ! buka">
+                        <span>Nonaktif di Asset per Unit ({{ $unitNonaktif->count() }})</span><span x-text="buka ? '−' : '+'"></span>
+                    </button>
+                    {{-- Daftar unit nonaktif --}}
+                    <nav class="mt-1 flex flex-col" x-show="buka" x-cloak>
+                        @foreach ($unitNonaktif as $u)
+                            @php
+                                // Unit ini sedang dipilih?
+                                $dipilih = $unit && $u->id === $unit->id;
+                            @endphp
+                            <a href="{{ route('asset-unit.index', ['unit' => $u->id]) }}" x-show="@js(mb_strtolower($u->nama)).includes(cari.toLowerCase())"
+                               class="flex items-center justify-between gap-2 rounded-lg p-3 text-sm text-teks-sekunder line-through decoration-teks-sekunder/50 {{ $dipilih ? 'bg-latar font-semibold' : 'hover:bg-latar' }}">
+                                {{-- Nama unit --}}
+                                <span>{{ $u->nama }}</span>
+                                {{-- Jumlah perangkat aktif yang masih tercatat --}}
+                                <span class="text-xs tabular-nums no-underline">{{ $u->perangkat_count }} perangkat</span>
+                            </a>
+                        @endforeach
+                    </nav>
+                </div>
+            @endif
         </section>
 
         {{-- Kolom kanan: isi unit terpilih --}}
@@ -62,6 +105,10 @@
             @if (! $unit)
                 <x-kartu><p class="text-sm text-teks-sekunder">Belum ada unit aktif.</p></x-kartu>
             @else
+                {{-- Unit dinonaktifkan khusus di Asset per Unit --}}
+                @unless ($unit->aset_aktif)
+                    <p class="rounded-xl border border-antri/30 bg-antri-latar px-4 py-3 text-sm text-antri"><strong>{{ $unit->nama }} nonaktif di Asset per Unit</strong> — tidak dihitung di total perangkat per unit kerja (Dashboard, Rekap IT, Laporan Aset, Asset Care). Unit di Master Data tetap aktif. @if ($ringkasan['item']) Masih ada {{ $ringkasan['item'] }} item aktif tercatat di unit ini; pindahkan atau ubah statusnya di Asset IT kalau barangnya sudah ditarik. @endif</p>
+                @endunless
                 {{-- Empat kartu ringkasan unit --}}
                 <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {{-- Nama unit --}}
