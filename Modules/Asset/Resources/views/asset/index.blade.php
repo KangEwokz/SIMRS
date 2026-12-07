@@ -1,4 +1,4 @@
-{{-- Halaman daftar Asset IT dengan filter unit, kategori, status, dan pencarian --}}
+{{-- Halaman daftar Asset IT dengan filter unit, kategori, kondisi, dan pencarian. Kondisi (8 Des 2026): Baik (status aktif) / Rusak / Cadangan = fisik masih ada; Musnah (tidak aktif) tidak dihitung --}}
 <x-app-layout>
     {{-- Judul besar di header --}}
     <x-slot name="judul">Asset IT</x-slot>
@@ -16,13 +16,13 @@
         @endakses
     </x-slot>
 
-    {{-- Ringkasan PER ITEM (semua barang, tanpa istilah komponen): Aktif / Rusak / Tidak aktif (tidak aktif + cadangan) --}}
+    {{-- Ringkasan PER ITEM (barang yang fisiknya masih ada, tanpa istilah komponen) per kondisi: Baik / Rusak / Cadangan --}}
     <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        @foreach ([['Total item', $totalItem->total, null, ''], ['Aktif', $totalItem->aktif, 'aktif', ''], ['Rusak', $totalItem->rusak, 'rusak', 'text-rusak'], ['Tidak aktif', $totalItem->tidak_aktif, 'tidak_aktif', 'text-teks-sekunder']] as [$label, $angka, $status, $warna])
+        @foreach ([['Total item', $totalItem->total, null, ''], ['Baik', $totalItem->baik, 'aktif', ''], ['Rusak', $totalItem->rusak, 'rusak', 'text-rusak'], ['Cadangan', $totalItem->cadangan, 'cadangan', 'text-teks-sekunder']] as [$label, $angka, $status, $warna])
             {{-- Kartu angka; klik untuk menyaring status itu (ikut filter unit) --}}
             <a href="{{ route('asset.index', array_filter(['status' => $status, 'unit_id' => request('unit_id')])) }}" class="block rounded-xl border border-garis bg-white p-5 hover:border-aksen">
                 {{-- Label --}}
-                <p class="text-[13px] text-teks-sekunder">{{ $label }}@if ($status === 'tidak_aktif') <span class="text-xs">(termasuk cadangan)</span>@endif</p>
+                <p class="text-[13px] text-teks-sekunder">{{ $label }}@if ($status === null) <span class="text-xs">(fisik masih ada)</span>@endif</p>
                 {{-- Jumlah --}}
                 <p class="mt-1 text-2xl font-bold tabular-nums {{ $warna }}">{{ number_format($angka, 0, ',', '.') }}</p>
             </a>
@@ -33,23 +33,23 @@
     <x-kartu class="mb-6" x-data="{ buka: true }">
         {{-- Judul + tombol buka/tutup --}}
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold">Total perangkat per item{{ request('unit_id') ? ' · '.optional($daftarUnit->firstWhere('id', (int) request('unit_id')))->nama : '' }}</h2>
+            <h2 class="text-base font-bold">Total perangkat per item per kondisi{{ request('unit_id') ? ' · '.optional($daftarUnit->firstWhere('id', (int) request('unit_id')))->nama : '' }}</h2>
             <button type="button" class="text-sm font-semibold text-aksen hover:underline" x-on:click="buka = ! buka" x-text="buka ? 'Sembunyikan' : 'Tampilkan'"></button>
         </div>
         {{-- Tabel jenis × status --}}
         <div class="mt-3 overflow-x-auto" x-show="buka">
             <table class="w-full text-sm">
                 <thead class="bg-latar-tab text-left text-xs text-teks-sekunder">
-                    <tr><th class="px-3 py-2">Jenis</th><th class="px-3 py-2 text-right">Aktif</th><th class="px-3 py-2 text-right">Rusak</th><th class="px-3 py-2 text-right">Tidak aktif</th><th class="px-3 py-2 text-right">Total</th></tr>
+                    <tr><th class="px-3 py-2">Jenis</th><th class="px-3 py-2 text-right">Baik</th><th class="px-3 py-2 text-right">Rusak</th><th class="px-3 py-2 text-right">Cadangan</th><th class="px-3 py-2 text-right">Total</th></tr>
                 </thead>
                 <tbody>
                     @forelse ($perItem as $j)
                         {{-- Klik nama jenis = saring daftar jenis itu --}}
                         <tr class="border-t border-garis">
                             <td class="px-3 py-1.5 font-semibold"><a href="{{ route('asset.index', array_filter(['cari' => $j->jenis, 'unit_id' => request('unit_id')])) }}" class="hover:text-aksen hover:underline">{{ $j->jenis }}</a></td>
-                            <td class="px-3 py-1.5 text-right tabular-nums">{{ $j->aktif }}</td>
+                            <td class="px-3 py-1.5 text-right tabular-nums">{{ $j->baik }}</td>
                             <td class="px-3 py-1.5 text-right tabular-nums {{ $j->rusak ? 'text-rusak' : '' }}">{{ $j->rusak }}</td>
-                            <td class="px-3 py-1.5 text-right tabular-nums text-teks-sekunder">{{ $j->tidak_aktif }}</td>
+                            <td class="px-3 py-1.5 text-right tabular-nums text-teks-sekunder">{{ $j->cadangan }}</td>
                             <td class="px-3 py-1.5 text-right font-semibold tabular-nums">{{ $j->total }}</td>
                         </tr>
                     @empty
@@ -58,11 +58,11 @@
                 </tbody>
                 {{-- Baris total --}}
                 <tfoot>
-                    <tr class="border-t-2 border-garis font-bold"><td class="px-3 py-2">Total</td><td class="px-3 py-2 text-right tabular-nums">{{ $totalItem->aktif }}</td><td class="px-3 py-2 text-right tabular-nums text-rusak">{{ $totalItem->rusak }}</td><td class="px-3 py-2 text-right tabular-nums">{{ $totalItem->tidak_aktif }}</td><td class="px-3 py-2 text-right tabular-nums">{{ $totalItem->total }}</td></tr>
+                    <tr class="border-t-2 border-garis font-bold"><td class="px-3 py-2">Total</td><td class="px-3 py-2 text-right tabular-nums">{{ $totalItem->baik }}</td><td class="px-3 py-2 text-right tabular-nums text-rusak">{{ $totalItem->rusak }}</td><td class="px-3 py-2 text-right tabular-nums">{{ $totalItem->cadangan }}</td><td class="px-3 py-2 text-right tabular-nums">{{ $totalItem->total }}</td></tr>
                 </tfoot>
             </table>
             {{-- Penjelasan --}}
-            <p class="mt-2 text-xs text-teks-sekunder">Per item: semua barang dihitung satu per satu (CPU, monitor, keyboard, mouse, printer, dst.). Hitungan per perangkat (1 komputer = 1 set) ada di Asset per Unit.</p>
+            <p class="mt-2 text-xs text-teks-sekunder">Per item: semua barang yang fisiknya masih ada dihitung satu per satu (CPU, monitor, keyboard, mouse, printer, dst.) per kondisi Baik / Rusak / Cadangan. Barang musnah (status tidak aktif) tidak dihitung @if ($jumlahMusnah) — <a href="{{ route('asset.index', ['status' => 'tidak_aktif']) }}" class="font-semibold text-aksen hover:underline">{{ $jumlahMusnah }} barang musnah</a>@endif. Hitungan per perangkat (1 komputer = 1 set) ada di Asset per Unit.</p>
         </div>
     </x-kartu>
 
@@ -96,9 +96,9 @@
                 @endforeach
             </x-select>
             {{-- Filter status --}}
-            <x-select name="status" aria-label="Status">
-                {{-- Semua status --}}
-                <option value="">Semua status</option>
+            <x-select name="status" aria-label="Kondisi">
+                {{-- Semua kondisi --}}
+                <option value="">Semua kondisi</option>
                 {{-- Satu pilihan per status --}}
                 @foreach (\App\Enums\StatusAsset::cases() as $s)
                     <option value="{{ $s->value }}" @selected(request('status') === $s->value)>{{ $s->label() }}</option>
@@ -122,8 +122,8 @@
                 <th>Jenis &amp; merk</th>
                 {{-- Unit dan titik --}}
                 <th>Unit / titik lokasi</th>
-                {{-- Status --}}
-                <th>Status</th>
+                {{-- Kondisi --}}
+                <th>Kondisi</th>
                 {{-- Aksi --}}
                 <th class="text-right">Aksi</th>
             </x-slot>

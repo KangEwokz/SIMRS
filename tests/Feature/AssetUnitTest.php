@@ -49,7 +49,7 @@ class AssetUnitTest extends TestCase
         // Printer cadangan tanpa titik TIDAK tampil: Asset per Unit hanya aset aktif (8 Des 2026)
         $response->assertDontSee('Belum ditempatkan di titik lokasi');
         // Ringkasan perangkat aktif per jenis tampil
-        $response->assertSee('Perangkat aktif di Front Office');
+        $response->assertSee('Perangkat kondisi baik di Front Office');
         // Staf IT tidak melihat tombol tambah titik (khusus admin)
         $response->assertDontSee('+ Titik lokasi');
     }

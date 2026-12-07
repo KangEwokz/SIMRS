@@ -89,8 +89,8 @@ class LaporanMutasiTest extends TestCase
 
         // Kondisi per unit: total sama dengan jumlah aset di database, per status sama dengan ringkasan
         $kondisi = $l->kondisiPerUnit();
-        // Total semua aset
-        $this->assertSame(Asset::count(), (int) $kondisi->sum('total'));
+        // Total aset yang fisiknya masih ada (musnah / status tidak aktif tidak dihitung, 8 Des 2026)
+        $this->assertSame(Asset::where('status', '<>', 'tidak_aktif')->count(), (int) $kondisi->sum('total'));
         // Rusak
         $this->assertSame($r['rusak'], (int) $kondisi->sum('rusak'));
         // Tidak aktif
@@ -121,7 +121,7 @@ class LaporanMutasiTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Daftar mutasi', 'Mutasi per unit', 'Kondisi aset per unit', 'Aset rusak & tidak aktif'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Daftar mutasi', 'Mutasi per unit', 'Kondisi aset per unit', 'Aset rusak & musnah'], $buku->getSheetNames());
         // Daftar mutasi: 2 baris + judul
         $this->assertSame(3, $buku->getSheetByName('Daftar mutasi')->getHighestDataRow());
 

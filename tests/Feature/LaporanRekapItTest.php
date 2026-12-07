@@ -94,14 +94,14 @@ class LaporanRekapItTest extends TestCase
 
         // Aset (8 Des 2026): A. per item dari Asset IT (semua barang), B. perangkat aktif dari Asset per Unit (tanpa monitor/keyboard/mouse)
         $aset = $this->bagian($l, 'aset');
-        // Total item = semua aset
-        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->count(), $aset['angka'][0]['nilai']);
+        // Total item = aset yang fisiknya masih ada (musnah / status tidak aktif tidak dihitung)
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', '<>', 'tidak_aktif')->count(), $aset['angka'][0]['nilai']);
         // Item rusak
         $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', 'rusak')->count(), $aset['angka'][1]['nilai']);
         // Perangkat aktif = aktif selain komponen (CPU = 1 komputer)
         $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', 'aktif')->whereRaw("LOWER(TRIM(jenis)) NOT IN ('monitor', 'keyboard', 'mouse')")->count(), $aset['angka'][2]['nilai']);
         // Dua kelompok terpisah, tabel per item diakhiri baris Total = total item
-        $this->assertSame(['Per item — sumber Asset IT', 'Perangkat aktif per unit kerja — sumber Asset per Unit'], array_column($aset['sub'], 'judul'));
+        $this->assertSame(['Per item — sumber Asset IT', 'Perangkat kondisi baik per unit kerja — sumber Asset per Unit'], array_column($aset['sub'], 'judul'));
         $baris = $aset['sub'][0]['tabel'][0]['baris'];
         $this->assertSame(['Total', $aset['angka'][0]['nilai']], [end($baris)[0], end($baris)[4]]);
         // Tabel perangkat aktif per jenis tidak memuat Monitor / Keyboard / Mouse

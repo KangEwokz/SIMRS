@@ -12,10 +12,11 @@ use Modules\Asset\Models\Asset;
 
 // Rekap aset dengan dua cara hitung yang dipisah tegas (keputusan Mas Rahman 8 Des 2026):
 //
-//  1. PER ITEM (sumber: Asset IT) — semua barang dihitung per Jenis, tanpa istilah utama/komponen.
-//     Status dikelompokkan 3: Aktif (aktif), Rusak (rusak), Tidak aktif (tidak_aktif + cadangan). Data di database tidak diubah.
+//  1. PER ITEM (sumber: Asset IT) — semua barang yang FISIKNYA MASIH ADA dihitung per Jenis, tanpa istilah utama/komponen.
+//     Kondisi: Baik (status aktif), Rusak, Cadangan. Status tidak_aktif = MUSNAH (sudah dimusnahkan) → tidak dihitung
+//     di mana pun, hanya ditampilkan sebagai keterangan terpisah (keputusan Mas Rahman 8 Des 2026).
 //
-//  2. PER PERANGKAT (sumber: Asset per Unit) — hanya barang berstatus AKTIF (siap dipakai). Di satu titik lokasi
+//  2. PER PERANGKAT (sumber: Asset per Unit) — hanya barang berkondisi BAIK (status aktif, siap dipakai). Di satu titik lokasi
 //     CPU = Main Unit, Monitor/Keyboard/Mouse = Komponen → digabung jadi 1 Komputer; barang lain berdiri sendiri
 //     dengan peran = nama jenisnya (Printer, Scanner, Server, HP, ...). Peran DIHITUNG, bukan diketik.
 //
@@ -25,11 +26,11 @@ class RekapAset
     // Jenis pelengkap komputer (dibandingkan huruf kecil)
     public const JENIS_KOMPONEN = ['monitor', 'keyboard', 'mouse'];
 
-    // Kelompok status untuk hitungan per item: kunci => [label, status database]
-    public const KELOMPOK_STATUS = [
-        'aktif' => ['Aktif', ['aktif']],
+    // Kondisi untuk hitungan per item: kunci => [label, status database]. Status tidak_aktif (musnah) tidak termasuk
+    public const KONDISI = [
+        'baik' => ['Baik', ['aktif']],
         'rusak' => ['Rusak', ['rusak']],
-        'tidak_aktif' => ['Tidak aktif', ['tidak_aktif', 'cadangan']],
+        'cadangan' => ['Cadangan', ['cadangan']],
     ];
 
     // Urutan jenis yang ditaruh paling atas di rekap per item (sisanya urut nama)
@@ -79,7 +80,7 @@ class RekapAset
         ])->values();
     }
 
-    // Ringkasan perangkat dari kumpulan aset AKTIF (mis. satu unit): [nama perangkat => jumlah], Komputer = jumlah CPU
+    // Ringkasan perangkat dari kumpulan aset berkondisi BAIK (status aktif, mis. satu unit): [nama perangkat => jumlah], Komputer = jumlah CPU
     public static function hitungPerangkat(Collection $aset): Collection
     {
         // Hanya aktif, tanpa komponen; CPU dihitung sebagai "Komputer"
@@ -122,24 +123,31 @@ class RekapAset
 
     // ===== 1. Per item (Asset IT) =====
 
-    // Rekap per jenis: koleksi {jenis, aktif, rusak, tidak_aktif, total}; CPU, Monitor, Keyboard, Mouse paling atas
+    // Rekap per jenis: koleksi {jenis, baik, rusak, cadangan, total}; musnah (tidak_aktif) tidak dihitung; CPU, Monitor, Keyboard, Mouse paling atas
     public function perItem(?int $unitId = null): Collection
     {
-        // Satu query GROUP BY jenis dengan hitungan per kelompok status
-        $baris = $this->query($unitId)
-            ->selectRaw("TRIM(a.jenis) AS jenis, COUNT(*) FILTER (WHERE a.status = 'aktif') AS aktif, COUNT(*) FILTER (WHERE a.status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE a.status IN ('tidak_aktif', 'cadangan')) AS tidak_aktif, COUNT(*) AS total")
+        // Satu query GROUP BY jenis dengan hitungan per kondisi, tanpa barang musnah
+        $baris = $this->query($unitId)->where('a.status', '<>', 'tidak_aktif')
+            ->selectRaw("TRIM(a.jenis) AS jenis, COUNT(*) FILTER (WHERE a.status = 'aktif') AS baik, COUNT(*) FILTER (WHERE a.status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE a.status = 'cadangan') AS cadangan, COUNT(*) AS total")
             ->groupByRaw('TRIM(a.jenis)')->get();
 
         // Angka bulat + urutan tampil
-        return $baris->map(fn ($r) => (object) ['jenis' => $r->jenis, 'aktif' => (int) $r->aktif, 'rusak' => (int) $r->rusak, 'tidak_aktif' => (int) $r->tidak_aktif, 'total' => (int) $r->total])
+        return $baris->map(fn ($r) => (object) ['jenis' => $r->jenis, 'baik' => (int) $r->baik, 'rusak' => (int) $r->rusak, 'cadangan' => (int) $r->cadangan, 'total' => (int) $r->total])
             ->sortBy(fn ($r) => [($i = array_search(mb_strtolower($r->jenis), self::URUTAN_JENIS, true)) === false ? 99 : $i, mb_strtolower($r->jenis)])->values();
     }
 
-    // Total per item dari rekap per jenis: {aktif, rusak, tidak_aktif, total}
+    // Total per item dari rekap per jenis: {baik, rusak, cadangan, total}
     public static function totalItem(Collection $perItem): object
     {
         // Jumlahkan setiap kolom
-        return (object) ['aktif' => $perItem->sum('aktif'), 'rusak' => $perItem->sum('rusak'), 'tidak_aktif' => $perItem->sum('tidak_aktif'), 'total' => $perItem->sum('total')];
+        return (object) ['baik' => $perItem->sum('baik'), 'rusak' => $perItem->sum('rusak'), 'cadangan' => $perItem->sum('cadangan'), 'total' => $perItem->sum('total')];
+    }
+
+    // Jumlah barang musnah (status tidak_aktif), hanya sebagai keterangan — tidak masuk hitungan apa pun
+    public function jumlahMusnah(?int $unitId = null): int
+    {
+        // Hitung
+        return $this->query($unitId)->where('a.status', 'tidak_aktif')->count();
     }
 
     // ===== 2. Per perangkat (Asset per Unit, hanya aktif) =====
@@ -151,7 +159,7 @@ class RekapAset
         return $unitId ? $query : $query->whereExists(fn ($q) => $q->selectRaw('1')->from('units AS ua')->whereColumn('ua.id', 'a.unit_id')->where('ua.aset_aktif', true));
     }
 
-    // Total perangkat aktif per jenis perangkat, semua unit aktif di Asset per Unit (atau satu unit): koleksi {perangkat, jumlah}, Komputer paling atas
+    // Total perangkat berkondisi baik per jenis perangkat, semua unit aktif di Asset per Unit (atau satu unit): koleksi {perangkat, jumlah}, Komputer paling atas
     public function totalPerangkat(?int $unitId = null): Collection
     {
         // GROUP BY nama perangkat
@@ -164,7 +172,7 @@ class RekapAset
             ->sortBy(fn ($r) => [$r->perangkat === 'Komputer' ? 0 : 1, mb_strtolower($r->perangkat)])->values();
     }
 
-    // Perangkat aktif per unit kerja: koleksi {unit, perangkat: [nama => jumlah]} urut nama unit; unit tanpa perangkat aktif
+    // Perangkat berkondisi baik per unit kerja: koleksi {unit, perangkat: [nama => jumlah]} urut nama unit; unit tanpa perangkat aktif
     // dan unit yang dinonaktifkan di Asset per Unit tidak ikut
     public function perangkatPerUnit(): Collection
     {
@@ -184,7 +192,7 @@ class RekapAset
         ])->values();
     }
 
-    // Komponen aktif yang tidak punya Main Unit aktif di titik lokasinya (atau belum punya titik), satu unit
+    // Komponen berkondisi baik yang tidak punya Main Unit berkondisi baik di titik lokasinya (atau belum punya titik), satu unit
     public function komponenLepas(int $unitId): Collection
     {
         // Titik yang punya CPU aktif

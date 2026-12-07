@@ -1,5 +1,5 @@
 {{--
-    Kartu satu titik lokasi berisi tabel aset aktif (sesuai mockup Asset per Unit).
+    Kartu satu titik lokasi berisi tabel aset kondisi baik (sesuai mockup Asset per Unit).
     Variabel: $kode (kode titik), $nama (nama titik), $keterangan (teks kanan atas), $aset (koleksi Asset aktif)
     Peran otomatis (RekapAset::peran): CPU = Main Unit, Monitor/Keyboard/Mouse = Komponen (menjorok di bawah CPU), lainnya = jenisnya.
 --}}
@@ -67,7 +67,7 @@
             </tr>
         @empty
             {{-- Titik tanpa aset --}}
-            <tr><td colspan="4" class="py-6 text-center text-sm text-teks-sekunder">Belum ada aset aktif di titik ini.</td></tr>
+            <tr><td colspan="4" class="py-6 text-center text-sm text-teks-sekunder">Belum ada aset kondisi baik di titik ini.</td></tr>
         @endforelse
     </x-tabel>
 </section>

@@ -63,16 +63,20 @@ class RekapAsetTest extends TestCase
         $this->aset($unit, null, 'Scanner', 'Scanner', 'cadangan');
         // Monitor aktif di titik tanpa CPU = komponen lepas
         $lepas = $this->aset($unit, $meja2, 'Komponen', 'Monitor');
+        // Printer musnah (status tidak aktif): tidak dihitung di mana pun
+        $this->aset($unit, $meja, 'Printer', 'Printer', 'tidak_aktif');
 
         $rekap = new RekapAset();
-        // Per item unit ini: semua barang, Tidak aktif = cadangan
+        // Per item unit ini: barang yang fisiknya masih ada per kondisi Baik / Rusak / Cadangan (musnah tidak dihitung)
         $item = $rekap->perItem($unit->id)->keyBy('jenis');
         $this->assertSame(['CPU', 'Monitor', 'Keyboard', 'Mouse'], array_slice($rekap->perItem($unit->id)->pluck('jenis')->all(), 0, 4));
-        // Printer: 1 aktif + 1 rusak; Scanner: 1 aktif + 1 cadangan (= Tidak aktif)
-        $this->assertSame([1, 1, 2], [$item['Printer']->aktif, $item['Printer']->rusak, $item['Printer']->total]);
-        $this->assertSame([1, 1, 2], [$item['Scanner']->aktif, $item['Scanner']->tidak_aktif, $item['Scanner']->total]);
+        // Printer: 1 baik + 1 rusak (printer musnah tidak ikut); Scanner: 1 baik + 1 cadangan
+        $this->assertSame([1, 1, 0, 2], [$item['Printer']->baik, $item['Printer']->rusak, $item['Printer']->cadangan, $item['Printer']->total]);
+        $this->assertSame([1, 1, 2], [$item['Scanner']->baik, $item['Scanner']->cadangan, $item['Scanner']->total]);
+        // Musnah hanya sebagai keterangan
+        $this->assertSame(1, $rekap->jumlahMusnah($unit->id));
         $total = RekapAset::totalItem($rekap->perItem($unit->id));
-        $this->assertSame([7, 1, 1, 9], [$total->aktif, $total->rusak, $total->tidak_aktif, $total->total]);
+        $this->assertSame([7, 1, 1, 9], [$total->baik, $total->rusak, $total->cadangan, $total->total]);
 
         // Per perangkat aktif: Komputer 1 · Printer 1 · Scanner 1 (monitor lepas tidak dihitung)
         $this->assertSame(['Komputer' => 1, 'Printer' => 1, 'Scanner' => 1], $rekap->totalPerangkat($unit->id)->mapWithKeys(fn ($r) => [$r->perangkat => $r->jumlah])->all());
@@ -88,9 +92,10 @@ class RekapAsetTest extends TestCase
             ->assertSee('Main Unit')->assertSee('Komponen')->assertSee('1 komponen lepas')->assertSee('Komputer 1 · Printer 1 · Scanner 1')
             // Printer rusak & scanner cadangan tidak tampil
             ->assertDontSee('UJI-7')->assertDontSee('UJI-8');
-        // Asset IT: rekap per item + filter Tidak aktif ikut cadangan
-        $this->actingAs($admin)->get("/asset?unit_id={$unit->id}")->assertOk()->assertSee('Total perangkat per item');
-        $this->actingAs($admin)->get("/asset?unit_id={$unit->id}&status=tidak_aktif")->assertOk()->assertSee('UJI-8');
+        // Asset IT: rekap per kondisi, label Baik, keterangan barang musnah; filter Cadangan / Musnah
+        $this->actingAs($admin)->get("/asset?unit_id={$unit->id}")->assertOk()->assertSee('Total perangkat per item per kondisi')->assertSee('1 barang musnah')->assertSee('Baik');
+        $this->actingAs($admin)->get("/asset?unit_id={$unit->id}&status=cadangan")->assertOk()->assertSee('UJI-8')->assertDontSee('UJI-10');
+        $this->actingAs($admin)->get("/asset?unit_id={$unit->id}&status=tidak_aktif")->assertOk()->assertSee('UJI-10')->assertSee('Musnah (tidak aktif)');
 
         // Laporan Aset sama persis dengan bagian Aset di Rekap IT; Excel & PDF
         $this->actingAs($admin)->get('/laporan/aset')->assertOk()->assertSee('Per item — sumber Asset IT')->assertSee('Unit IT Uji');

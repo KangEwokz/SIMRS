@@ -28,7 +28,7 @@
                 {{-- Kode aset --}}
                 <x-isian label="Kode aset" name="kode_asset" :value="old('kode_asset', $asset->kode_asset)" required maxlength="30" autofocus placeholder="mis. AST20260061" />
                 {{-- Status --}}
-                <x-isian-pilihan label="Status" name="status" required x-model="status">
+                <x-isian-pilihan label="Kondisi" name="status" required x-model="status">
                     {{-- Satu pilihan per status --}}
                     @foreach ($daftarStatus as $s)
                         <option value="{{ $s->value }}">{{ $s->label() }}</option>

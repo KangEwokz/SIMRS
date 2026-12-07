@@ -19,7 +19,7 @@
             {{-- Rusak baru periode ini --}}
             <x-kpi label="Rusak baru" keterangan="tanggal rusak dalam periode"><span class="{{ $ringkasan['rusakBaru'] ? 'text-rusak' : '' }}">{{ $ringkasan['rusakBaru'] }}</span></x-kpi>
             {{-- Rusak saat ini --}}
-            <x-kpi label="Aset rusak" :keterangan="$ringkasan['tidakAktif'].' tidak aktif · kondisi saat ini'"><span class="{{ $ringkasan['rusak'] ? 'text-rusak' : '' }}">{{ $ringkasan['rusak'] }}</span></x-kpi>
+            <x-kpi label="Aset rusak" :keterangan="$ringkasan['tidakAktif'].' musnah · kondisi saat ini'"><span class="{{ $ringkasan['rusak'] ? 'text-rusak' : '' }}">{{ $ringkasan['rusak'] }}</span></x-kpi>
             {{-- Total aset --}}
             <x-kpi label="Total aset" :keterangan="$ringkasan['aktif'].' aktif · '.$ringkasan['cadangan'].' cadangan'">{{ $ringkasan['totalAset'] }}</x-kpi>
         </section>
@@ -116,13 +116,13 @@
                             {{-- Total --}}
                             <th class="text-right">Total</th>
                             {{-- Aktif --}}
-                            <th class="text-right">Aktif</th>
+                            <th class="text-right">Baik</th>
                             {{-- Cadangan --}}
                             <th class="text-right">Cadangan</th>
                             {{-- Rusak --}}
                             <th class="text-right">Rusak</th>
-                            {{-- Tidak aktif --}}
-                            <th class="text-right">Tidak aktif</th>
+                            {{-- Musnah (status tidak aktif) --}}
+                            <th class="text-right">Musnah</th>
                         </x-slot>
                         {{-- Satu baris per unit --}}
                         @forelse ($kondisiPerUnit as $u)
@@ -137,7 +137,7 @@
                                 <td class="text-right tabular-nums">{{ $u->cadangan }}</td>
                                 {{-- Rusak (merah kalau ada) --}}
                                 <td class="text-right tabular-nums {{ $u->rusak ? 'font-semibold text-rusak' : '' }}">{{ $u->rusak }}</td>
-                                {{-- Tidak aktif --}}
+                                {{-- Musnah (status tidak aktif) --}}
                                 <td class="text-right tabular-nums">{{ $u->tidak_aktif }}</td>
                             </tr>
                         @empty
@@ -149,10 +149,10 @@
             </x-kartu>
         </div>
 
-        {{-- Aset rusak & tidak aktif --}}
+        {{-- Aset rusak & musnah --}}
         <x-kartu :padding="false">
             {{-- Judul --}}
-            <h2 class="px-5 pt-5 text-base font-bold">Aset rusak & tidak aktif <span class="text-sm font-normal text-teks-sekunder">({{ $asetBermasalah->count() }}, kondisi saat ini)</span></h2>
+            <h2 class="px-5 pt-5 text-base font-bold">Aset rusak & musnah <span class="text-sm font-normal text-teks-sekunder">({{ $asetBermasalah->count() }}, kondisi saat ini)</span></h2>
             {{-- Tabel --}}
             <x-tabel>
                 {{-- Judul kolom --}}
@@ -188,7 +188,7 @@
                     </tr>
                 @empty
                     {{-- Tidak ada --}}
-                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Tidak ada aset rusak atau tidak aktif.</td></tr>
+                    <tr><td colspan="6" class="py-8 text-center text-teks-sekunder">Tidak ada aset rusak atau musnah.</td></tr>
                 @endforelse
             </x-tabel>
         </x-kartu>

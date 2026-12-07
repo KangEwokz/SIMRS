@@ -183,7 +183,7 @@ class LaporanAssetCare
 
     // ===== Perangkat dirawat vs belum (revisi Rekap IT 5 Des 2026) =====
     // Asset care dicatat per TITIK lokasi, jadi perangkat dianggap "sudah dirawat" kalau titik tempatnya berada punya perawatan
-    // dalam periode. Perangkat = hitungan per perangkat (tanpa kategori Komponen, Asset::KATEGORI_KOMPONEN) dengan status aktif.
+    // dalam periode. Perangkat = hitungan per perangkat (tanpa kategori Komponen, Asset::KATEGORI_KOMPONEN) berkondisi baik (status aktif).
     // Perangkat aktif yang belum punya titik lokasi tidak bisa dirawat lewat asset care, jadi ikut "belum dirawat".
 
     // Perangkat per unit: total, sudah dirawat, belum, persen (GROUP BY di database); unit dengan perangkat belum dirawat terbanyak di atas

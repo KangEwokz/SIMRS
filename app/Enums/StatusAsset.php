@@ -23,12 +23,12 @@ enum StatusAsset: string
     {
         // Ubah nilai enum menjadi teks
         return match ($this) {
-            // Aktif
-            self::Aktif => 'Aktif',
+            // Aktif → ditampilkan "Baik" (istilah kondisi, keputusan Mas Rahman 8 Des 2026; nilai database tetap 'aktif')
+            self::Aktif => 'Baik',
             // Rusak
             self::Rusak => 'Rusak',
-            // Tidak aktif
-            self::TidakAktif => 'Tidak aktif',
+            // Tidak aktif = sudah dimusnahkan, tidak dihitung di mana pun (8 Des 2026)
+            self::TidakAktif => 'Musnah (tidak aktif)',
             // Cadangan
             self::Cadangan => 'Cadangan',
         };

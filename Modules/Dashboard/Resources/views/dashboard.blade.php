@@ -78,20 +78,20 @@
             </section>
         @endif
 
-        {{-- Inventory Assets Overview (8 Des 2026): perangkat AKTIF per jenis dari Asset per Unit (1 komputer = 1 set) + total per item dari Asset IT --}}
+        {{-- Inventory Assets Overview (8 Des 2026): perangkat kondisi BAIK per jenis dari Asset per Unit (1 komputer = 1 set) + total per item per kondisi dari Asset IT --}}
         <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
             {{-- Judul + tautan --}}
             <div class="mb-3 flex items-center justify-between">
-                {{-- Judul: perangkat aktif di unit kerja --}}
-                <h2 class="text-base font-bold">Inventory Assets Overview <span class="ml-1 text-sm font-normal text-teks-sekunder">perangkat aktif di unit kerja</span></h2>
+                {{-- Judul: perangkat kondisi baik di unit kerja --}}
+                <h2 class="text-base font-bold">Inventory Assets Overview <span class="ml-1 text-sm font-normal text-teks-sekunder">perangkat kondisi baik di unit kerja</span></h2>
                 {{-- Ke halaman asset per unit --}}
                 <a href="{{ route('asset-unit.index') }}" class="text-sm font-semibold text-aksen hover:underline">Asset per unit</a>
             </div>
             {{-- Grid kotak per kategori --}}
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
-                {{-- Satu kotak per jenis perangkat aktif (Komputer = jumlah set) --}}
+                {{-- Satu kotak per jenis perangkat kondisi baik (Komputer = jumlah set) --}}
                 @foreach ($inventaris as $kategori => $jumlah)
-                    {{-- Klik membuka daftar Asset IT berstatus aktif dengan jenis ini (Komputer = CPU). Kartu 3D yang terangkat saat disentuh kursor --}}
+                    {{-- Klik membuka daftar Asset IT berkondisi baik dengan jenis ini (Komputer = CPU). Kartu 3D yang terangkat saat disentuh kursor --}}
                     <a href="{{ route('asset.index', ['status' => 'aktif', 'cari' => $kategori === 'Komputer' ? 'CPU' : $kategori]) }}" class="kartu-3d kartu-3d-klik flex items-center gap-3 rounded-[10px] border border-garis bg-white p-3.5 hover:border-aksen">
                         {{-- Ubin ikon 3D sesuai kategori (Komputer memakai ikon monitor) --}}
                         <span class="ubin-3d inline-flex size-9 shrink-0 items-center justify-center rounded-lg">
@@ -111,9 +111,9 @@
             {{-- Total per item (semua barang, sumber Asset IT) --}}
             <p class="mt-3 border-t border-garis pt-3 text-[13px] text-teks-sekunder">
                 <a href="{{ route('asset.index') }}" class="font-semibold text-aksen hover:underline">Asset IT per item</a>:
-                Aktif <strong class="tabular-nums text-teks">{{ $totalItem->aktif }}</strong> ·
+                Baik <strong class="tabular-nums text-teks">{{ $totalItem->baik }}</strong> ·
                 Rusak <strong class="tabular-nums text-rusak">{{ $totalItem->rusak }}</strong> ·
-                Tidak aktif <strong class="tabular-nums text-teks">{{ $totalItem->tidak_aktif }}</strong> =
+                Cadangan <strong class="tabular-nums text-teks">{{ $totalItem->cadangan }}</strong> =
                 <strong class="tabular-nums text-teks">{{ $totalItem->total }}</strong> item
             </p>
         </section>

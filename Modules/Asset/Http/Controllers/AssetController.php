@@ -49,12 +49,8 @@ class AssetController extends Controller
             ->when($request->filled('unit_id'), fn ($q) => $q->where('unit_id', $request->integer('unit_id')))
             // Saring kategori
             ->when($request->filled('kategori'), fn ($q) => $q->where('kategori', $request->query('kategori')))
-            // Saring status (hanya nilai enum yang valid). "Tidak aktif" = kelompok tidak aktif + cadangan (RekapAset, 8 Des 2026)
-            ->when(StatusAsset::tryFrom((string) $request->query('status')), fn ($q, $status) => $status === StatusAsset::TidakAktif
-                // Kelompok tidak aktif
-                ? $q->whereIn('status', ['tidak_aktif', 'cadangan'])
-                // Status lain apa adanya
-                : $q->where('status', $status))
+            // Saring kondisi (hanya nilai enum yang valid; tidak_aktif = musnah)
+            ->when(StatusAsset::tryFrom((string) $request->query('status')), fn ($q, $status) => $q->where('status', $status))
             // Urut kode aset
             ->orderBy('kode_asset');
     }
@@ -81,8 +77,9 @@ class AssetController extends Controller
             // Pertahankan filter saat pindah halaman
             ->withQueryString();
 
-        // Rekap PER ITEM per jenis (Aktif / Rusak / Tidak aktif), mengikuti filter unit kalau dipilih
-        $perItem = (new RekapAset())->perItem($request->integer('unit_id') ?: null);
+        // Rekap PER ITEM per jenis (Baik / Rusak / Cadangan, tanpa musnah), mengikuti filter unit kalau dipilih
+        $rekap = new RekapAset();
+        $perItem = $rekap->perItem($request->integer('unit_id') ?: null);
 
         // Tampilkan view daftar aset
         return view('asset::asset.index', [
@@ -91,6 +88,8 @@ class AssetController extends Controller
             // Rekap per item per jenis + totalnya
             'perItem' => $perItem,
             'totalItem' => RekapAset::totalItem($perItem),
+            // Barang musnah (keterangan, tidak dihitung)
+            'jumlahMusnah' => $rekap->jumlahMusnah($request->integer('unit_id') ?: null),
             // Pilihan unit
             'daftarUnit' => Unit::tanpaKhusus()->orderBy('nama')->get(['id', 'nama']),
             // Pilihan kategori (isi unik dari data aset)

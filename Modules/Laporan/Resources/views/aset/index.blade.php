@@ -1,6 +1,6 @@
 {{--
     Halaman Laporan Aset (8 Des 2026). Isinya PERSIS bagian "Aset" di Laporan Rekap IT (partial yang sama):
-    A. per item (sumber Asset IT), B. perangkat aktif per unit kerja (sumber Asset per Unit).
+    A. per item per kondisi (sumber Asset IT), B. perangkat kondisi baik per unit kerja (sumber Asset per Unit).
     Variabel: $laporan (LaporanRekapIt, periode), $b (bagian Aset dari LaporanRekapIt::aset())
 --}}
 <x-app-layout>

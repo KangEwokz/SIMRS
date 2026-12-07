@@ -59,10 +59,10 @@ class LaporanMutasi
             'cadangan' => (int) ($kondisi['cadangan'] ?? 0),
             // Rusak
             'rusak' => (int) ($kondisi['rusak'] ?? 0),
-            // Tidak aktif
+            // Musnah (status tidak aktif), keterangan saja
             'tidakAktif' => (int) ($kondisi['tidak_aktif'] ?? 0),
-            // Total aset
-            'totalAset' => (int) $kondisi->sum(),
+            // Total aset yang fisiknya masih ada (musnah tidak dihitung, 8 Des 2026)
+            'totalAset' => (int) $kondisi->except('tidak_aktif')->sum(),
         ];
     }
 
@@ -123,7 +123,7 @@ class LaporanMutasi
             // Aset yang belum dihapus
             ->whereNull('a.deleted_at')
             // Jumlah per status dengan FILTER (satu kali baca tabel)
-            ->selectRaw("u.nama, COUNT(*) AS total, COUNT(*) FILTER (WHERE a.status = 'aktif') AS aktif, COUNT(*) FILTER (WHERE a.status = 'cadangan') AS cadangan, COUNT(*) FILTER (WHERE a.status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE a.status = 'tidak_aktif') AS tidak_aktif")
+            ->selectRaw("u.nama, COUNT(*) FILTER (WHERE a.status <> 'tidak_aktif') AS total, COUNT(*) FILTER (WHERE a.status = 'aktif') AS aktif, COUNT(*) FILTER (WHERE a.status = 'cadangan') AS cadangan, COUNT(*) FILTER (WHERE a.status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE a.status = 'tidak_aktif') AS tidak_aktif")
             // Per unit
             ->groupBy('u.id', 'u.nama')
             // Unit dengan aset rusak terbanyak di atas, lalu nama
@@ -159,7 +159,7 @@ class LaporanMutasi
     // ===== Hitungan per perangkat & per item (revisi Rekap IT 5 Des 2026, lihat Asset::KATEGORI_KOMPONEN) =====
 
     // Potongan SQL jumlah per status (alias a)
-    private const STATUS = "COUNT(*) AS total, COUNT(*) FILTER (WHERE a.status = 'aktif') AS aktif, COUNT(*) FILTER (WHERE a.status = 'cadangan') AS cadangan, COUNT(*) FILTER (WHERE a.status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE a.status = 'tidak_aktif') AS tidak_aktif";
+    private const STATUS = "COUNT(*) FILTER (WHERE a.status <> 'tidak_aktif') AS total, COUNT(*) FILTER (WHERE a.status = 'aktif') AS aktif, COUNT(*) FILTER (WHERE a.status = 'cadangan') AS cadangan, COUNT(*) FILTER (WHERE a.status = 'rusak') AS rusak, COUNT(*) FILTER (WHERE a.status = 'tidak_aktif') AS tidak_aktif";
 
     // Query aset yang belum dihapus (alias a); $perPerangkat = tanpa kategori Komponen
     private function queryAset(bool $perPerangkat)

@@ -10,7 +10,7 @@ use Modules\Laporan\Services\LaporanMutasi;
 // Ekspor berisi beberapa sheet
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
-// File Excel Laporan Mutasi Asset (langkah 10.5): ringkasan, daftar mutasi, per unit, kondisi aset per unit, aset rusak & tidak aktif
+// File Excel Laporan Mutasi Asset (langkah 10.5): ringkasan, daftar mutasi, per unit, kondisi aset per unit, aset rusak & musnah
 class LaporanMutasiExport implements WithMultipleSheets
 {
     // Simpan objek laporan periode terpilih
@@ -42,14 +42,14 @@ class LaporanMutasiExport implements WithMultipleSheets
                 ['Aset rusak baru (tanggal rusak dalam periode)', $r['rusakBaru']],
                 // Kondisi saat ini
                 ['Total aset (kondisi saat ini)', $r['totalAset']],
-                // Aktif
-                ['Aktif', $r['aktif']],
+                // Aktif (ditampilkan "Baik")
+                ['Baik', $r['aktif']],
                 // Cadangan
                 ['Cadangan', $r['cadangan']],
                 // Rusak
                 ['Rusak', $r['rusak']],
-                // Tidak aktif
-                ['Tidak aktif', $r['tidakAktif']],
+                // Musnah (status tidak aktif)
+                ['Musnah', $r['tidakAktif']],
             ]),
             // Sheet 2: daftar mutasi
             new TabelSheet('Daftar mutasi', ['Tanggal', 'Kode aset', 'Aset', 'Dari titik', 'Ke titik', 'Petugas', 'Alasan'], $l->daftarMutasi()->map(fn ($m) => [
@@ -71,9 +71,9 @@ class LaporanMutasiExport implements WithMultipleSheets
             // Sheet 3: masuk / keluar per unit
             new TabelSheet('Mutasi per unit', ['Unit', 'Masuk', 'Keluar'], $l->mutasiPerUnit()->map(fn ($u) => [$u->nama, (int) $u->masuk, (int) $u->keluar])->all()),
             // Sheet 4: kondisi aset per unit
-            new TabelSheet('Kondisi aset per unit', ['Unit', 'Total', 'Aktif', 'Cadangan', 'Rusak', 'Tidak aktif'], $l->kondisiPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->aktif, (int) $u->cadangan, (int) $u->rusak, (int) $u->tidak_aktif])->all()),
-            // Sheet 5: aset rusak & tidak aktif
-            new TabelSheet('Aset rusak & tidak aktif', ['Kode aset', 'Kategori', 'Jenis', 'Merk', 'Status', 'Tanggal rusak', 'Unit', 'Titik lokasi', 'Keterangan'], $l->asetBermasalah()->map(fn ($a) => [
+            new TabelSheet('Kondisi aset per unit', ['Unit', 'Total', 'Baik', 'Cadangan', 'Rusak', 'Musnah'], $l->kondisiPerUnit()->map(fn ($u) => [$u->nama, (int) $u->total, (int) $u->aktif, (int) $u->cadangan, (int) $u->rusak, (int) $u->tidak_aktif])->all()),
+            // Sheet 5: aset rusak & musnah
+            new TabelSheet('Aset rusak & musnah', ['Kode aset', 'Kategori', 'Jenis', 'Merk', 'Status', 'Tanggal rusak', 'Unit', 'Titik lokasi', 'Keterangan'], $l->asetBermasalah()->map(fn ($a) => [
                 // Kode
                 $a->kode_asset,
                 // Kategori

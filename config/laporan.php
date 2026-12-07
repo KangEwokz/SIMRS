@@ -31,7 +31,7 @@ return [
         // Platform internet per unit (ringkasan DNS harian)
         'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => 'laporan.dns', 'modul' => 'laporan_dns', 'langkah' => '10.10'],
         // Aset (8 Des 2026): per item (Asset IT) + perangkat aktif per unit kerja (Asset per Unit), sama persis dengan bagian Aset di Rekap IT
-        'aset' => ['judul' => 'Laporan Aset', 'keterangan' => 'Total perangkat per item (aktif / rusak / tidak aktif) dan perangkat aktif per unit kerja (1 komputer = 1 set).', 'ikon' => 'asset', 'kelompok' => 'modul', 'route' => 'laporan.aset', 'modul' => 'laporan_aset'],
+        'aset' => ['judul' => 'Laporan Aset', 'keterangan' => 'Total perangkat per item per kondisi (baik / rusak / cadangan) dan perangkat kondisi baik per unit kerja (1 komputer = 1 set).', 'ikon' => 'asset', 'kelompok' => 'modul', 'route' => 'laporan.aset', 'modul' => 'laporan_aset'],
         // Surat keluar (R10 7 Des 2026): isi sama persis dengan bagian Surat Keluar di Rekap IT
         'surat_keluar' => ['judul' => 'Laporan Surat Keluar', 'keterangan' => 'Jumlah surat per jenis (SPA / SU / SP), tren per bulan, daftar surat + kondisi Tindak Lanjut SPA.', 'ikon' => 'surat', 'kelompok' => 'modul', 'route' => 'laporan.surat-keluar', 'modul' => 'laporan_surat_keluar'],
         // Laporan Rekap IT (muara, pengganti Laporan Bulanan + Tahunan, keputusan 5 Des 2026): rentang tanggal bebas maks. 1 tahun

@@ -23,7 +23,7 @@ use Illuminate\View\View;
 use Modules\Asset\Services\RekapAset;
 
 // Controller halaman "Asset per Unit" (sesuai mockup): daftar unit di kiri, titik lokasi + aset unit terpilih di kanan.
-// Sejak 8 Des 2026 hanya menampilkan aset AKTIF (siap dipakai) dan dihitung PER PERANGKAT: di satu titik CPU = Main Unit,
+// Sejak 8 Des 2026 hanya menampilkan aset berkondisi BAIK (status aktif, siap dipakai) dan dihitung PER PERANGKAT: di satu titik CPU = Main Unit,
 // Monitor/Keyboard/Mouse = Komponen (1 Komputer), barang lain berdiri sendiri (RekapAset). Rusak / tidak aktif dilihat di Asset IT.
 class AssetUnitController extends Controller
 {
@@ -46,9 +46,9 @@ class AssetUnitController extends Controller
             return view('asset::asset-unit.index', ['daftarUnit' => $daftarUnit, 'unitNonaktif' => $unitNonaktif, 'unit' => null]);
         }
 
-        // Titik lokasi unit ini beserta aset AKTIF-nya (eager load, urut kode)
+        // Titik lokasi unit ini beserta aset berkondisi baik (eager load, urut kode)
         $titik = $unit->titikLokasi()->with(['assets' => fn ($q) => $q->where('status', 'aktif')->orderBy('kode_asset')])->orderBy('kode')->get();
-        // Aset aktif unit ini yang belum ditempatkan di titik mana pun
+        // Aset berkondisi baik unit ini yang belum ditempatkan di titik mana pun
         $tanpaTitik = Asset::where('unit_id', $unit->id)->where('status', 'aktif')->whereNull('titik_lokasi_id')->orderBy('kode_asset')->get();
 
         // Tanggal asset care terakhir per titik (tabel asset_care, dikelompokkan di database)
@@ -60,7 +60,7 @@ class AssetUnitController extends Controller
             // Ubah teks tanggal menjadi objek Carbon
             ->map(fn ($tgl) => Carbon::parse($tgl));
 
-        // Semua aset aktif unit ini (untuk hitung ringkasan)
+        // Semua aset berkondisi baik unit ini (untuk hitung ringkasan)
         $semuaAset = $titik->flatMap->assets->concat($tanpaTitik);
         // Rekap perangkat
         $rekap = new RekapAset();
@@ -83,9 +83,9 @@ class AssetUnitController extends Controller
             'ringkasan' => [
                 // Jumlah titik
                 'titik' => $titik->count(),
-                // Perangkat aktif per jenis, mis. [Komputer => 1, Printer => 1]
+                // Perangkat kondisi baik per jenis, mis. [Komputer => 1, Printer => 1]
                 'perangkat' => RekapAset::hitungPerangkat($semuaAset),
-                // Jumlah item aktif (semua barang)
+                // Jumlah item kondisi baik (semua barang)
                 'item' => $semuaAset->count(),
                 // Asset care terakhir di unit ini
                 'care' => $careTerakhir->max(),

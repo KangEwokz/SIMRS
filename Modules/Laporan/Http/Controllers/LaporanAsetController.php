@@ -25,7 +25,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 // Controller Laporan Aset (8 Des 2026): halaman, Excel, PDF. Isinya PERSIS bagian "Aset" di Laporan Rekap IT
-// (satu penyusun: LaporanRekapIt::aset()): per item dari Asset IT + perangkat aktif per unit kerja dari Asset per Unit. Hak akses modul laporan_aset.
+// (satu penyusun: LaporanRekapIt::aset()): per item dari Asset IT + perangkat kondisi baik per unit kerja dari Asset per Unit. Hak akses modul laporan_aset.
 class LaporanAsetController extends Controller
 {
     // Pembaca periode

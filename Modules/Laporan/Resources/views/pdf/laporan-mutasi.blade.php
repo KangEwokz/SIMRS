@@ -1,6 +1,6 @@
 {{--
     PDF Laporan Mutasi Asset (A4, langkah 10.5). Halaman 1: ringkasan + daftar mutasi + mutasi per unit + tanda tangan.
-    Lampiran: kondisi aset per unit + daftar aset rusak & tidak aktif (kondisi saat dicetak).
+    Lampiran: kondisi aset per unit + daftar aset rusak & musnah (kondisi saat dicetak).
 --}}
 @use('App\Support\Format')
 @php
@@ -44,7 +44,7 @@
             {{-- Rusak baru --}}
             <td><div class="kecil">Rusak baru</div><div class="angka">{{ $ringkasan['rusakBaru'] }}</div><div class="kecil">tanggal rusak dalam periode</div></td>
             {{-- Rusak saat ini --}}
-            <td><div class="kecil">Aset rusak</div><div class="angka">{{ $ringkasan['rusak'] }}</div><div class="kecil">{{ $ringkasan['tidakAktif'] }} tidak aktif (saat ini)</div></td>
+            <td><div class="kecil">Aset rusak</div><div class="angka">{{ $ringkasan['rusak'] }}</div><div class="kecil">{{ $ringkasan['tidakAktif'] }} musnah (saat ini)</div></td>
             {{-- Total aset --}}
             <td><div class="kecil">Total aset</div><div class="angka">{{ $ringkasan['totalAset'] }}</div><div class="kecil">{{ $ringkasan['aktif'] }} aktif · {{ $ringkasan['cadangan'] }} cadangan</div></td>
         </tr>
@@ -110,7 +110,7 @@
         <h2>Kondisi aset per unit</h2>
         <table class="data rapat">
             {{-- Judul kolom --}}
-            <tr><th>Unit</th><th class="kanan">Total</th><th class="kanan">Aktif</th><th class="kanan">Cadangan</th><th class="kanan">Rusak</th><th class="kanan">Tidak aktif</th></tr>
+            <tr><th>Unit</th><th class="kanan">Total</th><th class="kanan">Baik</th><th class="kanan">Cadangan</th><th class="kanan">Rusak</th><th class="kanan">Musnah</th></tr>
             {{-- Satu baris per unit --}}
             @foreach ($kondisiPerUnit as $u)
                 <tr><td>{{ $u->nama }}</td><td class="kanan">{{ $u->total }}</td><td class="kanan">{{ $u->aktif }}</td><td class="kanan">{{ $u->cadangan }}</td><td class="kanan {{ $u->rusak ? 'merah' : '' }}">{{ $u->rusak }}</td><td class="kanan">{{ $u->tidak_aktif }}</td></tr>
@@ -119,8 +119,8 @@
             <tr><th>Total</th><th class="kanan">{{ $ringkasan['totalAset'] }}</th><th class="kanan">{{ $ringkasan['aktif'] }}</th><th class="kanan">{{ $ringkasan['cadangan'] }}</th><th class="kanan">{{ $ringkasan['rusak'] }}</th><th class="kanan">{{ $ringkasan['tidakAktif'] }}</th></tr>
         </table>
 
-        {{-- Aset rusak & tidak aktif --}}
-        <h2>Aset rusak & tidak aktif ({{ $asetBermasalah->count() }})</h2>
+        {{-- Aset rusak & musnah --}}
+        <h2>Aset rusak & musnah ({{ $asetBermasalah->count() }})</h2>
         @if ($asetBermasalah->isEmpty())
             {{-- Tidak ada --}}
             <p class="kecil">Tidak ada.</p>

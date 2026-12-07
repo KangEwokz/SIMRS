@@ -59,11 +59,11 @@ class DashboardController extends Controller
         // Catatan checklist shift ini, kunci = id item
         $catatan = MorningCheck::with('petugas:id,nama')->whereDate('tanggal', $tanggalShift)->where('shift', $shift)->get()->keyBy('checklist_item_id');
 
-        // Rekap aset (8 Des 2026, RekapAset): PER ITEM dari Asset IT (semua status) dan PER PERANGKAT aktif dari Asset per Unit
+        // Rekap aset (8 Des 2026, RekapAset): PER ITEM dari Asset IT (semua status) dan PER PERANGKAT kondisi baik dari Asset per Unit
         $rekapAset = new RekapAset();
         // Total per item: aktif / rusak / tidak aktif (tidak aktif + cadangan)
         $totalItem = RekapAset::totalItem($rekapAset->perItem());
-        // Perangkat aktif per jenis semua unit kerja, mis. Komputer 85, Printer 40 (Komputer = 1 set CPU + komponen)
+        // Perangkat kondisi baik per jenis semua unit kerja, mis. Komputer 85, Printer 40 (Komputer = 1 set CPU + komponen)
         $inventaris = $rekapAset->totalPerangkat()->mapWithKeys(fn ($r) => [$r->perangkat => $r->jumlah]);
 
         // Ringkasan jaringan (Tahap 9.5), hanya kalau boleh melihat modulnya. Masing-masing 1 query GROUP BY, tanpa SSH
@@ -102,7 +102,7 @@ class DashboardController extends Controller
             'items' => $items,
             // Catatan checklist
             'catatan' => $catatan,
-            // Perangkat aktif per jenis (Asset per Unit)
+            // Perangkat kondisi baik per jenis (Asset per Unit)
             'inventaris' => $inventaris,
             // Total per item (Asset IT)
             'totalItem' => $totalItem,
