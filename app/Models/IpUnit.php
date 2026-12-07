@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 // Trait soft delete
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-// Model master IP per Unit (tabel ip_unit, langkah 10.2): rentang alamat IPv4 → unit.
-// Kolom ip_awal & ip_akhir bertipe inet PostgreSQL, jadi perbandingan rentang dilakukan di database.
+// Model master IP per Unit (tabel ip_unit, langkah 10.2): perangkat (IP + MAC + nama perangkat) → unit.
+// Sejak 7 Des 2026 form hanya mengisi satu IP per baris (ip_akhir otomatis = ip_awal); kolom ip_awal & ip_akhir bertipe
+// inet PostgreSQL, jadi pencocokan IP dilakukan di database (data lama berupa rentang tetap terbaca).
 class IpUnit extends Model
 {
     // Scope aktif + soft delete
@@ -25,7 +26,7 @@ class IpUnit extends Model
     protected $table = 'ip_unit';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['unit_id', 'ip_awal', 'ip_akhir', 'keterangan', 'is_active'];
+    protected $fillable = ['unit_id', 'nama_perangkat', 'ip_awal', 'ip_akhir', 'mac_address', 'keterangan', 'is_active'];
 
     // Ubah tipe data kolom secara otomatis
     protected function casts(): array

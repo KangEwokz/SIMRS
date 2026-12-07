@@ -21,7 +21,7 @@ use Illuminate\View\View;
 // Controller master IP per Unit (langkah 10.2): daftar, tambah, ubah, nonaktifkan / aktifkan
 class IpUnitController extends Controller
 {
-    // Halaman daftar: cari IP (rentang yang memuat IP itu) atau keterangan, filter unit & status, 25 per halaman
+    // Halaman daftar: cari IP (yang memuat IP itu) atau nama perangkat / MAC / keterangan, filter unit & status, 25 per halaman
     public function index(Request $request): View
     {
         // Kata kunci pencarian
@@ -31,12 +31,12 @@ class IpUnitController extends Controller
         $daftar = IpUnit::query()
             // Nama unit sekaligus (hindari N+1)
             ->with('unit:id,nama')
-            // Kata kunci berupa IPv4 → rentang yang memuat IP itu; selain itu cari di keterangan
+            // Kata kunci berupa IPv4 → baris yang memuat IP itu; selain itu cari di nama perangkat, MAC, keterangan
             ->when($cari !== '', fn ($q) => filter_var($cari, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
                 // Rentang yang memuat IP
                 ? $q->memuat($cari)
                 // Keterangan mengandung kata
-                : $q->where('keterangan', 'ilike', '%'.$cari.'%'))
+                : $q->where(fn ($w) => $w->where('nama_perangkat', 'ilike', '%'.$cari.'%')->orWhere('mac_address', 'ilike', '%'.$cari.'%')->orWhere('keterangan', 'ilike', '%'.$cari.'%')))
             // Saring per unit
             ->when($request->filled('unit_id'), fn ($q) => $q->where('unit_id', $request->integer('unit_id')))
             // Saring status aktif / nonaktif

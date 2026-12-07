@@ -32,12 +32,15 @@
                 <x-input-error :messages="$errors->get('unit_id')" class="mt-2" />
             </div>
 
-            {{-- IP awal dan akhir --}}
+            {{-- Nama perangkat --}}
+            <x-isian label="Nama perangkat" name="nama_perangkat" :value="old('nama_perangkat', $ipUnit->nama_perangkat)" required maxlength="100" placeholder="mis. PC-LOKET-01" />
+
+            {{-- IP & MAC address --}}
             <div class="grid gap-5 sm:grid-cols-2">
-                {{-- IP awal (boleh CIDR) --}}
-                <x-isian label="IP awal" name="ip_awal" :value="old('ip_awal', $ipUnit->ip_awal)" required maxlength="18" placeholder="mis. 10.10.10.1" petunjuk="Boleh ditulis 10.10.10.0/24 (IP akhir dikosongkan)" class="font-mono" />
-                {{-- IP akhir (kosong = satu IP) --}}
-                <x-isian label="IP akhir" name="ip_akhir" :value="old('ip_akhir', $ipUnit->exists && $ipUnit->ip_akhir !== $ipUnit->ip_awal ? $ipUnit->ip_akhir : '')" maxlength="15" placeholder="mis. 10.10.10.50" petunjuk="Kosongkan kalau hanya satu IP" class="font-mono" />
+                {{-- Satu IP per perangkat --}}
+                <x-isian label="IP address" name="ip_awal" :value="old('ip_awal', $ipUnit->ip_awal)" required maxlength="15" placeholder="mis. 10.10.10.11" petunjuk="Satu IP per perangkat" class="font-mono" />
+                {{-- MAC (boleh kosong) --}}
+                <x-isian label="MAC address" name="mac_address" :value="old('mac_address', $ipUnit->mac_address)" maxlength="17" placeholder="mis. AA:BB:CC:DD:EE:FF" petunjuk="Boleh pakai : atau -, otomatis dirapikan. Boleh kosong" class="font-mono uppercase" />
             </div>
 
             {{-- Keterangan --}}

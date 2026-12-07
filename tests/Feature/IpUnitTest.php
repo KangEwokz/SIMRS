@@ -43,65 +43,60 @@ class IpUnitTest extends TestCase
         return Unit::where('kode', $kode)->value('id');
     }
 
-    // Tambah rentang, satu IP (akhir kosong), CIDR otomatis jadi rentang; tampil di daftar
-    public function test_tambah_rentang_satu_ip_dan_cidr(): void
+    // Tambah perangkat: nama + satu IP (akhir otomatis sama) + MAC dirapikan; tampil di daftar
+    public function test_tambah_perangkat(): void
     {
         // Akun admin
         $admin = $this->admin();
 
-        // Rentang biasa
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('FO'), 'ip_awal' => '10.10.10.11', 'ip_akhir' => '10.10.10.20', 'keterangan' => 'PC loket'])
+        // MAC dengan tanda hubung & huruf kecil → dirapikan
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('FO'), 'nama_perangkat' => 'PC-LOKET-01', 'ip_awal' => ' 10.10.10.11 ', 'mac_address' => 'aa-bb-cc-dd-ee-01', 'keterangan' => 'PC loket'])
             // Kembali ke daftar tanpa error
             ->assertRedirect('/master/ip-unit')->assertSessionHasNoErrors();
-        // Satu IP: akhir dikosongkan
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('LAB'), 'ip_awal' => ' 10.10.10.41 ', 'ip_akhir' => ''])->assertSessionHasNoErrors();
-        // CIDR /24
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'ip_awal' => '10.10.20.77/24', 'ip_akhir' => ''])->assertSessionHasNoErrors();
+        // MAC boleh kosong; ip_akhir yang dikirim diabaikan (selalu = IP)
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('LAB'), 'nama_perangkat' => 'PC-LAB-01', 'ip_awal' => '10.10.10.41', 'ip_akhir' => '10.10.10.99'])->assertSessionHasNoErrors();
 
-        // Satu IP: awal = akhir
+        // Tersimpan rapi
+        $fo = IpUnit::where('unit_id', $this->unit('FO'))->firstOrFail();
+        $this->assertSame(['PC-LOKET-01', '10.10.10.11', '10.10.10.11', 'AA:BB:CC:DD:EE:01'], [$fo->nama_perangkat, $fo->ip_awal, $fo->ip_akhir, $fo->mac_address]);
         $lab = IpUnit::where('unit_id', $this->unit('LAB'))->firstOrFail();
-        // Awal
-        $this->assertSame('10.10.10.41', $lab->ip_awal);
-        // Akhir sama
-        $this->assertSame('10.10.10.41', $lab->ip_akhir);
-        // CIDR jadi .0–.255 (256 alamat)
-        $igd = IpUnit::where('unit_id', $this->unit('IGD'))->firstOrFail();
-        // Rentang hasil CIDR
-        $this->assertSame('10.10.20.0 – 10.10.20.255', $igd->rentang);
-        // Jumlah alamat
-        $this->assertSame(256, $igd->jumlah_alamat);
+        $this->assertSame(['10.10.10.41', null], [$lab->ip_akhir, $lab->mac_address]);
 
-        // Daftar urut IP (10.10.10.x sebelum 10.10.20.x), jumlah IP tampil
+        // Daftar urut IP, nama perangkat & MAC tampil
         $this->actingAs($admin)->get('/master/ip-unit')->assertOk()
-            ->assertSeeInOrder(['10.10.10.11 – 10.10.10.20', '10.10.10.41', '10.10.20.0 – 10.10.20.255'])->assertSee('PC loket');
+            ->assertSeeInOrder(['PC-LOKET-01', '10.10.10.11', 'AA:BB:CC:DD:EE:01', 'PC-LAB-01', '10.10.10.41'])->assertSee('PC loket');
+        // Cari nama perangkat & MAC
+        $this->actingAs($admin)->get('/master/ip-unit?cari=lab-01')->assertOk()->assertSee('PC-LAB-01')->assertDontSee('PC-LOKET-01');
+        $this->actingAs($admin)->get('/master/ip-unit?cari=EE:01')->assertOk()->assertSee('PC-LOKET-01')->assertDontSee('PC-LAB-01');
     }
 
-    // Validasi: bukan IPv4, akhir < awal, bertumpuk dengan rentang aktif lain
-    public function test_validasi_dan_tumpuk(): void
+    // Validasi: nama wajib, bukan IPv4, format MAC, IP / MAC dipakai perangkat aktif lain
+    public function test_validasi_dan_dobel(): void
     {
         // Akun admin
         $admin = $this->admin();
-        // Rentang yang sudah ada
-        $fo = IpUnit::create(['unit_id' => $this->unit('FO'), 'ip_awal' => '10.10.10.11', 'ip_akhir' => '10.10.10.20']);
+        // Perangkat yang sudah ada
+        $fo = IpUnit::create(['unit_id' => $this->unit('FO'), 'nama_perangkat' => 'PC-LOKET-01', 'ip_awal' => '10.10.10.11', 'ip_akhir' => '10.10.10.11', 'mac_address' => 'AA:BB:CC:DD:EE:01']);
 
-        // Bukan IPv4
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'ip_awal' => '10.10.10.300'])->assertSessionHasErrors('ip_awal');
-        // Akhir lebih kecil dari awal
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'ip_awal' => '10.10.10.90', 'ip_akhir' => '10.10.10.80'])->assertSessionHasErrors('ip_akhir');
-        // Bertumpuk (10.10.10.15–25 menimpa 11–20), pesan menyebut unit Front Office
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'ip_awal' => '10.10.10.15', 'ip_akhir' => '10.10.10.25'])
-            // Error di IP awal
-            ->assertSessionHasErrors(['ip_awal' => 'Rentang ini bertumpuk dengan 10.10.10.11 – 10.10.10.20 (Front Office).']);
-        // Bersebelahan (21–30) boleh
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'ip_awal' => '10.10.10.21', 'ip_akhir' => '10.10.10.30'])->assertSessionHasNoErrors();
-        // Mengubah rentang sendiri tidak dianggap bertumpuk dengan dirinya
-        $this->actingAs($admin)->put('/master/ip-unit/'.$fo->id, ['unit_id' => $this->unit('FO'), 'ip_awal' => '10.10.10.10', 'ip_akhir' => '10.10.10.20'])->assertSessionHasNoErrors();
+        // Nama perangkat wajib, bukan IPv4, MAC salah format
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'nama_perangkat' => '', 'ip_awal' => '10.10.10.300', 'mac_address' => 'AA:BB:CC'])
+            ->assertSessionHasErrors(['nama_perangkat', 'ip_awal', 'mac_address']);
+        // IP sudah dipakai perangkat aktif lain, pesan menyebut perangkat & unit
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'nama_perangkat' => 'PC-IGD-01', 'ip_awal' => '10.10.10.11'])
+            ->assertSessionHasErrors(['ip_awal' => 'IP ini sudah dipakai PC-LOKET-01 – 10.10.10.11 (Front Office).']);
+        // MAC sudah dipakai (huruf kecil tetap dikenali)
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'nama_perangkat' => 'PC-IGD-01', 'ip_awal' => '10.10.10.21', 'mac_address' => 'aa:bb:cc:dd:ee:01'])
+            ->assertSessionHasErrors(['mac_address' => 'MAC address ini sudah dipakai PC-LOKET-01 (Front Office).']);
+        // IP & MAC lain boleh
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('IGD'), 'nama_perangkat' => 'PC-IGD-01', 'ip_awal' => '10.10.10.21', 'mac_address' => 'AA:BB:CC:DD:EE:21'])->assertSessionHasNoErrors();
+        // Mengubah perangkat sendiri tidak dianggap dobel
+        $this->actingAs($admin)->put('/master/ip-unit/'.$fo->id, ['unit_id' => $this->unit('FO'), 'nama_perangkat' => 'PC-LOKET-1', 'ip_awal' => '10.10.10.11', 'mac_address' => 'AA:BB:CC:DD:EE:01'])->assertSessionHasNoErrors();
+        $this->assertSame('PC-LOKET-1', $fo->fresh()->nama_perangkat);
 
-        // Nonaktifkan FO → rentang 15–25 sekarang boleh dibuat
+        // Nonaktifkan FO → IP-nya boleh dipakai perangkat lain
         $this->actingAs($admin)->patch('/master/ip-unit/'.$fo->id.'/status');
-        // Buat 11–15 (masih menimpa FO yang nonaktif, tidak menimpa IGD 21–30)
-        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('LAB'), 'ip_awal' => '10.10.10.11', 'ip_akhir' => '10.10.10.15'])->assertSessionHasNoErrors();
-        // Mengaktifkan FO lagi ditolak karena sekarang bertumpuk
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('LAB'), 'nama_perangkat' => 'PC-LAB-01', 'ip_awal' => '10.10.10.11'])->assertSessionHasNoErrors();
+        // Mengaktifkan FO lagi ditolak karena IP-nya sekarang dipakai
         $this->actingAs($admin)->patch('/master/ip-unit/'.$fo->id.'/status')->assertSessionHas('gagal');
         // FO tetap nonaktif
         $this->assertFalse($fo->fresh()->is_active);

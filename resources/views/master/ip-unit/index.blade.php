@@ -16,12 +16,12 @@
     <x-master.tab />
 
     {{-- Penjelasan singkat kegunaan master ini --}}
-    <p class="mb-4 text-sm text-teks-sekunder">Rentang IP setiap unit, dipakai untuk merekap laporan internet (DNS) per unit. IP yang tidak masuk rentang mana pun tercatat sebagai "Tidak diketahui".</p>
+    <p class="mb-4 text-sm text-teks-sekunder">Perangkat (IP, MAC address, nama perangkat) setiap unit, dipakai untuk merekap laporan internet (DNS) per unit. IP yang tidak terdaftar tercatat sebagai "Tidak diketahui".</p>
 
     {{-- Kartu berisi filter, tabel, dan pagination --}}
     <x-kartu :padding="false">
         {{-- Kotak cari + filter status, ditambah filter unit --}}
-        <x-master.filter placeholder="Cari IP (mis. 10.10.10.25) atau keterangan…">
+        <x-master.filter placeholder="Cari IP (mis. 10.10.10.25), nama perangkat, MAC, atau keterangan…">
             {{-- Filter unit --}}
             <div>
                 {{-- Label untuk pembaca layar --}}
@@ -39,14 +39,16 @@
             </div>
         </x-master.filter>
 
-        {{-- Tabel rentang IP --}}
+        {{-- Tabel perangkat --}}
         <x-tabel>
             {{-- Judul kolom --}}
             <x-slot name="kepala">
-                {{-- Rentang IP --}}
-                <th>Rentang IP</th>
-                {{-- Jumlah alamat --}}
-                <th class="text-right">Jumlah IP</th>
+                {{-- Nama perangkat --}}
+                <th>Nama perangkat</th>
+                {{-- IP --}}
+                <th>IP address</th>
+                {{-- MAC --}}
+                <th>MAC address</th>
                 {{-- Unit --}}
                 <th>Unit</th>
                 {{-- Keterangan --}}
@@ -57,13 +59,15 @@
                 <th class="text-right">Aksi</th>
             </x-slot>
 
-            {{-- Satu baris per rentang; kalau kosong tampil pesan --}}
+            {{-- Satu baris per perangkat; kalau kosong tampil pesan --}}
             @forelse ($daftar as $ip)
                 <tr>
-                    {{-- Rentang, huruf lebar tetap --}}
-                    <td class="whitespace-nowrap font-mono text-[13px] font-semibold">{{ $ip->rentang }}</td>
-                    {{-- Jumlah alamat --}}
-                    <td class="text-right tabular-nums">{{ number_format($ip->jumlah_alamat, 0, ',', '.') }}</td>
+                    {{-- Nama perangkat --}}
+                    <td class="font-semibold">{{ $ip->nama_perangkat ?: '—' }}</td>
+                    {{-- IP (data lama berupa rentang ditulis "awal – akhir"), huruf lebar tetap --}}
+                    <td class="whitespace-nowrap font-mono text-[13px]">{{ $ip->rentang }}</td>
+                    {{-- MAC --}}
+                    <td class="whitespace-nowrap font-mono text-[13px]">{{ $ip->mac_address ?: '—' }}</td>
                     {{-- Nama unit --}}
                     <td>{{ $ip->unit->nama }}</td>
                     {{-- Keterangan --}}
@@ -72,12 +76,12 @@
                     <td><x-badge-status :aktif="$ip->is_active" /></td>
                     {{-- Tombol ubah dan nonaktifkan --}}
                     <td class="text-right">
-                        <x-master.aksi modul="master_ip_unit" :ubah="route('master.ip-unit.edit', $ip)" :status="route('master.ip-unit.status', $ip)" :aktif="$ip->is_active" :nama="'IP '.$ip->rentang" />
+                        <x-master.aksi modul="master_ip_unit" :ubah="route('master.ip-unit.edit', $ip)" :status="route('master.ip-unit.status', $ip)" :aktif="$ip->is_active" :nama="($ip->nama_perangkat ?: 'IP').' '.$ip->rentang" />
                     </td>
                 </tr>
             @empty
                 {{-- Pesan kalau tidak ada data --}}
-                <tr><td colspan="6" class="py-10 text-center text-teks-sekunder">Belum ada rentang IP yang cocok.</td></tr>
+                <tr><td colspan="7" class="py-10 text-center text-teks-sekunder">Belum ada perangkat yang cocok.</td></tr>
             @endforelse
         </x-tabel>
 

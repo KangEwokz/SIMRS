@@ -19,23 +19,24 @@ class IpUnitSeeder extends Seeder
         // Rentang dummy: [kode unit, IP awal, IP akhir, keterangan]
         $daftar = [
             // Front Office
-            ['FO', '10.10.10.11', '10.10.10.20', 'PC loket pendaftaran'],
+            ['FO', 'PC-LOKET-01', '10.10.10.11', 'AA:BB:CC:00:00:11', 'PC loket pendaftaran'],
+            ['FO', 'PC-LOKET-02', '10.10.10.12', 'AA:BB:CC:00:00:12', 'PC loket pendaftaran'],
             // IGD
-            ['IGD', '10.10.10.21', '10.10.10.30', 'PC IGD'],
+            ['IGD', 'PC-IGD-01', '10.10.10.21', 'AA:BB:CC:00:00:21', 'PC triase IGD'],
             // Farmasi rawat jalan
-            ['FRJ', '10.10.10.31', '10.10.10.40', 'PC farmasi'],
-            // Laboratorium (satu IP)
-            ['LAB', '10.10.10.41', '10.10.10.41', 'PC hasil lab'],
+            ['FRJ', 'PC-FARMASI-01', '10.10.10.31', null, 'PC farmasi'],
+            // Laboratorium
+            ['LAB', 'PC-LAB-01', '10.10.10.41', 'AA:BB:CC:00:00:41', 'PC hasil lab'],
         ];
 
-        // Simpan setiap rentang yang unitnya ada
-        foreach ($daftar as [$kode, $awal, $akhir, $keterangan]) {
+        // Simpan setiap perangkat yang unitnya ada (satu IP: awal = akhir)
+        foreach ($daftar as [$kode, $nama, $ip, $mac, $keterangan]) {
             // Cari unit berdasarkan kode
             $unitId = Unit::where('kode', $kode)->value('id');
             // Unit ada
             if ($unitId) {
-                // Simpan rentang
-                IpUnit::create(['unit_id' => $unitId, 'ip_awal' => $awal, 'ip_akhir' => $akhir, 'keterangan' => $keterangan]);
+                // Simpan perangkat
+                IpUnit::create(['unit_id' => $unitId, 'nama_perangkat' => $nama, 'ip_awal' => $ip, 'ip_akhir' => $ip, 'mac_address' => $mac, 'keterangan' => $keterangan]);
             }
         }
     }
