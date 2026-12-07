@@ -8,7 +8,8 @@
         ['Merk', $asset->merk],
         ['Unit', $asset->unit->nama],
         ['Titik lokasi', $asset->titikLokasi ? $asset->titikLokasi->kode.' · '.$asset->titikLokasi->nama_lokasi : 'Belum ditempatkan'],
-        ['Peran', $asset->peran ?: '—'],
+        // Peran otomatis (sama dengan Asset per Unit)
+        ['Peran di unit', \Modules\Asset\Services\RekapAset::peran($asset)],
         ['Tanggal beli', Format::tanggal($asset->tgl_beli)],
         ['Tanggal distribusi', Format::tanggal($asset->tgl_distribusi)],
         ['Tanggal rusak', Format::tanggal($asset->tgl_rusak)],

@@ -3,6 +3,9 @@
 // Lokasi controller di dalam aplikasi
 namespace Modules\Dashboard\Http\Controllers;
 
+// Rekap aset per item & per perangkat
+use Modules\Asset\Services\RekapAset;
+
 // Controller dari inti aplikasi (ditambahkan saat pindah ke struktur Modules)
 use App\Http\Controllers\Controller;
 // Enum shift
@@ -56,16 +59,12 @@ class DashboardController extends Controller
         // Catatan checklist shift ini, kunci = id item
         $catatan = MorningCheck::with('petugas:id,nama')->whereDate('tanggal', $tanggalShift)->where('shift', $shift)->get()->keyBy('checklist_item_id');
 
-        // Kategori aset yang ditampilkan di Inventory Assets Overview (urutan tampil)
-        $kategoriInventaris = ['Komputer', 'Printer', 'Scanner', 'Tablet', 'Server', 'Mini PC', 'Handphone'];
-        // Hitung aset per kategori di database (data yang sama dengan Asset per unit, soft delete otomatis tersaring)
-        $hitungAset = Asset::query()->toBase()->whereIn('kategori', $kategoriInventaris)
-            // Aset rusak dan tidak aktif tidak dihitung, hanya aktif + cadangan
-            ->whereNotIn('status', ['rusak', 'tidak_aktif'])
-            // Jumlah per kategori
-            ->selectRaw('kategori, COUNT(*) AS jumlah')->groupBy('kategori')->pluck('jumlah', 'kategori');
-        // Susun jadi [kategori => jumlah], kategori yang belum punya aset tetap tampil dengan angka 0
-        $inventaris = collect($kategoriInventaris)->mapWithKeys(fn ($k) => [$k => (int) ($hitungAset[$k] ?? 0)]);
+        // Rekap aset (8 Des 2026, RekapAset): PER ITEM dari Asset IT (semua status) dan PER PERANGKAT aktif dari Asset per Unit
+        $rekapAset = new RekapAset();
+        // Total per item: aktif / rusak / tidak aktif (tidak aktif + cadangan)
+        $totalItem = RekapAset::totalItem($rekapAset->perItem());
+        // Perangkat aktif per jenis semua unit kerja, mis. Komputer 85, Printer 40 (Komputer = 1 set CPU + komponen)
+        $inventaris = $rekapAset->totalPerangkat()->mapWithKeys(fn ($r) => [$r->perangkat => $r->jumlah]);
 
         // Ringkasan jaringan (Tahap 9.5), hanya kalau boleh melihat modulnya. Masing-masing 1 query GROUP BY, tanpa SSH
         $pengguna = request()->user();
@@ -103,8 +102,10 @@ class DashboardController extends Controller
             'items' => $items,
             // Catatan checklist
             'catatan' => $catatan,
-            // Jumlah aset per kategori (Inventory Assets Overview)
+            // Perangkat aktif per jenis (Asset per Unit)
             'inventaris' => $inventaris,
+            // Total per item (Asset IT)
+            'totalItem' => $totalItem,
             // 3 kontrak yang belum berakhir, paling cepat berakhir di atas
             'kontrak' => Kontrak::whereDate('tgl_berakhir', '>=', today())->orderBy('tgl_berakhir')->limit(3)->get(),
             // 3 agenda terjadwal terdekat

@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Modules\Laporan\Services\Concerns\PunyaPeriode;
 // Rentang tanggal laporan
 use Modules\Laporan\Support\Periode;
+// Rekap aset per item & per perangkat
+use Modules\Asset\Services\RekapAset;
 // Model program kerja (progres tertimbang)
 use Modules\ProgramKerja\Models\ProgramKerja;
 // Daftar profil voucher resmi
@@ -48,7 +50,7 @@ class LaporanRekapIt
             $this->rutin(),
             // Asset care
             $this->assetCare(),
-            // Aset (per perangkat / per item)
+            // Aset (per item dari Asset IT, per perangkat aktif dari Asset per Unit)
             $this->aset(),
             // Mutasi aset
             $this->mutasi(),
@@ -274,44 +276,65 @@ class LaporanRekapIt
         );
     }
 
-    // Aset: jumlah per perangkat (1 set komputer = 1) dan jumlah item rusak (per item). Keadaan saat laporan dibuat
-    private function aset(): array
+    // Aset (revisi 8 Des 2026, RekapAset): dua cara hitung dipisah tegas, keadaan saat laporan dibuat.
+    //   A. Per item — sumber Asset IT: semua barang per jenis, Aktif / Rusak / Tidak aktif (tidak aktif + cadangan).
+    //   B. Per perangkat aktif — sumber Asset per Unit: hanya aktif, CPU + Monitor/Keyboard/Mouse di satu titik = 1 Komputer.
+    // Publik karena Laporan Aset menampilkan bagian yang PERSIS sama.
+    public function aset(): array
     {
-        // Service laporan modul
-        $l = new LaporanMutasi($this->periode);
-        // Ringkasan perangkat & item
-        $r = $l->ringkasanAset();
-        // Item rusak baru periode sebelumnya
+        // Hitung sekali
+        return $this->simpan['aset'] ??= $this->susunAset();
+    }
+
+    // Susun bagian aset
+    private function susunAset(): array
+    {
+        // Sumber rekap
+        $rekap = new RekapAset();
+        // A. Per item per jenis + total
+        $perItem = $rekap->perItem();
+        $total = RekapAset::totalItem($perItem);
+        // B. Perangkat aktif per jenis & per unit kerja
+        $perangkat = $rekap->totalPerangkat();
+        $perUnit = $rekap->perangkatPerUnit();
+        // Item rusak baru dalam periode (tanggal rusak) + periode sebelumnya
+        $rusakBaru = (new LaporanMutasi($this->periode))->ringkasanAset()['rusak_baru'];
         $sebelum = (new LaporanMutasi($this->periode->sebelumnya()))->ringkasanAset()['rusak_baru'];
-        // Kolom status
-        $kolom = ['Total', 'Aktif', 'Cadangan', 'Rusak', 'Tidak aktif'];
-        // Baris status
-        $status = fn ($x) => [(int) $x->total, (int) $x->aktif, (int) $x->cadangan, (int) $x->rusak, (int) $x->tidak_aktif];
 
         // Susun bagian
-        return $this->susun('aset', 'Aset', 'laporan.mutasi', 'laporan_mutasi', [
-            // 1. Total per perangkat
-            ['label' => 'Total perangkat', 'nilai' => $r['perangkat'], 'keterangan' => $r['perangkat_aktif'].' aktif · '.$r['perangkat_rusak'].' rusak (hitungan per perangkat)'],
-            // Total per item (informasi)
-            ['label' => 'Total item', 'nilai' => $r['item'], 'keterangan' => 'hitungan per item, termasuk monitor/keyboard/mouse'],
-            // 2. Item rusak (per item)
-            ['label' => 'Item rusak', 'nilai' => $r['item_rusak'], 'keterangan' => $r['item_tidak_aktif'].' item tidak aktif (hitungan per item)', 'warna' => $r['item_rusak'] ? 'rusak' : null],
+        return $this->susun('aset', 'Aset', 'laporan.aset', 'laporan_aset', [
+            // Total item (Asset IT)
+            ['label' => 'Total item (Asset IT)', 'nilai' => $total->total, 'keterangan' => 'aktif '.$total->aktif.' · rusak '.$total->rusak.' · tidak aktif '.$total->tidak_aktif],
+            // Item rusak
+            ['label' => 'Item rusak', 'nilai' => $total->rusak, 'keterangan' => 'hitungan per item', 'warna' => $total->rusak ? 'rusak' : null],
+            // Perangkat aktif (Asset per Unit)
+            ['label' => 'Perangkat aktif (Asset per Unit)', 'nilai' => $perangkat->sum('jumlah'), 'keterangan' => '1 komputer = 1 set · '.$perUnit->count().' unit kerja'],
             // Rusak baru dalam periode
-            ['label' => 'Item rusak baru', 'nilai' => $r['rusak_baru'], 'keterangan' => 'tanggal rusak dalam periode'],
+            ['label' => 'Item rusak baru', 'nilai' => $rusakBaru, 'keterangan' => 'tanggal rusak dalam periode'],
         ],
             // Pembanding: rusak baru naik bukan hal baik
-            utama: ['label' => 'Item rusak baru', 'nilai' => $r['rusak_baru'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
-            // Tabel
-            tabel: [
-                // Per kategori perangkat
-                $this->tabel('Jumlah perangkat per kategori (per perangkat)', ['Kategori', ...$kolom], $l->perangkatPerKategori()->map(fn ($k) => [$k->nama, ...$status($k)])),
-                // Item rusak per jenis
-                $this->tabel('Item rusak & tidak aktif per jenis (per item)', ['Jenis', 'Kategori', 'Total item', 'Rusak', 'Tidak aktif', 'Rusak baru'], $l->itemRusakPerJenis()->map(fn ($j) => [$j->nama, $j->kategori, (int) $j->total, (int) $j->rusak, (int) $j->tidak_aktif, (int) $j->rusak_baru])),
-                // Per unit
-                $this->tabel('Jumlah perangkat per unit (per perangkat)', ['Unit', ...$kolom], $l->perangkatPerUnit()->map(fn ($u) => [$u->nama, ...$status($u)])),
+            utama: ['label' => 'Item rusak baru', 'nilai' => $rusakBaru, 'sebelumnya' => $sebelum, 'naikBaik' => false],
+            // Dua kelompok terpisah
+            sub: [
+                // A. Per item
+                $this->sub('Per item — sumber Asset IT', tabel: [
+                    $this->tabel('Total perangkat per item', ['Jenis', 'Aktif', 'Rusak', 'Tidak aktif', 'Total'],
+                        $perItem->map(fn ($j) => [$j->jenis, $j->aktif, $j->rusak, $j->tidak_aktif, $j->total])
+                            // Baris total
+                            ->push(['Total', $total->aktif, $total->rusak, $total->tidak_aktif, $total->total]), 'Belum ada aset'),
+                ]),
+                // B. Per perangkat aktif
+                $this->sub('Perangkat aktif per unit kerja — sumber Asset per Unit',
+                    grafik: [$this->grafikKategori('Perangkat aktif per jenis', 'Perangkat', $perangkat->map(fn ($p) => (object) ['nama' => $p->perangkat, 'jumlah' => $p->jumlah]), 'jumlah', 'Belum ada perangkat aktif')],
+                    tabel: [
+                        // Total per jenis perangkat
+                        $this->tabel('Total perangkat aktif per jenis', ['Perangkat', 'Jumlah'], $perangkat->map(fn ($p) => [$p->perangkat, $p->jumlah]), 'Belum ada perangkat aktif'),
+                        // Per unit: jumlah tiap jenis perangkat (tanpa total keseluruhan unit)
+                        $this->tabel('Perangkat aktif per unit kerja', ['Unit kerja', 'Perangkat aktif'], $perUnit->map(fn ($u) => [$u->unit, RekapAset::teksPerangkat($u->perangkat)]), 'Belum ada perangkat aktif'),
+                    ]),
             ],
             // Keterangan istilah
-            catatan: 'Per perangkat: 1 set komputer (CPU + monitor + keyboard + mouse) = 1; printer, scanner, server, tablet, HP, mini PC, laptop masing-masing 1. Per item: semua barang dihitung tanpa kecuali. Status aset tidak punya riwayat, jadi jumlah adalah keadaan saat laporan dibuat; "rusak baru" mengikuti tanggal rusak dalam periode.',
+            catatan: 'Per item (Asset IT): semua barang dihitung satu per satu; Tidak aktif = status tidak aktif + cadangan. Per perangkat (Asset per Unit): hanya barang aktif; CPU (Main Unit) + Monitor/Keyboard/Mouse (Komponen) di satu titik lokasi = 1 Komputer, barang lain berdiri sendiri. Status aset tidak punya riwayat, jadi angka = keadaan saat laporan dibuat; "rusak baru" mengikuti tanggal rusak dalam periode.',
         );
     }
 

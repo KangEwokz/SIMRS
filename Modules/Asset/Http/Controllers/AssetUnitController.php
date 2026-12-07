@@ -17,18 +17,24 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 // Tipe response halaman view
 use Illuminate\View\View;
+// Rekap per perangkat (peran otomatis)
+use Modules\Asset\Services\RekapAset;
 
-// Controller halaman "Asset per Unit" (sesuai mockup): daftar unit di kiri, titik lokasi + aset unit terpilih di kanan
+// Controller halaman "Asset per Unit" (sesuai mockup): daftar unit di kiri, titik lokasi + aset unit terpilih di kanan.
+// Sejak 8 Des 2026 hanya menampilkan aset AKTIF (siap dipakai) dan dihitung PER PERANGKAT: di satu titik CPU = Main Unit,
+// Monitor/Keyboard/Mouse = Komponen (1 Komputer), barang lain berdiri sendiri (RekapAset). Rusak / tidak aktif dilihat di Asset IT.
 class AssetUnitController extends Controller
 {
     // Halaman Asset per Unit, unit dipilih lewat ?unit=ID
     public function index(Request $request): View
     {
-        // Semua unit aktif + jumlah aset (dihitung di database)
-        $daftarUnit = Unit::aktif()->withCount('assets')->orderBy('nama')->get(['id', 'kode', 'nama']);
+        // Semua unit aktif + jumlah perangkat aktif (aset aktif selain monitor/keyboard/mouse, dihitung di database)
+        $daftarUnit = Unit::aktif()->withCount(['assets as perangkat_count' => fn ($q) => $q->where('status', 'aktif')
+            // Komponen komputer tidak dihitung sebagai perangkat
+            ->whereRaw("LOWER(TRIM(jenis)) NOT IN ('".implode("', '", RekapAset::JENIS_KOMPONEN)."')")])->orderBy('nama')->get(['id', 'kode', 'nama']);
 
         // Unit terpilih: dari parameter, atau unit pertama yang punya aset
-        $unit = $daftarUnit->firstWhere('id', $request->integer('unit')) ?? $daftarUnit->firstWhere('assets_count', '>', 0) ?? $daftarUnit->first();
+        $unit = $daftarUnit->firstWhere('id', $request->integer('unit')) ?? $daftarUnit->firstWhere('perangkat_count', '>', 0) ?? $daftarUnit->first();
 
         // Belum ada unit sama sekali
         if (! $unit) {
@@ -36,10 +42,10 @@ class AssetUnitController extends Controller
             return view('asset::asset-unit.index', ['daftarUnit' => $daftarUnit, 'unit' => null]);
         }
 
-        // Titik lokasi unit ini beserta asetnya (eager load, urut kode)
-        $titik = $unit->titikLokasi()->with(['assets' => fn ($q) => $q->orderBy('kode_asset')])->orderBy('kode')->get();
-        // Aset unit ini yang belum ditempatkan di titik mana pun
-        $tanpaTitik = Asset::where('unit_id', $unit->id)->whereNull('titik_lokasi_id')->orderBy('kode_asset')->get();
+        // Titik lokasi unit ini beserta aset AKTIF-nya (eager load, urut kode)
+        $titik = $unit->titikLokasi()->with(['assets' => fn ($q) => $q->where('status', 'aktif')->orderBy('kode_asset')])->orderBy('kode')->get();
+        // Aset aktif unit ini yang belum ditempatkan di titik mana pun
+        $tanpaTitik = Asset::where('unit_id', $unit->id)->where('status', 'aktif')->whereNull('titik_lokasi_id')->orderBy('kode_asset')->get();
 
         // Tanggal asset care terakhir per titik (tabel asset_care, dikelompokkan di database)
         $careTerakhir = DB::table('asset_care')->whereNull('deleted_at')->whereIn('titik_lokasi_id', $titik->pluck('id'))
@@ -50,8 +56,10 @@ class AssetUnitController extends Controller
             // Ubah teks tanggal menjadi objek Carbon
             ->map(fn ($tgl) => Carbon::parse($tgl));
 
-        // Semua aset unit ini (untuk hitung ringkasan)
+        // Semua aset aktif unit ini (untuk hitung ringkasan)
         $semuaAset = $titik->flatMap->assets->concat($tanpaTitik);
+        // Rekap perangkat
+        $rekap = new RekapAset();
 
         // Tampilkan view
         return view('asset::asset-unit.index', [
@@ -69,13 +77,15 @@ class AssetUnitController extends Controller
             'ringkasan' => [
                 // Jumlah titik
                 'titik' => $titik->count(),
-                // Total aset
-                'aset' => $semuaAset->count(),
-                // Aset rusak
-                'rusak' => $semuaAset->where('status.value', 'rusak')->count(),
+                // Perangkat aktif per jenis, mis. [Komputer => 1, Printer => 1]
+                'perangkat' => RekapAset::hitungPerangkat($semuaAset),
+                // Jumlah item aktif (semua barang)
+                'item' => $semuaAset->count(),
                 // Asset care terakhir di unit ini
                 'care' => $careTerakhir->max(),
             ],
+            // Monitor/Keyboard/Mouse aktif tanpa CPU aktif di titiknya
+            'komponenLepas' => $rekap->komponenLepas($unit->id),
         ]);
     }
 }

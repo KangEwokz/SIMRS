@@ -71,7 +71,7 @@ class LaporanIndukTest extends TestCase
     public function test_tanpa_izin_laporan(): void
     {
         // Cabut izin laporan Staf IT
-        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_surat_keluar', 'laporan_rekap_it'])->delete();
+        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it'])->delete();
         // Akun dimuat ulang
         $staf = $this->staf();
         // Halaman induk 403

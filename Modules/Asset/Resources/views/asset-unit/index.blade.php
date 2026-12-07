@@ -1,5 +1,7 @@
-{{-- Halaman Asset per Unit (sesuai mockup): daftar unit di kiri, ringkasan + titik lokasi + aset di kanan --}}
+{{-- Halaman Asset per Unit (sesuai mockup): daftar unit di kiri, ringkasan + titik lokasi + aset di kanan.
+     Hanya aset AKTIF, dihitung PER PERANGKAT (CPU + Monitor/Keyboard/Mouse di satu titik = 1 Komputer, lainnya berdiri sendiri) --}}
 @use('App\Support\Format')
+@use('Modules\Asset\Services\RekapAset')
 <x-app-layout>
     {{-- Judul --}}
     <x-slot name="judul">Asset per Unit</x-slot>
@@ -47,8 +49,8 @@
                        class="flex items-center justify-between gap-2 rounded-lg p-3 text-sm {{ $dipilih ? 'bg-aksen-tint font-semibold text-aksen' : 'font-medium hover:bg-latar' }}">
                         {{-- Nama unit --}}
                         <span>{{ $u->nama }}</span>
-                        {{-- Jumlah aset --}}
-                        <span class="text-xs tabular-nums {{ $dipilih ? '' : 'text-teks-sekunder' }}">{{ $u->assets_count }} aset</span>
+                        {{-- Jumlah perangkat aktif --}}
+                        <span class="text-xs tabular-nums {{ $dipilih ? '' : 'text-teks-sekunder' }}">{{ $u->perangkat_count }} perangkat</span>
                     </a>
                 @endforeach
             </nav>
@@ -66,10 +68,31 @@
                     <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Unit</p><p class="mt-1.5 text-xl font-bold">{{ $unit->nama }}</p></div>
                     {{-- Jumlah titik --}}
                     <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Titik lokasi</p><p class="mt-1.5 text-xl font-bold tabular-nums">{{ $ringkasan['titik'] }}</p></div>
-                    {{-- Total aset · rusak --}}
-                    <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Total aset · rusak</p><p class="mt-1.5 text-xl font-bold tabular-nums">{{ $ringkasan['aset'] }} · <span class="text-rusak">{{ $ringkasan['rusak'] }}</span></p></div>
+                    {{-- Perangkat aktif (Komputer = 1 set) · item aktif --}}
+                    <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Perangkat aktif · item</p><p class="mt-1.5 text-xl font-bold tabular-nums">{{ $ringkasan['perangkat']->sum() }} · <span class="text-teks-sekunder">{{ $ringkasan['item'] }} item</span></p></div>
                     {{-- Asset care terakhir --}}
                     <div class="rounded-xl border border-garis bg-white p-[18px]"><p class="text-[13px] text-teks-sekunder">Asset care terakhir</p><p class="mt-1.5 text-xl font-bold">{{ $ringkasan['care'] ? Format::tanggal($ringkasan['care']) : 'Belum pernah' }}</p></div>
+                </section>
+
+                {{-- Total perangkat aktif unit ini per jenis (tanpa total keseluruhan) --}}
+                <section class="rounded-xl border border-garis bg-white px-5 py-4">
+                    {{-- Judul + penjelasan --}}
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2 class="text-base font-bold">Perangkat aktif di {{ $unit->nama }}</h2>
+                        <span class="text-xs text-teks-sekunder">Per perangkat: CPU + Monitor + Keyboard + Mouse di satu titik = 1 Komputer. Rusak / tidak aktif dilihat di Asset IT.</span>
+                    </div>
+                    {{-- Satu kotak per jenis perangkat --}}
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        @forelse ($ringkasan['perangkat'] as $nama => $jumlah)
+                            <span class="inline-flex items-center gap-2 rounded-lg bg-aksen-tint px-3 py-1.5 text-sm"><span class="font-semibold text-aksen">{{ $nama }}</span><span class="font-bold tabular-nums">{{ $jumlah }}</span></span>
+                        @empty
+                            <span class="text-sm text-teks-sekunder">Belum ada perangkat aktif.</span>
+                        @endforelse
+                    </div>
+                    {{-- Komponen tanpa CPU aktif di titiknya --}}
+                    @if ($komponenLepas->isNotEmpty())
+                        <p class="mt-3 rounded-lg bg-antri-latar px-3 py-2 text-[13px] text-antri"><strong>{{ $komponenLepas->count() }} komponen lepas</strong> (Monitor/Keyboard/Mouse tanpa CPU aktif di titiknya, tidak dihitung sebagai perangkat): {{ $komponenLepas->map(fn ($a) => $a->kode_asset.($a->titikLokasi ? ' ('.$a->titikLokasi->kode.')' : ' (tanpa titik)'))->implode(', ') }}. Pindahkan ke titik yang ada CPU-nya lewat tombol Pindahkan.</p>
+                    @endif
                 </section>
 
                 {{-- Satu kartu per titik lokasi --}}

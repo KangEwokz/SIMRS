@@ -60,8 +60,8 @@
                 <x-input-error :messages="$errors->get('spesifikasi')" class="mt-2" />
             </div>
 
-            {{-- Unit, titik lokasi, peran --}}
-            <div class="grid gap-5 sm:grid-cols-3">
+            {{-- Unit, titik lokasi (peran otomatis di Asset per Unit) --}}
+            <div class="grid gap-5 sm:grid-cols-2">
                 {{-- Unit; ganti unit = kosongkan titik --}}
                 <x-isian-pilihan label="Unit" name="unit_id" required x-model="unit" x-on:change="titik = ''">
                     {{-- Pilihan kosong --}}
@@ -87,8 +87,7 @@
                     {{-- Error --}}
                     <x-input-error :messages="$errors->get('titik_lokasi_id')" class="mt-2" />
                 </div>
-                {{-- Peran di titik --}}
-                <x-isian label="Peran" name="peran" :value="old('peran', $asset->peran)" maxlength="50" placeholder="mis. Main Unit" />
+                {{-- Peran tidak diketik lagi: ditentukan otomatis di Asset per Unit (CPU = Main Unit, Monitor/Keyboard/Mouse = Komponen, lainnya = jenis) --}}
             </div>
 
             {{-- Tanggal beli, distribusi, rusak --}}

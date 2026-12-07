@@ -46,8 +46,10 @@ class AssetUnitTest extends TestCase
         $response->assertOk()->assertSee('Front Office')->assertSee('FO-LKT-01')->assertSee('Loket Pendaftaran 1')->assertSee('Belum pernah dirawat');
         // Jumlah aset FO = 11 di titik + 1 printer cadangan tanpa titik
         $this->assertSame(12, Asset::where('unit_id', $fo->id)->count());
-        // Kartu aset tanpa titik tampil
-        $response->assertSee('Belum ditempatkan di titik lokasi');
+        // Printer cadangan tanpa titik TIDAK tampil: Asset per Unit hanya aset aktif (8 Des 2026)
+        $response->assertDontSee('Belum ditempatkan di titik lokasi');
+        // Ringkasan perangkat aktif per jenis tampil
+        $response->assertSee('Perangkat aktif di Front Office');
         // Staf IT tidak melihat tombol tambah titik (khusus admin)
         $response->assertDontSee('+ Titik lokasi');
     }

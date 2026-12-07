@@ -1,7 +1,15 @@
 {{--
-    Kartu satu titik lokasi berisi tabel aset (sesuai mockup Asset per Unit).
-    Variabel: $kode (kode titik), $nama (nama titik), $keterangan (teks kanan atas), $aset (koleksi Asset)
+    Kartu satu titik lokasi berisi tabel aset aktif (sesuai mockup Asset per Unit).
+    Variabel: $kode (kode titik), $nama (nama titik), $keterangan (teks kanan atas), $aset (koleksi Asset aktif)
+    Peran otomatis (RekapAset::peran): CPU = Main Unit, Monitor/Keyboard/Mouse = Komponen (menjorok di bawah CPU), lainnya = jenisnya.
 --}}
+@use('Modules\Asset\Services\RekapAset')
+@php
+    // Urutan: CPU, komponen, lalu barang berdiri sendiri
+    $aset = RekapAset::urutkanTitik($aset);
+    // Ringkasan perangkat titik ini, mis. "Komputer 1 · Printer 1"
+    $perangkatTitik = RekapAset::teksPerangkat(RekapAset::hitungPerangkat($aset));
+@endphp
 <section class="rounded-xl border border-garis bg-white">
     {{-- Kepala kartu: kode + nama titik, keterangan perawatan --}}
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-5 py-4">
@@ -12,8 +20,8 @@
             {{-- Nama titik --}}
             <h2 class="text-base font-bold">{{ $nama }}</h2>
         </div>
-        {{-- Keterangan (asset care terakhir) --}}
-        <span class="text-[13px] text-teks-sekunder">{{ $keterangan }}</span>
+        {{-- Perangkat titik ini + keterangan (asset care terakhir) --}}
+        <span class="text-[13px] text-teks-sekunder"><span class="font-semibold text-teks">{{ $perangkatTitik }}</span> · {{ $keterangan }}</span>
     </div>
 
     {{-- Tabel aset di titik ini --}}
@@ -24,10 +32,8 @@
             <th>Kode aset</th>
             {{-- Jenis + merk --}}
             <th>Jenis &amp; merk</th>
-            {{-- Peran --}}
+            {{-- Peran otomatis --}}
             <th>Peran</th>
-            {{-- Status --}}
-            <th>Status</th>
             {{-- Aksi (judul tersembunyi) --}}
             <th><span class="sr-only">Aksi</span></th>
         </x-slot>
@@ -36,17 +42,19 @@
             <tr>
                 {{-- Kode aset --}}
                 <td class="text-[13px] tabular-nums text-teks-menu">{{ $a->kode_asset }}</td>
-                {{-- Jenis + merk --}}
-                <td>
+                {{-- Jenis + merk (komponen menjorok di bawah CPU) --}}
+                <td class="{{ RekapAset::komponen($a) ? 'pl-9' : '' }}">
                     {{-- Jenis --}}
-                    <p class="font-semibold">{{ $a->jenis }}</p>
+                    <p class="font-semibold">@if (RekapAset::komponen($a))<span class="mr-1 text-teks-sekunder">↳</span>@endif{{ $a->jenis }}</p>
                     {{-- Merk --}}
                     <p class="mt-0.5 text-xs text-teks-sekunder">{{ $a->merk }}</p>
                 </td>
-                {{-- Peran --}}
-                <td class="text-teks-menu">{{ $a->peran ?: '—' }}</td>
-                {{-- Badge status --}}
-                <td><x-badge :warna="$a->status->warna()">{{ $a->status->label() }}</x-badge></td>
+                {{-- Peran otomatis: Main Unit / Komponen / jenis --}}
+                @php
+                    // Peran
+                    $peran = RekapAset::peran($a);
+                @endphp
+                <td><x-badge :warna="$peran === 'Main Unit' ? 'aksen' : ($peran === 'Komponen' ? 'netral' : 'dikerjakan')">{{ $peran }}</x-badge></td>
                 {{-- Tombol Riwayat dan Pindahkan --}}
                 <td class="whitespace-nowrap text-right">
                     {{-- Ke detail aset (riwayat tiket + mutasi) --}}
@@ -59,7 +67,7 @@
             </tr>
         @empty
             {{-- Titik tanpa aset --}}
-            <tr><td colspan="5" class="py-6 text-center text-sm text-teks-sekunder">Belum ada aset di titik ini.</td></tr>
+            <tr><td colspan="4" class="py-6 text-center text-sm text-teks-sekunder">Belum ada aset aktif di titik ini.</td></tr>
         @endforelse
     </x-tabel>
 </section>

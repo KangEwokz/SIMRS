@@ -92,14 +92,20 @@ class LaporanRekapItTest extends TestCase
         // Maintenance: per unit / perangkat / kategori hanya grafik (tabel dihapus), tabel tinggal top 10 aset
         $this->assertSame(['Top 10 aset paling sering diperbaiki'], array_column($m['tabel'], 'judul'));
 
-        // Aset: per perangkat = tanpa kategori Komponen, per item = semua
+        // Aset (8 Des 2026): A. per item dari Asset IT (semua barang), B. perangkat aktif dari Asset per Unit (tanpa monitor/keyboard/mouse)
         $aset = $this->bagian($l, 'aset');
-        // Total perangkat
-        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('kategori', '<>', 'Komponen')->count(), $aset['angka'][0]['nilai']);
-        // Total item
-        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->count(), $aset['angka'][1]['nilai']);
-        // Tabel per kategori tidak memuat "Komponen"
-        $this->assertNotContains('Komponen', array_column($aset['tabel'][0]['baris'], 0));
+        // Total item = semua aset
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->count(), $aset['angka'][0]['nilai']);
+        // Item rusak
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', 'rusak')->count(), $aset['angka'][1]['nilai']);
+        // Perangkat aktif = aktif selain komponen (CPU = 1 komputer)
+        $this->assertSame(DB::table('assets')->whereNull('deleted_at')->where('status', 'aktif')->whereRaw("LOWER(TRIM(jenis)) NOT IN ('monitor', 'keyboard', 'mouse')")->count(), $aset['angka'][2]['nilai']);
+        // Dua kelompok terpisah, tabel per item diakhiri baris Total = total item
+        $this->assertSame(['Per item — sumber Asset IT', 'Perangkat aktif per unit kerja — sumber Asset per Unit'], array_column($aset['sub'], 'judul'));
+        $baris = $aset['sub'][0]['tabel'][0]['baris'];
+        $this->assertSame(['Total', $aset['angka'][0]['nilai']], [end($baris)[0], end($baris)[4]]);
+        // Tabel perangkat aktif per jenis tidak memuat Monitor / Keyboard / Mouse
+        $this->assertEmpty(array_intersect(['Monitor', 'Keyboard', 'Mouse'], array_column($aset['sub'][1]['tabel'][0]['baris'], 0)));
 
         // Asset care: dirawat + belum = total perangkat aktif (per perangkat)
         $care = $this->bagian($l, 'asset_care');
