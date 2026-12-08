@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Route bawaan storage/{path} dimatikan: semua berkas wajib lewat login (keamanan 9 Des 2026)
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
@@ -41,7 +42,10 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Berkas unggahan TIDAK dibuka langsung oleh web server (tanpa link public/storage), tetapi lewat
+            // route /berkas/{path} yang wajib login + cek hak akses modul (BerkasController, keamanan 9 Des 2026).
+            // Alamat relatif supaya cookie login tetap terbawa walau dibuka lewat localhost / IP mana pun
+            'url' => '/berkas',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
@@ -73,8 +77,8 @@ return [
     |
     */
 
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
+    // Sengaja kosong: php artisan storage:link TIDAK membuat public/storage, supaya berkas unggahan
+    // (foto pelaku, scan surat, dll.) tidak bisa dibuka tanpa login (keamanan 9 Des 2026)
+    'links' => [],
 
 ];

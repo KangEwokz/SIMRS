@@ -69,8 +69,8 @@ Modul:
    - Tambahkan index pada kolom yang sering difilter.
 8. Validasi pakai Form Request. Field wajib di tiket: `panggil_at`, `unit_id`, `nama_pemanggil`, `perangkat_id`, `kategori_perbaikan_id`, `problem`, `petugas_id`, `jenis_proses`.
 9. Nama tabel memakai bahasa Indonesia dan tidak dijamakkan, jadi **setiap Model wajib mendefinisikan `protected $table`**.
-10. Upload foto disimpan di `storage/app/public/<modul>/<YYYY-MM>/`. Kompres ke lebar maksimal 1280 px.
-11. **Semua halaman wajib lewat login** (permintaan Mas Rahman 9 Des 2026). Route baru selalu di dalam grup `auth`. Alamat yang diketik langsung tanpa login (mis. `/master/unit`) ditolak ke halaman login dengan alert **Akses ditolak** (`redirectGuestsTo` di `bootstrap/app.php`), AJAX tanpa login = 401. Yang boleh terbuka hanya: login, `/`, `api/client-alert/check` (agent), `up`, `storage/{path}` (URL bertanda tangan). Dijaga `tests/Feature/Auth/WajibLoginTest.php`: route baru tanpa `auth` membuat test gagal
+10. Upload foto disimpan di `storage/app/public/<modul>/<YYYY-MM>/`. Kompres ke lebar maksimal 1280 px. Berkas unggahan **tidak** dibuka langsung oleh web server: tidak ada link `public/storage` (`filesystems.links` kosong, jangan `storage:link`), link berkas = `Storage::disk('public')->url()` → `/berkas/<path>` (`BerkasController`, wajib login + izin Lihat modul folder di `config/berkas.php`; gambar & PDF tampil, jenis lain diunduh). **Folder unggahan baru wajib didaftarkan di `config/berkas.php`** (folder tak terdaftar = 404). Keamanan 9 Des 2026, dijaga `tests/Feature/BerkasTest.php`
+11. **Semua halaman wajib lewat login** (permintaan Mas Rahman 9 Des 2026). Route baru selalu di dalam grup `auth`. Alamat yang diketik langsung tanpa login (mis. `/master/unit`) ditolak ke halaman login dengan alert **Akses ditolak** (`redirectGuestsTo` di `bootstrap/app.php`), AJAX tanpa login = 401. Yang boleh terbuka hanya: login, `/` (pengalihan), dan `api/client-alert/check` (ACJNexusAgent; hanya menjawab IP di `monitoring.agent_ip_izin` / `.env AGENT_IP_IZIN`, bawaan jaringan lokal + pool VPN 21.22.23.x, selain itu 403). `/up` dan route `storage/{path}` bawaan Laravel dimatikan (9 Des 2026). Dijaga `tests/Feature/Auth/WajibLoginTest.php`: route baru tanpa `auth` membuat test gagal
 
 ## 4. Konvensi
 
@@ -420,7 +420,7 @@ Centang `[x]` setelah langkah disetujui Mas Rahman. Status yang lebih rinci dipa
 - [ ] 8.0b Susun ulang ke struktur `Modules/` (9 modul, 37 class + 36 view dipindah dengan `git mv`, route dipecah ke `routes/web/*.php`) → 136 route identik sebelum/sesudah, 141 test lulus, seeder jalan, 3.218 class Tailwind di view ada di CSS, 20 halaman 26–82 ms (≤15 query) dengan data asli (29 Nov 2026, menunggu persetujuan)
 - [ ] 8.1 Data asli siap import: `simrs_data_asli.sql` (lihat bagian 11) → import ke database kosong di XAMPP, aplikasi jalan dengan data asli. (Command `migrasi:worklog` sudah dibuat sebelumnya, sekarang hanya cadangan/pembanding.)
 - [ ] 8.2 Verifikasi rekap Feb–Okt 2026 vs Excel lama + lengkapi data bermasalah (lewat aplikasi, daftar "perlu dilengkapi")
-- [ ] 8.3 Deploy ke server RS: ~~tambah `'timezone' => env('DB_TIMEZONE', '+07:00')` di koneksi `mysql`~~ (sudah ditambahkan 28 Nov 2026), salin folder foto lama, `php artisan storage:link`, `APP_DEBUG=false`, `php artisan optimize`, backup
+- [ ] 8.3 Deploy ke server RS: ~~tambah `'timezone' => env('DB_TIMEZONE', '+07:00')` di koneksi `mysql`~~ (sudah ditambahkan 28 Nov 2026), salin folder foto lama ke `storage/app/public` (**tanpa** `storage:link`, berkas dibuka lewat `/berkas`), `APP_DEBUG=false`, `php artisan optimize`, backup
 - [ ] 8.4 Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
 - [ ] **R8** Persetujuan go-live
 
@@ -534,7 +534,7 @@ Cara pakai:
 1. Buat database **kosong** (mis. `simrs_baru`), lalu phpMyAdmin → Import → `simrs_data_asli.sql`. Tanpa seeder. Setelah import jalankan `php artisan migrate` **sekali** untuk menambah migration yang dibuat setelah file SQL: kolom `dampak_layanan` (27 Nov 2026) dan tabel `grup` + `grup_privilege` (28 Nov 2026; kolom `users.role` diubah jadi `grup_id`: admin → Administrator, staf_it → Staf IT). Aman: data tiket dan akun tidak hilang. Tambahkan juga perangkat "Server" lewat Master data kalau belum ada.
 2. `.env`: `DB_DATABASE=simrs_baru`.
 3. Login dengan **nama** akun lama. Administrator: `Agung` (password sama dengan aplikasi lama). Staf IT: `Bayu`, `Helmiii`. Password yang lupa di-reset admin lewat menu Pengguna atau `php artisan tinker`.
-4. Salin **3 folder** foto lama dari `storage/app/public/` aplikasi lama — `foto_progres/`, `morning_check/`, `asset_care/` — ke `storage/app/public/` aplikasi ini **apa adanya** (nama folder & file jangan diubah; path di database sama persis dengan aplikasi lama). Lalu `php artisan storage:link`, dan cek dengan `php artisan foto:cek` (harus "Semua file ada"; `--daftar` untuk melihat yang hilang). Foto baru dari aplikasi ini masuk ke folder `maintenance/`, `morning_check/YYYY-MM`, dll. sesuai FotoKompres, jadi tidak bentrok.
+4. Salin **3 folder** foto lama dari `storage/app/public/` aplikasi lama — `foto_progres/`, `morning_check/`, `asset_care/` — ke `storage/app/public/` aplikasi ini **apa adanya** (nama folder & file jangan diubah; path di database sama persis dengan aplikasi lama). Lalu cek dengan `php artisan foto:cek` (**jangan** `storage:link`: sejak 9 Des 2026 berkas dibuka lewat `/berkas` yang wajib login) (harus "Semua file ada"; `--daftar` untuk melihat yang hilang). Foto baru dari aplikasi ini masuk ke folder `maintenance/`, `morning_check/YYYY-MM`, dll. sesuai FotoKompres, jadi tidak bentrok.
 
 **Jangan** menjalankan `php artisan migrate:fresh` atau `db:seed` di database ini, karena data asli akan terhapus.
 

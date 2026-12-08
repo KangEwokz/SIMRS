@@ -13,6 +13,8 @@ use App\Models\Pengaturan;
 use Illuminate\Http\JsonResponse;
 // Objek request dari agent
 use Illuminate\Http\Request;
+// Pencocok IP dengan daftar rentang CIDR
+use Symfony\Component\HttpFoundation\IpUtils;
 
 // API untuk agent PowerShell di PC user (tanpa login, sama dengan acj_nexus).
 // Alamat, nama parameter, dan bentuk JSON SAMA PERSIS dengan /api/client-alert/* acj_nexus,
@@ -22,6 +24,12 @@ class ClientAlertApiController extends Controller
     // GET /api/client-alert/check?target_ip=... (atau ?ip=..., atau IP pemanggil): peringatan aktif terbaru untuk IP itu
     public function check(Request $request): JsonResponse
     {
+        // Hanya dari jaringan RS / VPN (config monitoring.agent_ip_izin), selain itu ditolak
+        if (! IpUtils::checkIp((string) $request->ip(), config('monitoring.agent_ip_izin', []))) {
+            // 403 dengan pesan (format sama dengan galat lain API ini)
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
         // IP dari parameter (target_ip / ip, query atau body), kalau kosong pakai IP pemanggil
         $ip = trim((string) ($request->input('target_ip') ?: $request->input('ip') ?: $request->ip()));
 

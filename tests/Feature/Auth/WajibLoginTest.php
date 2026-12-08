@@ -19,10 +19,6 @@ class WajibLoginTest extends TestCase
         '/',
         // API agent PC user (dipanggil tanpa login, sesuai rancangan Tahap 9)
         'api/client-alert/check',
-        // Cek kesehatan server
-        'up',
-        // Berkas storage bawaan Laravel (wajib URL bertanda tangan, tanpa tanda tangan = 403)
-        'storage/{path}',
     ];
 
     // Setiap route di luar daftar terbuka harus memakai middleware auth
@@ -61,6 +57,15 @@ class WajibLoginTest extends TestCase
 
         // Dibuka lagi: alert sudah tidak tampil (hanya sekali)
         $this->get('/login')->assertDontSee('Akses ditolak');
+    }
+
+    // /up dan storage/{path} bawaan Laravel sudah dimatikan (keamanan 9 Des 2026)
+    public function test_up_dan_storage_bawaan_tidak_ada(): void
+    {
+        // Cek kesehatan server tidak ada
+        $this->get('/up')->assertNotFound();
+        // Route berkas privat bawaan tidak ada
+        $this->assertFalse(Route::has('storage.local'));
     }
 
     // Permintaan AJAX / JSON tanpa login dijawab 401, bukan halaman login

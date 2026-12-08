@@ -4,6 +4,12 @@
 // Asal kamus platform: config/platform_mappings.php aplikasi acj_nexus.
 return [
 
+    // IP / rentang (CIDR) yang boleh memanggil API agent /api/client-alert/check (ACJNexusAgent, tanpa login).
+    // Selain ini ditolak 403, supaya API tidak bisa dipanggil dari luar jaringan RS (keamanan 9 Des 2026).
+    // Bawaan: semua jaringan lokal (10.x, 172.16–31.x, 192.168.x), pool VPN 21.22.23.x, dan mesin sendiri.
+    // Ubah lewat .env AGENT_IP_IZIN, dipisah koma
+    'agent_ip_izin' => array_values(array_filter(array_map('trim', explode(',', (string) env('AGENT_IP_IZIN', '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,21.22.23.0/24,127.0.0.1,::1'))))),
+
     // Lama data resource perangkat disimpan di cache (detik). Halaman auto-refresh 30 detik,
     // jadi dalam 15 detik beberapa admin yang membuka bersamaan cukup 1 kali SSH
     'cache_resource_detik' => 15,

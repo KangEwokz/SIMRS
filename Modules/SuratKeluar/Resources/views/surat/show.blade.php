@@ -101,7 +101,7 @@
                 <h2 class="text-base font-bold">Scan surat ber-TTD</h2>
                 @if ($surat->file_scan)
                     {{-- Tautan scan --}}
-                    <p class="mt-2 text-sm"><a href="{{ asset('storage/'.$surat->file_scan) }}" target="_blank" class="font-semibold text-aksen hover:underline">Lihat scan</a>
+                    <p class="mt-2 text-sm"><a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($surat->file_scan) }}" target="_blank" class="font-semibold text-aksen hover:underline">Lihat scan</a>
                         <span class="text-teks-sekunder">· {{ $surat->pengunggahScan?->name }} · {{ Format::tanggalJam($surat->scan_at) }}</span></p>
                 @else
                     {{-- Belum ada --}}

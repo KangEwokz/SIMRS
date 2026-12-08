@@ -23,8 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         // Route perintah artisan buatan sendiri
         commands: __DIR__.'/../routes/console.php',
-        // Alamat cek kesehatan server: /up
-        health: '/up',
+        // Alamat cek kesehatan server /up bawaan Laravel sengaja TIDAK dipasang: tidak dipakai, dan semua
+        // alamat selain login + API agent wajib login (keamanan 9 Des 2026)
     )
     // Pengaturan middleware
     ->withMiddleware(function (Middleware $middleware): void {

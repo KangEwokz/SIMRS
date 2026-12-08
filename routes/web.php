@@ -28,6 +28,8 @@ use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\PrivilegeController;
 // Controller halaman profil pengguna
 use App\Http\Controllers\ProfileController;
+// Controller pembuka berkas unggahan (wajib login + izin modul)
+use App\Http\Controllers\BerkasController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +43,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // Simpan perubahan nama dan email
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    // Berkas unggahan (foto, scan, dokumen): wajib login, izin "Lihat" modul folder berkas dicek di controller (config/berkas.php)
+    Route::get('/berkas/{path}', BerkasController::class)->where('path', '.+')->name('berkas');
 
     // Persetujuan bersama (tiket, asset care, program kerja): izin "ubah" modul induknya dicek di controller
     Route::post('/persetujuan/{jenis}/{id}', [PersetujuanController::class, 'store'])->name('persetujuan.store')->whereNumber('id');

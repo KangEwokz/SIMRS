@@ -159,7 +159,7 @@
                                                             @endif
                                                             {{-- Bukti --}}
                                                             @if ($fu->bukti)
-                                                                <a href="{{ asset('storage/'.$fu->bukti) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti</a>
+                                                                <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($fu->bukti) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti</a>
                                                             @endif
                                                         </div>
                                                         {{-- Keterangan --}}
@@ -181,7 +181,7 @@
                                 @case('belanja')
                                     {{-- Netto, barang, invoice --}}
                                     Netto <span class="font-semibold tabular-nums">{{ TL::rupiah($tl->nominal_netto) }}</span> ·
-                                    <a href="{{ asset('storage/'.$tl->bukti_invoice) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti invoice</a>
+                                    <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($tl->bukti_invoice) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti invoice</a>
                                     <div class="mt-1 whitespace-pre-line text-xs text-teks-sekunder">{{ $tl->barang_dibelanjakan }}</div>
                                     @break
                                 @case('kembalian')
@@ -195,7 +195,7 @@
                                     @else
                                         {{-- Penerima + bukti --}}
                                         Diterima <span class="font-semibold">{{ $tl->penerima_kembalian }}</span> ·
-                                        <a href="{{ asset('storage/'.$tl->bukti_serah_terima) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti serah terima</a>
+                                        <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($tl->bukti_serah_terima) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Bukti serah terima</a>
                                     @endif
                                     @break
                             @endswitch
