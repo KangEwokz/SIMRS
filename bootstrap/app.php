@@ -35,6 +35,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['akses' => CekAkses::class]);
         // Pasang pengecek akun nonaktif di semua halaman web
         $middleware->web(append: [CekAkunAktif::class]);
+        // Halaman yang wajib login dibuka tanpa login (mis. ketik langsung /master/unit): tolak, ke halaman login + alert peringatan
+        $middleware->redirectGuestsTo(function (Request $request) {
+            // Pesan alert sekali tampil, menyebut alamat yang ditolak
+            $request->session()->flash('akses_ditolak', '/'.ltrim($request->path(), '/'));
+            // Ke halaman login (setelah login berhasil dikembalikan ke alamat tadi)
+            return route('login');
+        });
     })
     // Pengaturan penanganan error
     ->withExceptions(function (Exceptions $exceptions): void {

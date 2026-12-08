@@ -5,6 +5,21 @@
     {{-- Keterangan singkat --}}
     <p class="mt-1 text-sm text-teks-sekunder">Gunakan akun tim IT Anda.</p>
 
+    {{-- Alert: halaman wajib login dibuka tanpa login / sesi sudah berakhir --}}
+    @if (session('akses_ditolak'))
+        <div role="alert" class="mt-4 flex gap-3 rounded-lg border border-rusak/30 bg-rusak-latar p-3 text-sm text-rusak">
+            {{-- Ikon peringatan --}}
+            <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 16H3z"></path><path d="M12 10v4M12 17v.5"></path></svg>
+            {{-- Isi pesan --}}
+            <div>
+                {{-- Judul --}}
+                <p class="font-bold">Akses ditolak</p>
+                {{-- Alamat yang ditolak --}}
+                <p>Halaman <span class="font-semibold break-all">{{ session('akses_ditolak') }}</span> hanya bisa dibuka setelah login. Silakan masuk dulu, atau sesi Anda sudah berakhir.</p>
+            </div>
+        </div>
+    @endif
+
     {{-- Pesan status dari halaman sebelumnya (kalau ada) --}}
     <x-auth-session-status class="mt-4" :status="session('status')" />
 

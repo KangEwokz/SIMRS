@@ -70,6 +70,7 @@ Modul:
 8. Validasi pakai Form Request. Field wajib di tiket: `panggil_at`, `unit_id`, `nama_pemanggil`, `perangkat_id`, `kategori_perbaikan_id`, `problem`, `petugas_id`, `jenis_proses`.
 9. Nama tabel memakai bahasa Indonesia dan tidak dijamakkan, jadi **setiap Model wajib mendefinisikan `protected $table`**.
 10. Upload foto disimpan di `storage/app/public/<modul>/<YYYY-MM>/`. Kompres ke lebar maksimal 1280 px.
+11. **Semua halaman wajib lewat login** (permintaan Mas Rahman 9 Des 2026). Route baru selalu di dalam grup `auth`. Alamat yang diketik langsung tanpa login (mis. `/master/unit`) ditolak ke halaman login dengan alert **Akses ditolak** (`redirectGuestsTo` di `bootstrap/app.php`), AJAX tanpa login = 401. Yang boleh terbuka hanya: login, `/`, `api/client-alert/check` (agent), `up`, `storage/{path}` (URL bertanda tangan). Dijaga `tests/Feature/Auth/WajibLoginTest.php`: route baru tanpa `auth` membuat test gagal
 
 ## 4. Konvensi
 
