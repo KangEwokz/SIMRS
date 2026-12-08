@@ -64,3 +64,36 @@
     /* Jarak kiri-kanan */
     margin: 0 3px;
 }
+
+/* ===== Isi editor (perbaikan 8 Des 2026) =====
+   Gaya dasar Tailwind (preflight) menghapus jarak kiri & tanda daftar, sehingga nomor "Sisipkan berurut" terpotong
+   di tepi kiri kotak editor. Dikembalikan seperti dokumen Word: nomor/poin tampil di dalam kotak dengan jarak kiri. */
+.jodit-wysiwyg ol,
+.jodit-wysiwyg ul {
+    /* Jarak kiri untuk nomor / poin */
+    padding-left: 2em !important;
+    /* Jarak bawah antar-daftar */
+    margin: 0 0 0.4em;
+}
+
+/* Daftar bernomor: angka (gaya huruf a/b/c atau Romawi dari menu tetap menang karena tertulis di style elemen) */
+.jodit-wysiwyg ol {
+    list-style-type: decimal;
+}
+
+/* Daftar berpoin: bulatan */
+.jodit-wysiwyg ul {
+    list-style-type: disc;
+}
+
+/* Tanda daftar di dalam kotak (tidak keluar ke tepi kiri) */
+.jodit-wysiwyg li {
+    list-style-position: outside;
+    /* Tanda daftar wajib tampil */
+    display: list-item;
+}
+
+/* Paragraf diberi jarak bawah kecil seperti hasil cetak */
+.jodit-wysiwyg p {
+    margin: 0 0 0.4em;
+}
