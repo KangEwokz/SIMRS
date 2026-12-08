@@ -112,6 +112,8 @@ return [
             ['label' => 'Privilege', 'ikon' => 'privilege', 'route' => 'privilege.edit', 'aktif' => 'privilege.*', 'modul' => 'grup'],
             // Setting Parameter: parameter rujukan kode → value (R10 6 Des 2026)
             ['label' => 'Setting Parameter', 'ikon' => 'parameter', 'route' => 'setting-parameter.index', 'aktif' => 'setting-parameter.*', 'modul' => 'setting_parameter'],
+            // Log Audit: semua aktivitas + percobaan serangan (keamanan 9 Des 2026)
+            ['label' => 'Log Audit', 'ikon' => 'log-audit', 'route' => 'log-audit.index', 'aktif' => 'log-audit.*', 'modul' => 'log_audit'],
         ],
     ],
 

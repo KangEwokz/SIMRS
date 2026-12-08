@@ -4,6 +4,10 @@
 use App\Http\Middleware\CekAkunAktif;
 // Middleware pengecek hak akses (RBAC)
 use App\Http\Middleware\CekAkses;
+// Middleware penolak isian berpola SQL injection / XSS (Log Audit)
+use App\Http\Middleware\CegahSerangan;
+// Middleware global penulis Log Audit
+use App\Http\Middleware\CatatAudit;
 // Class aplikasi Laravel
 use Illuminate\Foundation\Application;
 // Pengaturan penanganan error
@@ -34,7 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Daftarkan nama pendek "akses", dipakai di route: ->middleware('akses:tiket,hapus')
         $middleware->alias(['akses' => CekAkses::class]);
         // Pasang pengecek akun nonaktif di semua halaman web
-        $middleware->web(append: [CekAkunAktif::class]);
+        $middleware->web(append: [CekAkunAktif::class, CegahSerangan::class]);
+        // Log Audit: catat cetak / ekspor / unduh / akses ditolak / pemindaian lalu tulis antrean, SETELAH jawaban terkirim
+        $middleware->append(CatatAudit::class);
         // Halaman yang wajib login dibuka tanpa login (mis. ketik langsung /master/unit): tolak, ke halaman login + alert peringatan
         $middleware->redirectGuestsTo(function (Request $request) {
             // Pesan alert sekali tampil, menyebut alamat yang ditolak

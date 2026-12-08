@@ -120,6 +120,8 @@ return [
         'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan']],
         // Setting Parameter: parameter rujukan kode → value, mis. TTD Direktur, kop surat (R10 6 Des 2026)
         'setting_parameter' => ['label' => 'Setting Parameter', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'ubah value parameter', 'hapus' => 'parameter sistem tidak bisa dihapus']],
+        // Log Audit: catatan semua aktivitas + percobaan serangan (keamanan 9 Des 2026). Hanya dibaca, tidak bisa diubah / dihapus
+        'log_audit' => ['label' => 'Log Audit', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'ekspor'], 'catatan' => ['lihat' => 'termasuk detail', 'ekspor' => 'Excel']],
     ],
 
     // Tab Master Data (urutan tab): awalan nama route => [label tab, modul hak akses]

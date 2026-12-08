@@ -112,6 +112,14 @@ Route::middleware('auth')->group(function () {
     // Hapus (soft delete; parameter sistem ditolak)
     Route::delete('setting-parameter/{settingParameter}', [\App\Http\Controllers\SettingParameterController::class, 'destroy'])->name('setting-parameter.destroy')->middleware('akses:setting_parameter,hapus');
 
+    // ===== Log Audit (keamanan 9 Des 2026): hanya baca, tanpa ubah / hapus =====
+    // Daftar + ringkasan hari ini
+    Route::get('log-audit', [\App\Http\Controllers\LogAuditController::class, 'index'])->name('log-audit.index')->middleware('akses:log_audit,lihat');
+    // Ekspor Excel sesuai filter
+    Route::get('log-audit/excel', [\App\Http\Controllers\LogAuditController::class, 'excel'])->name('log-audit.excel')->middleware('akses:log_audit,ekspor');
+    // Detail satu aktivitas
+    Route::get('log-audit/{logAudit}', [\App\Http\Controllers\LogAuditController::class, 'show'])->name('log-audit.show')->middleware('akses:log_audit,lihat')->whereNumber('logAudit');
+
     // ===== Pengaturan: pengguna, grup, privilege =====
     // Kelola akun pengguna: /pengguna (daftar, buat, ubah; tanpa hapus)
     Route::resource('pengguna', PenggunaController::class)->except(['show', 'destroy'])->parameters(['pengguna' => 'pengguna'])

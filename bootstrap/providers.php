@@ -2,6 +2,8 @@
 
 // Service provider inti aplikasi (pengaturan umum, hak akses, dsb.)
 use App\Providers\AppServiceProvider;
+// Service provider Log Audit (pencatat aktivitas + login/logout, keamanan 9 Des 2026)
+use App\Providers\AuditServiceProvider;
 // Provider modul Agenda rapat (Modules/Agenda)
 use Modules\Agenda\Providers\AgendaServiceProvider;
 // Provider modul Asset IT + asset per unit (Modules/Asset)
@@ -37,6 +39,8 @@ use Modules\Spo\Providers\SpoServiceProvider;
 return [
     // Inti aplikasi
     AppServiceProvider::class,
+    // Log Audit
+    AuditServiceProvider::class,
     // Modul Dashboard
     DashboardServiceProvider::class,
     // Modul Maintenance (tiket)
