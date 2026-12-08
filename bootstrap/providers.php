@@ -30,6 +30,8 @@ use Modules\Penyalahgunaan\Providers\PenyalahgunaanServiceProvider;
 use Modules\Backup\Providers\BackupServiceProvider;
 // Provider modul Surat Keluar (Modules/SuratKeluar)
 use Modules\SuratKeluar\Providers\SuratKeluarServiceProvider;
+// Provider modul SPO & Formulir (Modules/Spo)
+use Modules\Spo\Providers\SpoServiceProvider;
 
 // Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
@@ -63,4 +65,6 @@ return [
     BackupServiceProvider::class,
     // Modul Surat Keluar
     SuratKeluarServiceProvider::class,
+    // Modul SPO & Formulir
+    SpoServiceProvider::class,
 ];

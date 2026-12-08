@@ -74,6 +74,8 @@ Route::middleware('auth')->group(function () {
             'hari-libur' => [HariLiburController::class, 'hari_libur', 'master_hari_libur'],
             // /master/jenis-surat (modul Surat Keluar, R10 6 Des 2026)
             'jenis-surat' => [\App\Http\Controllers\Master\JenisSuratController::class, 'jenis_surat', 'master_jenis_surat'],
+            // /master/kelompok-spo (modul SPO, langkah 12.1)
+            'kelompok-spo' => [\App\Http\Controllers\Master\KelompokSpoController::class, 'kelompok_spo', 'master_kelompok_spo'],
         ];
 
         // Daftarkan route yang sama untuk setiap master
@@ -159,6 +161,8 @@ require __DIR__.'/web/agenda.php';
 require __DIR__.'/web/backup.php';
 // Modul Surat Keluar (R10 6 Des 2026)
 require __DIR__.'/web/surat-keluar.php';
+// Modul SPO & Formulir (langkah 12.1)
+require __DIR__.'/web/spo.php';
 // Laporan bulanan
 require __DIR__.'/web/laporan.php';
 // Monitoring jaringan, perangkat jaringan, peringatan layar (dari acj_nexus)

@@ -288,4 +288,18 @@
         padding-left: env(safe-area-inset-left);
         padding-right: env(safe-area-inset-right);
     }
+
+    /* Isi HTML hasil editor (mis. 5 bagian SPO) di halaman: Tailwind menghapus gaya bawaan daftar & paragraf, dikembalikan di sini */
+    .isi-editor { line-height: 1.6; }
+    /* Jarak antarparagraf */
+    .isi-editor p { margin: 0 0 0.4rem; }
+    /* Daftar bernomor & berpoin */
+    .isi-editor ol { list-style: decimal; padding-left: 1.5rem; margin-bottom: 0.4rem; }
+    .isi-editor ul { list-style: disc; padding-left: 1.5rem; margin-bottom: 0.4rem; }
+    /* Tebal & miring */
+    .isi-editor b, .isi-editor strong { font-weight: 700; }
+    .isi-editor i, .isi-editor em { font-style: italic; }
+    /* Tabel di dalam isi */
+    .isi-editor table { border-collapse: collapse; margin-bottom: 0.4rem; }
+    .isi-editor td, .isi-editor th { border: 1px solid var(--color-garis); padding: 2px 6px; }
 }

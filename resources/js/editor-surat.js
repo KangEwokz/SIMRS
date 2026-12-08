@@ -1,5 +1,5 @@
 // Rich text editor Surat Keluar (R10 6 Des 2026) memakai Jodit (lisensi MIT, dipasang lewat npm, tanpa CDN).
-// Dimuat hanya di halaman form Surat Keluar & Master Jenis Surat (entry Vite terpisah, tidak membebani halaman lain).
+// Dimuat hanya di halaman form Surat Keluar, Master Jenis Surat & form SPO (entry Vite terpisah, tidak membebani halaman lain).
 // Pemakaian di Blade: <textarea data-editor-surat data-template="1"> ... </textarea>
 //   data-template="1" → tombol "Template" mengambil isi bawaan jenis surat dari <script id="template-surat"> + <select id="jenis_surat_id">
 
@@ -133,8 +133,8 @@ document.querySelectorAll('textarea[data-editor-surat]').forEach((area) => {
     const editor = Jodit.make(area, {
         // Bahasa Indonesia
         language: 'id',
-        // Tinggi awal editor
-        height: 520,
+        // Tinggi awal editor (data-tinggi="260" untuk editor kecil, mis. 5 bagian isi SPO)
+        height: Number(area.dataset.tinggi) || 520,
         // Lebar mengikuti kolom
         width: '100%',
         // Semua tombol selalu tampil (tidak diringkas walau layar sempit)

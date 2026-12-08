@@ -48,6 +48,10 @@ return [
         'backup' => ['label' => 'Catatan backup', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk isi hasil test restore']],
         // Surat keluar (R10 6 Des 2026): pengajuan anggaran, undangan, pemberitahuan; nomor otomatis per jenis per tahun
         'surat_keluar' => ['label' => 'Surat keluar', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['ubah' => 'termasuk unggah scan TTD & lampiran', 'cetak' => 'PDF', 'ekspor' => 'Word (.docx)']],
+        // SPO (langkah 12.1): register SPO, buat SPO baru lewat editor atau unggah SPO lama, revisi + riwayat
+        'spo' => ['label' => 'SPO', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['ubah' => 'termasuk revisi & unggah scan TTD', 'cetak' => 'PDF', 'ekspor' => 'Word (.docx) & Excel register']],
+        // Formulir (langkah 12.1): register formulir, berkas diunggah
+        'formulir' => ['label' => 'Formulir', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'buka berkas', 'ekspor' => 'Excel register']],
 
         // ===== Aset =====
         'asset' => ['label' => 'Asset IT', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'label kode', 'ubah' => 'termasuk status & mutasi']],
@@ -108,6 +112,8 @@ return [
         'master_hari_libur' => ['label' => 'Hari libur', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Jenis surat keluar: nama, kode nomor surat, template isi (R10 6 Des 2026)
         'master_jenis_surat' => ['label' => 'Jenis surat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Kelompok SPO (langkah 12.1), pilihan di form SPO
+        'master_kelompok_spo' => ['label' => 'Kelompok SPO', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
 
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
@@ -138,6 +144,8 @@ return [
         'master.hari-libur' => ['Hari libur', 'master_hari_libur'],
         // Tab jenis surat
         'master.jenis-surat' => ['Jenis surat', 'master_jenis_surat'],
+        // Tab kelompok SPO
+        'master.kelompok-spo' => ['Kelompok SPO', 'master_kelompok_spo'],
     ],
 
 ];
