@@ -89,17 +89,17 @@
             {{-- Judul kelompok --}}
             <h3 class="mb-3 text-sm font-bold uppercase tracking-wide text-aksen">{{ chr(65 + $i) }}. {{ $s['judul'] }}</h3>
             @if (count($s['grafik']) === 1 && $s['tabel'])
-                {{-- Satu grafik + tabel: berdampingan (grafik kiri, tabel kanan) --}}
-                <div class="grid gap-5 xl:grid-cols-2">
+                {{-- Satu grafik + tabel: grafik kiri, tabel PERTAMA kanan (sejajar, tidak menyisakan ruang kosong di bawah grafik) --}}
+                <div class="grid items-start gap-5 xl:grid-cols-2">
                     {{-- Grafik --}}
                     @include('laporan::rekap-it._grafik', ['g' => $s['grafik'][0], 'kotak' => true])
-                    {{-- Tabel --}}
-                    <div class="flex flex-col gap-4">
-                        @foreach ($s['tabel'] as $t)
-                            @include('laporan::rekap-it._tabel', ['t' => $t])
-                        @endforeach
-                    </div>
+                    {{-- Tabel pertama --}}
+                    @include('laporan::rekap-it._tabel', ['t' => $s['tabel'][0]])
                 </div>
+                {{-- Tabel berikutnya (mis. perangkat per unit kerja yang panjang) selebar kartu di bawahnya --}}
+                @foreach (array_slice($s['tabel'], 1) as $t)
+                    <div class="mt-5">@include('laporan::rekap-it._tabel', ['t' => $t])</div>
+                @endforeach
             @else
                 {{-- Grafik berjajar (maks. 3 kolom) --}}
                 @if ($s['grafik'])
