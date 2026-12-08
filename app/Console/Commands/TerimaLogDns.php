@@ -47,6 +47,9 @@ class TerimaLogDns extends Command
             // Gagal
             return self::FAILURE;
         }
+        // Non-blocking: setelah paket terakhir, recvfrom langsung kembali (tidak macet menunggu paket berikutnya),
+        // jadi tulis berkala, ringkasan per jam, laporan per menit & bersih-bersih tengah malam tetap jalan saat lalu lintas sepi
+        stream_set_blocking($soket, false);
 
         // Ringkas file kemarin kalau belum (penerima sempat mati melewati tengah malam), SEBELUM file lama dihapus
         $this->mulaiRingkas(now()->subDay()->toDateString(), true);
@@ -71,6 +74,8 @@ class TerimaLogDns extends Command
         $jam = now()->format('Y-m-d H');
         // Penghitung
         $statistik = ['diterima' => 0, 'disimpan' => 0, 'ditolak' => 0];
+        // IP pengirim yang paketnya ditolak sejak laporan terakhir: [ip => jumlah] (bantu menentukan isi LOG_DNS_PENGIRIM)
+        $ditolakDari = [];
         // Batas waktu jalan (uji)
         $berhentiPada = (int) $this->option('detik') > 0 ? microtime(true) + (int) $this->option('detik') : null;
 
@@ -99,6 +104,8 @@ class TerimaLogDns extends Command
                     if (! in_array($ipPengirim, $pengirim, true)) {
                         // Hitung
                         $statistik['ditolak']++;
+                        // Catat IP-nya untuk laporan per menit
+                        $ditolakDari[$ipPengirim] = ($ditolakDari[$ipPengirim] ?? 0) + 1;
 
                         // Lanjut
                         continue;
@@ -112,11 +119,7 @@ class TerimaLogDns extends Command
                     }
                     // Antre dengan jam terima (paket syslog MikroTik tidak membawa jam)
                     $antrian[] = ['waktu' => now(), ...$isi];
-                    // Jangan biarkan soket nonblok terus: kembali ke select kalau soket kosong
-                    stream_set_blocking($soket, false);
                 }
-                // Kembali mode blok untuk select berikutnya
-                stream_set_blocking($soket, true);
             }
 
             // Tulis ke file tiap 1 detik atau kalau antrean sudah banyak
@@ -171,6 +174,13 @@ class TerimaLogDns extends Command
             if (microtime(true) - $terakhirLapor >= 60) {
                 // Cetak
                 $this->line(now()->format('H:i:s')." diterima {$statistik['diterima']} · disimpan {$statistik['disimpan']} · ditolak {$statistik['ditolak']}");
+                // Ada paket ditolak: sebut IP pengirimnya (kalau itu MikroTik sendiri, tambahkan ke LOG_DNS_PENGIRIM di .env)
+                if ($ditolakDari) {
+                    // Mis. "Paket ditolak dari 10.10.10.1 ×120 (bukan pengirim terdaftar di LOG_DNS_PENGIRIM)"
+                    $this->warn(now()->format('H:i:s').' Paket ditolak dari '.collect($ditolakDari)->map(fn ($n, $ip) => "{$ip} ×{$n}")->implode(', ').' (bukan pengirim terdaftar di LOG_DNS_PENGIRIM)');
+                    // Mulai hitung ulang untuk menit berikutnya
+                    $ditolakDari = [];
+                }
                 // Catat waktu
                 $terakhirLapor = microtime(true);
             }
