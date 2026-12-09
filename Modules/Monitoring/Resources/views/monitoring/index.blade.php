@@ -14,7 +14,7 @@
     // Alamat tindakan modul Penyalahgunaan
     $urlTindakan = ['kunci' => route('penyalahgunaan.kunci'), 'blokir' => route('penyalahgunaan.blokir')];
     // Kelas tombol kecil putih
-    $tombolKecil = 'inline-flex h-9 items-center gap-1.5 rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold text-teks hover:bg-latar disabled:opacity-50';
+    $tombolKecil = 'inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold text-teks hover:bg-latar disabled:opacity-50';
     // Kelas tombol ikon di tabel
     $tombolIkon = 'inline-flex size-8 items-center justify-center rounded-lg border border-garis-input bg-white hover:bg-latar';
 @endphp
@@ -194,7 +194,7 @@
                                         <p class="mb-3 rounded-lg bg-aksen-tint px-3 py-2 text-aksen-hover" x-text="hasil[p.id].r.interface"></p>
                                         {{-- Tabel interface (tinggi maks, bisa digulir) --}}
                                         <div class="max-h-56 overflow-y-auto">
-                                            <table class="w-full">
+                                            <table class="w-full [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0">
                                                 {{-- Judul kolom --}}
                                                 <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-1.5">Interface</th><th>Tipe</th><th class="text-right">Status</th></tr></thead>
                                                 {{-- Baris --}}
@@ -276,11 +276,11 @@
                                             <select class="h-9 rounded-lg border-garis-input py-0 text-[13px]" x-model="stTabel(p.id).per" @change="stTabel(p.id).hal = 1"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="semua">Semua</option></select>
                                         </label>
                                         {{-- Cari --}}
-                                        <input type="search" class="h-9 w-56 rounded-lg border-garis-input text-[13px]" placeholder="Cari IP / nama / MAC…" x-model="stTabel(p.id).cari" @input="stTabel(p.id).hal = 1" aria-label="Cari pengguna">
+                                        <input type="search" class="h-9 w-full rounded-lg border-garis-input text-[13px] sm:w-56" placeholder="Cari IP / nama / MAC…" x-model="stTabel(p.id).cari" @input="stTabel(p.id).hal = 1" aria-label="Cari pengguna">
                                     </div>
                                     {{-- Tabel pengguna --}}
                                     <div class="geser-samping">
-                                        <table class="w-full min-w-[720px] text-[13px]">
+                                        <table class="w-full min-w-[720px] text-[13px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
                                             {{-- Judul kolom (hotspot berbeda dengan DHCP) --}}
                                             <thead class="text-left text-xs uppercase text-teks-sekunder">
                                                 <tr x-show="tabel[p.id].tab === 'hotspot'"><th class="py-2">User</th><th>IP</th><th>MAC</th><th>Uptime</th><th>Upload</th><th>Download</th><th>Total</th><th class="text-right">Aksi</th></tr>
@@ -345,9 +345,9 @@
                                     {{-- Nama bagian --}}
                                     <span class="inline-flex items-center gap-1.5 font-bold"><x-ikon nama="petir" class="size-4 text-antri" /> D. Live torch — trafik real-time per IP</span>
                                     {{-- Interface + tombol --}}
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        {{-- Pilih interface --}}
-                                        <select class="h-9 min-w-[200px] rounded-lg border-garis-input py-0 text-[13px]" x-model="torch[p.id].iface" aria-label="Interface torch">
+                                    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                                        {{-- Pilih interface (di HP selebar kartu, tidak menembus ke samping) --}}
+                                        <select class="h-9 w-full min-w-0 rounded-lg sm:w-auto sm:min-w-[200px] border-garis-input py-0 text-[13px]" x-model="torch[p.id].iface" aria-label="Interface torch">
                                             <template x-for="i in interfaceTorch(p.id)" :key="i.nama"><option :value="i.nama" x-text="i.nama + ' (' + i.tipe + ' · ' + (i.jalan ? 'UP' : 'DOWN') + ')'" :selected="i.nama === torch[p.id].iface"></option></template>
                                         </select>
                                         {{-- Jalankan --}}
@@ -366,10 +366,10 @@
                                             {{-- Ringkasan --}}
                                             <p class="mb-2" x-text="torch[p.id].ringkasan"></p>
                                             {{-- Cari --}}
-                                            <input type="search" class="mb-2 h-9 w-56 rounded-lg border-garis-input text-[13px]" placeholder="Cari IP / nama / MAC…" x-model="torch[p.id].cari" @input="torch[p.id].hal = 1" aria-label="Cari hasil torch">
+                                            <input type="search" class="mb-2 h-9 w-full rounded-lg sm:w-56 border-garis-input text-[13px]" placeholder="Cari IP / nama / MAC…" x-model="torch[p.id].cari" @input="torch[p.id].hal = 1" aria-label="Cari hasil torch">
                                             {{-- Tabel torch --}}
                                             <div class="geser-samping">
-                                                <table class="w-full min-w-[640px]">
+                                                <table class="w-full min-w-[640px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
                                                     {{-- Judul kolom --}}
                                                     <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-2">Nama / user</th><th>IP</th><th>MAC</th><th>Upload (TX)</th><th>Download (RX)</th><th class="text-right">Aksi</th></tr></thead>
                                                     {{-- Baris --}}
@@ -460,7 +460,7 @@
                                         <template x-for="l in hasil[p.id].d.layanan" :key="l.nama"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="l.aktif ? 'bg-selesai-latar text-selesai' : 'bg-rusak-latar text-rusak'" x-text="l.label"></span></template>
                                     </div>
                                     {{-- Proses --}}
-                                    <table class="w-full">
+                                    <table class="w-full [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0">
                                         <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-1.5">Proses</th><th>CPU</th><th>RAM</th></tr></thead>
                                         <tbody>
                                             <template x-for="(pr, n) in hasil[p.id].d.proses" :key="n"><tr class="border-t border-garis-tipis"><td class="py-1.5 font-mono" x-text="pr.nama"></td><td x-text="pr.cpu + '%'"></td><td x-text="pr.ram + '%'"></td></tr></template>

@@ -35,8 +35,9 @@
                  class="fixed inset-0 z-40 bg-teks/40 lg:hidden"
                  aria-hidden="true"></div>
 
-            {{-- Kolom kanan: header + konten halaman --}}
-            <div class="flex-1 min-w-0 flex flex-col">
+            {{-- Kolom kanan: header + konten halaman. overflow-x-clip = pengaman: isi yang terlalu lebar dipotong di sini
+                 sehingga halaman di HP tidak pernah melebar/goyang (clip tidak mengganggu header sticky) --}}
+            <div class="flex-1 min-w-0 flex flex-col overflow-x-clip">
                 {{-- Header: bilah atas HP, breadcrumb, judul, tombol aksi, menu pengguna --}}
                 @include('layouts.header')
 
