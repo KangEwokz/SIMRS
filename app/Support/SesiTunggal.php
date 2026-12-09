@@ -194,14 +194,14 @@ class SesiTunggal
         // Data Master IP per Unit untuk IP itu
         $master = self::dataMasterIp($ip);
 
-        // Baris rincian
+        // Baris rincian (teks pendek supaya muat di layar HP; alasan "Tidak diketahui" ditulis sekali di bawah rincian)
         return [
             // Nama perangkat + unit (dari Master IP per Unit)
-            'Perangkat' => $sesi->nama_perangkat ?: ($master ? self::namaPerangkat($ip) : 'Tidak diketahui (IP belum terdaftar di Master IP per Unit)'),
+            'Perangkat' => $sesi->nama_perangkat ?: ($master ? self::namaPerangkat($ip) : 'Tidak diketahui'),
             // IP lengkap; 127.0.0.1 = dibuka langsung di komputer server
-            'IP address' => $ip ? $ip.(str_starts_with($ip, '127.') ? ' (komputer server ini sendiri)' : '') : 'Tidak diketahui',
+            'IP address' => $ip ? $ip.(str_starts_with($ip, '127.') ? ' (komputer server)' : '') : 'Tidak diketahui',
             // MAC dari Master IP per Unit
-            'MAC address' => $master?->mac_address ?: 'Tidak diketahui (hanya tampil kalau IP terdaftar di Master IP per Unit beserta MAC-nya)',
+            'MAC address' => $master?->mac_address ?: 'Tidak diketahui',
             // Browser + sistem operasi
             'Browser' => self::namaBrowser($sesi->user_agent) ?? 'Tidak diketahui',
         ];

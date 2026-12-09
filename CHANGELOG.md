@@ -11,6 +11,7 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 ### Rincian perangkat lama di jendela konfirmasi login
 - Permintaan Mas Rahman: IP ditampilkan lengkap, MAC kalau bisa. Rincian sekarang per baris: Perangkat, IP address, MAC address, Browser, Terakhir aktif (`SesiTunggal::rincian()`).
 - MAC diambil dari Master IP per Unit (web server tidak bisa membaca MAC langsung). Pemberitahuan "Anda telah keluar otomatis" juga menyebut MAC kalau ada.
+- **Tampilan HP & tablet** (masukan Mas Rahman: teks terlalu panjang): rincian 2 kolom (label | nilai) di semua layar, teks "Tidak diketahui" dipendekkan dan alasannya ditulis sekali di bawah, penjelasan pilihan jadi satu paragraf, huruf & jarak lebih kecil di HP, kotak bisa digulir kalau layar pendek (HP mendatar), IP/MAC dipotong di spasi dulu. Hanya HTML/CSS, tanpa query tambahan. Dicek di 320, 360, 412, 640×360, 768, 1024 px: tidak ada teks terpotong.
 - IP dirapikan (`SesiTunggal::rapikanIp()`): `::1` → `127.0.0.1 (komputer server ini sendiri)`, `::ffff:x.x.x.x` → `x.x.x.x`. Sebelumnya akun yang login lewat `localhost` tercatat `::1`.
 
 ### "500 Server Error" acak saat login / logout, hilang setelah di-refresh (bug)

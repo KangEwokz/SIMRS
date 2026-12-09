@@ -55,7 +55,7 @@ Permintaan Mas Rahman 9 Des 2026. Tujuannya: satu akun Staf IT / grup lain tidak
 **Alur saat akun login di perangkat baru, sementara perangkat lama masih aktif:**
 1. Password benar → login **ditahan**, muncul jendela "Akun ini sedang dipakai di perangkat lain" berisi rincian perangkat lama per baris: **Perangkat** (nama + unit dari Master IP per Unit), **IP address** lengkap, **MAC address**, **Browser**, dan **Terakhir aktif**.
    - Web server tidak bisa membaca MAC langsung, jadi MAC (dan nama perangkat) hanya tampil kalau IP-nya terdaftar di Master IP per Unit beserta MAC-nya; kalau tidak, tertulis "Tidak diketahui" dengan alasannya.
-   - IP ditulis dalam bentuk biasa: `::1` (dibuka lewat `localhost`) menjadi `127.0.0.1 (komputer server ini sendiri)`, `::ffff:10.10.10.5` menjadi `10.10.10.5`.
+   - IP ditulis dalam bentuk biasa: `::1` (dibuka lewat `localhost`) menjadi `127.0.0.1 (komputer server)`, `::ffff:10.10.10.5` menjadi `10.10.10.5`.
 2. **Ya, masuk di sini** → login berhasil. Perangkat lama otomatis keluar saat membuka halaman berikutnya, dengan pemberitahuan "Anda telah keluar otomatis" yang menyebut perangkat baru. Cookie "Ingat saya" di perangkat lama ikut tidak berlaku.
 3. **Tidak** → login batal, perangkat lama tetap masuk.
 4. Jendela ini hanya berlaku 5 menit; lewat dari itu harus login ulang.

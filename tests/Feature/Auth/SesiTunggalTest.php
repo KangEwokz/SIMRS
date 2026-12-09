@@ -119,7 +119,7 @@ class SesiTunggalTest extends TestCase
         // IP "::1" (dibuka lewat localhost) dirapikan
         $sesi->update(['ip' => '::1']);
         // Rincian
-        $this->assertSame('127.0.0.1 (komputer server ini sendiri)', SesiTunggal::rincian($sesi->fresh())['IP address']);
+        $this->assertSame('127.0.0.1 (komputer server)', SesiTunggal::rincian($sesi->fresh())['IP address']);
         // IPv4 terbungkus IPv6
         $this->assertSame('10.10.10.5', SesiTunggal::rapikanIp('::ffff:10.10.10.5'));
     }

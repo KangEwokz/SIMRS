@@ -82,63 +82,71 @@
 
     {{-- Pertanyaan: akun masih aktif di perangkat lain → Ya (masuk di sini, perangkat lain keluar) / Tidak (batal) --}}
     @if ($konfirmasiAkun)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-teks/50 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">
-            {{-- Kotak pertanyaan --}}
-            <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
-                {{-- Ikon + judul --}}
-                <div class="flex items-start gap-3">
-                    {{-- Ikon perangkat --}}
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-antri-latar text-antri" aria-hidden="true">
-                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>
-                    </span>
-                    {{-- Judul --}}
-                    <div>
-                        <h2 id="judul-konfirmasi" class="text-base font-bold">Akun ini sedang dipakai di perangkat lain</h2>
-                        <p class="mt-1 text-sm text-teks-sekunder">Akun <span class="font-semibold text-teks">{{ $konfirmasiAkun }}</span> saat ini masih aktif di:</p>
-                    </div>
-                </div>
-
-                {{-- Rincian perangkat lain --}}
-                <dl class="mt-4 divide-y divide-garis rounded-lg border border-garis bg-latar px-3 text-sm">
-                    {{-- Satu baris per rincian: Perangkat, IP address, MAC address, Browser --}}
-                    @foreach ($konfirmasiRincian as $label => $nilai)
-                        <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3">
-                            {{-- Label --}}
-                            <dt class="shrink-0 text-xs text-teks-sekunder sm:w-28 sm:pt-0.5">{{ $label }}</dt>
-                            {{-- Nilai; IP & MAC memakai huruf angka rata supaya mudah dibaca --}}
-                            <dd class="break-words {{ str_contains($nilai, 'Tidak diketahui') ? 'text-xs text-teks-sekunder' : 'font-semibold' }} {{ in_array($label, ['IP address', 'MAC address'], true) ? 'tabular-nums' : '' }}">{{ $nilai }}</dd>
+        {{-- Latar gelap selebar layar. Bisa digulir kalau kotak lebih tinggi dari layar (HP mendatar / layar pendek) --}}
+        <div class="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-teks/50" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">
+            {{-- Penengah: minimal setinggi layar supaya kotak di tengah, tetapi tetap bisa digulir --}}
+            <div class="flex min-h-full items-center justify-center p-3 sm:p-6">
+                {{-- Kotak pertanyaan: HP padding kecil, tablet/PC lebih lega --}}
+                <div class="w-full max-w-md rounded-xl bg-white p-4 shadow-xl sm:p-6">
+                    {{-- Ikon + judul --}}
+                    <div class="flex items-start gap-3">
+                        {{-- Ikon perangkat (lebih kecil di HP) --}}
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-antri-latar text-antri sm:size-10" aria-hidden="true">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>
+                        </span>
+                        {{-- Judul + nama akun (min-w-0 supaya nama akun panjang terlipat, tidak melebar) --}}
+                        <div class="min-w-0">
+                            <h2 id="judul-konfirmasi" class="text-[15px] font-bold leading-snug sm:text-base">Akun ini sedang dipakai di perangkat lain</h2>
+                            <p class="mt-1 text-[13px] text-teks-sekunder sm:text-sm">Akun <span class="font-semibold break-words text-teks">{{ $konfirmasiAkun }}</span> masih aktif di:</p>
                         </div>
-                    @endforeach
-                    {{-- Terakhir aktif --}}
-                    <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3">
-                        {{-- Label --}}
-                        <dt class="shrink-0 text-xs text-teks-sekunder sm:w-28 sm:pt-0.5">Terakhir aktif</dt>
-                        {{-- Jam + berapa lama --}}
-                        <dd class="font-semibold">{{ $konfirmasiTerakhir->format('H:i') }} <span class="font-normal text-teks-sekunder">({{ $konfirmasiTerakhir->diffForHumans() }})</span></dd>
                     </div>
-                </dl>
 
-                {{-- Penjelasan pilihan --}}
-                <div class="mt-4 space-y-1.5 text-sm">
-                    <p>Satu akun hanya boleh dipakai di satu perangkat dalam waktu yang sama.</p>
-                    <p><span class="font-semibold">Ya, masuk di sini</span> — Anda masuk di perangkat ini dan perangkat tersebut otomatis dikeluarkan.</p>
-                    <p><span class="font-semibold">Tidak</span> — login dibatalkan, perangkat tersebut tetap masuk.</p>
-                </div>
+                    {{-- Rincian perangkat lain: dua kolom (label | nilai) di semua ukuran layar supaya ringkas --}}
+                    <dl class="mt-3 divide-y divide-garis rounded-lg border border-garis bg-latar px-3 text-[13px] sm:mt-4 sm:text-sm">
+                        {{-- Satu baris per rincian: Perangkat, IP address, MAC address, Browser --}}
+                        @foreach ($konfirmasiRincian as $label => $nilai)
+                            <div class="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 py-2 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+                                {{-- Label --}}
+                                <dt class="pt-px text-xs text-teks-sekunder">{{ $label }}</dt>
+                                {{-- Nilai: kosong = abu-abu biasa; IP & MAC angka rata, dipotong di spasi dulu dan baru di tengah kalau IP/MAC sendiri tidak muat --}}
+                                <dd class="{{ $nilai === 'Tidak diketahui' ? 'text-teks-sekunder' : 'font-semibold' }} {{ in_array($label, ['IP address', 'MAC address'], true) ? 'tabular-nums [overflow-wrap:anywhere]' : 'break-words' }}">{{ $nilai }}</dd>
+                            </div>
+                        @endforeach
+                        {{-- Terakhir aktif --}}
+                        <div class="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 py-2 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+                            {{-- Label --}}
+                            <dt class="pt-px text-xs text-teks-sekunder">Terakhir aktif</dt>
+                            {{-- Jam + berapa lama --}}
+                            <dd class="font-semibold">{{ $konfirmasiTerakhir->format('H:i') }} <span class="font-normal text-teks-sekunder">({{ $konfirmasiTerakhir->diffForHumans() }})</span></dd>
+                        </div>
+                    </dl>
+                    {{-- Alasan "Tidak diketahui" cukup ditulis sekali --}}
+                    @if (in_array('Tidak diketahui', [$konfirmasiRincian['Perangkat'] ?? '', $konfirmasiRincian['MAC address'] ?? ''], true))
+                        <p class="mt-1.5 text-[11px] leading-snug text-teks-sekunder">Nama perangkat &amp; MAC hanya tampil kalau IP-nya terdaftar di Master IP per Unit.</p>
+                    @endif
 
-                {{-- Tombol jawaban --}}
-                <div class="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-                    {{-- Tidak: batal --}}
-                    <form method="POST" action="{{ route('login.konfirmasi') }}">
-                        @csrf
-                        <input type="hidden" name="pilihan" value="tidak">
-                        <x-secondary-button type="submit" class="w-full justify-center sm:w-auto">Tidak</x-secondary-button>
-                    </form>
-                    {{-- Ya: masuk di sini --}}
-                    <form method="POST" action="{{ route('login.konfirmasi') }}">
-                        @csrf
-                        <input type="hidden" name="pilihan" value="ya">
-                        <x-primary-button class="w-full justify-center sm:w-auto" autofocus>Ya, masuk di sini</x-primary-button>
-                    </form>
+                    {{-- Penjelasan pilihan, dipadatkan jadi satu paragraf --}}
+                    <p class="mt-3 text-[13px] leading-relaxed sm:mt-4 sm:text-sm">
+                        Satu akun hanya boleh aktif di satu perangkat.
+                        Pilih <span class="font-semibold">Ya</span> untuk masuk di sini — perangkat tersebut otomatis keluar.
+                        Pilih <span class="font-semibold">Tidak</span> untuk membatalkan login.
+                    </p>
+
+                    {{-- Tombol jawaban: HP bertumpuk (Ya di atas), tablet/PC berdampingan di kanan --}}
+                    <div class="mt-4 flex flex-col-reverse gap-2 sm:mt-5 sm:flex-row sm:justify-end sm:gap-2.5">
+                        {{-- Tidak: batal --}}
+                        <form method="POST" action="{{ route('login.konfirmasi') }}">
+                            @csrf
+                            <input type="hidden" name="pilihan" value="tidak">
+                            <x-secondary-button type="submit" class="w-full justify-center sm:w-auto">Tidak</x-secondary-button>
+                        </form>
+                        {{-- Ya: masuk di sini --}}
+                        <form method="POST" action="{{ route('login.konfirmasi') }}">
+                            @csrf
+                            <input type="hidden" name="pilihan" value="ya">
+                            <x-primary-button class="w-full justify-center sm:w-auto" autofocus>Ya, masuk di sini</x-primary-button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
