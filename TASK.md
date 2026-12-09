@@ -50,7 +50,43 @@ Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **
 - [ ] **8.4** Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
 - [ ] **R8** Persetujuan go-live
 
-### 2.2 Lain-lain
+### 2.2 Tahap 13 — Fleksibilitas: Parameter, Master Data, Pengaturan (direncanakan 9 Des 2026)
+
+Tujuan: hal yang sering berubah bisa diatur admin dari layar, tanpa mengubah kode. Aturan pembagiannya ada di **ARCHITECTURE.md bagian 11**. Syarat setiap langkah: **tidak menambah beban sistem** (dibaca dari cache, tanpa query tambahan per halaman).
+
+Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
+
+- [ ] **13.1 Pengaturan "Identitas Aplikasi"** (menu baru di kelompok Pengaturan, data disimpan di `setting_parameter`, tanpa tabel baru)
+  - [ ] Nama aplikasi (bawaan "IT Worklog")
+  - [ ] Nama RS singkat (bawaan "RS Bhakti Husada"); kop surat tetap memakai `kop_*`
+  - [ ] Unggah logo + pratinjau (PNG/JPG/WebP, bukan SVG), bisa kembali ke logo bawaan
+  - [ ] Dipakai di: halaman login, sidebar, header HP, judul tab browser, nama saat dipasang di HP, ikon tab (favicon)
+- [ ] **13.2 Kolom `kelompok` di Setting Parameter**: parameter tampil per bagian (Umum / Login & Keamanan / Surat / Unggahan / Monitoring), supaya rapi sebelum parameter bertambah
+- [ ] **13.3 Parameter umum**
+  - [ ] Jam shift pagi & siang (sekarang 07:00–14:00, 14:00–21:00 di `config/worklog.php`)
+  - [ ] Batas salah password sebelum diblokir sementara (sekarang 5 kali)
+  - [ ] Lama penyimpanan log audit (sekarang 1 bulan)
+  - [ ] Waktu tunggu konfirmasi login satu perangkat (sekarang 5 menit)
+  - [ ] Pengingat kontrak habis, bawaan (sekarang 30 hari)
+  - [ ] Penerima & tembusan Surat Pernyataan Penyalahgunaan (sekarang teks mati "Kepala Bidang HRD")
+- [ ] **13.4 Parameter unggahan & foto**
+  - [ ] Batas ukuran unggahan scan / lampiran / SPO-formulir (sekarang 8 / 10 / 20 MB)
+  - [ ] Lebar maksimal & kualitas foto kompres (sekarang 1280 px, kualitas 80)
+- [ ] **13.5 Parameter Monitoring**
+  - [ ] Kecepatan muat ulang data (sekarang 15 detik / 1 jam)
+  - [ ] Rentang Riwayat DNS (120 menit) & batas penerima log dianggap mati (180 detik)
+  - [ ] IP yang dilindungi, tidak boleh diblokir (sekarang 10.11.12.1, 10.10.10.1)
+- [ ] **13.6 Master Data Profil Voucher** (tabel baru): nama profil, awalan kode, masa berlaku. Sekarang PANDU / HALAYAK UMUM / TAMU AULA tertulis di 3 file kode
+- [ ] **13.7 Master Data Kamus Platform Monitoring** (tabel baru): nama, kategori, warna, kata kunci domain; termasuk daftar domain yang diabaikan & daftar DNS terenkripsi (DoH)
+- [ ] **R13** Review Tahap 13 oleh Mas Rahman
+
+Yang masih perlu diputuskan Mas Rahman:
+- [ ] Shift: tetap 2 (cukup parameter, langkah 13.3) atau mungkin bertambah, mis. shift malam (jadi master data)?
+- [ ] Posisi Tahap 13 terhadap go-live: dikerjakan sebelum atau sesudah deploy 8.3?
+
+**Sengaja TIDAK dijadikan parameter** (tetap di `.env` / kode, alasan di ARCHITECTURE.md 11.3): password & kunci rahasia, kredensial MikroTik/database, folder & port penerima log DNS, alur status tiket, rumus rekap, pola penomoran, logika hak akses, deteksi serangan, tata letak PDF.
+
+### 2.3 Lain-lain
 
 - [ ] SPO 006 belum disalin ke sistem (isi Word-nya masih salinan SPO 005, menunggu isi dari Mas Rahman)
 - [ ] Hapus command `migrasi:worklog` & koneksi `DB_LEGACY_*` **setelah** go-live (sebelum itu masih dipakai sebagai pembanding)

@@ -600,3 +600,44 @@ Salin 3 folder `foto_progres/`, `morning_check/`, `asset_care/` dari `storage/ap
 - Test `MigrasiWorklogTest` butuh MySQL (XAMPP) hidup.
 - Apache XAMPP memakai PHP thread-safe. Karena itu `bootstrap/app.php` memanggil `Env::disablePutenv()` (isi `.env` tidak lewat `putenv()`); **jangan dihapus** — tanpa itu muncul "500 Server Error" acak yang hilang setelah di-refresh.
 - Akibat `disablePutenv`, server uji `php -S` **mengabaikan** variabel lingkungan seperti `DB_DATABASE=worklog_test` (lalu tersambung ke `worklog`!). Jalankan dengan `php -d variables_order=EGPCS -S ...` supaya variabel itu terbaca. `php artisan` dan `php artisan test` tidak terpengaruh.
+
+---
+
+## 11. Pembagian: Parameter, Master Data, Pengaturan, atau Kode
+
+Tujuannya supaya sistem **fleksibel**: hal yang sering berubah bisa diatur admin dari layar, tanpa programmer. Rencana pengerjaannya ada di TASK.md (Tahap 13).
+
+### 11.1 Empat tempat
+
+| Tempat | Bentuknya | Contoh | Yang mengubah |
+| --- | --- | --- | --- |
+| **Setting Parameter** | **Satu nilai**: angka, teks, Ya/Tidak, nama orang | Lama sesi, nama direktur, jam shift | Admin, lewat menu Setting Parameter |
+| **Master Data** | **Daftar** berisi banyak baris sejenis yang bisa ditambah atau dinonaktifkan | Unit, perangkat, hari libur, profil voucher | Admin, lewat menu Master Data |
+| **Pengaturan khusus** | Nilai tunggal yang butuh **unggah berkas atau pratinjau**, jadi tidak cocok di kotak isian biasa. Datanya tetap disimpan di `setting_parameter` | Identitas Aplikasi (nama aplikasi, nama RS singkat, logo) | Admin, lewat menu di kelompok Pengaturan |
+| **Kode (backend)** | **Cara kerja**: alur, rumus, keamanan, bentuk tabel | Alur status tiket, rumus rekap, deteksi serangan | Programmer |
+
+Cara memilih:
+- Isinya **satu kotak isian** → Setting Parameter.
+- Isinya **tabel yang bisa bertambah barisnya** → Master Data.
+- Satu nilai tetapi **berupa berkas atau perlu pratinjau** → Pengaturan khusus.
+- Mengubahnya berarti **mengubah logika** ("kalau begini, maka begitu") → Kode.
+
+### 11.2 Syarat setiap parameter baru
+
+1. **Batas aman** divalidasi di `SettingParameterRequest`, contohnya `sesi_menit` hanya boleh 5–1440. Admin tidak bisa mengisi nilai yang membuat sistem macet.
+2. **`is_sistem = true`**: kodenya terkunci dan barisnya tidak bisa dihapus.
+3. **Ada nilai cadangan** di kode (`Parameter::ambil(kode, bawaan)`). Kalau parameternya hilang atau kosong, sistem tetap jalan.
+4. **Tidak menambah beban**: dibaca dari cache file, tanpa query ke database per halaman. Cache dikosongkan otomatis saat parameter disimpan.
+5. **Berkas** (mis. logo) disimpan di folder yang terdaftar di `config/berkas.php` (tanpa `storage:link`). Alamatnya diberi nomor versi supaya browser menyimpannya sekali dan langsung memakai berkas baru begitu diganti.
+6. **Perubahan tercatat** di Log Audit.
+
+### 11.3 Yang sengaja TIDAK dijadikan parameter
+
+| Hal | Tempatnya | Alasan |
+| --- | --- | --- |
+| Password, `APP_KEY`, kredensial database / MikroTik | `.env` | Parameter tersimpan di database dan terlihat di layar admin. Rahasia tidak boleh bisa dibaca dari layar. |
+| Folder & port penerima log DNS, `AGENT_IP_IZIN` | `.env` | Urusan server. Kalau salah isi lewat layar, layanan mati dan tidak bisa diperbaiki dari layar. |
+| Alur status tiket, rumus rekap & laporan, pola penomoran | Kode | Ini logika. Bagian yang sering berubah (mis. kode instansi surat) sudah jadi parameter. |
+| Logika hak akses | Kode | *Siapa boleh apa* sudah diatur di menu Privilege; *cara mengeceknya* tetap di kode. |
+| Deteksi serangan, enkripsi, aturan keamanan login | Kode | Kalau bisa dimatikan dari layar, penyusup yang berhasil masuk sebagai admin bisa ikut mematikannya. |
+| Bentuk tabel, sambungan MikroTik, tata letak PDF | Kode | Teks di PDF (kop, nama pejabat) sudah parameter; bentuk halamannya tetap di kode. |
