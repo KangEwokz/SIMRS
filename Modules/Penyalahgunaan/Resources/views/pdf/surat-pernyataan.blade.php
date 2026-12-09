@@ -180,7 +180,7 @@
 
     {{-- ===== Tembusan (Setting Parameter pernyataan_tembusan, satu butir per baris; kosong = bagian tembusan tidak dicetak) ===== --}}
     @php
-        // Butir tembusan dari Setting Parameter (bentuk blok, karena @php satu baris bentrok dengan blok @php di bawah)
+        // Butir tembusan dari Setting Parameter (sengaja ditulis sebagai blok PHP, bukan versi satu baris, agar tidak bentrok dengan blok PHP berikutnya)
         $tembusan = \App\Support\Parameter::daftar('pernyataan_tembusan');
     @endphp
     @if ($tembusan)

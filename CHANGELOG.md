@@ -8,6 +8,9 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### Perapian: peringatan merah di editor (surat pernyataan PDF)
+- Komentar di `Modules/Penyalahgunaan/Resources/views/pdf/surat-pernyataan.blade.php` memuat tulisan perintah Blade `@php`, sehingga pemeriksa kode VS Code menganggapnya kode dan memberi tanda error merah. Kalimat komentar diganti; aplikasi sendiri tidak terpengaruh. Seluruh tampilan sudah dicek: tidak ada komentar lain yang serupa.
+
 ### 13.8 Master Data Kamus Platform Monitoring
 - Tabel baru `platform_monitoring` + menu **Master Data › Kamus platform** (tambah, ubah, nonaktifkan/aktifkan): nama, kategori, warna, kata kunci domain (satu per baris), urutan cocok. Sebelumnya tertulis di `Modules/Monitoring/Config/monitoring.php`.
 - Tiga daftar satu-kolom pindah ke **Setting Parameter** kelompok Monitoring (bukan tabel, karena cukup satu kotak teks seperti `monitoring_ip_dilindungi`): `monitoring_abaikan_domain` (71 domain latar belakang), `monitoring_doh_domain` (7), `monitoring_doh_ip` (8 IP). Setiap baris divalidasi (domain huruf kecil / IP sah). Batas isi parameter dinaikkan 2.000 → 5.000 huruf dan kotak isian membesar mengikuti jumlah baris.
