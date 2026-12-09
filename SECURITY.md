@@ -53,7 +53,9 @@ Permintaan Mas Rahman 9 Des 2026. Tujuannya: satu akun Staf IT / grup lain tidak
 | Per grup | Pengaturan › Privilege › kartu **"Login satu perangkat"** | Dicentang = akun grup itu hanya boleh aktif di satu perangkat. Bawaan: semua grup dicentang, **Administrator tidak** (admin bebas memilih, termasuk untuk grupnya sendiri) |
 
 **Alur saat akun login di perangkat baru, sementara perangkat lama masih aktif:**
-1. Password benar → login **ditahan**, muncul jendela "Akun ini sedang dipakai di perangkat lain" yang menyebut perangkat lama: nama perangkat + unit (dari Master IP per Unit, kalau IP-nya terdaftar), IP, browser, dan jam terakhir aktif.
+1. Password benar → login **ditahan**, muncul jendela "Akun ini sedang dipakai di perangkat lain" berisi rincian perangkat lama per baris: **Perangkat** (nama + unit dari Master IP per Unit), **IP address** lengkap, **MAC address**, **Browser**, dan **Terakhir aktif**.
+   - Web server tidak bisa membaca MAC langsung, jadi MAC (dan nama perangkat) hanya tampil kalau IP-nya terdaftar di Master IP per Unit beserta MAC-nya; kalau tidak, tertulis "Tidak diketahui" dengan alasannya.
+   - IP ditulis dalam bentuk biasa: `::1` (dibuka lewat `localhost`) menjadi `127.0.0.1 (komputer server ini sendiri)`, `::ffff:10.10.10.5` menjadi `10.10.10.5`.
 2. **Ya, masuk di sini** → login berhasil. Perangkat lama otomatis keluar saat membuka halaman berikutnya, dengan pemberitahuan "Anda telah keluar otomatis" yang menyebut perangkat baru. Cookie "Ingat saya" di perangkat lama ikut tidak berlaku.
 3. **Tidak** → login batal, perangkat lama tetap masuk.
 4. Jendela ini hanya berlaku 5 menit; lewat dari itu harus login ulang.

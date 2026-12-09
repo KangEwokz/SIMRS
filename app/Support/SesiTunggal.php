@@ -64,7 +64,7 @@ class SesiTunggal
         $sesi = SesiLogin::where('user_id', $user->id)->where('terakhir_at', '>=', now()->subMinutes(self::menit()))->first();
 
         // Tidak ada, atau ternyata perangkat yang sama
-        if (! $sesi || ($sesi->ip === $request->ip() && $sesi->user_agent === self::potongUa($request))) {
+        if (! $sesi || ($sesi->ip === self::rapikanIp($request->ip()) && $sesi->user_agent === self::potongUa($request))) {
             // Tidak ada perangkat lain
             return null;
         }
@@ -101,16 +101,18 @@ class SesiTunggal
     {
         // Token acak baru
         $token = Str::random(40);
+        // IP perangkat ini dalam bentuk biasa (mis. "::1" → "127.0.0.1")
+        $ip = self::rapikanIp($request->ip());
         // Simpan di sesi browser
         $request->session()->put(self::KUNCI_SESI, $token);
         // Simpan / timpa baris akun ini
         SesiLogin::updateOrCreate(['user_id' => $user->id], [
             // Token
             'token' => $token,
-            // IP
-            'ip' => $request->ip(),
+            // IP lengkap
+            'ip' => $ip,
             // Nama perangkat dari Master IP per Unit
-            'nama_perangkat' => self::namaPerangkat($request->ip()),
+            'nama_perangkat' => self::namaPerangkat($ip),
             // Browser
             'user_agent' => self::potongUa($request),
             // Waktu login
@@ -140,8 +142,8 @@ class SesiTunggal
             // Tidak diketahui
             return null;
         }
-        // Cari perangkat aktif yang memuat IP itu
-        $baris = IpUnit::query()->where('is_active', true)->memuat($ip)->with('unit:id,nama')->first(['id', 'unit_id', 'nama_perangkat']);
+        // Data perangkat di Master IP per Unit
+        $baris = self::dataMasterIp($ip);
         // Tidak terdaftar
         if (! $baris) {
             // Tidak diketahui
@@ -152,16 +154,73 @@ class SesiTunggal
         return mb_substr(trim(($baris->nama_perangkat ?: 'Perangkat').($baris->unit ? ' ('.$baris->unit->nama.')' : '')), 0, 150);
     }
 
+    // Baris aktif Master IP per Unit yang memuat IP ini (nama perangkat, unit, MAC), null kalau tidak terdaftar
+    public static function dataMasterIp(?string $ip): ?IpUnit
+    {
+        // IP tidak sah
+        if (! $ip || ! filter_var($ip, FILTER_VALIDATE_IP)) {
+            // Tidak diketahui
+            return null;
+        }
+
+        // Cari perangkat aktif yang memuat IP itu
+        return IpUnit::query()->where('is_active', true)->memuat($ip)->with('unit:id,nama')->first(['id', 'unit_id', 'nama_perangkat', 'mac_address']);
+    }
+
+    // IP dalam bentuk yang biasa dibaca: "::1" (IPv6 komputer ini) → "127.0.0.1", "::ffff:10.10.10.5" → "10.10.10.5"
+    public static function rapikanIp(?string $ip): ?string
+    {
+        // Kosong
+        if (! $ip) {
+            // Tidak ada
+            return null;
+        }
+        // Komputer ini sendiri versi IPv6
+        if ($ip === '::1') {
+            // Versi IPv4
+            return '127.0.0.1';
+        }
+
+        // IPv4 yang dibungkus IPv6
+        return str_starts_with(strtolower($ip), '::ffff:') && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? substr($ip, 7) : $ip;
+    }
+
+    // Rincian perangkat per baris untuk jendela konfirmasi: [label => nilai].
+    // MAC address tidak bisa dibaca langsung oleh web server, jadi diambil dari Master IP per Unit kalau IP-nya terdaftar
+    public static function rincian(SesiLogin $sesi): array
+    {
+        // IP dalam bentuk biasa (data lama bisa masih "::1")
+        $ip = self::rapikanIp($sesi->ip);
+        // Data Master IP per Unit untuk IP itu
+        $master = self::dataMasterIp($ip);
+
+        // Baris rincian
+        return [
+            // Nama perangkat + unit (dari Master IP per Unit)
+            'Perangkat' => $sesi->nama_perangkat ?: ($master ? self::namaPerangkat($ip) : 'Tidak diketahui (IP belum terdaftar di Master IP per Unit)'),
+            // IP lengkap; 127.0.0.1 = dibuka langsung di komputer server
+            'IP address' => $ip ? $ip.(str_starts_with($ip, '127.') ? ' (komputer server ini sendiri)' : '') : 'Tidak diketahui',
+            // MAC dari Master IP per Unit
+            'MAC address' => $master?->mac_address ?: 'Tidak diketahui (hanya tampil kalau IP terdaftar di Master IP per Unit beserta MAC-nya)',
+            // Browser + sistem operasi
+            'Browser' => self::namaBrowser($sesi->user_agent) ?? 'Tidak diketahui',
+        ];
+    }
+
     // Kalimat ringkas tentang sebuah perangkat untuk ditampilkan ke pengguna, mis.
-    // "PC-FO-01 (Front Office) · IP 10.10.10.5 · Chrome di Windows"
+    // "PC-FO-01 (Front Office) · IP 10.10.10.5 · MAC AA:BB:CC:DD:EE:FF · Chrome di Windows"
     public static function uraian(SesiLogin $sesi): string
     {
+        // IP dalam bentuk biasa
+        $ip = self::rapikanIp($sesi->ip);
         // Bagian kalimat
         $bagian = array_filter([
             // Nama perangkat (kalau terdaftar di Master IP per Unit)
             $sesi->nama_perangkat,
-            // IP
-            $sesi->ip ? 'IP '.$sesi->ip : null,
+            // IP lengkap
+            $ip ? 'IP '.$ip : null,
+            // MAC (kalau IP terdaftar di Master IP per Unit beserta MAC-nya)
+            ($mac = self::dataMasterIp($ip)?->mac_address) ? 'MAC '.$mac : null,
             // Browser + sistem operasi
             self::namaBrowser($sesi->user_agent),
         ]);

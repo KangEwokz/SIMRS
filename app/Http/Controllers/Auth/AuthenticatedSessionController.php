@@ -40,8 +40,8 @@ class AuthenticatedSessionController extends Controller
         return view('auth.login', [
             // Nama akun yang sedang dikonfirmasi
             'konfirmasiAkun' => $lain ? $tertunda['user']->name : null,
-            // Uraian perangkat lain, mis. "PC-FO-01 (Front Office) · IP 10.10.10.5 · Chrome di Windows"
-            'konfirmasiPerangkat' => $lain ? SesiTunggal::uraian($lain) : null,
+            // Rincian perangkat lain per baris: Perangkat, IP address, MAC address, Browser
+            'konfirmasiRincian' => $lain ? SesiTunggal::rincian($lain) : [],
             // Kapan perangkat lain terakhir membuka halaman
             'konfirmasiTerakhir' => $lain?->terakhir_at,
         ]);

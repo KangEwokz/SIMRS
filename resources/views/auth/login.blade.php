@@ -99,12 +99,24 @@
                 </div>
 
                 {{-- Rincian perangkat lain --}}
-                <div class="mt-4 rounded-lg border border-garis bg-latar p-3 text-sm">
-                    {{-- Nama perangkat / IP / browser --}}
-                    <p class="font-semibold break-words">{{ $konfirmasiPerangkat }}</p>
+                <dl class="mt-4 divide-y divide-garis rounded-lg border border-garis bg-latar px-3 text-sm">
+                    {{-- Satu baris per rincian: Perangkat, IP address, MAC address, Browser --}}
+                    @foreach ($konfirmasiRincian as $label => $nilai)
+                        <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3">
+                            {{-- Label --}}
+                            <dt class="shrink-0 text-xs text-teks-sekunder sm:w-28 sm:pt-0.5">{{ $label }}</dt>
+                            {{-- Nilai; IP & MAC memakai huruf angka rata supaya mudah dibaca --}}
+                            <dd class="break-words {{ str_contains($nilai, 'Tidak diketahui') ? 'text-xs text-teks-sekunder' : 'font-semibold' }} {{ in_array($label, ['IP address', 'MAC address'], true) ? 'tabular-nums' : '' }}">{{ $nilai }}</dd>
+                        </div>
+                    @endforeach
                     {{-- Terakhir aktif --}}
-                    <p class="mt-1 text-xs text-teks-sekunder">Terakhir membuka halaman: {{ $konfirmasiTerakhir->format('H:i') }} ({{ $konfirmasiTerakhir->diffForHumans() }})</p>
-                </div>
+                    <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3">
+                        {{-- Label --}}
+                        <dt class="shrink-0 text-xs text-teks-sekunder sm:w-28 sm:pt-0.5">Terakhir aktif</dt>
+                        {{-- Jam + berapa lama --}}
+                        <dd class="font-semibold">{{ $konfirmasiTerakhir->format('H:i') }} <span class="font-normal text-teks-sekunder">({{ $konfirmasiTerakhir->diffForHumans() }})</span></dd>
+                    </div>
+                </dl>
 
                 {{-- Penjelasan pilihan --}}
                 <div class="mt-4 space-y-1.5 text-sm">

@@ -8,6 +8,11 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Persiapan deploy (langkah 8.3)
 
+### Rincian perangkat lama di jendela konfirmasi login
+- Permintaan Mas Rahman: IP ditampilkan lengkap, MAC kalau bisa. Rincian sekarang per baris: Perangkat, IP address, MAC address, Browser, Terakhir aktif (`SesiTunggal::rincian()`).
+- MAC diambil dari Master IP per Unit (web server tidak bisa membaca MAC langsung). Pemberitahuan "Anda telah keluar otomatis" juga menyebut MAC kalau ada.
+- IP dirapikan (`SesiTunggal::rapikanIp()`): `::1` → `127.0.0.1 (komputer server ini sendiri)`, `::ffff:x.x.x.x` → `x.x.x.x`. Sebelumnya akun yang login lewat `localhost` tercatat `::1`.
+
 ### "500 Server Error" acak saat login / logout, hilang setelah di-refresh (bug)
 - **Penyebab**: Apache XAMPP memakai PHP thread-safe (`php8ts.dll`) sehingga beberapa permintaan jalan bersamaan dalam satu proses. Laravel menaruh isi `.env` lewat `putenv()` yang berlaku untuk seluruh proses dan tidak aman dipakai bersamaan → kadang satu permintaan kehilangan isi `.env` (log: `production.ERROR: No application encryption key has been specified`). Login/logout memicu beberapa permintaan sekaligus, jadi paling sering kena.
 - **Perbaikan**: `Env::disablePutenv()` di `bootstrap/app.php` — isi `.env` hanya disimpan di `$_ENV`/`$_SERVER` milik tiap permintaan. Uji 360 permintaan bersamaan: semua normal. Test tetap memakai `worklog_test`.

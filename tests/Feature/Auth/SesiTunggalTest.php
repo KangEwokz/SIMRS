@@ -98,9 +98,30 @@ class SesiTunggalTest extends TestCase
         // Halaman login menampilkan pertanyaan + rincian perangkat lain
         $this->get('/login')->assertOk()
             ->assertSee('Akun ini sedang dipakai di perangkat lain')
-            ->assertSee('IP 10.10.10.99')
+            ->assertSee('10.10.10.99')
             ->assertSee('Chrome di Windows')
             ->assertSee('Ya, masuk di sini');
+    }
+
+    // IP terdaftar di Master IP per Unit: nama perangkat + MAC ikut tampil; "::1" ditampilkan sebagai 127.0.0.1
+    public function test_rincian_ip_lengkap_dan_mac(): void
+    {
+        // Perangkat lain terdaftar di Master IP per Unit beserta MAC
+        \App\Models\IpUnit::create(['unit_id' => \App\Models\Unit::first()->id, 'nama_perangkat' => 'PC-FO-07', 'ip_awal' => '10.10.10.99', 'ip_akhir' => '10.10.10.99', 'mac_address' => '3C:52:82:1A:9F:04', 'is_active' => true]);
+        // Perangkat lain aktif dengan IP itu
+        $sesi = $this->aktifDiPerangkatLain($this->staf);
+
+        // Login dari HP → pertanyaan berisi IP lengkap + MAC dari Master IP
+        $this->loginDariHp($this->staf);
+        // Halaman login
+        $this->get('/login')->assertSee('IP address')->assertSee('10.10.10.99')->assertSee('MAC address')->assertSee('3C:52:82:1A:9F:04')->assertSee('PC-FO-07');
+
+        // IP "::1" (dibuka lewat localhost) dirapikan
+        $sesi->update(['ip' => '::1']);
+        // Rincian
+        $this->assertSame('127.0.0.1 (komputer server ini sendiri)', SesiTunggal::rincian($sesi->fresh())['IP address']);
+        // IPv4 terbungkus IPv6
+        $this->assertSame('10.10.10.5', SesiTunggal::rapikanIp('::ffff:10.10.10.5'));
     }
 
     // Jawab Ya: masuk di HP, perangkat lama dikeluarkan saat membuka halaman berikutnya
