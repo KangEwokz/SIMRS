@@ -58,12 +58,12 @@ Tujuan: hal yang sering berubah bisa diatur admin dari layar, tanpa mengubah kod
 
 Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
 
-- [ ] **13.1 Pengaturan "Identitas Aplikasi"** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (menu baru di kelompok Pengaturan, data disimpan di `setting_parameter`, tanpa tabel baru)
+- [x] **13.1 Pengaturan "Identitas Aplikasi"** — *disetujui Mas Rahman 9 Des 2026* (menu baru di kelompok Pengaturan, data disimpan di `setting_parameter`, tanpa tabel baru)
   - [ ] Nama aplikasi (bawaan "IT Worklog")
   - [ ] Nama RS singkat (bawaan "RS Bhakti Husada"); kop surat tetap memakai `kop_*`
   - [ ] Unggah logo + pratinjau (PNG/JPG/WebP, bukan SVG), bisa kembali ke logo bawaan
   - [ ] Dipakai di: halaman login, sidebar, header HP, judul tab browser, nama saat dipasang di HP, ikon tab (favicon)
-- [ ] **13.2 Kolom `kelompok` di Setting Parameter**: parameter tampil per bagian (Umum / Login & Keamanan / Surat / Unggahan / Monitoring), supaya rapi sebelum parameter bertambah
+- [ ] **13.2 Kolom `kelompok` di Setting Parameter** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman*: parameter tampil per bagian (Umum / Login & Keamanan / Surat / Unggahan / Monitoring), supaya rapi sebelum parameter bertambah
 - [ ] **13.3 Parameter umum**
   - [ ] Batas salah password sebelum diblokir sementara (sekarang 5 kali)
   - [ ] Lama penyimpanan log audit (sekarang 1 bulan)

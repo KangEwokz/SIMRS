@@ -108,7 +108,7 @@ class IdentitasAplikasiController extends Controller
     private function simpan(string $kode, string $value, int $pengubah): void
     {
         // Cari parameter (dibuat kalau belum ada, mis. terhapus)
-        $parameter = SettingParameter::firstOrNew(['kode' => $kode], ['tipe' => 'string', 'is_sistem' => true]);
+        $parameter = SettingParameter::firstOrNew(['kode' => $kode], ['tipe' => 'string', 'kelompok' => 'identitas', 'is_sistem' => true]);
         // Tidak berubah → tidak perlu disimpan
         if ($parameter->exists && (string) $parameter->value === $value) {
             // Selesai

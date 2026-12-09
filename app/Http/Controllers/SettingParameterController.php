@@ -3,6 +3,8 @@
 // Lokasi controller inti
 namespace App\Http\Controllers;
 
+// Enum kelompok parameter (langkah 13.2)
+use App\Enums\KelompokParameter;
 // Validasi form setting parameter
 use App\Http\Requests\SettingParameterRequest;
 // Model setting parameter
@@ -25,31 +27,49 @@ class SettingParameterController extends Controller
         $kode = trim((string) $request->query('kode'));
         // Kata kunci value
         $value = trim((string) $request->query('value'));
+        // Kelompok terpilih (langkah 13.2); kosong / tidak dikenal = semua kelompok
+        $kelompok = KelompokParameter::tryFrom((string) $request->query('kelompok'));
 
-        // Ambil data sesuai pencarian
-        $daftar = SettingParameter::query()
-            // Nama akun pengubah terakhir (hindari N+1)
-            ->with('pengubah:id,name')
+        // Pencarian kode & value (dipakai daftar dan hitungan per kelompok)
+        $cari = fn ($q) => $q
             // Cari di kode (tanpa beda huruf besar/kecil)
             ->when($kode !== '', fn ($q) => $q->where('kode', 'ilike', '%'.$kode.'%'))
             // Cari di value
-            ->when($value !== '', fn ($q) => $q->where('value', 'ilike', '%'.$value.'%'))
-            // Terbaru di atas
-            ->orderByDesc('id')
+            ->when($value !== '', fn ($q) => $q->where('value', 'ilike', '%'.$value.'%'));
+
+        // Jumlah parameter per kelompok untuk tombol pilihan kelompok: dihitung di database (GROUP BY), 1 query
+        $jumlah = SettingParameter::query()->tap($cari)
+            // Kelompok + jumlah
+            ->selectRaw('kelompok, COUNT(*) AS jumlah')
+            // Per kelompok
+            ->groupBy('kelompok')
+            // [kelompok => jumlah]
+            ->pluck('jumlah', 'kelompok')->map(fn ($n) => (int) $n)->all();
+
+        // Ambil data sesuai pencarian
+        $daftar = SettingParameter::query()->tap($cari)
+            // Nama akun pengubah terakhir (hindari N+1)
+            ->with('pengubah:id,name')
+            // Hanya kelompok terpilih
+            ->when($kelompok, fn ($q) => $q->where('kelompok', $kelompok->value))
+            // Urut per kelompok (urutan enum), lalu kode abjad, supaya satu kelompok berkumpul
+            ->orderByRaw(KelompokParameter::sqlUrutan())
+            // Lalu kode
+            ->orderBy('kode')
             // 25 data per halaman
             ->paginate(25)
             // Pertahankan pencarian saat pindah halaman
             ->withQueryString();
 
         // Tampilkan daftar
-        return view('setting-parameter.index', ['daftar' => $daftar]);
+        return view('setting-parameter.index', ['daftar' => $daftar, 'jumlah' => $jumlah, 'kelompok' => $kelompok]);
     }
 
     // Form tambah
     public function create(): View
     {
-        // Form kosong, tipe bawaan String
-        return view('setting-parameter.form', ['parameter' => new SettingParameter(['tipe' => 'string'])]);
+        // Form kosong, tipe bawaan String, kelompok bawaan Umum
+        return view('setting-parameter.form', ['parameter' => new SettingParameter(['tipe' => 'string', 'kelompok' => KelompokParameter::Umum])]);
     }
 
     // Simpan parameter baru
@@ -74,10 +94,10 @@ class SettingParameterController extends Controller
     {
         // Data yang lolos validasi
         $data = $request->validated();
-        // Parameter sistem: kode tidak boleh berubah
+        // Parameter sistem: kode & kelompok tidak boleh berubah
         if ($settingParameter->is_sistem) {
-            // Buang kode dari data
-            unset($data['kode']);
+            // Buang kode & kelompok dari data
+            unset($data['kode'], $data['kelompok']);
         }
         // Simpan + akun pengubah (cache dibuang otomatis oleh model)
         $settingParameter->update($data + ['diubah_oleh' => $request->user()->id]);

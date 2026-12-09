@@ -3,6 +3,8 @@
 // Lokasi form request
 namespace App\Http\Requests;
 
+// Enum kelompok parameter (langkah 13.2)
+use App\Enums\KelompokParameter;
 // Enum tipe nilai parameter
 use App\Enums\TipeParameter;
 // Class dasar Form Request
@@ -18,6 +20,11 @@ class SettingParameterRequest extends FormRequest
     {
         // Spasi di awal/akhir kode & value dibuang
         $this->merge(['kode' => trim((string) $this->input('kode')), 'value' => trim((string) $this->input('value'))]);
+        // Kelompok tidak dipilih → Umum
+        if (! $this->filled('kelompok')) {
+            // Isi bawaan
+            $this->merge(['kelompok' => KelompokParameter::Umum->value]);
+        }
     }
 
     // Aturan validasi
@@ -52,6 +59,8 @@ class SettingParameterRequest extends FormRequest
                 // Teks bebas
                 default => [],
             }),
+            // Kelompok tampilan (langkah 13.2): salah satu enum; parameter sistem kelompoknya terkunci (tidak disimpan)
+            'kelompok' => ['required', Rule::enum(KelompokParameter::class)],
             // Keterangan boleh kosong
             'keterangan' => ['nullable', 'string', 'max:500'],
         ];

@@ -1,4 +1,6 @@
-{{-- Halaman Pengaturan › Setting Parameter (R10 6 Des 2026). Variabel: $daftar (SettingParameterController::index) --}}
+{{-- Halaman Pengaturan › Setting Parameter (R10 6 Des 2026). Variabel: $daftar, $jumlah [kelompok => n], $kelompok (terpilih / null) dari SettingParameterController::index --}}
+{{-- Enum kelompok parameter (langkah 13.2) --}}
+@use('App\Enums\KelompokParameter')
 <x-app-layout>
     {{-- Judul besar di header --}}
     <x-slot name="judul">Setting Parameter</x-slot>
@@ -17,8 +19,33 @@
 
     {{-- Kartu berisi pencarian, tabel, dan pagination --}}
     <x-kartu :padding="false">
+        {{-- Pilihan kelompok (langkah 13.2): Semua + kelompok yang punya parameter, lengkap dengan jumlahnya --}}
+        <nav aria-label="Kelompok parameter" class="flex gap-2 overflow-x-auto border-b border-garis px-4 pt-4 pb-3">
+            {{-- Gaya tombol: aktif = tosca, lainnya = garis abu --}}
+            @php($gayaChip = fn (bool $aktif) => 'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap '.($aktif ? 'border-aksen bg-aksen text-white' : 'border-garis bg-white text-teks hover:border-aksen hover:text-aksen'))
+            {{-- Semua kelompok (pencarian kode/value tetap dibawa) --}}
+            <a href="{{ request()->fullUrlWithQuery(['kelompok' => null, 'page' => null]) }}" class="{{ $gayaChip(! $kelompok) }}" @if (! $kelompok) aria-current="page" @endif>
+                {{-- Teks --}}
+                Semua <span class="tabular-nums opacity-75">{{ array_sum($jumlah) }}</span>
+            </a>
+            {{-- Satu tombol per kelompok, urut sesuai enum; kelompok kosong disembunyikan kecuali sedang dipilih --}}
+            @foreach (KelompokParameter::cases() as $k)
+                @if (($jumlah[$k->value] ?? 0) > 0 || $kelompok === $k)
+                    {{-- Tombol kelompok --}}
+                    <a href="{{ request()->fullUrlWithQuery(['kelompok' => $k->value, 'page' => null]) }}" class="{{ $gayaChip($kelompok === $k) }}" @if ($kelompok === $k) aria-current="page" @endif>
+                        {{-- Nama kelompok + jumlah --}}
+                        {{ $k->label() }} <span class="tabular-nums opacity-75">{{ $jumlah[$k->value] ?? 0 }}</span>
+                    </a>
+                @endif
+            @endforeach
+        </nav>
+
         {{-- Pencarian kode & value (form GET supaya bisa di-bookmark) --}}
         <form method="GET" class="flex flex-wrap items-center gap-3 border-b border-garis p-4">
+            {{-- Kelompok terpilih ikut terbawa saat mencari --}}
+            @if ($kelompok)
+                <input type="hidden" name="kelompok" value="{{ $kelompok->value }}">
+            @endif
             {{-- Cari kode --}}
             <div class="min-w-[200px] flex-1">
                 {{-- Label untuk pembaca layar --}}
@@ -62,9 +89,27 @@
 
             {{-- Satu baris per parameter; kalau kosong tampil pesan --}}
             @forelse ($daftar as $p)
+                {{-- Judul kelompok setiap kali kelompok berganti (data sudah diurutkan per kelompok di database) --}}
+                @if ($loop->first || $daftar[$loop->index - 1]->kelompok !== $p->kelompok)
+                    <tr class="bg-latar">
+                        {{-- Satu sel selebar tabel --}}
+                        <td colspan="6" class="!py-2.5">
+                            {{-- Nama kelompok --}}
+                            <span class="text-[13px] font-bold text-teks">{{ $p->kelompok->label() }}</span>
+                            {{-- Penjelasan kelompok --}}
+                            <span class="ml-2 text-xs text-teks-sekunder">{{ $p->kelompok->keterangan() }}</span>
+                            {{-- Kelompok identitas: tautan ke menu Identitas Aplikasi (kalau boleh dibuka) --}}
+                            @if ($p->kelompok === KelompokParameter::Identitas)
+                                @akses('identitas_aplikasi', 'lihat')
+                                    <a href="{{ route('identitas-aplikasi.edit') }}" class="ml-1 text-xs font-semibold text-aksen hover:underline">Buka Identitas Aplikasi ›</a>
+                                @endakses
+                            @endif
+                        </td>
+                    </tr>
+                @endif
                 <tr>
                     {{-- Nomor urut lintas halaman --}}
-                    <td class="tabular-nums text-teks-sekunder">{{ $daftar->firstItem() + $loop->index }}</td>
+                    <td class="align-top tabular-nums text-teks-sekunder">{{ $daftar->firstItem() + $loop->index }}</td>
                     {{-- Kode + tanda sistem --}}
                     <td class="whitespace-nowrap align-top">
                         {{-- Kode (dirujuk kode program) --}}
@@ -88,9 +133,11 @@
                     {{-- Tombol ubah & hapus --}}
                     <td class="whitespace-nowrap text-right align-top">
                         <div class="inline-flex items-center gap-3">
-                            {{-- Ubah --}}
+                            {{-- Ubah (logo diganti lewat Identitas Aplikasi, jadi tombol Ubah-nya tidak ditampilkan) --}}
                             @akses('setting_parameter', 'ubah')
+                                @if ($p->kode !== 'logo_aplikasi')
                                 <a href="{{ route('setting-parameter.edit', $p) }}" class="text-sm font-semibold text-aksen hover:underline">Ubah</a>
+                                @endif
                             @endakses
                             {{-- Hapus: hanya parameter tambahan (bukan sistem) --}}
                             @if (! $p->is_sistem)

@@ -3,6 +3,8 @@
 // Lokasi model di dalam aplikasi
 namespace App\Models;
 
+// Enum kelompok parameter (langkah 13.2)
+use App\Enums\KelompokParameter;
 // Enum tipe nilai parameter
 use App\Enums\TipeParameter;
 // Class dasar model Eloquent
@@ -25,7 +27,7 @@ class SettingParameter extends Model
     protected $table = 'setting_parameter';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['kode', 'value', 'tipe', 'keterangan', 'is_sistem', 'diubah_oleh'];
+    protected $fillable = ['kode', 'value', 'tipe', 'kelompok', 'keterangan', 'is_sistem', 'diubah_oleh'];
 
     // Konversi tipe kolom otomatis
     protected function casts(): array
@@ -34,6 +36,8 @@ class SettingParameter extends Model
         return [
             // Tipe menjadi enum
             'tipe' => TipeParameter::class,
+            // Kelompok menjadi enum (langkah 13.2)
+            'kelompok' => KelompokParameter::class,
             // Bawaan sistem menjadi true/false
             'is_sistem' => 'boolean',
         ];

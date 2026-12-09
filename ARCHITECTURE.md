@@ -194,7 +194,7 @@ Modules/<Modul>/
 - Isi awal: Kelompok Manajemen dan Akses, Kelompok Keamanan Sistem dan Gangguan
 
 **setting_parameter** (migration `2026_12_07_000003`)
-- `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
+- `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `kelompok` (langkah 13.2, enum `KelompokParameter`: identitas / login / surat / unggahan / monitoring / umum; bawaan umum, ber-index), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
 - Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
 - Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Dalam satu request, cache file hanya dibaca **sekali** lalu disalin di memori (`SettingParameter::semua()`), jadi memanggil parameter berkali-kali di satu halaman tidak menambah beban. Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
 
@@ -627,9 +627,10 @@ Cara memilih:
 1. **Batas aman** divalidasi di `SettingParameterRequest`, contohnya `sesi_menit` hanya boleh 5–1440. Admin tidak bisa mengisi nilai yang membuat sistem macet.
 2. **`is_sistem = true`**: kodenya terkunci dan barisnya tidak bisa dihapus.
 3. **Ada nilai cadangan** di kode (`Parameter::ambil(kode, bawaan)`). Kalau parameternya hilang atau kosong, sistem tetap jalan.
-4. **Tidak menambah beban**: dibaca dari cache file, tanpa query ke database per halaman. Cache dikosongkan otomatis saat parameter disimpan.
-5. **Berkas** unggahan disimpan di folder yang terdaftar di `config/berkas.php` (tanpa `storage:link`). Pengecualian: logo aplikasi (langkah 13.1) disimpan di `storage/app/private/identitas` dan dibuka lewat route terbuka `identitas/logo/{nama}` karena tampil di halaman login (lihat SECURITY.md 2.2). Nama berkasnya acak dan berganti setiap unggah, jadi berfungsi sebagai "nomor versi": browser menyimpannya 1 tahun dan langsung memakai logo baru begitu diganti.
-6. **Perubahan tercatat** di Log Audit.
+4. **Masuk kelompok yang tepat** (kolom `kelompok`, diisi di migration parameter itu) supaya tampil di bagian yang benar di halaman Setting Parameter.
+5. **Tidak menambah beban**: dibaca dari cache file, tanpa query ke database per halaman. Cache dikosongkan otomatis saat parameter disimpan.
+6. **Berkas** unggahan disimpan di folder yang terdaftar di `config/berkas.php` (tanpa `storage:link`). Pengecualian: logo aplikasi (langkah 13.1) disimpan di `storage/app/private/identitas` dan dibuka lewat route terbuka `identitas/logo/{nama}` karena tampil di halaman login (lihat SECURITY.md 2.2). Nama berkasnya acak dan berganti setiap unggah, jadi berfungsi sebagai "nomor versi": browser menyimpannya 1 tahun dan langsung memakai logo baru begitu diganti.
+7. **Perubahan tercatat** di Log Audit.
 
 ### 11.3 Yang sengaja TIDAK dijadikan parameter
 

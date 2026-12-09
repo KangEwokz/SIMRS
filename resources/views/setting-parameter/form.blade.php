@@ -1,5 +1,7 @@
 {{-- Form tambah / ubah Setting Parameter (R10 6 Des 2026). $parameter->exists = true berarti mode ubah --}}
 @use('App\Enums\TipeParameter')
+{{-- Enum kelompok parameter (langkah 13.2) --}}
+@use('App\Enums\KelompokParameter')
 <x-app-layout>
     {{-- Judul berubah sesuai mode --}}
     <x-slot name="judul">{{ $parameter->exists ? 'Ubah parameter' : 'Tambah parameter' }}</x-slot>
@@ -28,6 +30,25 @@
             @else
                 {{-- Kode bebas (huruf, angka, garis bawah) --}}
                 <x-isian label="Kode" name="kode" :value="old('kode', $parameter->kode)" required maxlength="100" autofocus class="font-mono" placeholder="mis. kabid_hrd" petunjuk="Huruf, angka, dan garis bawah (_), diawali huruf. Kode ini yang dirujuk dokumen." />
+            @endif
+
+            {{-- Kelompok tampilan (langkah 13.2): parameter sistem terkunci --}}
+            @if ($parameter->is_sistem)
+                <div>
+                    {{-- Label --}}
+                    <x-input-label for="kelompok">Kelompok</x-input-label>
+                    {{-- Hanya dibaca, tidak dikirim --}}
+                    <x-text-input id="kelompok" :value="$parameter->kelompok?->label()" class="mt-1 block w-full" disabled />
+                </div>
+            @else
+                {{-- Pilihan kelompok --}}
+                <x-isian-pilihan label="Kelompok" name="kelompok" required>
+                    {{-- Satu pilihan per kelompok --}}
+                    @foreach (KelompokParameter::cases() as $k)
+                        {{-- Tetap terpilih setelah error validasi --}}
+                        <option value="{{ $k->value }}" @selected(old('kelompok', $parameter->kelompok?->value) === $k->value)>{{ $k->label() }}</option>
+                    @endforeach
+                </x-isian-pilihan>
             @endif
 
             {{-- Tipe nilai --}}

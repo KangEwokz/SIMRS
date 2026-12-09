@@ -8,6 +8,11 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.2 Setting Parameter dikelompokkan
+- Kolom baru `kelompok` di `setting_parameter` (enum `App\Enums\KelompokParameter`): Identitas Aplikasi, Login & Keamanan, Surat & Dokumen, Unggahan & Foto, Monitoring, Umum. Parameter sistem yang sudah ada dikelompokkan oleh migration (identitas 3, login 2, surat 12).
+- Halaman Setting Parameter: tombol pilihan kelompok + jumlah (dihitung di database dengan `GROUP BY`, 1 query), judul kelompok di dalam tabel, urut per kelompok lalu kode. Pencarian kode/value tetap jalan bersama pilihan kelompok. Data asli: 4 query ±30 ms.
+- Form tambah/ubah: pilihan Kelompok (bawaan Umum). Kelompok parameter sistem terkunci. Tombol Ubah `logo_aplikasi` disembunyikan (diganti lewat Identitas Aplikasi), dan judul kelompok Identitas punya tautan ke menu itu.
+
 ### 13.1 Identitas Aplikasi: nama aplikasi, nama RS singkat, logo
 - Menu baru **Pengaturan › Identitas Aplikasi** (modul hak akses `identitas_aplikasi`: Lihat, Ubah). Sebelumnya "IT Worklog", "RS Bhakti Husada", dan logo tertulis mati di kode.
 - Nilainya disimpan di Setting Parameter (`nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi`, parameter sistem), **tanpa tabel baru**. Dibaca lewat `App\Support\Identitas`.

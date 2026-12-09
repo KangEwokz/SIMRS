@@ -441,6 +441,9 @@ Lihat ARCHITECTURE.md bagian 5.
 
 - Parameter rujukan kode → nilai yang dipakai dokumen apa pun (mis. semua dokumen yang butuh TTD Direktur merujuk `direktur_rsbh2pwk`).
 - Daftar: cari kode & nilai terpisah, No., kode, nilai, tipe (teks / angka / ya-tidak), keterangan + pengubah terakhir.
+- **Dikelompokkan** (langkah 13.2): Identitas Aplikasi, Login & Keamanan, Surat & Dokumen, Unggahan & Foto, Monitoring, Umum. Di atas daftar ada tombol pilihan kelompok beserta jumlah parameternya (kelompok kosong disembunyikan); di dalam tabel ada judul tiap kelompok. Urutan: per kelompok, lalu kode abjad.
+- Parameter tambahan memilih kelompok sendiri (bawaan Umum) dan boleh dipindah; **kelompok parameter sistem terkunci**.
+- `logo_aplikasi` tidak punya tombol Ubah (diganti lewat Identitas Aplikasi).
 - **Parameter sistem**: nilai & keterangan boleh diubah, **kode terkunci & tidak bisa dihapus**.
 - Parameter tambahan bebas ditambah/diubah/dihapus, baru terpakai setelah dirujuk di kode.
 
