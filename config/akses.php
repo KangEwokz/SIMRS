@@ -114,6 +114,8 @@ return [
         'master_jadwal_morning_check' => ['label' => 'Jadwal morning check', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Profil voucher hotspot: nama profil MikroTik, awalan username, batas waktu (langkah 13.7)
         'master_profil_voucher' => ['label' => 'Profil voucher', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Kamus platform Monitoring: domain → nama aplikasi/website (langkah 13.8)
+        'master_platform_monitoring' => ['label' => 'Kamus platform', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Jenis surat keluar: nama, kode nomor surat, template isi (R10 6 Des 2026)
         'master_jenis_surat' => ['label' => 'Jenis surat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Kelompok SPO (langkah 12.1), pilihan di form SPO
@@ -154,6 +156,8 @@ return [
         'master.jadwal-morning-check' => ['Jadwal morning check', 'master_jadwal_morning_check'],
         // Tab profil voucher
         'master.profil-voucher' => ['Profil voucher', 'master_profil_voucher'],
+        // Tab kamus platform
+        'master.platform-monitoring' => ['Kamus platform', 'master_platform_monitoring'],
         // Tab jenis surat
         'master.jenis-surat' => ['Jenis surat', 'master_jenis_surat'],
         // Tab kelompok SPO

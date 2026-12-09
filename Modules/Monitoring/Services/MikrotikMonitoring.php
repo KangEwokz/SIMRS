@@ -494,14 +494,14 @@ class MikrotikMonitoring
         // 1. Baca DNS cache jadi 2 peta: IP => [nama A record] dan target CNAME => [nama asal]
         [$dns, $cnameMundur] = $this->petaDns($bagian[1] ?? '');
 
-        // Kamus platform & domain latar belakang (Modules/Monitoring/Config/monitoring.php)
-        $aturan = config('monitoring.platform', []);
-        // Domain yang diabaikan
-        $abaikan = config('monitoring.abaikan_domain', []);
+        // Kamus platform (Master Data › Kamus platform, langkah 13.8; dari cache tanpa query)
+        $aturan = \App\Models\PlatformMonitoring::kamus();
+        // Domain yang diabaikan (Setting Parameter monitoring_abaikan_domain)
+        $abaikan = \App\Support\Parameter::daftar('monitoring_abaikan_domain');
         // Domain & IP layanan DNS terenkripsi (DoH): kalau dipakai, sebagian situs tidak tercatat di DNS router
-        $domainDoh = config('monitoring.domain_doh', []);
+        $domainDoh = \App\Support\Parameter::daftar('monitoring_doh_domain');
         // IP layanan DoH umum
-        $ipDoh = config('monitoring.ip_doh', []);
+        $ipDoh = \App\Support\Parameter::daftar('monitoring_doh_ip');
         // Penampung
         $platform = [];
         // Domain lain yang tidak dikenal

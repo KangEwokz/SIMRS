@@ -30,11 +30,11 @@ class LaporanDns
     // Simpanan hasil yang dipakai lebih dari sekali
     private array $simpan = [];
 
-    // Kamus platform dari config, diindeks nama: ['YouTube' => ['kategori' => ..., 'warna' => ..., 'berisiko' => bool], ...]
+    // Kamus platform dari Master Data › Kamus platform (cache), diindeks nama: ['YouTube' => ['kategori' => ..., 'warna' => ..., 'berisiko' => bool], ...]
     public static function kamus(): array
     {
         // Ubah daftar config jadi peta nama → info
-        return collect(config('monitoring.platform', []))->mapWithKeys(fn ($p) => [$p['nama'] => [
+        return collect(\App\Models\PlatformMonitoring::kamus())->mapWithKeys(fn ($p) => [$p['nama'] => [
             // Kategori, mis. "Video"
             'kategori' => $p['kategori'] ?? '–',
             // Warna badge kamus

@@ -89,6 +89,8 @@ Route::middleware('auth')->group(function () {
             'jadwal-morning-check' => [\App\Http\Controllers\Master\JadwalMorningCheckController::class, 'jadwal_morning_check', 'master_jadwal_morning_check'],
             // /master/profil-voucher (langkah 13.7, pengganti konstanta profil di VoucherHotspotService)
             'profil-voucher' => [\App\Http\Controllers\Master\ProfilVoucherController::class, 'profil_voucher', 'master_profil_voucher'],
+            // /master/platform-monitoring (langkah 13.8, pengganti config monitoring.platform)
+            'platform-monitoring' => [\App\Http\Controllers\Master\PlatformMonitoringController::class, 'platform_monitoring', 'master_platform_monitoring'],
             // /master/jenis-surat (modul Surat Keluar, R10 6 Des 2026)
             'jenis-surat' => [\App\Http\Controllers\Master\JenisSuratController::class, 'jenis_surat', 'master_jenis_surat'],
             // /master/kelompok-spo (modul SPO, langkah 12.1)

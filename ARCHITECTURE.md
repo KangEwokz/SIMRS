@@ -180,6 +180,10 @@ Modules/<Modul>/
 - Daftar jadwal aktif dibaca di setiap halaman (header), jadi disimpan di **cache file** + salinan memori per request (`JadwalMorningCheck::daftar()`), dibuang otomatis saat disimpan. Fungsi: `padaWaktu()`, `tanggalUntuk()`, `dariKode()`, `mulaiPada()`, `selesaiPada()`, `tumpangTindih()`
 - Sengaja tidak dinamai "shift": istilah itu disisakan untuk HRIS
 
+**platform_monitoring** (migration `2026_12_10_000002`, model `app/Models/PlatformMonitoring.php`, langkah 13.8 — pengganti config `monitoring.platform`)
+- `nama` (unik), `kategori`, `warna` (selesai / dikerjakan / antri / rusak / netral; antri & rusak = berisiko), `kata_kunci` (teks, satu per baris; huruf kecil, angka, titik, strip; tanpa titik minimal 3 huruf; tidak boleh dobel dengan platform aktif lain), `urutan` (dicek dari terkecil), `is_active`, softDeletes
+- Isi awal: 20 platform dari config lama (urutan 10, 20, …). Dibaca lewat `PlatformMonitoring::kamus()` (bentuk sama dengan config lama) dari **cache file berisi array** + salinan memori per request, dibuang otomatis saat disimpan. Dipakai Aktivitas web, Log DNS, Laporan DNS, Laporan Jaringan
+
 **hari_libur** (migration `2026_12_07_000001`, model `app/Models/HariLibur.php`)
 - `tanggal` (unik), `keterangan`, `is_active`, softDeletes
 - Tanggal merah / cuti bersama. Hari **Minggu otomatis libur** (tidak perlu dicatat)
@@ -201,7 +205,7 @@ Modules/<Modul>/
 
 **setting_parameter** (migration `2026_12_07_000003`)
 - `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `kelompok` (langkah 13.2, enum `KelompokParameter`: identitas / login / surat / unggahan / monitoring / umum; bawaan umum, ber-index), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
-- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `login_batas_gagal`, `login_blokir_menit`, `login_konfirmasi_menit`, `log_audit_simpan_bulan`, `kontrak_ingatkan_hari`, `pernyataan_tujuan`, `pernyataan_tembusan` (langkah 13.3), `unggah_scan_mb`, `unggah_lampiran_mb`, `unggah_dokumen_mb`, `unggah_foto_mb`, `foto_lebar_px`, `foto_kualitas` (langkah 13.4, dibaca lewat `App\Support\Unggahan` & `FotoKompres`), `monitoring_cache_resource_detik`, `monitoring_cek_update_menit`, `monitoring_riwayat_dns_menit`, `monitoring_penerima_mati_detik`, `monitoring_ip_dilindungi` (langkah 13.5), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
+- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `login_batas_gagal`, `login_blokir_menit`, `login_konfirmasi_menit`, `log_audit_simpan_bulan`, `kontrak_ingatkan_hari`, `pernyataan_tujuan`, `pernyataan_tembusan` (langkah 13.3), `unggah_scan_mb`, `unggah_lampiran_mb`, `unggah_dokumen_mb`, `unggah_foto_mb`, `foto_lebar_px`, `foto_kualitas` (langkah 13.4, dibaca lewat `App\Support\Unggahan` & `FotoKompres`), `monitoring_cache_resource_detik`, `monitoring_cek_update_menit`, `monitoring_riwayat_dns_menit`, `monitoring_penerima_mati_detik`, `monitoring_ip_dilindungi` (langkah 13.5), `monitoring_abaikan_domain`, `monitoring_doh_domain`, `monitoring_doh_ip` (langkah 13.8, daftar satu butir per baris), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
 - Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Dalam satu request, cache file hanya dibaca **sekali** lalu disalin di memori (`SettingParameter::semua()`), jadi memanggil parameter berkali-kali di satu halaman tidak menambah beban. Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
 
 **pengaturan** (migration `2026_11_30_000003`, model `App\Models\Pengaturan`)
@@ -387,7 +391,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -492,7 +496,7 @@ Perintah `php artisan salin:nexus` menyalin perangkat dari database acj_nexus (a
 
 - Model: `PerangkatJaringan`, `PeringatanKlien`
 - Service: `SshConnector`, `MikrotikMonitoring`, `LinuxMonitoring`, `JaringanMonitoring`, `PencatatPerforma`, `LogDnsBerkas`
-- Config `monitoring.php`: kamus platform web (nama ramah per domain + warna risiko), daftar domain latar belakang yang disembunyikan, domain DoH, port, segmen log DNS. **IP dilindungi, lama cache resource, lama cek update, rentang Riwayat DNS, dan batas penerima log dianggap mati pindah ke Setting Parameter kelompok Monitoring** (langkah 13.5)
+- Config `monitoring.php`: port, segmen log DNS, buffer & penerima log DNS, IP izin agent. **IP dilindungi, lama cache resource, lama cek update, rentang Riwayat DNS, dan batas penerima log dianggap mati pindah ke Setting Parameter kelompok Monitoring** (langkah 13.5). **Kamus platform pindah ke tabel `platform_monitoring`; domain diabaikan, domain DoH, dan IP DoH pindah ke Setting Parameter** `monitoring_abaikan_domain`, `monitoring_doh_domain`, `monitoring_doh_ip` (langkah 13.8)
 - Test memakai `Tests\Support\SshTiruan` (tanpa perangkat sungguhan)
 
 ### 8.4 API untuk agent PC
@@ -624,7 +628,7 @@ Tujuannya supaya sistem **fleksibel**: hal yang sering berubah bisa diatur admin
 | Tempat | Bentuknya | Contoh | Yang mengubah |
 | --- | --- | --- | --- |
 | **Setting Parameter** | **Satu nilai**: angka, teks, Ya/Tidak, nama orang | Lama sesi, nama direktur, batas unggahan | Admin, lewat menu Setting Parameter |
-| **Master Data** | **Daftar** berisi banyak baris sejenis yang bisa ditambah atau dinonaktifkan | Unit, perangkat, hari libur, jadwal morning check, profil voucher | Admin, lewat menu Master Data |
+| **Master Data** | **Daftar** berisi banyak baris sejenis yang bisa ditambah atau dinonaktifkan | Unit, perangkat, hari libur, jadwal morning check, profil voucher, kamus platform | Admin, lewat menu Master Data |
 | **Pengaturan khusus** | Nilai tunggal yang butuh **unggah berkas atau pratinjau**, jadi tidak cocok di kotak isian biasa. Datanya tetap disimpan di `setting_parameter` | Identitas Aplikasi (nama aplikasi, nama RS singkat, logo) | Admin, lewat menu di kelompok Pengaturan |
 | **Kode (backend)** | **Cara kerja**: alur, rumus, keamanan, bentuk tabel | Alur status tiket, rumus rekap, deteksi serangan | Programmer |
 

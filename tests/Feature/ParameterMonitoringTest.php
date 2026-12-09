@@ -69,8 +69,8 @@ class ParameterMonitoringTest extends TestCase
         $this->assertSame([15, 60, 120, 180], array_map(fn ($k) => Parameter::angka($k), ['monitoring_cache_resource_detik', 'monitoring_cek_update_menit', 'monitoring_riwayat_dns_menit', 'monitoring_penerima_mati_detik']));
         // IP dilindungi
         $this->assertSame(['10.11.12.1', '10.10.10.1'], Parameter::daftar('monitoring_ip_dilindungi'));
-        // Kelompok Monitoring berisi 5 parameter sistem
-        $this->assertSame(5, SettingParameter::where('kelompok', 'monitoring')->where('is_sistem', true)->count());
+        // Kelompok Monitoring berisi 8 parameter sistem (5 dari 13.5 + 3 daftar domain dari 13.8)
+        $this->assertSame(8, SettingParameter::where('kelompok', 'monitoring')->where('is_sistem', true)->count());
         // Kunci lama sudah tidak ada di config (satu sumber saja)
         $this->assertNull(config('monitoring.ip_dilindungi'));
     }
@@ -133,5 +133,18 @@ class ParameterMonitoringTest extends TestCase
             // Ditolak
             $this->actingAs($this->admin)->from('/setting-parameter')->put("/setting-parameter/{$p->id}", ['tipe' => 'angka', 'value' => $salah])->assertSessionHasErrors('value');
         }
+    }
+
+    // Halaman ubah parameter berisi daftar panjang tampil, kotak isian membesar (maks 14 baris)
+    public function test_form_ubah_daftar_panjang(): void
+    {
+        // Parameter domain diabaikan (71 baris)
+        $p = SettingParameter::where('kode', 'monitoring_abaikan_domain')->firstOrFail();
+        // Buka halaman ubah: harus tampil tanpa error, kotak 14 baris
+        $this->actingAs($this->admin)->get("/setting-parameter/{$p->id}/edit")->assertOk()->assertSee('rows="14"', false)->assertSee('connectivitycheck');
+        // Parameter satu baris tetap 3 baris
+        $q = SettingParameter::where('kode', 'monitoring_cek_update_menit')->firstOrFail();
+        // Buka halaman ubah
+        $this->actingAs($this->admin)->get("/setting-parameter/{$q->id}/edit")->assertOk()->assertSee('rows="3"', false);
     }
 }

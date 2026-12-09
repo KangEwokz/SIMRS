@@ -8,6 +8,13 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.8 Master Data Kamus Platform Monitoring
+- Tabel baru `platform_monitoring` + menu **Master Data › Kamus platform** (tambah, ubah, nonaktifkan/aktifkan): nama, kategori, warna, kata kunci domain (satu per baris), urutan cocok. Sebelumnya tertulis di `Modules/Monitoring/Config/monitoring.php`.
+- Tiga daftar satu-kolom pindah ke **Setting Parameter** kelompok Monitoring (bukan tabel, karena cukup satu kotak teks seperti `monitoring_ip_dilindungi`): `monitoring_abaikan_domain` (71 domain latar belakang), `monitoring_doh_domain` (7), `monitoring_doh_ip` (8 IP). Setiap baris divalidasi (domain huruf kecil / IP sah). Batas isi parameter dinaikkan 2.000 → 5.000 huruf dan kotak isian membesar mengikuti jumlah baris.
+- Isi awal sama persis dengan config lama (20 platform, urutan sama), jadi hasil Aktivitas web, Log DNS, Laporan DNS, dan Laporan Jaringan tidak berubah. Kunci lama dihapus dari config supaya hanya ada satu sumber.
+- Pengaman kata kunci: dirapikan otomatis (huruf kecil, buang `http://`, `www.`, dobel), hanya huruf/angka/titik/strip, kata tanpa titik minimal 3 huruf (supaya tidak salah cocok dengan alamat CDN acak — hasilnya dipakai untuk mengunci layar), dan tidak boleh sama dengan kata kunci platform aktif lain.
+- Tanpa beban tambahan: kamus disimpan di cache file (array) + memori per request; Log DNS yang menamai ribuan domain per halaman tetap 0 query tambahan.
+
 ### 13.7b Nama RS di kartu voucher ikut Identitas Aplikasi
 - Kartu voucher PDF dulu menulis "RSBH II PURWAKARTA" dan "Wi-Fi Hotspot RS Bhakti Husada II" langsung di kode. Sekarang memakai **nama RS singkat** dari Pengaturan › Identitas Aplikasi (huruf besar di baris atas, dan di kaki kartu kalau catatan kosong).
 - Perhatian: nilai nama RS singkat saat ini "RS Bhakti Husada", jadi kartu menulis "RS BHAKTI HUSADA". Kalau ingin seperti dulu, ubah nama RS singkat di Identitas Aplikasi menjadi mis. "RSBH II Purwakarta" (berlaku juga di sidebar & halaman login).

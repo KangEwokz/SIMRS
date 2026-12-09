@@ -241,12 +241,12 @@ class LogDnsBerkas
         return false;
     }
 
-    // Platform kamus (config monitoring.platform) yang cocok dengan satu domain, atau null.
+    // Platform kamus (Master Data › Kamus platform) yang cocok dengan satu domain, atau null.
     // Memakai aturan cocok yang sama dengan Aktivitas web (per bagian domain, MikrotikMonitoring::cocokKata)
     public function platform(string $domain): ?array
     {
         // Platform pertama yang salah satu kata kuncinya cocok
-        return collect(config('monitoring.platform', []))->first(fn ($p) => collect($p['kata'])->contains(fn ($k) => MikrotikMonitoring::cocokKata($domain, $k)));
+        return collect(\App\Models\PlatformMonitoring::kamus())->first(fn ($p) => collect($p['kata'])->contains(fn ($k) => MikrotikMonitoring::cocokKata($domain, $k)));
     }
 
     // Platform berisiko = warna kamus "rusak" (LK21, game) atau "antri" (YouTube, TikTok, medsos, streaming)

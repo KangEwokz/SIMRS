@@ -50,8 +50,8 @@ class SettingParameterRequest extends FormRequest
             ],
             // Tipe wajib, salah satu enum
             'tipe' => ['required', Rule::enum(TipeParameter::class)],
-            // Value boleh kosong; angka harus bilangan, Ya/Tidak harus Y atau T
-            'value' => array_merge(['nullable', 'string', 'max:2000'], match ($tipe) {
+            // Value boleh kosong (maks. 5.000 huruf, cukup untuk daftar domain satu per baris); angka harus bilangan, Ya/Tidak harus Y atau T
+            'value' => array_merge(['nullable', 'string', 'max:5000'], match ($tipe) {
                 // Bilangan
                 TipeParameter::Angka => ['numeric'],
                 // Y / T
@@ -116,6 +116,26 @@ class SettingParameterRequest extends FormRequest
                 if ($salah) {
                     // Pesan menyebut baris yang salah
                     $validator->errors()->add('value', 'Isi satu alamat IP per baris. Bukan IP: '.implode(', ', array_slice($salah, 0, 5)).'.');
+                }
+            }
+            // IP layanan DNS terenkripsi (langkah 13.8): setiap baris wajib alamat IP yang sah
+            if ($kode === 'monitoring_doh_ip') {
+                // Baris yang bukan IP
+                $salah = array_filter(array_map('trim', preg_split('/\R/', $value)), fn ($baris) => $baris !== '' && ! filter_var($baris, FILTER_VALIDATE_IP));
+                // Ada yang salah
+                if ($salah) {
+                    // Pesan menyebut baris yang salah
+                    $validator->errors()->add('value', 'Isi satu alamat IP per baris. Bukan IP: '.implode(', ', array_slice($salah, 0, 5)).'.');
+                }
+            }
+            // Daftar domain Monitoring (langkah 13.8): setiap baris huruf kecil, angka, titik, strip (potongan domain, mis. ocsp.)
+            if (in_array($kode, ['monitoring_abaikan_domain', 'monitoring_doh_domain'], true)) {
+                // Baris yang formatnya salah
+                $salah = array_filter(array_map('trim', preg_split('/\R/', $value)), fn ($baris) => $baris !== '' && ! preg_match('/^[a-z0-9.\-]+$/', $baris));
+                // Ada yang salah
+                if ($salah) {
+                    // Pesan menyebut baris yang salah
+                    $validator->errors()->add('value', 'Isi satu domain per baris, huruf kecil tanpa spasi / http://, mis. googleapis.com. Salah: '.implode(', ', array_slice($salah, 0, 5)).'.');
                 }
             }
             // Identitas aplikasi (langkah 13.1): logo hanya lewat menu Identitas Aplikasi (berkas harus diunggah & diperiksa)

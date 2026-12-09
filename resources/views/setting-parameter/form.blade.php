@@ -64,8 +64,10 @@
             <div>
                 {{-- Label --}}
                 <x-input-label for="value">Value</x-input-label>
-                {{-- Kotak teks beberapa baris --}}
-                <x-textarea id="value" name="value" rows="3" maxlength="2000" class="mt-1" :autofocus="$parameter->is_sistem">{{ old('value', $parameter->value) }}</x-textarea>
+                {{-- Hitung tinggi kotak dari jumlah baris isi (3–14 baris, untuk parameter berisi daftar); dihitung di sini karena tanda kutip ganda tidak boleh ada di atribut komponen --}}
+                @php $barisValue = min(14, max(3, substr_count((string) old('value', $parameter->value), "\n") + 2)); @endphp
+                {{-- Kotak teks beberapa baris setinggi hitungan di atas --}}
+                <x-textarea id="value" name="value" :rows="$barisValue" maxlength="5000" class="mt-1" :autofocus="$parameter->is_sistem">{{ old('value', $parameter->value) }}</x-textarea>
                 {{-- Petunjuk per tipe --}}
                 <p class="mt-1 text-xs text-teks-sekunder">Tipe Angka: hanya bilangan. Tipe Ya / Tidak: isi <strong>Y</strong> atau <strong>T</strong>. Kosong = dokumen memakai nilai bawaan (mis. garis titik-titik untuk nama penanda tangan).</p>
                 {{-- Pesan error --}}

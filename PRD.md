@@ -221,6 +221,7 @@ Supaya tidak rancu, ada dua sudut pandang:
 - **Pemeriksaan hanya saat halaman/tombol meminta**, tidak ada monitoring otomatis di latar belakang.
 - Setiap kali data resource baru diambil, performa harian (CPU, RAM, disk) dicatat untuk laporan. Hari tanpa cek tidak punya data.
 - **Aktivitas web** membaca DNS cache router + riwayat DNS PC itu, menelusuri rantai CNAME supaya nama situs asli terbaca (YouTube tidak terbaca google.com). Hasil dari IP CDN bersama ditandai "?" (perlu dicek). Pemakaian DNS terenkripsi (DoH) dikenali.
+- **Kamus platform** (langkah 13.8) diatur Admin di **Master Data › Kamus platform**: nama, kategori, warna (oranye & merah = berisiko), kata kunci domain satu per baris, urutan cocok. Perubahan langsung dipakai di Aktivitas web, Log DNS, dan laporan. Daftar domain yang disembunyikan dan daftar DNS terenkripsi (domain & IP DoH) diatur di **Setting Parameter** kelompok Monitoring.
 - IP yang sedang terkunci / diblokir ditandai.
 
 ### 6.3 Penyalahgunaan Internet

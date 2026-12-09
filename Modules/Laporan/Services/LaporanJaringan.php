@@ -19,7 +19,7 @@ use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 
 // Rekap Laporan Jaringan & Server untuk rentang tanggal awal – akhir (rentang 10.11) (langkah 10.9):
 // (1) Penyalahgunaan Internet: periode = waktu ditindak (ditindak_at); platform dikenali dari kolom temuan dengan kamus
-//     platform Monitoring (config monitoring.platform: nama + kata kunci), dihitung di database (satu kasus bisa >1 platform);
+//     platform Monitoring (Master Data › Kamus platform: nama + kata kunci), dihitung di database (satu kasus bisa >1 platform);
 // (2) inventaris perangkat jaringan = keadaan saat ini (status online/offline = hasil cek terakhir, tanpa SSH);
 // (3) ringkasan voucher hotspot diambil dari LaporanVoucher (10.7).
 // Platform internet per unit dari ringkasan DNS harian menyusul di langkah 10.10.
@@ -90,7 +90,7 @@ class LaporanJaringan
         // Kategori per platform (untuk tampilan)
         $kategori = [];
         // Setiap platform kamus
-        foreach (config('monitoring.platform', []) as $p) {
+        foreach (\App\Models\PlatformMonitoring::kamus() as $p) {
             // Simpan kategori
             $kategori[$p['nama']] = $p['kategori'] ?? '';
             // Pola nama + setiap kata kunci, karakter wildcard di-escape
