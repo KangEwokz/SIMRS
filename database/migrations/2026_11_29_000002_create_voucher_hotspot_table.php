@@ -24,7 +24,7 @@ return new class extends Migration
             $table->string('username', 60)->unique();
             // Password login hotspot (dicetak di kartu voucher, jadi disimpan apa adanya)
             $table->string('password', 60);
-            // Nama profil di MikroTik: PANDU / HALAYAK UMUM / TAMU AULA
+            // Nama profil di MikroTik saat voucher dibuat (salinan dari Master Data › Profil voucher sejak 13.7)
             $table->string('profil', 50)->index();
             // Label profil untuk kartu: PANDU / HALAYAK_UMUM / TAMU_AULA
             $table->string('label_profil', 50);

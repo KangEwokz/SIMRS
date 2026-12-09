@@ -8,6 +8,14 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.7 Master Data Profil Voucher
+- Tabel baru `profil_voucher` + menu **Master Data › Profil voucher** (tambah, ubah, nonaktifkan/aktifkan). Sebelumnya PANDU / HALAYAK UMUM / TAMU AULA tertulis sebagai konstanta `VoucherHotspotService::PROFIL` dan dipakai di 6 file.
+- Isi awal sama persis dengan profil lama (nama, awalan `pnd`/`umm`/`aul`, batas `3d`/`4h`/`8h`, keterangan).
+- Profil baru langsung muncul di form Voucher Hotspot dan dipakai di perintah MikroTik (nama profil, `limit-uptime`, awalan username, label kartu).
+- Riwayat voucher tidak diubah: nama profil, label, dan batas waktu sudah tersimpan per voucher. Laporan Voucher & Rekap IT membaca daftar profil dari tabel; profil lama yang masih ada datanya tetap tampil.
+- Keamanan: nama profil, awalan, dan batas waktu masuk ke perintah SSH, jadi formatnya dibatasi ketat (tanpa kutip / titik koma) di Form Request dan dicek ulang di `VoucherHotspotService::buat()`. Nama profil tidak bisa diubah setelah dibuat (harus sama dengan MikroTik). Minimal satu profil aktif.
+- Filter daftar voucher tetap menampilkan profil nonaktif (ditandai "nonaktif") supaya riwayat lama bisa disaring.
+
 ### 13.6 Master Data Jadwal Morning Check (pengganti Shift)
 - Tabel baru `jadwal_morning_check` + menu **Master Data › Jadwal morning check** (tambah, ubah, nonaktifkan/aktifkan). Sebelumnya jam shift tertulis di kode (`App\Enums\Shift` + `config/worklog.php`, keduanya dihapus).
 - Nama sengaja **"Jadwal Morning Check"**, bukan "Shift", atas keputusan Mas Rahman: istilah shift disisakan untuk HRIS nanti (shift pegawai jauh lebih kompleks).

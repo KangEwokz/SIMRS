@@ -3,8 +3,8 @@
 // Lokasi form request modul Voucher
 namespace Modules\Voucher\Http\Requests;
 
-// Service voucher (daftar profil)
-use Modules\Voucher\Services\VoucherHotspotService;
+// Master profil voucher (langkah 13.7)
+use App\Models\ProfilVoucher;
 // Class dasar Form Request
 use Illuminate\Foundation\Http\FormRequest;
 // Pembuat aturan validasi lanjutan
@@ -20,8 +20,8 @@ class VoucherRequest extends FormRequest
         return [
             // MikroTik tujuan: aktif, kategori mikrotik, belum dihapus
             'perangkat_jaringan_id' => ['required', 'integer', Rule::exists('perangkat_jaringan', 'id')->where('kategori', 'mikrotik')->where('is_active', true)->whereNull('deleted_at')],
-            // Profil harus salah satu dari daftar
-            'profil' => ['required', Rule::in(array_keys(VoucherHotspotService::PROFIL))],
+            // Profil harus salah satu profil AKTIF di Master Data › Profil voucher
+            'profil' => ['required', 'string', Rule::exists((new ProfilVoucher())->getTable(), 'nama')->where('is_active', true)->whereNull('deleted_at')],
             // No. MR wajib
             'no_mr' => ['required', 'string', 'max:50', 'regex:/[A-Za-z0-9]/'],
             // Nama pasien wajib
@@ -41,7 +41,7 @@ class VoucherRequest extends FormRequest
             // MikroTik tidak valid
             'perangkat_jaringan_id.exists' => 'Pilih MikroTik yang aktif.',
             // Profil
-            'profil.in' => 'Pilih profil PANDU, HALAYAK UMUM, atau TAMU AULA.',
+            'profil.exists' => 'Pilih profil voucher yang aktif.',
             // MR tanpa huruf/angka
             'no_mr.regex' => 'No. MR harus berisi huruf atau angka.',
             // Nama tanpa huruf/angka

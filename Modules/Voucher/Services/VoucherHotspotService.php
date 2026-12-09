@@ -3,6 +3,8 @@
 // Lokasi service modul Voucher
 namespace Modules\Voucher\Services;
 
+// Master profil voucher (langkah 13.7)
+use App\Models\ProfilVoucher;
 // Model perangkat jaringan
 use Modules\Monitoring\Models\PerangkatJaringan;
 // Penghubung SSH
@@ -18,21 +20,17 @@ class VoucherHotspotService
     // Penghubung SSH disuntik otomatis oleh Laravel
     public function __construct(protected SshConnector $ssh) {}
 
-    // Profil yang boleh dibuat => [kode MikroTik, label kartu, awalan username, batas waktu, keterangan]
-    public const PROFIL = [
-        // Pendamping pasien / VIP: 3 hari
-        'PANDU' => ['label' => 'PANDU', 'awalan' => 'pnd', 'batas' => '3d', 'keterangan' => 'Pendamping / VIP, aktif maksimal 3 hari'],
-        // Pengunjung umum: 4 jam
-        'HALAYAK UMUM' => ['label' => 'HALAYAK_UMUM', 'awalan' => 'umm', 'batas' => '4h', 'keterangan' => 'Pengunjung umum, aktif 4 jam'],
-        // Tamu kegiatan aula: 8 jam
-        'TAMU AULA' => ['label' => 'TAMU_AULA', 'awalan' => 'aul', 'batas' => '8h', 'keterangan' => 'Peserta kegiatan / tamu aula, aktif 8 jam'],
-    ];
+    // Profil yang boleh dibuat diatur di Master Data › Profil voucher (tabel profil_voucher, langkah 13.7)
 
     // Buat beberapa voucher sekaligus dalam SATU koneksi SSH. Hasil: ['berhasil', 'galat', 'voucher' => [...], 'komentar']
     public function buat(PerangkatJaringan $perangkat, string $profil, string $noMr, string $namaPasien, int $jumlah, string $catatan = ''): array
     {
-        // Data profil (profil di luar daftar ditolak)
-        $meta = self::PROFIL[$profil] ?? null;
+        // Data profil aktif (profil di luar daftar / nonaktif ditolak)
+        $data = ProfilVoucher::aktif()->where('nama', $profil)->first();
+        // Pengaman kedua: format nama, awalan, batas waktu harus aman sebelum masuk perintah MikroTik
+        $aman = $data && preg_match(ProfilVoucher::POLA_NAMA, $data->nama) && preg_match(ProfilVoucher::POLA_AWALAN, $data->awalan) && preg_match(ProfilVoucher::POLA_BATAS, $data->batas_waktu);
+        // Ringkas jadi array (sama dengan bentuk lama)
+        $meta = $aman ? ['label' => $data->label(), 'awalan' => $data->awalan, 'batas' => $data->batas_waktu] : null;
         // Profil tidak dikenal
         if (! $meta) {
             // Gagal

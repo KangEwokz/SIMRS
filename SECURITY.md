@@ -262,6 +262,7 @@ Batas ukuran diatur di **Setting Parameter, kelompok Unggahan & Foto** (langkah 
 - Password SSH perangkat jaringan disimpan **terenkripsi** dengan `APP_KEY` dan disembunyikan dari keluaran. (Password dari acj_nexus tidak bisa dibuka dengan kunci SIMRS, jadi diisi ulang.)
 - Password voucher hotspot **tidak pernah** diambil atau ditampilkan di halaman, Excel, maupun PDF.
 - Data login SSH tidak ikut di laporan.
+- Isian Master Data yang ikut masuk ke perintah SSH MikroTik (nama profil voucher, awalan, batas waktu — langkah 13.7) hanya boleh karakter aman (pola `ProfilVoucher::POLA_*`: tanpa kutip, titik koma, atau spasi di batas waktu), dicek di Form Request dan dicek ulang tepat sebelum perintah dikirim.
 - Tabel `akun` aplikasi lama (password tanpa enkripsi) **tidak** dipindah.
 
 ### 8.2 File yang tidak boleh masuk repo Git

@@ -87,6 +87,8 @@ Route::middleware('auth')->group(function () {
             'hari-libur' => [HariLiburController::class, 'hari_libur', 'master_hari_libur'],
             // /master/jadwal-morning-check (langkah 13.6, pengganti enum Shift)
             'jadwal-morning-check' => [\App\Http\Controllers\Master\JadwalMorningCheckController::class, 'jadwal_morning_check', 'master_jadwal_morning_check'],
+            // /master/profil-voucher (langkah 13.7, pengganti konstanta profil di VoucherHotspotService)
+            'profil-voucher' => [\App\Http\Controllers\Master\ProfilVoucherController::class, 'profil_voucher', 'master_profil_voucher'],
             // /master/jenis-surat (modul Surat Keluar, R10 6 Des 2026)
             'jenis-surat' => [\App\Http\Controllers\Master\JenisSuratController::class, 'jenis_surat', 'master_jenis_surat'],
             // /master/kelompok-spo (modul SPO, langkah 12.1)

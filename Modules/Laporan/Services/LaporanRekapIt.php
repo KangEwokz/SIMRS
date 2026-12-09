@@ -19,8 +19,8 @@ use Modules\Laporan\Support\Periode;
 use Modules\Asset\Services\RekapAset;
 // Model program kerja (progres tertimbang)
 use Modules\ProgramKerja\Models\ProgramKerja;
-// Daftar profil voucher resmi
-use Modules\Voucher\Services\VoucherHotspotService;
+// Master profil voucher (daftar profil resmi, langkah 13.7)
+use App\Models\ProfilVoucher;
 
 // Laporan Rekap IT (langkah 10.13, bagian 14 CLAUDE.md): muara semua laporan modul untuk rentang tanggal bebas.
 // Angka diambil dari service laporan modul yang SAMA (LaporanMaintenance, LaporanRutin, dst.) sehingga selalu identik
@@ -501,7 +501,7 @@ class LaporanRekapIt
         // [kunci bulan => [profil => order]]
         $data = $voucher->trenOrderPerProfil();
         // Profil resmi lebih dulu, lalu profil lain yang ada di data; maks. 4 deret
-        $profil = collect(array_keys(VoucherHotspotService::PROFIL))->merge($data->flatMap(fn ($g) => $g->keys()))->unique()->take(4)->values();
+        $profil = $this->namaProfilVoucher()->merge($data->flatMap(fn ($g) => $g->keys()))->unique()->take(4)->values();
         // Kunci nilai tiap deret
         $kunci = ['nilai', 'nilai2', 'nilai3', 'nilai4'];
         // Satu baris per bulan: nama bulan + order tiap profil
@@ -516,13 +516,23 @@ class LaporanRekapIt
         return ['judul' => $this->judulBulanan('Total order voucher hotspot per profil'), 'nama1' => $profil[0], 'nama2' => null, 'merah' => false, 'arah' => 'tegak', 'seri' => $profil->map(fn ($p, $i) => ['nama' => $p, 'kunci' => $kunci[$i]])->all(), 'baris' => $baris];
     }
 
+    // Nama profil voucher aktif, urut tampil (dibaca sekali per laporan, dipakai grafik & tabel)
+    private ?Collection $namaProfil = null;
+
+    // Nama profil aktif dari Master Data › Profil voucher
+    private function namaProfilVoucher(): Collection
+    {
+        // Baca sekali, simpan di objek laporan
+        return $this->namaProfil ??= ProfilVoucher::pilihan()->pluck('nama');
+    }
+
     // Voucher per profil: semua profil yang bisa dibuat tetap tampil (0 kalau tidak ada order), profil lama di luar daftar ditambahkan
     private function voucherPerProfil(LaporanVoucher $voucher): Collection
     {
         // Rekap dari database, kunci = nama profil
         $rekap = $voucher->perProfil()->keyBy('profil');
         // Profil resmi lebih dulu, lalu profil lain yang ada di data
-        return collect(array_keys(VoucherHotspotService::PROFIL))->merge($rekap->keys())->unique()
+        return $this->namaProfilVoucher()->merge($rekap->keys())->unique()
             // Baris: profil, order (batch), voucher, terpakai
             ->map(fn ($p) => [$p, (int) ($rekap[$p]->batch ?? 0), (int) ($rekap[$p]->total ?? 0), (int) ($rekap[$p]->terpakai ?? 0)])->values();
     }

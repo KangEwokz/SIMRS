@@ -7,8 +7,8 @@ namespace Modules\Laporan\Exports;
 use Modules\Laporan\Exports\Sheets\TabelSheet;
 // Layanan rekap laporan voucher
 use Modules\Laporan\Services\LaporanVoucher;
-// Daftar profil voucher (label)
-use Modules\Voucher\Services\VoucherHotspotService;
+// Master profil voucher (keterangan profil, langkah 13.7)
+use App\Models\ProfilVoucher;
 // Ekspor berisi beberapa sheet
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
@@ -28,7 +28,7 @@ class LaporanVoucherExport implements WithMultipleSheets
         // Ringkasan angka
         $r = $l->ringkasan();
         // Keterangan profil (mis. "Pendamping / VIP, aktif maksimal 3 hari")
-        $profil = VoucherHotspotService::PROFIL;
+        $profil = ProfilVoucher::withTrashed()->pluck('keterangan', 'nama');
 
         // Susun semua sheet
         return [
@@ -50,7 +50,7 @@ class LaporanVoucherExport implements WithMultipleSheets
                 ['Pasien berbeda (no. MR)', $r['pasien']],
             ]),
             // Sheet 2: per profil
-            new TabelSheet('Per profil', ['Profil', 'Keterangan', 'Voucher', 'Terpakai', 'Belum'], $l->perProfil()->map(fn ($p) => [$p->profil, $profil[$p->profil]['keterangan'] ?? '', (int) $p->total, (int) $p->terpakai, (int) $p->total - (int) $p->terpakai])->all()),
+            new TabelSheet('Per profil', ['Profil', 'Keterangan', 'Voucher', 'Terpakai', 'Belum'], $l->perProfil()->map(fn ($p) => [$p->profil, $profil[$p->profil] ?? '', (int) $p->total, (int) $p->terpakai, (int) $p->total - (int) $p->terpakai])->all()),
             // Sheet 3: per pembuat
             new TabelSheet('Per petugas pembuat', ['Petugas', 'Permintaan (batch)', 'Voucher', 'Terpakai'], $l->perPembuat()->map(fn ($p) => [$p->nama, (int) $p->batch, (int) $p->total, (int) $p->terpakai])->all()),
             // Sheet 4: tren per hari / minggu / bulan

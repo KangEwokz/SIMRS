@@ -292,8 +292,14 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 - `ssh_password` disimpan **terenkripsi** dan disembunyikan dari keluaran
 - `unit_id`, `asset_id` (boleh kosong)
 
+**profil_voucher** (migration `2026_12_10_000001`, model `app/Models/ProfilVoucher.php`, langkah 13.7 — pengganti konstanta `VoucherHotspotService::PROFIL`)
+- `nama` (unik, sama persis dengan user profile hotspot di MikroTik, tidak bisa diubah), `awalan` (unik, 2–5 huruf kecil → username `pnd-XXXXX`), `batas_waktu` (format MikroTik, mis. `3d`, `4h`, `1d12h`), `keterangan`, `urutan`, `is_active`, softDeletes
+- Isi awal: PANDU `pnd` 3d, HALAYAK UMUM `umm` 4h, TAMU AULA `aul` 8h. Label kartu = nama dengan spasi diganti `_`
+- Nama, awalan, batas waktu ikut masuk ke perintah SSH MikroTik → format dibatasi pola `ProfilVoucher::POLA_*` (di Form Request **dan** dicek ulang di `VoucherHotspotService::buat()`)
+
 **voucher_hotspot** (pengganti `hotspot_vouchers`)
 - `perangkat_jaringan_id` (restrict), `kode_batch`, profil, no. MR, `pertama_dipakai_at`, `created_by`
+- `profil`, `label_profil`, `batas_waktu` = **salinan** dari profil saat voucher dibuat (tanpa kunci tamu), jadi mengubah / menonaktifkan profil tidak mengubah riwayat & laporan lama
 
 **peringatan_klien** (pengganti `client_alerts`)
 - mode sekali/terus, status aktif/dibaca/dihentikan. API mengirim nilai lama (once/persistent, active/read/stopped) lewat `PeringatanKlien::untukAgent()` supaya agent lama tetap paham
@@ -381,7 +387,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 

@@ -56,7 +56,7 @@ class LaporanVoucher
         ];
     }
 
-    // Per profil (PANDU / HALAYAK UMUM / TAMU AULA)
+    // Per profil (nama profil tersimpan di setiap voucher, mis. PANDU / HALAYAK UMUM / TAMU AULA)
     public function perProfil(): Collection
     {
         // GROUP BY profil

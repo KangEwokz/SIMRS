@@ -59,8 +59,9 @@
                         </x-isian-pilihan>
                         {{-- Profil --}}
                         <x-isian-pilihan label="Profil" name="profil" required>
-                            @foreach ($profil as $kode => $p)
-                                <option value="{{ $kode }}" @selected(old('profil') === $kode)>{{ $kode }} — {{ $p['keterangan'] }}</option>
+                            {{-- Profil aktif dari Master Data › Profil voucher --}}
+                            @foreach ($profil as $p)
+                                <option value="{{ $p->nama }}" @selected(old('profil') === $p->nama)>{{ $p->nama }} — {{ $p->keterangan ?: 'aktif '.\App\Models\ProfilVoucher::labelBatas($p->batas_waktu) }}</option>
                             @endforeach
                         </x-isian-pilihan>
                         {{-- No. MR + jumlah --}}
@@ -102,8 +103,9 @@
                 {{-- Profil --}}
                 <x-select name="profil" aria-label="Profil">
                     <option value="">Semua profil</option>
-                    @foreach ($profil as $kode => $p)
-                        <option value="{{ $kode }}" @selected(request('profil') === $kode)>{{ $kode }}</option>
+                    {{-- Semua profil (termasuk nonaktif) supaya riwayat lama tetap bisa disaring --}}
+                    @foreach ($semuaProfil as $p)
+                        <option value="{{ $p->nama }}" @selected(request('profil') === $p->nama)>{{ $p->nama }}{{ $p->is_active ? '' : ' (nonaktif)' }}</option>
                     @endforeach
                 </x-select>
                 {{-- Status pakai --}}

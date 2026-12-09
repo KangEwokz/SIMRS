@@ -252,7 +252,8 @@ Supaya tidak rancu, ada dua sudut pandang:
 
 ### 6.5 Voucher Hotspot
 
-- Buat voucher di MikroTik (profil PANDU / HALAYAK UMUM / TAMU AULA, no. MR pasien), cetak kartu PDF, hapus, cek pemakaian lewat tombol (halaman tidak menyambung ke MikroTik saat dibuka).
+- Buat voucher di MikroTik (profil dari **Master Data › Profil voucher**, isi awal PANDU / HALAYAK UMUM / TAMU AULA; no. MR pasien), cetak kartu PDF, hapus, cek pemakaian lewat tombol (halaman tidak menyambung ke MikroTik saat dibuka).
+- **Profil voucher** (langkah 13.7) diatur Admin di Master Data: nama profil (harus sama persis dengan user profile di MikroTik, tidak bisa diubah setelah dibuat), awalan username 2–5 huruf, batas waktu format MikroTik (`3d`, `4h`, `1d12h`), keterangan, urutan. Profil nonaktif tidak bisa dipilih, tetapi riwayat & filternya tetap ada. Minimal satu profil aktif. Mengubah profil tidak mengubah voucher yang sudah dibuat.
 - Password voucher tidak pernah ditampilkan di laporan.
 
 ### 6.6 Pengaturan Agent

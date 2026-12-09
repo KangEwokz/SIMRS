@@ -7,6 +7,8 @@ namespace Modules\Voucher\Http\Controllers;
 use App\Http\Controllers\Controller;
 // Model perangkat jaringan
 use Modules\Monitoring\Models\PerangkatJaringan;
+// Master profil voucher (langkah 13.7)
+use App\Models\ProfilVoucher;
 // Validasi form voucher
 use Modules\Voucher\Http\Requests\VoucherRequest;
 // Model voucher
@@ -40,6 +42,8 @@ class VoucherController extends Controller
     {
         // MikroTik aktif untuk pilihan form & filter
         $daftarMikrotik = PerangkatJaringan::where('kategori', 'mikrotik')->where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'alamat_ip', 'hotspot_server', 'ssh_password']);
+        // Semua profil (termasuk nonaktif, untuk filter riwayat), urut tampil — 1 query kecil
+        $semuaProfil = ProfilVoucher::orderBy('urutan')->orderBy('nama')->get();
         // MikroTik terpilih (filter), bawaan semua
         $perangkatId = $request->integer('perangkat') ?: null;
 
@@ -50,7 +54,7 @@ class VoucherController extends Controller
             // Saring MikroTik
             ->when($perangkatId, fn ($q) => $q->where('perangkat_jaringan_id', $perangkatId))
             // Saring profil
-            ->when(array_key_exists((string) $request->query('profil'), VoucherHotspotService::PROFIL), fn ($q) => $q->where('profil', $request->query('profil')))
+            ->when($semuaProfil->contains('nama', (string) $request->query('profil')), fn ($q) => $q->where('profil', $request->query('profil')))
             // Saring status pakai
             ->when($request->query('pakai') === 'belum', fn ($q) => $q->whereNull('pertama_dipakai_at'))
             ->when($request->query('pakai') === 'sudah', fn ($q) => $q->whereNotNull('pertama_dipakai_at'))
@@ -70,8 +74,10 @@ class VoucherController extends Controller
             'daftarMikrotik' => $daftarMikrotik,
             // Voucher
             'daftar' => $daftar,
-            // Profil
-            'profil' => VoucherHotspotService::PROFIL,
+            // Profil aktif untuk form buat voucher
+            'profil' => $semuaProfil->where('is_active', true)->values(),
+            // Semua profil untuk filter daftar
+            'semuaProfil' => $semuaProfil,
             // Batch baru
             'batchBaru' => $batchBaru,
         ]);
