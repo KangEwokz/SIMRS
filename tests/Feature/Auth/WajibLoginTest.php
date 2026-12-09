@@ -59,6 +59,17 @@ class WajibLoginTest extends TestCase
         $this->get('/login')->assertDontSee('Akses ditolak');
     }
 
+    // Baru membuka aplikasi (alamat utama / dashboard) tanpa login: ke halaman login TANPA alert
+    public function test_halaman_awal_tanpa_alert(): void
+    {
+        // Alamat utama: dialihkan ke dashboard
+        $this->get('/')->assertRedirect('/dashboard');
+        // Dashboard tanpa login: ke login tanpa pesan alert
+        $this->get('/dashboard')->assertRedirect('/login')->assertSessionMissing('akses_ditolak');
+        // Halaman login bersih tanpa alert
+        $this->get('/login')->assertOk()->assertDontSee('Akses ditolak');
+    }
+
     // /up dan storage/{path} bawaan Laravel sudah dimatikan (keamanan 9 Des 2026)
     public function test_up_dan_storage_bawaan_tidak_ada(): void
     {
