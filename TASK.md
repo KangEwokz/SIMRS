@@ -30,7 +30,7 @@ Sudah dikerjakan di langkah ini (9 Des 2026), menunggu pengecekan Mas Rahman:
 
 ### 2.1 Menuju go-live (urutan wajib)
 
-Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **setiap halaman < 500 ms**. Urutan: Tahap 9 → Tahap 10 → 8.1–8.4 → R8.
+Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **setiap halaman < 500 ms**. Urutan: Tahap 9 → Tahap 10 → **Tahap 13 (lihat 2.2)** → 8.1–8.4 → R8.
 
 - [ ] **Review gabungan Tahap 2–7** (R2–R7 digabung, lihat 3.3)
 - [ ] **8.0** Pindah ke PostgreSQL — sudah dibuat 29 Nov 2026, menunggu persetujuan
@@ -52,6 +52,8 @@ Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **
 
 ### 2.2 Tahap 13 — Fleksibilitas: Parameter, Master Data, Pengaturan (direncanakan 9 Des 2026)
 
+Tahap ini adalah **bagian dari review manual Mas Rahman** (masukan saat mencoba aplikasi), dan **dikerjakan sebelum deploy 8.3**. Setelah selesai, semua tetap di-review ulang.
+
 Tujuan: hal yang sering berubah bisa diatur admin dari layar, tanpa mengubah kode. Aturan pembagiannya ada di **ARCHITECTURE.md bagian 11**. Syarat setiap langkah: **tidak menambah beban sistem** (dibaca dari cache, tanpa query tambahan per halaman).
 
 Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
@@ -63,7 +65,6 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [ ] Dipakai di: halaman login, sidebar, header HP, judul tab browser, nama saat dipasang di HP, ikon tab (favicon)
 - [ ] **13.2 Kolom `kelompok` di Setting Parameter**: parameter tampil per bagian (Umum / Login & Keamanan / Surat / Unggahan / Monitoring), supaya rapi sebelum parameter bertambah
 - [ ] **13.3 Parameter umum**
-  - [ ] Jam shift pagi & siang (sekarang 07:00–14:00, 14:00–21:00 di `config/worklog.php`)
   - [ ] Batas salah password sebelum diblokir sementara (sekarang 5 kali)
   - [ ] Lama penyimpanan log audit (sekarang 1 bulan)
   - [ ] Waktu tunggu konfirmasi login satu perangkat (sekarang 5 menit)
@@ -76,13 +77,14 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [ ] Kecepatan muat ulang data (sekarang 15 detik / 1 jam)
   - [ ] Rentang Riwayat DNS (120 menit) & batas penerima log dianggap mati (180 detik)
   - [ ] IP yang dilindungi, tidak boleh diblokir (sekarang 10.11.12.1, 10.10.10.1)
-- [ ] **13.6 Master Data Profil Voucher** (tabel baru): nama profil, awalan kode, masa berlaku. Sekarang PANDU / HALAYAK UMUM / TAMU AULA tertulis di 3 file kode
-- [ ] **13.7 Master Data Kamus Platform Monitoring** (tabel baru): nama, kategori, warna, kata kunci domain; termasuk daftar domain yang diabaikan & daftar DNS terenkripsi (DoH)
+- [ ] **13.6 Master Data Shift** (tabel baru, diputuskan 9 Des 2026 supaya shift bisa ditambah, mis. shift malam): nama, jam mulai, jam selesai (boleh melewati tengah malam), urutan, aktif. Sekarang shift adalah enum `App\Enums\Shift` + jam di `config/worklog.php`. Data lama (`pagi` / `siang`) tetap terbaca lewat kode shift, tanpa mengubah isi data lama
+- [ ] **13.7 Master Data Profil Voucher** (tabel baru): nama profil, awalan kode, masa berlaku. Sekarang PANDU / HALAYAK UMUM / TAMU AULA tertulis di 3 file kode
+- [ ] **13.8 Master Data Kamus Platform Monitoring** (tabel baru): nama, kategori, warna, kata kunci domain; termasuk daftar domain yang diabaikan & daftar DNS terenkripsi (DoH)
 - [ ] **R13** Review Tahap 13 oleh Mas Rahman
 
-Yang masih perlu diputuskan Mas Rahman:
-- [ ] Shift: tetap 2 (cukup parameter, langkah 13.3) atau mungkin bertambah, mis. shift malam (jadi master data)?
-- [ ] Posisi Tahap 13 terhadap go-live: dikerjakan sebelum atau sesudah deploy 8.3?
+Keputusan Mas Rahman (9 Des 2026):
+- [x] Shift dijadikan **master data** supaya bisa ditambah (langkah 13.6)
+- [x] Tahap 13 dikerjakan **sebelum** deploy 8.3
 
 **Sengaja TIDAK dijadikan parameter** (tetap di `.env` / kode, alasan di ARCHITECTURE.md 11.3): password & kunci rahasia, kredensial MikroTik/database, folder & port penerima log DNS, alur status tiket, rumus rekap, pola penomoran, logika hak akses, deteksi serangan, tata letak PDF.
 
