@@ -17,7 +17,7 @@
     <x-master.tab />
 
     {{-- Penjelasan singkat kegunaan master ini --}}
-    <p class="mb-4 text-sm text-teks-sekunder">Tanggal merah nasional / cuti bersama saat IT libur. Shift di tanggal ini dan setiap hari <strong>Minggu</strong> (otomatis, tidak perlu dicatat) tidak dihitung di kepatuhan Pekerjaan Rutin, kecuali shift itu tetap diisi. Isi setiap awal tahun dari kalender pemerintah.</p>
+    <p class="mb-4 text-sm text-teks-sekunder">Tanggal merah nasional / cuti bersama saat IT libur. Jadwal morning check di tanggal ini dan setiap hari <strong>Minggu</strong> (otomatis, tidak perlu dicatat) tidak dihitung di kepatuhan Pekerjaan Rutin, kecuali jadwal itu tetap diisi. Isi setiap awal tahun dari kalender pemerintah.</p>
 
     {{-- Kartu berisi filter, tabel, dan pagination --}}
     <x-kartu :padding="false">

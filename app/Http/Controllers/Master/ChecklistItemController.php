@@ -83,7 +83,7 @@ class ChecklistItemController extends Controller
         $checklistItem->update(['is_active' => ! $checklistItem->is_active]);
 
         // Teks hasil untuk pesan
-        $hasil = $checklistItem->is_active ? 'diaktifkan kembali' : 'dinonaktifkan (tidak muncul di checklist shift)';
+        $hasil = $checklistItem->is_active ? 'diaktifkan kembali' : 'dinonaktifkan (tidak muncul di checklist Pekerjaan Rutin)';
 
         // Kembali ke halaman sebelumnya dengan pesan sukses
         return back()->with('sukses', "Item checklist {$hasil}.");

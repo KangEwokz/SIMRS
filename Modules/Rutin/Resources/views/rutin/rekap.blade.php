@@ -24,19 +24,19 @@
     <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {{-- Persen kepatuhan --}}
         <x-kpi label="Kepatuhan" :keterangan="$rekap['ringkasan']['itemSelesai'].' dari '.$rekap['ringkasan']['itemSeharusnya'].' item tercentang'">{{ $rekap['ringkasan']['persen'] }}%</x-kpi>
-        {{-- Shift lengkap --}}
-        <x-kpi label="Shift lengkap" :keterangan="'dari '.$rekap['ringkasan']['shiftSelesai'].' shift yang sudah lewat'">{{ $rekap['ringkasan']['lengkap'] }}</x-kpi>
-        {{-- Shift terlewat --}}
-        <x-kpi label="Shift terlewat" keterangan="tidak ada item dicentang"><span class="text-rusak">{{ $rekap['ringkasan']['terlewat'] }}</span></x-kpi>
+        {{-- Jadwal lengkap --}}
+        <x-kpi label="Jadwal lengkap" :keterangan="'dari '.$rekap['ringkasan']['jadwalSelesai'].' jadwal yang sudah lewat'">{{ $rekap['ringkasan']['lengkap'] }}</x-kpi>
+        {{-- Jadwal terlewat --}}
+        <x-kpi label="Jadwal terlewat" keterangan="tidak ada item dicentang"><span class="text-rusak">{{ $rekap['ringkasan']['terlewat'] }}</span></x-kpi>
         {{-- Jumlah item checklist --}}
-        <x-kpi label="Item checklist aktif" keterangan="per shift">{{ $rekap['totalItem'] }}</x-kpi>
+        <x-kpi label="Item checklist aktif" keterangan="per jadwal">{{ $rekap['totalItem'] }}</x-kpi>
     </section>
 
     {{-- Grid sebulan --}}
     <x-kartu>
         {{-- Judul --}}
-        <h2 class="mb-4 text-base font-bold">Kepatuhan per shift, {{ $bulan->translatedFormat('F Y') }}</h2>
-        {{-- Grid shift × tanggal --}}
+        <h2 class="mb-4 text-base font-bold">Kepatuhan per jadwal, {{ $bulan->translatedFormat('F Y') }}</h2>
+        {{-- Grid jadwal × tanggal --}}
         @include('rutin::rutin._grid', ['rekap' => $rekap])
     </x-kartu>
 </x-app-layout>

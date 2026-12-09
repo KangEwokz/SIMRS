@@ -85,6 +85,8 @@ Route::middleware('auth')->group(function () {
             'jenis-backup' => [JenisBackupController::class, 'jenis_backup', 'master_jenis_backup'],
             // /master/hari-libur (R10 6 Des 2026)
             'hari-libur' => [HariLiburController::class, 'hari_libur', 'master_hari_libur'],
+            // /master/jadwal-morning-check (langkah 13.6, pengganti enum Shift)
+            'jadwal-morning-check' => [\App\Http\Controllers\Master\JadwalMorningCheckController::class, 'jadwal_morning_check', 'master_jadwal_morning_check'],
             // /master/jenis-surat (modul Surat Keluar, R10 6 Des 2026)
             'jenis-surat' => [\App\Http\Controllers\Master\JenisSuratController::class, 'jenis_surat', 'master_jenis_surat'],
             // /master/kelompok-spo (modul SPO, langkah 12.1)

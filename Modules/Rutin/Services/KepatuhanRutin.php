@@ -3,8 +3,8 @@
 // Lokasi class layanan (service) aplikasi
 namespace Modules\Rutin\Services;
 
-// Enum shift
-use App\Enums\Shift;
+// Master jadwal morning check (langkah 13.6)
+use App\Models\JadwalMorningCheck;
 // Model item checklist
 use App\Models\ChecklistItem;
 // Master hari libur (tanggal merah / cuti bersama)
@@ -14,10 +14,10 @@ use Modules\Rutin\Models\MorningCheck;
 // Helper tanggal
 use Illuminate\Support\Carbon;
 
-// Hitung rekap kepatuhan checklist pekerjaan rutin per tanggal × shift.
-// Status sel: lengkap / sebagian / terlewat / berjalan (shift sedang berlangsung) / belum (belum waktunya) /
+// Hitung rekap kepatuhan checklist pekerjaan rutin per tanggal × jadwal (hanya jadwal AKTIF di Master Data › Jadwal morning check).
+// Status sel: lengkap / sebagian / terlewat / berjalan (jadwal sedang berlangsung) / belum (belum waktunya) /
 // libur (hari Minggu atau tanggal di master Hari Libur dan TIDAK ada item dicentang; tidak dihitung seharusnya, R10 6 Des 2026).
-// Shift libur yang tetap diisi dihitung seperti shift biasa (lengkap / sebagian), jadi kerja saat libur tetap tercatat.
+// Jadwal libur yang tetap diisi dihitung seperti jadwal biasa (lengkap / sebagian), jadi kerja saat libur tetap tercatat.
 class KepatuhanRutin
 {
     // Jumlah item checklist aktif (patokan "lengkap")
@@ -30,7 +30,7 @@ class KepatuhanRutin
         $this->totalItem = ChecklistItem::aktif()->count();
     }
 
-    // Rekap untuk rentang tanggal: ['hari' => [Carbon...], 'baris' => [shift => [sel...]], 'ringkasan' => [...]]
+    // Rekap untuk rentang tanggal: ['hari' => [Carbon...], 'jadwal' => Collection, 'baris' => [kode jadwal => [sel...]], 'ringkasan' => [...]]
     public function rentang(Carbon $awal, Carbon $akhir): array
     {
         // Normalisasi ke awal hari
@@ -38,20 +38,23 @@ class KepatuhanRutin
         // Normalisasi ke awal hari
         $akhir = $akhir->copy()->startOfDay();
 
-        // Jumlah item selesai per tanggal + shift (GROUP BY di database), kunci "YYYY-MM-DD|shift"
+        // Jadwal aktif, urut tampil (dari cache, tanpa query)
+        $daftarJadwal = JadwalMorningCheck::daftar();
+
+        // Jumlah item selesai per tanggal + jadwal (GROUP BY di database), kunci "YYYY-MM-DD|id jadwal"
         $jumlah = MorningCheck::query()->toBase()
             // Hanya yang dicentang
             ->where('status', 'selesai')
             // Rentang tanggal
             ->whereBetween('tanggal', [$awal->toDateString(), $akhir->toDateString()])
-            // Tanggal, shift, jumlah (kolom tanggal sudah bertipe date, tidak perlu DATE())
-            ->selectRaw('tanggal AS tgl, shift, COUNT(*) AS jumlah')
-            // Kelompokkan per tanggal + shift
-            ->groupBy('tanggal', 'shift')
+            // Tanggal, jadwal, jumlah (kolom tanggal sudah bertipe date, tidak perlu DATE())
+            ->selectRaw('tanggal AS tgl, jadwal_morning_check_id AS jadwal, COUNT(*) AS jumlah')
+            // Kelompokkan per tanggal + jadwal
+            ->groupBy('tanggal', 'jadwal_morning_check_id')
             // Ambil hasil
             ->get()
             // Ubah jadi [kunci => jumlah]
-            ->mapWithKeys(fn ($r) => [$r->tgl.'|'.$r->shift => (int) $r->jumlah]);
+            ->mapWithKeys(fn ($r) => [$r->tgl.'|'.$r->jadwal => (int) $r->jumlah]);
 
         // Hari libur dalam rentang: [Y-m-d => keterangan] (Minggu otomatis + master Hari Libur, 1 query)
         $libur = HariLibur::peta($awal, $akhir);
@@ -66,25 +69,25 @@ class KepatuhanRutin
 
         // Waktu sekarang
         $sekarang = now();
-        // Hari ini & kemarin (teks): sebelum kemarin semua shift pasti sudah selesai, setelah hari ini pasti belum,
-        // jadi jam shift (2 objek Carbon per sel) hanya dihitung untuk kemarin & hari ini (rentang setahun tetap ringan)
+        // Hari ini & kemarin (teks): sebelum kemarin semua jadwal pasti sudah selesai, setelah hari ini pasti belum,
+        // jadi jam jadwal (2 objek Carbon per sel) hanya dihitung untuk kemarin & hari ini (rentang setahun tetap ringan)
         $hariIni = $sekarang->toDateString();
-        // Kemarin (shift lewat tengah malam selesai di hari berikutnya)
+        // Kemarin (jadwal lewat tengah malam selesai di hari berikutnya)
         $kemarin = $sekarang->copy()->subDay()->toDateString();
         // Penghitung ringkasan
-        $ringkasan = ['itemSelesai' => 0, 'itemSeharusnya' => 0, 'terlewat' => 0, 'lengkap' => 0, 'shiftSelesai' => 0, 'libur' => 0];
-        // Baris per shift
+        $ringkasan = ['itemSelesai' => 0, 'itemSeharusnya' => 0, 'terlewat' => 0, 'lengkap' => 0, 'jadwalSelesai' => 0, 'libur' => 0];
+        // Baris per jadwal
         $baris = [];
 
-        // Ulangi setiap shift
-        foreach (Shift::cases() as $shift) {
+        // Ulangi setiap jadwal aktif
+        foreach ($daftarJadwal as $jadwal) {
             // Ulangi setiap hari
             foreach ($hari as $tgl) {
                 // Tanggal sebagai teks
                 $teks = $tgl->toDateString();
-                // Jumlah centang tanggal + shift ini
-                $n = $jumlah[$teks.'|'.$shift->value] ?? 0;
-                // Perlu cek jam shift hanya untuk kemarin & hari ini
+                // Jumlah centang tanggal + jadwal ini
+                $n = $jumlah[$teks.'|'.$jadwal->id] ?? 0;
+                // Perlu cek jam jadwal hanya untuk kemarin & hari ini
                 $cekJam = $teks >= $kemarin && $teks <= $hariIni;
 
                 // Keterangan libur tanggal ini (null = hari kerja)
@@ -96,10 +99,10 @@ class KepatuhanRutin
                     $ketLibur !== null && $n === 0 => 'libur',
                     // Hari yang akan datang: belum dimulai
                     $teks > $hariIni => 'belum',
-                    // Shift belum dimulai
-                    $cekJam && $shift->mulaiPada($tgl)->greaterThan($sekarang) => 'belum',
-                    // Shift sedang berjalan
-                    $cekJam && $shift->selesaiPada($tgl)->greaterThan($sekarang) => 'berjalan',
+                    // Jadwal belum dimulai
+                    $cekJam && $jadwal->mulaiPada($tgl)->greaterThan($sekarang) => 'belum',
+                    // Jadwal sedang berjalan
+                    $cekJam && $jadwal->selesaiPada($tgl)->greaterThan($sekarang) => 'berjalan',
                     // Semua item dicentang
                     $this->totalItem > 0 && $n >= $this->totalItem => 'lengkap',
                     // Sebagian dicentang
@@ -108,27 +111,27 @@ class KepatuhanRutin
                     default => 'terlewat',
                 };
 
-                // Shift yang sudah lewat ikut dihitung di ringkasan
+                // Jadwal yang sudah lewat ikut dihitung di ringkasan
                 if (in_array($status, ['lengkap', 'sebagian', 'terlewat'], true)) {
                     // Item tercentang (maksimal total item)
                     $ringkasan['itemSelesai'] += min($n, $this->totalItem);
                     // Item yang seharusnya dicentang
                     $ringkasan['itemSeharusnya'] += $this->totalItem;
-                    // Jumlah shift yang sudah lewat
-                    $ringkasan['shiftSelesai']++;
-                    // Shift terlewat
+                    // Jumlah jadwal yang sudah lewat
+                    $ringkasan['jadwalSelesai']++;
+                    // Jadwal terlewat
                     $ringkasan['terlewat'] += $status === 'terlewat' ? 1 : 0;
-                    // Shift lengkap
+                    // Jadwal lengkap
                     $ringkasan['lengkap'] += $status === 'lengkap' ? 1 : 0;
                 }
-                // Shift libur yang sudah lewat (kosong, tidak dihitung) untuk keterangan
+                // Jadwal libur yang sudah lewat (kosong, tidak dihitung) untuk keterangan
                 if ($status === 'libur' && $teks <= $hariIni) {
                     // Tambah penghitung
                     $ringkasan['libur']++;
                 }
 
                 // Simpan sel
-                $baris[$shift->value][] = ['tanggal' => $tgl, 'jumlah' => $n, 'status' => $status, 'libur' => $ketLibur];
+                $baris[$jadwal->kode][] = ['tanggal' => $tgl, 'jumlah' => $n, 'status' => $status, 'libur' => $ketLibur];
             }
         }
 
@@ -136,6 +139,6 @@ class KepatuhanRutin
         $ringkasan['persen'] = $ringkasan['itemSeharusnya'] ? (int) round($ringkasan['itemSelesai'] / $ringkasan['itemSeharusnya'] * 100) : 0;
 
         // Kembalikan semua data rekap
-        return ['hari' => $hari, 'baris' => $baris, 'ringkasan' => $ringkasan, 'totalItem' => $this->totalItem, 'libur' => $libur];
+        return ['hari' => $hari, 'jadwal' => $daftarJadwal, 'baris' => $baris, 'ringkasan' => $ringkasan, 'totalItem' => $this->totalItem, 'libur' => $libur];
     }
 }

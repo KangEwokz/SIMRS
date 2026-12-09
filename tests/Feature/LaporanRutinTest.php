@@ -31,7 +31,7 @@ class LaporanRutinTest extends TestCase
     {
         // Persiapan bawaan Laravel
         parent::setUp();
-        // Kunci waktu: 20 Nov 2026 16.00 (shift siang sedang berjalan)
+        // Kunci waktu: 20 Nov 2026 16.00 (jadwal siang sedang berjalan)
         Carbon::setTestNow('2026-11-20 16:00:00');
         // Data master + akun
         $this->seed(\Database\Seeders\MasterDataSeeder::class);
@@ -58,7 +58,7 @@ class LaporanRutinTest extends TestCase
         // Item checklist
         $item = \App\Models\ChecklistItem::orderBy('urutan')->value('id');
         // Pencatat centang
-        $catat = fn ($p, $tgl, $shift, $status = 'selesai') => MorningCheck::create(['tanggal' => $tgl, 'shift' => $shift, 'checklist_item_id' => $item, 'status' => $status, 'petugas_id' => $p, 'jam' => '08:00:00']);
+        $catat = fn ($p, $tgl, $kode, $status = 'selesai') => MorningCheck::create(['tanggal' => $tgl, 'jadwal_morning_check_id' => \App\Models\JadwalMorningCheck::dariKode($kode)->id, 'checklist_item_id' => $item, 'status' => $status, 'petugas_id' => $p, 'jam' => '08:00:00']);
         // PTG-02: 2 & 3 Nov + Minggu 8 Nov (kerja saat libur tetap dihitung)
         $catat($p2, '2026-11-02', 'pagi');
         // Hari kedua
@@ -104,17 +104,17 @@ class LaporanRutinTest extends TestCase
         // Total per item sama dengan pembanding
         $this->assertSame($selesai, (int) $l->perItem()->sum('jumlah'));
 
-        // Ringkasan: shift lewat = 19 hari × 2 shift + pagi tanggal 20 = 39
+        // Ringkasan: jadwal lewat = 19 hari × 2 jadwal + pagi tanggal 20 = 39
         $r = $l->ringkasan();
-        // Jumlah shift yang sudah lewat
-        $this->assertSame(39, $r['shiftSelesai']);
-        // Lengkap + sebagian + terlewat = shift lewat
+        // Jumlah jadwal yang sudah lewat
+        $this->assertSame(39, $r['jadwalSelesai']);
+        // Lengkap + sebagian + terlewat = jadwal lewat
         $this->assertSame(39, $r['lengkap'] + $r['sebagian'] + $r['terlewat']);
-        // Daftar shift terlewat sama dengan angka ringkasan
-        $this->assertSame($r['terlewat'], $l->shiftTerlewat()->count());
-        // Setiap item: seharusnya = shift lewat
+        // Daftar jadwal terlewat sama dengan angka ringkasan
+        $this->assertSame($r['terlewat'], $l->jadwalTerlewat()->count());
+        // Setiap item: seharusnya = jadwal lewat
         $this->assertSame([39], $l->perItem()->pluck('seharusnya')->unique()->values()->all());
-        // Tren per hari: jumlah item & shift sama dengan ringkasan
+        // Tren per hari: jumlah item & jadwal sama dengan ringkasan
         $this->assertSame([$r['itemSelesai'], $r['itemSeharusnya'], $r['lengkap'], $r['terlewat']], [$l->tren()->sum('itemSelesai'), $l->tren()->sum('itemSeharusnya'), $l->tren()->sum('lengkap'), $l->tren()->sum('terlewat')]);
 
         // Rentang setahun (langkah 10.11): tren per bulan, angka tetap sama dengan ringkasan, persen dihitung ulang dari total
@@ -123,7 +123,7 @@ class LaporanRutinTest extends TestCase
         $rt = $t->ringkasan();
         // 12 bulan
         $this->assertCount(12, $t->tren());
-        // Item & shift tren = ringkasan; persen = item selesai / seharusnya
+        // Item & jadwal tren = ringkasan; persen = item selesai / seharusnya
         $this->assertSame([$rt['itemSelesai'], $rt['itemSeharusnya'], (int) round($rt['itemSelesai'] / $rt['itemSeharusnya'] * 100)], [$t->tren()->sum('itemSelesai'), $t->tren()->sum('itemSeharusnya'), $rt['persen']]);
         // Baris selesai setahun = per petugas
         $this->assertSame(MorningCheck::where('status', 'selesai')->whereBetween('tanggal', ['2026-01-01', '2026-12-31'])->count(), (int) $t->perItem()->sum('jumlah'));
@@ -181,8 +181,8 @@ class LaporanRutinTest extends TestCase
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per SDM', 'Kepatuhan harian', 'Tren per hari', 'Per item checklist', 'Shift terlewat', 'Temuan per unit', 'Daftar temuan'], $buku->getSheetNames());
-        // Kepatuhan harian: 30 hari × 2 shift + 1 baris judul
+        $this->assertSame(['Ringkasan', 'Per SDM', 'Kepatuhan harian', 'Tren per hari', 'Per item checklist', 'Jadwal terlewat', 'Temuan per unit', 'Daftar temuan'], $buku->getSheetNames());
+        // Kepatuhan harian: 30 hari × 2 jadwal + 1 baris judul
         $this->assertSame(61, $buku->getSheetByName('Kepatuhan harian')->getHighestDataRow());
 
         // PDF

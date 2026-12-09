@@ -1,7 +1,7 @@
 {{--
-    Grid kepatuhan shift × hari (sesuai mockup). Variabel: $rekap (hasil KepatuhanRutin::rentang)
+    Grid kepatuhan jadwal × hari (sesuai mockup). Variabel: $rekap (hasil KepatuhanRutin::rentang)
 --}}
-@use('App\Enums\Shift')
+@use('App\Models\JadwalMorningCheck')
 @php
     // Warna dan teks setiap status sel
     $gaya = [
@@ -22,6 +22,8 @@
     $label = ['lengkap' => 'lengkap', 'sebagian' => 'sebagian', 'terlewat' => 'terlewat', 'berjalan' => 'sedang berjalan', 'belum' => 'belum waktunya', 'libur' => 'libur'];
     // Jumlah kolom hari
     $jumlahHari = count($rekap['hari']);
+    // Tanggal jadwal yang sedang berjalan (dihitung sekali, bukan per kolom)
+    $hariIniJadwal = JadwalMorningCheck::tanggalUntuk();
 @endphp
 
 {{-- Keterangan warna --}}
@@ -50,19 +52,19 @@
             <span></span>
             {{-- Satu judul per hari; hari ini tosca --}}
             @foreach ($rekap['hari'] as $tgl)
-                <span title="{{ $rekap['libur'][$tgl->toDateString()] ?? '' }}" class="text-center text-xs font-semibold {{ $tgl->isSameDay(Shift::tanggalUntuk()) ? 'text-aksen' : (isset($rekap['libur'][$tgl->toDateString()]) ? 'text-rusak' : 'text-teks-sekunder') }}">{{ $jumlahHari > 10 ? $tgl->format('j') : $tgl->translatedFormat('D j') }}</span>
+                <span title="{{ $rekap['libur'][$tgl->toDateString()] ?? '' }}" class="text-center text-xs font-semibold {{ $tgl->isSameDay($hariIniJadwal) ? 'text-aksen' : (isset($rekap['libur'][$tgl->toDateString()]) ? 'text-rusak' : 'text-teks-sekunder') }}">{{ $jumlahHari > 10 ? $tgl->format('j') : $tgl->translatedFormat('D j') }}</span>
             @endforeach
         </div>
 
-        {{-- Satu baris per shift --}}
-        @foreach (Shift::cases() as $shift)
+        {{-- Satu baris per jadwal aktif (Master Data › Jadwal morning check) --}}
+        @foreach ($rekap['jadwal'] as $jadwal)
             <div class="mb-1.5 grid gap-1.5" style="grid-template-columns: 120px repeat({{ $jumlahHari }}, minmax(0, 1fr))">
-                {{-- Nama shift + jam --}}
-                <span class="self-center text-[13px] font-semibold">{{ $shift->label() }} <span class="font-normal text-teks-sekunder">{{ $shift->labelJam() }}</span></span>
+                {{-- Nama jadwal + jam --}}
+                <span class="self-center text-[13px] font-semibold">{{ $jadwal->label() }} <span class="font-normal text-teks-sekunder">{{ $jadwal->labelJam() }}</span></span>
                 {{-- Satu sel per hari --}}
-                @foreach ($rekap['baris'][$shift->value] as $sel)
+                @foreach ($rekap['baris'][$jadwal->kode] as $sel)
                     {{-- Sel berwarna sesuai status; title untuk keterangan saat kursor di atasnya --}}
-                    <div title="{{ $sel['tanggal']->translatedFormat('j M') }} · {{ $shift->label() }}: {{ $label[$sel['status']] }}{{ $sel['libur'] ? ' · libur: '.$sel['libur'] : '' }}"
+                    <div title="{{ $sel['tanggal']->translatedFormat('j M') }} · {{ $jadwal->label() }}: {{ $label[$sel['status']] }}{{ $sel['libur'] ? ' · libur: '.$sel['libur'] : '' }}"
                          class="flex h-11 items-center justify-center rounded-lg text-[13px] font-semibold tabular-nums {{ $gaya[$sel['status']] }}">
                         {{-- Belum waktunya: tanda strip; libur: "L"; lainnya jumlah/total --}}
                         {{ match ($sel['status']) { 'belum' => '–', 'libur' => 'L', default => $sel['jumlah'].'/'.$rekap['totalItem'] } }}
@@ -70,5 +72,9 @@
                 @endforeach
             </div>
         @endforeach
+        {{-- Belum ada jadwal aktif --}}
+        @if ($rekap['jadwal']->isEmpty())
+            <p class="py-3 text-sm text-teks-sekunder">Belum ada jadwal morning check yang aktif.</p>
+        @endif
     </div>
 </div>

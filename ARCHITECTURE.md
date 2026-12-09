@@ -174,6 +174,12 @@ Modules/<Modul>/
 **checklist_item** — item pekerjaan rutin
 - `nama`, `urutan`, `is_active`
 
+**jadwal_morning_check** (migration `2026_12_09_000008`, model `app/Models/JadwalMorningCheck.php`, langkah 13.6 — pengganti enum `App\Enums\Shift` + `config/worklog.php`)
+- `kode` (unik, dibuat otomatis dari nama, tidak berubah; dipakai di alamat `?jadwal=pagi`), `nama`, `jam_mulai`, `jam_selesai` (tipe `time`; selesai < mulai = lewat tengah malam), `urutan`, `is_active`, softDeletes
+- Isi awal: `pagi` 07:00–14:00, `siang` 14:00–21:00 (aktif), `malam` 21:00–07:00 (nonaktif)
+- Daftar jadwal aktif dibaca di setiap halaman (header), jadi disimpan di **cache file** + salinan memori per request (`JadwalMorningCheck::daftar()`), dibuang otomatis saat disimpan. Fungsi: `padaWaktu()`, `tanggalUntuk()`, `dariKode()`, `mulaiPada()`, `selesaiPada()`, `tumpangTindih()`
+- Sengaja tidak dinamai "shift": istilah itu disisakan untuk HRIS
+
 **hari_libur** (migration `2026_12_07_000001`, model `app/Models/HariLibur.php`)
 - `tanggal` (unik), `keterangan`, `is_active`, softDeletes
 - Tanggal merah / cuti bersama. Hari **Minggu otomatis libur** (tidak perlu dicatat)
@@ -220,9 +226,9 @@ Modules/<Modul>/
 ### 4.5 Pekerjaan rutin
 
 **morning_check**
-- `tanggal`, `jam`, `shift` (`pagi`, `siang`, `malam` — `malam` tidak dipakai lagi, kolom tetap 3 nilai supaya struktur sama dengan data lama), `petugas_id`, `checklist_item_id`
+- `tanggal`, `jam`, `jadwal_morning_check_id` → jadwal_morning_check (restrict; langkah 13.6 menggantikan kolom `shift` — isi lama `pagi`/`siang` dipindah sesuai kode), `petugas_id`, `checklist_item_id`
 - `status`: `selesai`, `belum`, `tidak_tercatat`
-- Unik: (tanggal, shift, checklist_item_id)
+- Unik: (tanggal, jadwal_morning_check_id, checklist_item_id)
 
 **morning_check_temuan**
 - `morning_check_id`, `unit_id`, `asset_id` (boleh kosong), `foto`, `keterangan`, `tiket_id` (tiket yang dibuat dari temuan, boleh kosong)
@@ -375,7 +381,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -611,8 +617,8 @@ Tujuannya supaya sistem **fleksibel**: hal yang sering berubah bisa diatur admin
 
 | Tempat | Bentuknya | Contoh | Yang mengubah |
 | --- | --- | --- | --- |
-| **Setting Parameter** | **Satu nilai**: angka, teks, Ya/Tidak, nama orang | Lama sesi, nama direktur, jam shift | Admin, lewat menu Setting Parameter |
-| **Master Data** | **Daftar** berisi banyak baris sejenis yang bisa ditambah atau dinonaktifkan | Unit, perangkat, hari libur, profil voucher | Admin, lewat menu Master Data |
+| **Setting Parameter** | **Satu nilai**: angka, teks, Ya/Tidak, nama orang | Lama sesi, nama direktur, batas unggahan | Admin, lewat menu Setting Parameter |
+| **Master Data** | **Daftar** berisi banyak baris sejenis yang bisa ditambah atau dinonaktifkan | Unit, perangkat, hari libur, jadwal morning check, profil voucher | Admin, lewat menu Master Data |
 | **Pengaturan khusus** | Nilai tunggal yang butuh **unggah berkas atau pratinjau**, jadi tidak cocok di kotak isian biasa. Datanya tetap disimpan di `setting_parameter` | Identitas Aplikasi (nama aplikasi, nama RS singkat, logo) | Admin, lewat menu di kelompok Pengaturan |
 | **Kode (backend)** | **Cara kerja**: alur, rumus, keamanan, bentuk tabel | Alur status tiket, rumus rekap, deteksi serangan | Programmer |
 

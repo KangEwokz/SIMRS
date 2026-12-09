@@ -153,7 +153,7 @@ class MigrasiWorklogTest extends TestCase
         // Checklist dobel digabung: 21 → 20, 23 → 24 (24 dipertahankan karena sudah selesai)
         $this->assertSame([20, 22, 24], DB::table('morning_check')->orderBy('id')->pluck('id')->all());
         // Waktu UTC diubah ke Asia/Jakarta
-        $this->assertDatabaseHas('morning_check', ['id' => 20, 'shift' => 'pagi', 'status' => 'selesai', 'created_at' => '2026-02-11 08:09:30']);
+        $this->assertDatabaseHas('morning_check', ['id' => 20, 'jadwal_morning_check_id' => \App\Models\JadwalMorningCheck::where('kode', 'pagi')->value('id'), 'status' => 'selesai', 'created_at' => '2026-02-11 08:09:30']);
         // Status kosong → tidak_tercatat
         $this->assertDatabaseHas('morning_check', ['id' => 22, 'status' => 'tidak_tercatat']);
         // Temuan ikut pindah ke baris yang dipertahankan

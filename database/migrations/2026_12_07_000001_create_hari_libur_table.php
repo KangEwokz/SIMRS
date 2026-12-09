@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 // Master Hari Libur (keputusan 6 Des 2026, R10): tanggal merah nasional / cuti bersama saat IT libur.
-// Shift di tanggal ini (dan hari Minggu, otomatis tanpa tabel) tidak dihitung "seharusnya" di kepatuhan Pekerjaan Rutin,
-// kecuali shift itu tetap diisi (kerja saat libur tetap tercatat). Diisi Administrator tiap awal tahun dari kalender pemerintah.
+// Jadwal morning check di tanggal ini (dan hari Minggu, otomatis tanpa tabel) tidak dihitung "seharusnya" di kepatuhan Pekerjaan Rutin,
+// kecuali jadwal itu tetap diisi (kerja saat libur tetap tercatat). Diisi Administrator tiap awal tahun dari kalender pemerintah.
 return new class extends Migration
 {
     // Dijalankan saat "php artisan migrate"

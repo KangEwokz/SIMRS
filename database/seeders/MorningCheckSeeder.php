@@ -3,8 +3,8 @@
 // Lokasi seeder di dalam aplikasi
 namespace Database\Seeders;
 
-// Enum shift
-use App\Enums\Shift;
+// Master jadwal morning check (dibuat oleh migration 13.6)
+use App\Models\JadwalMorningCheck;
 // Model-model yang dipakai
 use App\Models\ChecklistItem;
 use Modules\Rutin\Models\MorningCheck;
@@ -13,7 +13,7 @@ use App\Models\Petugas;
 use Illuminate\Database\Seeder;
 
 // Seeder checklist pekerjaan rutin 30 hari terakhir (CLAUDE.md bagian 9).
-// Sebagian besar shift lengkap, beberapa sebagian, dan 3 shift terlewat (tidak ada item dicentang).
+// Sebagian besar jadwal lengkap, beberapa sebagian, dan beberapa jadwal terlewat (tidak ada item dicentang).
 class MorningCheckSeeder extends Seeder
 {
     // Dijalankan saat "php artisan db:seed"
@@ -24,7 +24,7 @@ class MorningCheckSeeder extends Seeder
 
         // Item checklist aktif
         $items = ChecklistItem::aktif()->orderBy('urutan')->pluck('id');
-        // Petugas per shift: pagi Dedi, siang Siti
+        // Petugas per jadwal: pagi Dedi, siang Siti (jadwal lain: Dedi)
         $petugas = ['pagi' => 'PTG-02', 'siang' => 'PTG-03'];
         // Ubah kode petugas menjadi id
         $idPetugas = Petugas::pluck('id', 'kode');
@@ -36,29 +36,29 @@ class MorningCheckSeeder extends Seeder
             // Tanggal hari ke-h
             $tanggal = $sekarang->copy()->subDays($h)->startOfDay();
 
-            // Ulangi setiap shift
-            foreach (Shift::cases() as $shift) {
-                // Waktu mulai dan selesai shift ini
-                $mulai = $shift->mulaiPada($tanggal);
+            // Ulangi setiap jadwal aktif
+            foreach (JadwalMorningCheck::daftar() as $jadwal) {
+                // Waktu mulai jadwal ini
+                $mulai = $jadwal->mulaiPada($tanggal);
                 // Waktu selesai
-                $selesai = $shift->selesaiPada($tanggal);
+                $selesai = $jadwal->selesaiPada($tanggal);
 
-                // Shift yang belum dimulai: lewati
+                // Jadwal yang belum dimulai: lewati
                 if ($mulai->greaterThan($sekarang)) {
-                    // Lanjut ke shift berikutnya
+                    // Lanjut ke jadwal berikutnya
                     continue;
                 }
 
-                // Shift yang sedang berjalan: hanya 2 item pertama yang sudah dicek
+                // Jadwal yang sedang berjalan: hanya 2 item pertama yang sudah dicek
                 $berjalan = $selesai->greaterThan($sekarang);
-                // Angka acak untuk menentukan pola shift
+                // Angka acak untuk menentukan pola jadwal
                 $acak = mt_rand(1, 100);
                 // Pola: 3% terlewat, 10% sebagian, sisanya lengkap
                 $jumlahDicek = $berjalan ? min(2, $items->count()) : ($acak <= 3 ? 0 : ($acak <= 13 ? mt_rand(1, $items->count() - 1) : $items->count()));
 
                 // Centang item sebanyak jumlahDicek
                 foreach ($items->take($jumlahDicek) as $i => $itemId) {
-                    // Jam centang: 5–120 menit setelah shift mulai, tidak melewati waktu sekarang
+                    // Jam centang: 5–120 menit setelah jadwal mulai, tidak melewati waktu sekarang
                     $jam = $mulai->copy()->addMinutes(5 + $i * 7 + mt_rand(0, 110));
                     // Batasi tidak melewati sekarang
                     if ($jam->greaterThan($sekarang)) {
@@ -72,14 +72,14 @@ class MorningCheckSeeder extends Seeder
                         'created_at' => $jam,
                         // Waktu diubah = jam centang
                         'updated_at' => $jam,
-                        // Tanggal shift
+                        // Tanggal jadwal
                         'tanggal' => $tanggal->toDateString(),
                         // Jam centang
                         'jam' => $jam->format('H:i:s'),
-                        // Shift
-                        'shift' => $shift->value,
-                        // Petugas shift itu
-                        'petugas_id' => $idPetugas[$petugas[$shift->value]],
+                        // Jadwal
+                        'jadwal_morning_check_id' => $jadwal->id,
+                        // Petugas jadwal itu
+                        'petugas_id' => $idPetugas[$petugas[$jadwal->kode] ?? 'PTG-02'],
                         // Item
                         'checklist_item_id' => $itemId,
                         // Status selesai

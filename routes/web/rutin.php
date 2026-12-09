@@ -1,6 +1,6 @@
 <?php
 
-// ===== Route modul Rutin: checklist shift + temuan =====
+// ===== Route modul Rutin: checklist per jadwal + temuan =====
 // Dimuat dari routes/web.php. Controller-nya ada di Modules/Rutin/Http/Controllers.
 // Hak akses per fungsi dijaga middleware "akses:<modul>,<fungsi>" (config/akses.php)
 
@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 // Semua route modul ini butuh login
 Route::middleware('auth')->group(function () {
     // ===== Pekerjaan rutin =====
-    // Checklist per shift
+    // Checklist per jadwal
     Route::get('/rutin', [RutinController::class, 'index'])->name('rutin.index')->middleware('akses:rutin,lihat');
     // Rekap kepatuhan bulanan
     Route::get('/rutin/rekap', [RutinController::class, 'rekap'])->name('rutin.rekap')->middleware('akses:rutin,lihat');

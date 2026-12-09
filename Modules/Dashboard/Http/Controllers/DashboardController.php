@@ -8,8 +8,8 @@ use Modules\Asset\Services\RekapAset;
 
 // Controller dari inti aplikasi (ditambahkan saat pindah ke struktur Modules)
 use App\Http\Controllers\Controller;
-// Enum shift
-use App\Enums\Shift;
+// Master jadwal morning check (langkah 13.6)
+use App\Models\JadwalMorningCheck;
 // Model-model yang ditampilkan
 use Modules\Agenda\Models\Agenda;
 use Modules\Asset\Models\Asset;
@@ -28,7 +28,7 @@ use Modules\Laporan\Services\LaporanMaintenance;
 use Illuminate\View\View;
 
 // Controller dashboard ringkasan (CLAUDE.md bagian 6): tiket bulan ini, belum selesai, rata-rata respon,
-// checklist shift, tiket terbaru, kontrak segera berakhir, agenda terdekat, progres program kerja
+// checklist jadwal berjalan, tiket terbaru, kontrak segera berakhir, agenda terdekat, progres program kerja
 class DashboardController extends Controller
 {
     // Halaman dashboard
@@ -50,14 +50,14 @@ class DashboardController extends Controller
             // Jumlah per status
             ->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status');
 
-        // Shift yang sedang berjalan dan tanggal shift-nya
-        $shift = Shift::padaWaktu();
-        // Tanggal shift (03.00 = shift malam kemarin)
-        $tanggalShift = Shift::tanggalUntuk();
+        // Jadwal morning check yang sedang berjalan (null kalau tidak ada jadwal aktif)
+        $jadwal = JadwalMorningCheck::padaWaktu();
+        // Tanggal jadwal (03.00 = jadwal terakhir kemarin)
+        $tanggalJadwal = JadwalMorningCheck::tanggalUntuk();
         // Item checklist aktif
         $items = ChecklistItem::aktif()->orderBy('urutan')->get(['id', 'nama']);
-        // Catatan checklist shift ini, kunci = id item
-        $catatan = MorningCheck::with('petugas:id,nama')->whereDate('tanggal', $tanggalShift)->where('shift', $shift)->get()->keyBy('checklist_item_id');
+        // Catatan checklist jadwal ini, kunci = id item (tanpa jadwal aktif: kosong, tanpa query)
+        $catatan = $jadwal ? MorningCheck::with('petugas:id,nama')->whereDate('tanggal', $tanggalJadwal)->where('jadwal_morning_check_id', $jadwal->id)->get()->keyBy('checklist_item_id') : collect();
 
         // Rekap aset (8 Des 2026, RekapAset): PER ITEM dari Asset IT (semua status) dan PER PERANGKAT kondisi baik dari Asset per Unit
         $rekapAset = new RekapAset();
@@ -96,8 +96,8 @@ class DashboardController extends Controller
             'belumSelesai' => ['antri' => (int) ($belumSelesai['antri'] ?? 0), 'dikerjakan' => (int) ($belumSelesai['dikerjakan'] ?? 0)],
             // 5 tiket terbaru (eager load)
             'tiketTerbaru' => TiketMaintenance::with(['unit:id,nama', 'perangkat:id,nama', 'petugas:id,nama'])->latest('panggil_at')->limit(5)->get(),
-            // Shift berjalan
-            'shift' => $shift,
+            // Jadwal berjalan (null = belum ada jadwal aktif)
+            'jadwal' => $jadwal,
             // Item checklist
             'items' => $items,
             // Catatan checklist

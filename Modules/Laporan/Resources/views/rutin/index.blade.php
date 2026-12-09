@@ -16,10 +16,10 @@
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {{-- Persen kepatuhan --}}
             <x-kpi label="Kepatuhan" :keterangan="$ringkasan['itemSelesai'].' dari '.$ringkasan['itemSeharusnya'].' item tercentang'">{{ $ringkasan['persen'] }}%</x-kpi>
-            {{-- Shift lengkap / sebagian --}}
-            <x-kpi label="Shift lengkap" :keterangan="$ringkasan['sebagian'].' sebagian · dari '.$ringkasan['shiftSelesai'].' shift yang sudah lewat'.($ringkasan['libur'] ? ' · '.$ringkasan['libur'].' shift libur tidak dihitung' : '')">{{ $ringkasan['lengkap'] }}</x-kpi>
-            {{-- Shift terlewat --}}
-            <x-kpi label="Shift terlewat" keterangan="tidak ada item dicentang"><span class="{{ $ringkasan['terlewat'] ? 'text-rusak' : '' }}">{{ $ringkasan['terlewat'] }}</span></x-kpi>
+            {{-- Jadwal lengkap / sebagian --}}
+            <x-kpi label="Jadwal lengkap" :keterangan="$ringkasan['sebagian'].' sebagian · dari '.$ringkasan['jadwalSelesai'].' jadwal yang sudah lewat'.($ringkasan['libur'] ? ' · '.$ringkasan['libur'].' jadwal libur tidak dihitung' : '')">{{ $ringkasan['lengkap'] }}</x-kpi>
+            {{-- Jadwal terlewat --}}
+            <x-kpi label="Jadwal terlewat" keterangan="tidak ada item dicentang"><span class="{{ $ringkasan['terlewat'] ? 'text-rusak' : '' }}">{{ $ringkasan['terlewat'] }}</span></x-kpi>
             {{-- Temuan --}}
             <x-kpi label="Temuan" :keterangan="$ringkasan['temuanTiket'].' diteruskan jadi tiket'">{{ $ringkasan['temuan'] }}</x-kpi>
         </section>
@@ -28,10 +28,10 @@
         @include('laporan::rutin._per-sdm', ['perSdm' => $perSdm])
 
         @if ($laporan->periode->satuanTren() === 'hari')
-            {{-- Rentang ≤31 hari: grid kepatuhan shift × tanggal (komponen yang sama dengan halaman Pekerjaan Rutin) --}}
+            {{-- Rentang ≤31 hari: grid kepatuhan jadwal × tanggal (komponen yang sama dengan halaman Pekerjaan Rutin) --}}
             <x-kartu>
                 {{-- Judul --}}
-                <h2 class="mb-4 text-base font-bold">Kepatuhan per shift, {{ $laporan->namaPeriode() }}</h2>
+                <h2 class="mb-4 text-base font-bold">Kepatuhan per jadwal, {{ $laporan->namaPeriode() }}</h2>
                 {{-- Grid --}}
                 @include('rutin::rutin._grid', ['rekap' => $rekap])
             </x-kartu>
@@ -50,7 +50,7 @@
             {{-- Per item checklist --}}
             <x-kartu>
                 {{-- Judul --}}
-                <h2 class="mb-4 text-base font-bold">Per item checklist <span class="text-sm font-normal text-teks-sekunder">(dari {{ $ringkasan['shiftSelesai'] }} shift)</span></h2>
+                <h2 class="mb-4 text-base font-bold">Per item checklist <span class="text-sm font-normal text-teks-sekunder">(dari {{ $ringkasan['jadwalSelesai'] }} jadwal)</span></h2>
                 {{-- Satu baris per item: nama, batang persen, angka --}}
                 <div class="space-y-3">
                     @forelse ($perItem as $i)
@@ -99,19 +99,19 @@
             </x-kartu>
         </div>
 
-        {{-- Shift terlewat --}}
+        {{-- Jadwal terlewat --}}
         <x-kartu>
             {{-- Judul --}}
-            <h2 class="mb-4 text-base font-bold">Shift terlewat <span class="text-sm font-normal text-teks-sekunder">({{ $shiftTerlewat->count() }})</span></h2>
-            {{-- Daftar chip tanggal + shift --}}
-            @if ($shiftTerlewat->isEmpty())
+            <h2 class="mb-4 text-base font-bold">Jadwal terlewat <span class="text-sm font-normal text-teks-sekunder">({{ $jadwalTerlewat->count() }})</span></h2>
+            {{-- Daftar chip tanggal + jadwal --}}
+            @if ($jadwalTerlewat->isEmpty())
                 {{-- Tidak ada --}}
-                <p class="text-sm text-teks-sekunder">Tidak ada shift terlewat.</p>
+                <p class="text-sm text-teks-sekunder">Tidak ada jadwal terlewat.</p>
             @else
                 <div class="flex flex-wrap gap-2">
-                    {{-- Satu chip per shift; ditulis langsung (bukan <x-badge>) supaya rentang setahun (ratusan chip) tetap cepat, class sama dengan badge "rusak" --}}
-                    @foreach ($shiftTerlewat as $s)
-                        <span class="inline-block whitespace-nowrap rounded-full bg-rusak-latar px-2.5 py-1 text-xs font-semibold text-rusak">{{ Format::tanggal($s['tanggal']) }} · {{ $s['shift']->label() }}</span>
+                    {{-- Satu chip per jadwal; ditulis langsung (bukan <x-badge>) supaya rentang setahun (ratusan chip) tetap cepat, class sama dengan badge "rusak" --}}
+                    @foreach ($jadwalTerlewat as $s)
+                        <span class="inline-block whitespace-nowrap rounded-full bg-rusak-latar px-2.5 py-1 text-xs font-semibold text-rusak">{{ Format::tanggal($s['tanggal']) }} · {{ $s['jadwal']->label() }}</span>
                     @endforeach
                 </div>
             @endif

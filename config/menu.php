@@ -30,7 +30,7 @@ return [
         'item' => [
             // Tiket maintenance (Tahap 2)
             ['label' => 'Maintenance', 'ikon' => 'tiket', 'route' => 'tiket.index', 'aktif' => 'tiket.*', 'modul' => 'tiket'],
-            // Checklist shift + temuan (Tahap 5)
+            // Checklist per jadwal morning check + temuan (Tahap 5)
             ['label' => 'Pekerjaan Rutin', 'ikon' => 'rutin', 'route' => 'rutin.index', 'aktif' => 'rutin.*', 'modul' => 'rutin'],
             // Program kerja tahunan (Tahap 7)
             ['label' => 'Program Kerja', 'ikon' => 'program', 'route' => 'program-kerja.index', 'aktif' => 'program-kerja.*', 'modul' => 'program_kerja'],
@@ -103,7 +103,7 @@ return [
         // Isi kelompok
         'item' => [
             // Master data: tampil kalau salah satu dari 6 tabel master boleh dilihat
-            ['label' => 'Master Data', 'ikon' => 'master', 'route' => 'master.index', 'aktif' => 'master.*', 'modul' => ['master_unit', 'master_titik_lokasi', 'master_petugas', 'master_perangkat', 'master_kategori', 'master_checklist', 'master_ip_unit', 'master_jenis_backup', 'master_hari_libur', 'master_jenis_surat', 'master_kelompok_spo']],
+            ['label' => 'Master Data', 'ikon' => 'master', 'route' => 'master.index', 'aktif' => 'master.*', 'modul' => ['master_unit', 'master_titik_lokasi', 'master_petugas', 'master_perangkat', 'master_kategori', 'master_checklist', 'master_ip_unit', 'master_jenis_backup', 'master_hari_libur', 'master_jadwal_morning_check', 'master_jenis_surat', 'master_kelompok_spo']],
             // Kelola akun pengguna: pilih grup
             ['label' => 'Pengguna', 'ikon' => 'pengguna', 'route' => 'pengguna.index', 'aktif' => 'pengguna.*', 'modul' => 'pengguna'],
             // Grup hak akses

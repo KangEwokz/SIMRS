@@ -77,13 +77,13 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [ ] Kecepatan muat ulang data (sekarang 15 detik / 1 jam)
   - [ ] Rentang Riwayat DNS (120 menit) & batas penerima log dianggap mati (180 detik)
   - [ ] IP yang dilindungi, tidak boleh diblokir (sekarang 10.11.12.1, 10.10.10.1)
-- [ ] **13.6 Master Data Shift** (tabel baru, diputuskan 9 Des 2026 supaya shift bisa ditambah, mis. shift malam): nama, jam mulai, jam selesai (boleh melewati tengah malam), urutan, aktif. Sekarang shift adalah enum `App\Enums\Shift` + jam di `config/worklog.php`. Data lama (`pagi` / `siang`) tetap terbaca lewat kode shift, tanpa mengubah isi data lama
+- [ ] **13.6 Master Data Jadwal Morning Check** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (tabel baru `jadwal_morning_check`, diputuskan 9 Des 2026 supaya jadwal bisa ditambah, mis. malam): nama, jam mulai, jam selesai (boleh melewati tengah malam), urutan, aktif. Menggantikan enum `App\Enums\Shift` + jam di `config/worklog.php`. Sengaja **tidak** dinamai "Shift" supaya istilah shift tetap kosong untuk HRIS nanti (shift kerja pegawai jauh lebih kompleks). Data lama `morning_check.shift` (`pagi` / `siang`) dipindah ke kolom `jadwal_morning_check_id` tanpa kehilangan data
 - [ ] **13.7 Master Data Profil Voucher** (tabel baru): nama profil, awalan kode, masa berlaku. Sekarang PANDU / HALAYAK UMUM / TAMU AULA tertulis di 3 file kode
 - [ ] **13.8 Master Data Kamus Platform Monitoring** (tabel baru): nama, kategori, warna, kata kunci domain; termasuk daftar domain yang diabaikan & daftar DNS terenkripsi (DoH)
 - [ ] **R13** Review Tahap 13 oleh Mas Rahman
 
 Keputusan Mas Rahman (9 Des 2026):
-- [x] Shift dijadikan **master data** supaya bisa ditambah (langkah 13.6)
+- [x] Shift dijadikan **master data** supaya bisa ditambah (langkah 13.6), dengan nama **Jadwal Morning Check** (bukan "Shift", supaya tidak bentrok dengan HRIS nanti)
 - [x] Tahap 13 dikerjakan **sebelum** deploy 8.3
 
 **Sengaja TIDAK dijadikan parameter** (tetap di `.env` / kode, alasan di ARCHITECTURE.md 11.3): password & kunci rahasia, kredensial MikroTik/database, folder & port penerima log DNS, alur status tiket, rumus rekap, pola penomoran, logika hak akses, deteksi serangan, tata letak PDF.

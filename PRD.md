@@ -29,7 +29,7 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 | No. | Modul | Isi singkat |
 | --- | --- | --- |
 | 1 | Maintenance | Tiket perbaikan dari unit |
-| 2 | Pekerjaan Rutin | Checklist per shift + temuan |
+| 2 | Pekerjaan Rutin | Checklist per jadwal morning check + temuan |
 | 3 | Asset IT | Daftar semua barang IT |
 | 4 | Asset per Unit | Barang per titik lokasi di setiap unit |
 | 5 | Asset Care | Perawatan berkala + persetujuan |
@@ -48,10 +48,14 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 
 ## 2. Aturan umum
 
-### 2.1 Shift kerja
+### 2.1 Jadwal Morning Check
 
-- Hanya **2 shift**: **Pagi 07.00–14.00** dan **Siang 14.00–21.00**. **Tidak ada shift malam** (keputusan 27 Nov 2026). Jam ditulis di `config/worklog.php`.
-- Di luar jam kerja (21.00–07.00), aplikasi menampilkan shift siang terakhir (mis. jam 03.00 = shift siang kemarin).
+- Rentang jam checklist Pekerjaan Rutin diatur di **Master Data › Jadwal morning check** (langkah 13.6, 9 Des 2026): nama, jam mulai, jam selesai, urutan, aktif. Bisa ditambah tanpa programmer, mis. jadwal malam.
+- Isi awal: **Pagi 07.00–14.00** dan **Siang 14.00–21.00** aktif; **Malam 21.00–07.00 nonaktif** (malam dihapus 27 Nov 2026, disimpan nonaktif supaya bisa diaktifkan lagi).
+- Sengaja **tidak dinamai "Shift"**: istilah shift disisakan untuk HRIS nanti (shift kerja pegawai: jam masuk, toleransi, jadwal per pegawai — jauh lebih kompleks).
+- Aturan: jam jadwal aktif **tidak boleh bertabrakan**; jam selesai lebih kecil dari jam mulai = selesai keesokan hari; **minimal satu jadwal aktif**; kode dibuat otomatis dari nama dan tidak berubah (dipakai di alamat `?jadwal=pagi`).
+- Di luar semua jam jadwal (mis. 21.00–07.00 tanpa jadwal malam), aplikasi menampilkan **jadwal dengan urutan terbesar** yang terakhir berjalan (mis. jam 03.00 = jadwal siang kemarin).
+- Jadwal nonaktif tidak muncul di checklist dan tidak dihitung di rekap kepatuhan.
 
 ### 2.2 Hari libur
 
@@ -78,7 +82,7 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 Menampilkan (sesuai hak akses):
 
 - Tiket bulan ini, tiket belum selesai, rata-rata waktu respon.
-- Checklist shift hari ini.
+- Checklist jadwal morning check yang sedang berjalan.
 - Kontrak yang habis ≤ 30 hari.
 - Agenda terdekat.
 - Progres program kerja.
@@ -132,11 +136,11 @@ Ekspor:
 
 ### 4.3 Pekerjaan Rutin
 
-- Tab shift, centang item (jam terisi otomatis), batal centang.
+- Tab jadwal (dari Master Data › Jadwal morning check), centang item (jam terisi otomatis), batal centang.
 - Catat **temuan** (unit, aset, keterangan, foto) + pilihan "langsung buat tiket maintenance".
-- **Rekap kepatuhan 7 hari**: grid shift × hari dengan status lengkap / sebagian / terlewat / belum waktunya / **libur**.
-- **Aturan hari libur**: shift di hari Minggu atau tanggal merah yang **kosong** berstatus "libur" dan tidak dihitung terlewat. Shift libur yang **tetap diisi** dihitung biasa. Berlaku di halaman Rutin, Dashboard, Laporan Pekerjaan Rutin, dan Rekap IT.
-- **Pekerjaan rutin per SDM** (patokan teguran): SDM yang dicentang "Wajib pekerjaan rutin" di Master Petugas wajib mengisi **minimal 1 centang** di shift apa pun setiap hari kerja.
+- **Rekap kepatuhan 7 hari**: grid jadwal × hari dengan status lengkap / sebagian / terlewat / belum waktunya / **libur**.
+- **Aturan hari libur**: jadwal di hari Minggu atau tanggal merah yang **kosong** berstatus "libur" dan tidak dihitung terlewat. Jadwal libur yang **tetap diisi** dihitung biasa. Berlaku di halaman Rutin, Dashboard, Laporan Pekerjaan Rutin, dan Rekap IT.
+- **Pekerjaan rutin per SDM** (patokan teguran): SDM yang dicentang "Wajib pekerjaan rutin" di Master Petugas wajib mengisi **minimal 1 centang** di jadwal apa pun setiap hari kerja.
   - Hari kerja = hari dalam periode s/d kemarin (hari ini hanya kalau sudah mengisi), mulai tanggal masuk, tanpa Minggu & tanggal merah. Hari libur yang tetap diisi ikut dihitung.
   - **Tidak melakukan = hari kerja − hari mengisi**, ditampilkan beserta daftar tanggalnya (mis. "2, 7, 9 Nov 2026").
   - Lengkap/sebagian tidak dipermasalahkan di sini.
@@ -280,7 +284,7 @@ Supaya tidak rancu, ada dua sudut pandang:
 | Laporan | Isi utama |
 | --- | --- |
 | **Maintenance** | Lihat 4.2 |
-| **Pekerjaan Rutin** | Kepatuhan %, per SDM (tidak melakukan + tanggal), grid shift × tanggal (kalau per hari), per item checklist, temuan per unit + yang jadi tiket, shift terlewat |
+| **Pekerjaan Rutin** | Kepatuhan %, per SDM (tidak melakukan + tanggal), grid jadwal × tanggal (kalau per hari), per item checklist, temuan per unit + yang jadi tiket, jadwal terlewat |
 | **Mutasi Asset** | Jumlah mutasi, daftar mutasi (dari → ke), per unit (masuk/keluar), aset rusak baru, kondisi aset saat ini |
 | **Asset Care** | Jumlah perawatan mingguan/bulanan, cakupan titik, titik belum dirawat, disetujui vs belum, per unit, per petugas |
 | **Voucher Hotspot** | Jumlah voucher, permintaan, pasien berbeda, sudah/belum dipakai, per profil, per petugas, tren |
@@ -516,7 +520,7 @@ Aturan global di `resources/css/app.css`:
 | Akun untuk unit pemanggil | Unit cukup dicatat di tiket |
 | Pembatasan data per akun (mis. hanya tiket sendiri) | Tidak dibutuhkan |
 | Daftar sendiri, lupa password lewat email, verifikasi email, hapus akun sendiri | Akun dikelola Administrator |
-| Shift malam | Tidak ada shift malam |
+| Jadwal malam bawaan aktif | Jadwal Malam ada tetapi nonaktif; bisa diaktifkan dari Master Data kalau dibutuhkan (13.6) |
 | Tabel salinan laporan | Laporan = hitungan langsung dari tabel tiket |
 | Log DNS umum di database | Hanya file 2 hari + ringkasan harian |
 | Pindah otomatis ke HTTPS | Sempat dibuat lalu dihapus karena error kalau server tidak di 0.0.0.0 |

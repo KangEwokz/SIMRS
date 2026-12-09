@@ -3,7 +3,7 @@
     Cara pakai di halaman:
         <x-app-layout>
             <x-slot name="judul">Tiket Maintenance</x-slot>        (wajib: judul besar di header)
-            <x-slot name="breadcrumb">Pekerjaan › Maintenance</x-slot>  (opsional: kalau kosong tampil tanggal + shift)
+            <x-slot name="breadcrumb">Pekerjaan › Maintenance</x-slot>  (opsional: kalau kosong tampil tanggal + jadwal morning check)
             <x-slot name="aksi"> ...tombol... </x-slot>           (opsional: tombol di kanan header)
             ...isi halaman...
         </x-app-layout>

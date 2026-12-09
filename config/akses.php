@@ -110,6 +110,8 @@ return [
         'master_jenis_backup' => ['label' => 'Jenis backup', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Master hari libur (tanggal merah / cuti bersama, dipakai kepatuhan Pekerjaan Rutin; R10 6 Des 2026)
         'master_hari_libur' => ['label' => 'Hari libur', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Jadwal morning check: rentang jam checklist Pekerjaan Rutin, mis. Pagi 07–14 (langkah 13.6, pengganti enum Shift)
+        'master_jadwal_morning_check' => ['label' => 'Jadwal morning check', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Jenis surat keluar: nama, kode nomor surat, template isi (R10 6 Des 2026)
         'master_jenis_surat' => ['label' => 'Jenis surat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Kelompok SPO (langkah 12.1), pilihan di form SPO
@@ -146,6 +148,8 @@ return [
         'master.jenis-backup' => ['Jenis backup', 'master_jenis_backup'],
         // Tab hari libur
         'master.hari-libur' => ['Hari libur', 'master_hari_libur'],
+        // Tab jadwal morning check
+        'master.jadwal-morning-check' => ['Jadwal morning check', 'master_jadwal_morning_check'],
         // Tab jenis surat
         'master.jenis-surat' => ['Jenis surat', 'master_jenis_surat'],
         // Tab kelompok SPO

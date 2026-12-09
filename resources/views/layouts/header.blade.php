@@ -41,9 +41,9 @@
             {{-- Kalau halaman mengirim breadcrumb, tampilkan itu --}}
             @isset($breadcrumb)
                 {{ $breadcrumb }}
-            {{-- Kalau tidak, tampilkan tanggal hari ini dan shift yang sedang berjalan --}}
+            {{-- Kalau tidak, tampilkan tanggal hari ini dan jadwal morning check yang sedang berjalan (tanpa jadwal aktif: tanggal saja) --}}
             @else
-                {{ now()->translatedFormat('l, j F Y') }} · Shift {{ \App\Enums\Shift::padaWaktu()->label() }}
+                {{ now()->translatedFormat('l, j F Y') }} {{ ($j = \App\Models\JadwalMorningCheck::padaWaktu()) ? '· Jadwal '.$j->label() : '' }}
             @endisset
         </p>
         {{-- Judul besar halaman: 22px di HP, 24px mulai tablet --}}

@@ -82,8 +82,8 @@ class LaporanRutinController extends Controller
             'perSdm' => $laporan->perSdm(),
             // Per item checklist
             'perItem' => $laporan->perItem(),
-            // Shift terlewat
-            'shiftTerlewat' => $laporan->shiftTerlewat(),
+            // Jadwal terlewat
+            'jadwalTerlewat' => $laporan->jadwalTerlewat(),
             // Temuan per unit
             'temuanPerUnit' => $laporan->temuanPerUnit(),
         ];

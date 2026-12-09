@@ -20,7 +20,7 @@
         <tr>
             {{-- Nama kelompok --}}
             <td class="whitespace-nowrap">{{ $k['nama'] }}</td>
-            {{-- Batang persen (kosong = belum ada shift yang lewat) --}}
+            {{-- Batang persen (kosong = belum ada jadwal yang lewat) --}}
             <td>
                 @if ($k['persen'] === null)
                     <span class="text-xs text-teks-sekunder">belum waktunya</span>

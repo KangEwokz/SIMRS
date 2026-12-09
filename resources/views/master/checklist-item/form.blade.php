@@ -18,7 +18,7 @@
             <x-isian label="Nama item" name="nama" :value="old('nama', $item->nama)" required maxlength="255" autofocus placeholder="mis. Memastikan perangkat komputer siap digunakan" />
 
             {{-- Kolom urutan tampil --}}
-            <x-isian label="Urutan tampil" name="urutan" type="number" :value="old('urutan', $item->urutan)" required min="0" max="999" class="sm:w-40" petunjuk="Angka kecil tampil lebih atas di checklist shift." />
+            <x-isian label="Urutan tampil" name="urutan" type="number" :value="old('urutan', $item->urutan)" required min="0" max="999" class="sm:w-40" petunjuk="Angka kecil tampil lebih atas di checklist Pekerjaan Rutin." />
 
             {{-- Tombol simpan dan batal --}}
             <div class="flex items-center gap-3 pt-2">

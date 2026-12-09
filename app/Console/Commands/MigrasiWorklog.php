@@ -273,6 +273,8 @@ class MigrasiWorklog extends Command
     {
         // Peta peran lama → peran baru
         $peran = ['admin' => 'admin', 'user' => 'staf_it', 'petugas' => 'staf_it'];
+        // Id jadwal morning check per kode (pagi / siang / malam, dibuat oleh migration 13.6), kolom lama "shift" berisi kode ini
+        $idJadwal = DB::table('jadwal_morning_check')->pluck('id', 'kode');
         // Id grup tujuan: admin → grup sistem, staf_it → grup "Staf IT"
         $idGrup = ['admin' => DB::table('grup')->where('is_sistem', true)->value('id'), 'staf_it' => DB::table('grup')->where('nama', 'Staf IT')->value('id')];
         // Baris yang akan disimpan
@@ -831,8 +833,8 @@ class MigrasiWorklog extends Command
 
             // Shift huruf kecil
             $shift = mb_strtolower(trim($simpan->shift));
-            // Shift harus pagi / siang / malam
-            if (! in_array($shift, ['pagi', 'siang', 'malam'], true)) {
+            // Shift lama harus salah satu kode jadwal morning check (pagi / siang / malam)
+            if (! isset($idJadwal[$shift])) {
                 // Nilai yang tidak dikenal: hentikan
                 throw new RuntimeException("morning_check #{$simpan->id_mc}: shift \"{$simpan->shift}\" tidak dikenal.");
             }
@@ -857,8 +859,8 @@ class MigrasiWorklog extends Command
                 'tanggal' => $simpan->tgl_mc,
                 // Jam dicentang
                 'jam' => $simpan->jam_mc,
-                // Shift
-                'shift' => $shift,
+                // Jadwal morning check (dari kode shift lama)
+                'jadwal_morning_check_id' => (int) $idJadwal[$shift],
                 // Petugas
                 'petugas_id' => $simpan->petugas_id !== null ? (int) $simpan->petugas_id : $this->petugasBelumDiisi,
                 // Item checklist

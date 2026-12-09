@@ -3,8 +3,8 @@
 // Lokasi class test fitur
 namespace Tests\Feature;
 
-// Enum shift, untuk mengecek perhitungan shift
-use App\Enums\Shift;
+// Master jadwal morning check, untuk mengecek perhitungan jadwal
+use App\Models\JadwalMorningCheck;
 // Model pengguna
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
@@ -39,10 +39,10 @@ class LayoutTest extends TestCase
             ->assertSee('RS Bhakti Husada');
     }
 
-    // Dashboard menampilkan semua kelompok menu, nama pengguna, dan tanggal + shift di header
+    // Dashboard menampilkan semua kelompok menu, nama pengguna, dan tanggal + jadwal di header
     public function test_dashboard_menampilkan_sidebar_dan_header(): void
     {
-        // Kunci waktu sekarang ke Sabtu, 7 Nov 2026 jam 08.30 (shift pagi)
+        // Kunci waktu sekarang ke Sabtu, 7 Nov 2026 jam 08.30 (jadwal pagi)
         Carbon::setTestNow(Carbon::create(2026, 11, 7, 8, 30, 0, 'Asia/Jakarta'));
 
         // Buat satu pengguna dummy berrole admin (supaya kelompok menu Pengaturan ikut tampil)
@@ -61,27 +61,43 @@ class LayoutTest extends TestCase
         // Nama pengguna dan inisialnya tampil di header
         $response->assertSee('Andi Pratama');
         $response->assertSee('AP');
-        // Tanggal berbahasa Indonesia dan shift tampil di header
-        $response->assertSee('Sabtu, 7 November 2026 · Shift Pagi');
+        // Tanggal berbahasa Indonesia dan jadwal morning check tampil di header
+        $response->assertSee('Sabtu, 7 November 2026 · Jadwal Pagi');
 
         // Kembalikan waktu ke normal
         Carbon::setTestNow();
     }
 
-    // Perhitungan shift sesuai jam di config/worklog.php
-    public function test_shift_dihitung_dari_jam(): void
+    // Perhitungan jadwal morning check sesuai jam di Master Data (bawaan Pagi 07–14, Siang 14–21, Malam nonaktif)
+    public function test_jadwal_dihitung_dari_jam(): void
     {
-        // 07.00 masuk shift pagi
-        $this->assertSame(Shift::Pagi, Shift::padaWaktu(Carbon::parse('2026-11-07 07:00')));
-        // 13.59 masih shift pagi
-        $this->assertSame(Shift::Pagi, Shift::padaWaktu(Carbon::parse('2026-11-07 13:59')));
-        // 14.00 masuk shift siang
-        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-07 14:00')));
-        // 21.00 di luar jam kerja (tidak ada shift malam): tetap shift siang
-        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-07 21:00')));
-        // 03.00 dini hari: shift siang (kemarin), bukan shift malam
-        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-08 03:00')));
-        // 06.59 masih shift siang kemarin, 07.00 baru pagi
-        $this->assertSame(Shift::Siang, Shift::padaWaktu(Carbon::parse('2026-11-08 06:59')));
+        // Kode jadwal pada waktu tertentu
+        $kode = fn (string $waktu) => JadwalMorningCheck::padaWaktu(Carbon::parse($waktu))?->kode;
+        // 07.00 masuk jadwal pagi
+        $this->assertSame('pagi', $kode('2026-11-07 07:00'));
+        // 13.59 masih jadwal pagi
+        $this->assertSame('pagi', $kode('2026-11-07 13:59'));
+        // 14.00 masuk jadwal siang
+        $this->assertSame('siang', $kode('2026-11-07 14:00'));
+        // 21.00 di luar jam (malam nonaktif): tetap jadwal siang (jadwal terakhir)
+        $this->assertSame('siang', $kode('2026-11-07 21:00'));
+        // 03.00 dini hari: jadwal siang (kemarin)
+        $this->assertSame('siang', $kode('2026-11-08 03:00'));
+        // 06.59 masih jadwal siang kemarin, 07.00 baru pagi
+        $this->assertSame('siang', $kode('2026-11-08 06:59'));
+
+        // Jadwal malam diaktifkan: 21.00 dan 03.00 masuk malam (melewati tengah malam)
+        JadwalMorningCheck::where('kode', 'malam')->first()->update(['is_active' => true]);
+        // 21.00 malam
+        $this->assertSame('malam', $kode('2026-11-07 21:00'));
+        // 03.00 malam (tanggal jadwal = kemarin)
+        $this->assertSame('malam', $kode('2026-11-08 03:00'));
+        // Tanggal jadwal jam 03.00 = tanggal 7
+        $this->assertSame('2026-11-07', JadwalMorningCheck::tanggalUntuk(Carbon::parse('2026-11-08 03:00'))->toDateString());
+
+        // Semua jadwal nonaktif: tidak ada jadwal (null), header hanya tanggal
+        JadwalMorningCheck::query()->each(fn ($j) => $j->update(['is_active' => false]));
+        // Null
+        $this->assertNull($kode('2026-11-07 08:00'));
     }
 }

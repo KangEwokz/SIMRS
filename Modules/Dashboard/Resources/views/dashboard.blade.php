@@ -1,7 +1,7 @@
-{{-- Halaman Dashboard (sesuai mockup): 4 kartu ringkasan, tiket terbaru, checklist shift, kontrak, agenda, program kerja --}}
+{{-- Halaman Dashboard (sesuai mockup): 4 kartu ringkasan, tiket terbaru, checklist jadwal berjalan, kontrak, agenda, program kerja --}}
 @use('App\Support\Format')
 <x-app-layout>
-    {{-- Judul besar di header. Breadcrumb tidak dikirim, jadi header menampilkan tanggal + shift --}}
+    {{-- Judul besar di header. Breadcrumb tidak dikirim, jadi header menampilkan tanggal + jadwal morning check --}}
     <x-slot name="judul">Dashboard</x-slot>
 
     {{-- Aksi di kanan header: cari tiket + tiket baru --}}
@@ -36,8 +36,8 @@
             <x-kpi ikon="menunggu" warna="oranye" label="Belum selesai" :keterangan="$belumSelesai['dikerjakan'].' dikerjakan · '.$belumSelesai['antri'].' antri'"><span class="{{ array_sum($belumSelesai) ? 'text-[#B4530A]' : '' }}">{{ array_sum($belumSelesai) }}</span></x-kpi>
             {{-- Rata-rata respon bulan ini --}}
             <x-kpi ikon="jam" warna="biru" label="Rata-rata waktu respon" keterangan="panggil → mulai dikerjakan">{{ Format::durasi($ringkasan['rataRespon']) }}</x-kpi>
-            {{-- Checklist shift berjalan --}}
-            <x-kpi ikon="rutin" warna="hijau" :label="'Checklist shift '.strtolower($shift->label())" :keterangan="'shift '.strtolower($shift->label()).' '.$shift->labelJam()">{{ $catatan->where('status', 'selesai')->count() }}<span class="text-lg text-teks-sekunder">/{{ $items->count() }}</span></x-kpi>
+            {{-- Checklist jadwal berjalan (tanpa jadwal aktif: tanda —) --}}
+            <x-kpi ikon="rutin" warna="hijau" :label="'Checklist '.($jadwal ? strtolower($jadwal->label()) : '—')" :keterangan="$jadwal ? 'jadwal '.strtolower($jadwal->label()).' '.$jadwal->labelJam() : 'belum ada jadwal aktif'">{{ $catatan->where('status', 'selesai')->count() }}<span class="text-lg text-teks-sekunder">/{{ $items->count() }}</span></x-kpi>
         </section>
 
         {{-- Ringkasan jaringan (Tahap 9.5): hanya tampil kalau boleh melihat Monitoring / Penyalahgunaan Internet --}}
@@ -172,12 +172,12 @@
 
             {{-- Kolom samping --}}
             <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
-                {{-- Checklist shift berjalan --}}
+                {{-- Checklist jadwal berjalan --}}
                 <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
                     {{-- Judul + tautan --}}
                     <div class="mb-3 flex items-center justify-between">
                         {{-- Judul --}}
-                        <h2 class="text-base font-bold">Checklist shift {{ strtolower($shift->label()) }}</h2>
+                        <h2 class="text-base font-bold">Checklist {{ $jadwal ? strtolower($jadwal->label()) : '' }}</h2>
                         {{-- Ke halaman checklist --}}
                         <a href="{{ route('rutin.index') }}" class="text-sm font-semibold text-aksen hover:underline">Buka</a>
                     </div>

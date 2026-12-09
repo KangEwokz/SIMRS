@@ -7,8 +7,8 @@ namespace Modules\Rutin\Models;
 use App\Models\ChecklistItem;
 // Petugas dari inti aplikasi (ditambahkan saat pindah ke struktur Modules)
 use App\Models\Petugas;
-// Enum shift
-use App\Enums\Shift;
+// Master jadwal morning check (langkah 13.6)
+use App\Models\JadwalMorningCheck;
 // Class dasar model Eloquent
 use Illuminate\Database\Eloquent\Model;
 // Tipe relasi "milik satu"
@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 // Trait soft delete
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-// Model hasil checklist pekerjaan rutin per tanggal + shift + item (tabel morning_check).
+// Model hasil checklist pekerjaan rutin per tanggal + jadwal + item (tabel morning_check).
 // Status: 'selesai' (dicentang), 'belum' (dibatalkan / belum dicek), 'tidak_tercatat' (data lama).
 // Baris tidak dihapus saat dibatalkan (cukup status 'belum'), supaya temuan yang menempel tetap aman.
 class MorningCheck extends Model
@@ -30,7 +30,7 @@ class MorningCheck extends Model
     protected $table = 'morning_check';
 
     // Kolom yang boleh diisi lewat create() / update()
-    protected $fillable = ['tanggal', 'jam', 'shift', 'petugas_id', 'checklist_item_id', 'status'];
+    protected $fillable = ['tanggal', 'jam', 'jadwal_morning_check_id', 'petugas_id', 'checklist_item_id', 'status'];
 
     // Ubah tipe data kolom secara otomatis
     protected function casts(): array
@@ -39,9 +39,14 @@ class MorningCheck extends Model
         return [
             // Tanggal sebagai objek tanggal
             'tanggal' => 'date',
-            // Shift sebagai enum Shift
-            'shift' => Shift::class,
         ];
+    }
+
+    // Relasi: jadwal checklist (Pagi / Siang / ...); ikut tampilkan jadwal yang sudah dihapus
+    public function jadwal(): BelongsTo
+    {
+        // Lewat morning_check.jadwal_morning_check_id
+        return $this->belongsTo(JadwalMorningCheck::class, 'jadwal_morning_check_id')->withTrashed();
     }
 
     // Relasi: petugas yang mencentang

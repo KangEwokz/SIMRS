@@ -66,7 +66,7 @@ return [
     */
 
     // Zona waktu aplikasi: WIB (Asia/Jakarta). Bisa diganti lewat APP_TIMEZONE di .env.
-    // Semua jam tiket (panggil, mulai, selesai) dan jam checklist shift memakai zona ini.
+    // Semua jam tiket (panggil, mulai, selesai) dan jam checklist Pekerjaan Rutin memakai zona ini.
     'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
     /*

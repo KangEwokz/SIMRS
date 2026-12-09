@@ -9,7 +9,7 @@
         {{-- Judul --}}
         <h2 class="text-base font-bold">Pekerjaan rutin per SDM</h2>
         {{-- Penjelasan --}}
-        <p class="mt-1 text-xs text-teks-sekunder">Setiap hari kerja SDM wajib submit checklist minimal sekali (shift apa pun). Hari Minggu & tanggal merah tidak dihitung, kecuali tetap submit. Hari ini dihitung kalau sudah submit.</p>
+        <p class="mt-1 text-xs text-teks-sekunder">Setiap hari kerja SDM wajib submit checklist minimal sekali (jadwal apa pun). Hari Minggu & tanggal merah tidak dihitung, kecuali tetap submit. Hari ini dihitung kalau sudah submit.</p>
     </div>
     {{-- Tabel --}}
     <x-tabel>

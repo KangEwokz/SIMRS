@@ -201,10 +201,10 @@ class LaporanRekapIt
         // Kepatuhan periode sebelumnya
         $sebelum = (new LaporanRutin($this->periode->sebelumnya()))->ringkasan()['persen'];
 
-        // Grafik pembuka: kepatuhan dari bulan ke bulan (bulan tanpa shift lewat = 0)
+        // Grafik pembuka: kepatuhan dari bulan ke bulan (bulan tanpa jadwal lewat = 0)
         $tren = $this->tren($this->judulBulanan('Total kepatuhan pekerjaan rutin', ' (%)'), 'Kepatuhan %', (new LaporanRutin($this->bulanan()))->tren()->map(fn ($k) => $k + ['nilaiPersen' => (int) ($k['persen'] ?? 0)]), 'nilaiPersen');
-        // Persen shift sebagian dari shift yang sudah lewat
-        $persenSebagian = $r['shiftSelesai'] ? (int) round($r['sebagian'] / $r['shiftSelesai'] * 100) : 0;
+        // Persen jadwal sebagian dari jadwal yang sudah lewat
+        $persenSebagian = $r['jadwalSelesai'] ? (int) round($r['sebagian'] / $r['jadwalSelesai'] * 100) : 0;
 
         // Pekerjaan rutin per SDM (patokan teguran, R10 6 Des 2026)
         $sdm = $l->perSdm();
@@ -217,10 +217,10 @@ class LaporanRekapIt
             ['label' => 'Tidak melakukan pekerjaan rutin', 'nilai' => $tidak, 'keterangan' => $sdm->isEmpty() ? 'belum ada SDM wajib' : 'kali · '.$sdm->map(fn ($s) => strtok($s->nama, ' ').' '.$s->tidak)->implode(' · '), 'warna' => $tidak ? 'rusak' : null],
             // Kepatuhan
             ['label' => 'Kepatuhan', 'nilai' => $r['persen'].'%', 'keterangan' => $r['itemSelesai'].' dari '.$r['itemSeharusnya'].' item tercentang'],
-            // Shift sebagian (dikerjakan petugas tapi tidak lengkap)
-            ['label' => 'Shift sebagian', 'nilai' => $r['sebagian'], 'keterangan' => $persenSebagian.'% dari shift · ada item belum dicentang', 'warna' => $r['sebagian'] ? 'antri' : null],
-            // Shift terlewat
-            ['label' => 'Shift terlewat', 'nilai' => $r['terlewat'], 'keterangan' => 'tidak ada item dicentang', 'warna' => $r['terlewat'] ? 'rusak' : null],
+            // Jadwal sebagian (dikerjakan petugas tapi tidak lengkap)
+            ['label' => 'Jadwal sebagian', 'nilai' => $r['sebagian'], 'keterangan' => $persenSebagian.'% dari jadwal · ada item belum dicentang', 'warna' => $r['sebagian'] ? 'antri' : null],
+            // Jadwal terlewat
+            ['label' => 'Jadwal terlewat', 'nilai' => $r['terlewat'], 'keterangan' => 'tidak ada item dicentang', 'warna' => $r['terlewat'] ? 'rusak' : null],
         ],
             // Pembanding: kepatuhan naik = baik
             utama: ['label' => 'Kepatuhan', 'nilai' => $r['persen'], 'sebelumnya' => $sebelum, 'satuan' => '%', 'naikBaik' => true],
@@ -234,7 +234,7 @@ class LaporanRekapIt
                 $this->tabel('Per item checklist', ['Item', 'Dicentang', 'Seharusnya', 'Kepatuhan'], $l->perItem()->map(fn ($i) => [$i->nama, (int) $i->jumlah, (int) $i->seharusnya, $i->persen.'%'])),
             ],
             // Keterangan
-            catatan: 'Tidak melakukan = hari kerja (tanpa Minggu & tanggal merah) yang SDM tidak submit checklist sama sekali. Kepatuhan % = item dicentang ÷ item seharusnya. Shift sebagian = ada item dicentang tapi belum semua; shift terlewat = tidak ada item dicentang. Hari Minggu & tanggal merah (Master Data › Hari libur) tidak dihitung, kecuali shift itu tetap diisi.',
+            catatan: 'Tidak melakukan = hari kerja (tanpa Minggu & tanggal merah) yang SDM tidak submit checklist sama sekali. Kepatuhan % = item dicentang ÷ item seharusnya. Jadwal sebagian = ada item dicentang tapi belum semua; jadwal terlewat = tidak ada item dicentang. Hari Minggu & tanggal merah (Master Data › Hari libur) tidak dihitung, kecuali jadwal itu tetap diisi.',
         );
     }
 

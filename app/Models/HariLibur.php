@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 // Model master Hari Libur (tabel hari_libur, R10 6 Des 2026): tanggal merah nasional / cuti bersama.
-// Dipakai KepatuhanRutin: shift kosong di hari libur & hari Minggu tidak dihitung terlewat.
+// Dipakai KepatuhanRutin: jadwal morning check kosong di hari libur & hari Minggu tidak dihitung terlewat.
 class HariLibur extends Model
 {
     // Scope aktif + soft delete

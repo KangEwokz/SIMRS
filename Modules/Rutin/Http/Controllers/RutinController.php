@@ -5,8 +5,8 @@ namespace Modules\Rutin\Http\Controllers;
 
 // Controller dari inti aplikasi (ditambahkan saat pindah ke struktur Modules)
 use App\Http\Controllers\Controller;
-// Enum shift
-use App\Enums\Shift;
+// Master jadwal morning check (langkah 13.6)
+use App\Models\JadwalMorningCheck;
 // Model item checklist
 use App\Models\ChecklistItem;
 // Model-model untuk pilihan form temuan
@@ -37,45 +37,47 @@ use Illuminate\Validation\Rule;
 // Tipe response halaman view
 use Illuminate\View\View;
 
-// Controller Monitoring Pekerjaan Rutin: checklist per shift (5.1), temuan (5.2), rekap kepatuhan (5.3)
+// Controller Monitoring Pekerjaan Rutin: checklist per jadwal (5.1), temuan (5.2), rekap kepatuhan (5.3)
 class RutinController extends Controller
 {
-    // Halaman checklist: ?tanggal=YYYY-MM-DD&shift=pagi (bawaan: shift yang sedang berjalan)
+    // Halaman checklist: ?tanggal=YYYY-MM-DD&jadwal=pagi (bawaan: jadwal yang sedang berjalan)
     public function index(Request $request): View
     {
-        // Tanggal shift yang sedang berjalan (jam 03.00 = shift malam kemarin)
-        $tanggalSekarang = Shift::tanggalUntuk();
+        // Tanggal jadwal yang sedang berjalan (jam 03.00 = jadwal terakhir kemarin)
+        $tanggalSekarang = JadwalMorningCheck::tanggalUntuk();
         // Tanggal terpilih (tidak boleh di masa depan)
         $tanggal = $this->tanggalDari($request, $tanggalSekarang);
-        // Shift terpilih: dari parameter, atau shift yang sedang berjalan
-        $shift = Shift::tryFrom((string) $request->query('shift')) ?? Shift::padaWaktu();
+        // Jadwal terpilih: dari parameter, atau jadwal yang sedang berjalan (null kalau tidak ada jadwal aktif sama sekali)
+        $jadwal = JadwalMorningCheck::dariKode($request->query('jadwal')) ?? JadwalMorningCheck::padaWaktu();
 
         // Item checklist aktif, urut tampil
         $items = ChecklistItem::aktif()->orderBy('urutan')->orderBy('nama')->get();
-        // Hasil checklist tanggal + shift ini, dikunci per id item
-        $catatan = MorningCheck::with('petugas:id,nama')
+        // Hasil checklist tanggal + jadwal ini, dikunci per id item (tanpa jadwal aktif: kosong, tanpa query)
+        $catatan = $jadwal ? MorningCheck::with('petugas:id,nama')
             // Tanggal terpilih
             ->whereDate('tanggal', $tanggal)
-            // Shift terpilih
-            ->where('shift', $shift)
+            // Jadwal terpilih
+            ->where('jadwal_morning_check_id', $jadwal->id)
             // Ambil semua, kunci = id item
-            ->get()->keyBy('checklist_item_id');
+            ->get()->keyBy('checklist_item_id') : collect();
 
         // Tampilkan view
         return view('rutin::rutin.index', [
             // Tanggal terpilih
             'tanggal' => $tanggal,
-            // Shift terpilih
-            'shift' => $shift,
-            // Apakah shift terpilih sudah dimulai (kalau belum, tombol centang dimatikan)
-            'sudahMulai' => ! $shift->mulaiPada($tanggal)->isFuture(),
+            // Jadwal terpilih (null = belum ada jadwal aktif)
+            'jadwal' => $jadwal,
+            // Semua jadwal aktif untuk tab pilihan (dari cache)
+            'daftarJadwal' => JadwalMorningCheck::daftar(),
+            // Apakah jadwal terpilih sudah dimulai (kalau belum, tombol centang dimatikan)
+            'sudahMulai' => $jadwal && ! $jadwal->mulaiPada($tanggal)->isFuture(),
             // Item checklist
             'items' => $items,
             // Hasil checklist per item
             'catatan' => $catatan,
-            // Jumlah item selesai di shift terpilih
+            // Jumlah item selesai di jadwal terpilih
             'jumlahSelesai' => $catatan->where('status', 'selesai')->count(),
-            // Rekap kepatuhan 7 hari terakhir sampai tanggal shift sekarang (langkah 5.3)
+            // Rekap kepatuhan 7 hari terakhir sampai tanggal jadwal sekarang (langkah 5.3)
             'rekap7' => (new KepatuhanRutin())->rentang($tanggalSekarang->copy()->subDays(6), $tanggalSekarang),
             // Temuan 7 hari terakhir: jumlah dan yang diteruskan jadi tiket (dihitung di database)
             'temuanMinggu' => [
@@ -87,7 +89,7 @@ class RutinController extends Controller
             // Item yang sedang dicatat temuannya (?temuan=id), null kalau form tertutup
             'itemTemuan' => $request->filled('temuan') ? $items->firstWhere('id', $request->integer('temuan')) : null,
             // 6 temuan terbaru dengan relasinya
-            'temuanTerbaru' => MorningCheckTemuan::with(['unit:id,nama', 'tiket:id,no_reg', 'morningCheck.petugas:id,nama'])->latest()->limit(6)->get(),
+            'temuanTerbaru' => MorningCheckTemuan::with(['unit:id,nama', 'tiket:id,no_reg', 'morningCheck.petugas:id,nama', 'morningCheck.jadwal:id,nama'])->latest()->limit(6)->get(),
             // Pilihan form temuan
             'pilihan' => [
                 // Unit aktif
@@ -108,7 +110,7 @@ class RutinController extends Controller
     {
         // Awal bulan terpilih (format salah = bulan ini)
         $bulan = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('bulan')) ? Carbon::createFromFormat('Y-m-d', $request->query('bulan').'-01')->startOfDay() : now()->startOfMonth();
-        // Akhir rentang: akhir bulan, tetapi tidak melewati tanggal shift sekarang + 0 (hari ke depan tampil "belum waktunya")
+        // Akhir rentang: akhir bulan, tetapi tidak melewati tanggal jadwal sekarang + 0 (hari ke depan tampil "belum waktunya")
         $akhir = $bulan->copy()->endOfMonth()->startOfDay();
 
         // Tampilkan view rekap
@@ -125,7 +127,7 @@ class RutinController extends Controller
     // Tandai satu item selesai (jam terisi otomatis, petugas = petugas milik akun yang login)
     public function centang(Request $request): RedirectResponse
     {
-        // Validasi tanggal, shift, item
+        // Validasi tanggal, jadwal, item
         $data = $this->validasiItem($request);
 
         // Akun harus terhubung ke data petugas
@@ -136,16 +138,16 @@ class RutinController extends Controller
             return back()->with('gagal', 'Akun Anda belum terhubung ke data petugas. Minta admin menghubungkannya di Master Data › Petugas.');
         }
 
-        // Shift yang belum dimulai tidak boleh dicentang
-        if (Shift::from($data['shift'])->mulaiPada(Carbon::parse($data['tanggal']))->isFuture()) {
+        // Jadwal yang belum dimulai tidak boleh dicentang
+        if (JadwalMorningCheck::dariKode($data['jadwal'])->mulaiPada(Carbon::parse($data['tanggal']))->isFuture()) {
             // Kembali dengan pesan gagal
-            return back()->with('gagal', 'Shift ini belum dimulai.');
+            return back()->with('gagal', 'Jadwal ini belum dimulai.');
         }
 
         // Simpan / perbarui baris checklist: status selesai, jam sekarang
         MorningCheck::updateOrCreate(
-            // Kunci unik: tanggal + shift + item
-            ['tanggal' => $data['tanggal'], 'shift' => $data['shift'], 'checklist_item_id' => $data['checklist_item_id']],
+            // Kunci unik: tanggal + jadwal + item
+            ['tanggal' => $data['tanggal'], 'jadwal_morning_check_id' => $data['jadwal_morning_check_id'], 'checklist_item_id' => $data['checklist_item_id']],
             // Nilai yang disimpan
             ['status' => 'selesai', 'jam' => now()->format('H:i:s'), 'petugas_id' => $petugas->id],
         );
@@ -157,11 +159,11 @@ class RutinController extends Controller
     // Batalkan centang: status kembali "belum", jam dikosongkan (baris tidak dihapus)
     public function batal(Request $request): RedirectResponse
     {
-        // Validasi tanggal, shift, item
+        // Validasi tanggal, jadwal, item
         $data = $this->validasiItem($request);
 
         // Ubah baris yang ada menjadi belum
-        MorningCheck::whereDate('tanggal', $data['tanggal'])->where('shift', $data['shift'])->where('checklist_item_id', $data['checklist_item_id'])
+        MorningCheck::whereDate('tanggal', $data['tanggal'])->where('jadwal_morning_check_id', $data['jadwal_morning_check_id'])->where('checklist_item_id', $data['checklist_item_id'])
             // Status belum, jam kosong
             ->update(['status' => 'belum', 'jam' => null]);
 
@@ -176,8 +178,8 @@ class RutinController extends Controller
         $data = $request->validate([
             // Tanggal wajib, tidak di masa depan
             'tanggal' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            // Shift wajib
-            'shift' => ['required', Rule::enum(Shift::class)],
+            // Jadwal wajib, kode salah satu jadwal aktif
+            'jadwal' => ['required', 'string', Rule::in(JadwalMorningCheck::daftar()->pluck('kode')->all())],
             // Item checklist wajib
             'checklist_item_id' => ['required', 'integer', Rule::exists('checklist_item', 'id')->whereNull('deleted_at')],
             // Unit wajib dan aktif
@@ -211,12 +213,15 @@ class RutinController extends Controller
             return back()->with('gagal', 'Akun Anda belum terhubung ke data petugas.')->withInput();
         }
 
+        // Id jadwal dari kode
+        $data['jadwal_morning_check_id'] = JadwalMorningCheck::dariKode($data['jadwal'])->id;
+
         // Simpan semua dalam satu transaksi
         $temuan = DB::transaction(function () use ($request, $data, $petugas) {
             // Baris checklist tempat temuan menempel (dibuat berstatus "belum" kalau item belum dicek)
             $check = MorningCheck::firstOrCreate(
                 // Kunci unik
-                ['tanggal' => $data['tanggal'], 'shift' => $data['shift'], 'checklist_item_id' => $data['checklist_item_id']],
+                ['tanggal' => $data['tanggal'], 'jadwal_morning_check_id' => $data['jadwal_morning_check_id'], 'checklist_item_id' => $data['checklist_item_id']],
                 // Nilai bawaan kalau baru
                 ['status' => 'belum', 'petugas_id' => $petugas->id],
             );
@@ -270,25 +275,30 @@ class RutinController extends Controller
         });
 
         // Kembali ke checklist (form ditutup) dengan pesan sukses
-        return redirect()->route('rutin.index', ['tanggal' => $data['tanggal'], 'shift' => $data['shift']])
+        return redirect()->route('rutin.index', ['tanggal' => $data['tanggal'], 'jadwal' => $data['jadwal']])
             ->with('sukses', $temuan->tiket_id ? 'Temuan dicatat dan diteruskan jadi tiket '.$temuan->tiket->no_reg.'.' : 'Temuan dicatat.');
     }
 
-    // Validasi isian tanggal + shift + item checklist (dipakai centang dan batal)
+    // Validasi isian tanggal + jadwal + item checklist (dipakai centang dan batal); hasil ditambah id jadwal
     private function validasiItem(Request $request): array
     {
         // Aturan validasi
-        return $request->validate([
+        $data = $request->validate([
             // Tanggal wajib, tidak di masa depan
             'tanggal' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            // Shift wajib salah satu enum
-            'shift' => ['required', Rule::enum(Shift::class)],
+            // Jadwal wajib, kode salah satu jadwal aktif (daftar dari cache, tanpa query)
+            'jadwal' => ['required', 'string', Rule::in(JadwalMorningCheck::daftar()->pluck('kode')->all())],
             // Item wajib dan masih aktif
             'checklist_item_id' => ['required', 'integer', Rule::exists('checklist_item', 'id')->where('is_active', true)->whereNull('deleted_at')],
         ]);
+        // Id jadwal dari kode
+        $data['jadwal_morning_check_id'] = JadwalMorningCheck::dariKode($data['jadwal'])->id;
+
+        // Data tervalidasi
+        return $data;
     }
 
-    // Baca ?tanggal=; tanggal di masa depan atau tidak valid diganti tanggal shift sekarang
+    // Baca ?tanggal=; tanggal di masa depan atau tidak valid diganti tanggal jadwal sekarang
     protected function tanggalDari(Request $request, Carbon $bawaan): Carbon
     {
         // Coba baca format YYYY-MM-DD
@@ -300,7 +310,7 @@ class RutinController extends Controller
             $tanggal = $bawaan;
         }
 
-        // Tidak boleh melewati tanggal shift sekarang
+        // Tidak boleh melewati tanggal jadwal sekarang
         return $tanggal->greaterThan($bawaan) ? $bawaan : $tanggal;
     }
 }

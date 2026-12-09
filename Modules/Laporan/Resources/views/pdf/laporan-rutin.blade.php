@@ -1,24 +1,23 @@
 {{--
     PDF Laporan Pekerjaan Rutin (A4, langkah 10.4, rentang tanggal 10.11). Grid harian hanya untuk rentang ≤31 hari, selebihnya tren. Halaman 1: ringkasan + kepatuhan harian + per petugas + per item + temuan per unit + tanda tangan.
-    Lampiran: daftar temuan + shift terlewat. Tanpa JavaScript (dompdf), grid ditulis sebagai tabel.
+    Lampiran: daftar temuan + jadwal terlewat. Tanpa JavaScript (dompdf), grid ditulis sebagai tabel.
 --}}
-@use('App\Enums\Shift')
 @use('App\Support\Format')
 @php
     // Warna latar per status sel kepatuhan
     $warnaStatus = ['lengkap' => '#D4EDDC', 'sebagian' => '#FBE3CC', 'terlewat' => '#F8D4D0', 'berjalan' => '#E3F1EF', 'belum' => '#F5F7F8', 'libur' => '#E3E8EC'];
-    // Sel per tanggal: [Y-m-d => [shift => sel]]
+    // Sel per tanggal: [Y-m-d => [kode jadwal => sel]]
     $perTanggal = [];
     // Isi dari baris KepatuhanRutin
-    foreach ($rekap['baris'] as $shift => $daftarSel) {
+    foreach ($rekap['baris'] as $kode => $daftarSel) {
         // Setiap sel
         foreach ($daftarSel as $sel) {
-            // Simpan per tanggal + shift
-            $perTanggal[$sel['tanggal']->format('Y-m-d')][$shift] = $sel;
+            // Simpan per tanggal + jadwal
+            $perTanggal[$sel['tanggal']->format('Y-m-d')][$kode] = $sel;
         }
     }
-    // Pecah tanggal jadi 2 kolom tabel (1–16, 17–akhir) supaya muat satu halaman
-    $duaKolom = array_chunk($perTanggal, (int) ceil(count($perTanggal) / 2), true);
+    // Pecah tanggal jadi 2 kolom tabel (1–16, 17–akhir) supaya muat satu halaman (minimal 1 supaya tidak galat saat kosong)
+    $duaKolom = array_chunk($perTanggal, max(1, (int) ceil(count($perTanggal) / 2)), true);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -59,9 +58,9 @@
             {{-- Kepatuhan --}}
             <td><div class="kecil">Kepatuhan</div><div class="angka">{{ $ringkasan['persen'] }}%</div><div class="kecil">{{ $ringkasan['itemSelesai'] }} dari {{ $ringkasan['itemSeharusnya'] }} item</div></td>
             {{-- Lengkap --}}
-            <td><div class="kecil">Shift lengkap</div><div class="angka">{{ $ringkasan['lengkap'] }}</div><div class="kecil">{{ $ringkasan['sebagian'] }} sebagian · {{ $ringkasan['shiftSelesai'] }} shift lewat{{ $ringkasan['libur'] ? ' · '.$ringkasan['libur'].' libur tidak dihitung' : '' }}</div></td>
+            <td><div class="kecil">Jadwal lengkap</div><div class="angka">{{ $ringkasan['lengkap'] }}</div><div class="kecil">{{ $ringkasan['sebagian'] }} sebagian · {{ $ringkasan['jadwalSelesai'] }} jadwal lewat{{ $ringkasan['libur'] ? ' · '.$ringkasan['libur'].' libur tidak dihitung' : '' }}</div></td>
             {{-- Terlewat --}}
-            <td><div class="kecil">Shift terlewat</div><div class="angka">{{ $ringkasan['terlewat'] }}</div><div class="kecil">tidak ada item dicentang</div></td>
+            <td><div class="kecil">Jadwal terlewat</div><div class="angka">{{ $ringkasan['terlewat'] }}</div><div class="kecil">tidak ada item dicentang</div></td>
             {{-- Temuan --}}
             <td><div class="kecil">Temuan</div><div class="angka">{{ $ringkasan['temuan'] }}</div><div class="kecil">{{ $ringkasan['temuanTiket'] }} jadi tiket</div></td>
         </tr>
@@ -84,7 +83,7 @@
 
     @if ($laporan->periode->satuanTren() === 'hari')
     {{-- Kepatuhan harian: 2 kolom tabel berdampingan --}}
-        <h2>Kepatuhan harian (item dicentang / {{ $rekap['totalItem'] }} item per shift)</h2>
+        <h2>Kepatuhan harian (item dicentang / {{ $rekap['totalItem'] }} item per jadwal)</h2>
         <table>
             <tr>
                 {{-- Setiap kolom tanggal --}}
@@ -92,15 +91,15 @@
                     <td style="width: 50%; vertical-align: top; padding-right: 6px;">
                         <table class="data harian">
                             {{-- Judul kolom --}}
-                            <tr><th>Tanggal</th>@foreach (Shift::cases() as $s)<th>{{ $s->label() }}</th>@endforeach</tr>
+                            <tr><th>Tanggal</th>@foreach ($rekap['jadwal'] as $s)<th>{{ $s->label() }}</th>@endforeach</tr>
                             {{-- Satu baris per tanggal --}}
-                            @foreach ($bagian as $tgl => $selShift)
+                            @foreach ($bagian as $tgl => $selJadwal)
                                 <tr>
                                     {{-- Tanggal --}}
                                     <td>{{ Format::tanggal(\Illuminate\Support\Carbon::parse($tgl)) }}</td>
-                                    {{-- Satu sel per shift, berwarna sesuai status --}}
-                                    @foreach (Shift::cases() as $s)
-                                        @php($sel = $selShift[$s->value])
+                                    {{-- Satu sel per jadwal, berwarna sesuai status --}}
+                                    @foreach ($rekap['jadwal'] as $s)
+                                        @php($sel = $selJadwal[$s->kode])
                                         <td style="background: {{ $warnaStatus[$sel['status']] }};">{{ match ($sel['status']) { 'belum' => '–', 'libur' => 'L', default => $sel['jumlah'] } }}</td>
                                     @endforeach
                                 </tr>
@@ -170,7 +169,7 @@
     {{-- Tanda tangan --}}
     @include('pdf._ttd')
 
-    {{-- Lampiran: daftar temuan + shift terlewat --}}
+    {{-- Lampiran: daftar temuan + jadwal terlewat --}}
     <div class="halaman-baru">
         {{-- Judul lampiran --}}
         <h1>LAMPIRAN</h1>
@@ -184,7 +183,7 @@
         @else
             <table class="data lampiran">
                 {{-- Judul kolom --}}
-                <tr><th>No</th><th>Tanggal</th><th>Shift</th><th>Petugas</th><th>Unit</th><th>Aset</th><th>Keterangan</th><th>No. tiket</th></tr>
+                <tr><th>No</th><th>Tanggal</th><th>Jadwal</th><th>Petugas</th><th>Unit</th><th>Aset</th><th>Keterangan</th><th>No. tiket</th></tr>
                 {{-- Satu baris per temuan --}}
                 @foreach ($daftarTemuan as $n => $t)
                     <tr>
@@ -192,8 +191,8 @@
                         <td>{{ $n + 1 }}</td>
                         {{-- Tanggal --}}
                         <td>{{ Format::tanggal($t->morningCheck->tanggal) }}</td>
-                        {{-- Shift --}}
-                        <td>{{ $t->morningCheck->shift->label() }}</td>
+                        {{-- Jadwal --}}
+                        <td>{{ $t->morningCheck->jadwal->label() }}</td>
                         {{-- Petugas --}}
                         <td>{{ $t->morningCheck->petugas->nama }}</td>
                         {{-- Unit --}}
@@ -209,9 +208,9 @@
             </table>
         @endif
 
-        {{-- Shift terlewat --}}
-        <h2>Shift terlewat ({{ $shiftTerlewat->count() }})</h2>
-        <p>{{ $shiftTerlewat->isEmpty() ? 'Tidak ada.' : $shiftTerlewat->map(fn ($s) => Format::tanggal($s['tanggal']).' '.$s['shift']->label())->implode(' · ') }}</p>
+        {{-- Jadwal terlewat --}}
+        <h2>Jadwal terlewat ({{ $jadwalTerlewat->count() }})</h2>
+        <p>{{ $jadwalTerlewat->isEmpty() ? 'Tidak ada.' : $jadwalTerlewat->map(fn ($s) => Format::tanggal($s['tanggal']).' '.$s['jadwal']->label())->implode(' · ') }}</p>
 
         {{-- Waktu cetak --}}
     </div>

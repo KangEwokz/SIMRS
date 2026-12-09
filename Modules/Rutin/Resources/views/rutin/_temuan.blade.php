@@ -6,13 +6,13 @@
 @use('App\Support\Format')
 <aside id="form-temuan" class="min-w-0 flex-[1_1_340px] rounded-xl border border-garis bg-white p-5">
     {{-- Mode form temuan --}}
-    @if ($itemTemuan)
+    @if ($itemTemuan && $jadwal)
         {{-- Judul + tombol batal --}}
         <div class="mb-3.5 flex items-center justify-between">
             {{-- Judul --}}
             <h2 class="text-base font-bold">Catat temuan</h2>
             {{-- Batal: kembali ke checklist tanpa form --}}
-            <a href="{{ route('rutin.index', ['tanggal' => $tanggal->format('Y-m-d'), 'shift' => $shift->value]) }}" class="inline-flex h-9 items-center rounded-lg border border-garis-input bg-white px-3 text-[13px] hover:bg-latar">Batal</a>
+            <a href="{{ route('rutin.index', ['tanggal' => $tanggal->format('Y-m-d'), 'jadwal' => $jadwal->kode]) }}" class="inline-flex h-9 items-center rounded-lg border border-garis-input bg-white px-3 text-[13px] hover:bg-latar">Batal</a>
         </div>
 
         {{-- Form temuan; x-data menyaring aset sesuai unit dan menampilkan kolom tiket kalau dicentang --}}
@@ -22,8 +22,8 @@
             @csrf
             {{-- Kunci checklist --}}
             <input type="hidden" name="tanggal" value="{{ $tanggal->format('Y-m-d') }}">
-            {{-- Shift --}}
-            <input type="hidden" name="shift" value="{{ $shift->value }}">
+            {{-- Jadwal (kode) --}}
+            <input type="hidden" name="jadwal" value="{{ $jadwal->kode }}">
             {{-- Item --}}
             <input type="hidden" name="checklist_item_id" value="{{ $itemTemuan->id }}">
 
@@ -126,10 +126,10 @@
                 </div>
                 {{-- Keterangan --}}
                 <p class="mt-1 text-[13px] text-teks-menu">{{ $t->keterangan }}</p>
-                {{-- Petugas, shift, tautan tiket, foto --}}
+                {{-- Petugas, jadwal, tautan tiket, foto --}}
                 <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-teks-sekunder">
-                    {{-- Petugas + shift --}}
-                    <span>{{ $t->morningCheck->petugas->nama }} · shift {{ strtolower($t->morningCheck->shift->label()) }}</span>
+                    {{-- Petugas + jadwal --}}
+                    <span>{{ $t->morningCheck->petugas->nama }} · jadwal {{ strtolower($t->morningCheck->jadwal->label()) }}</span>
                     {{-- Tautan ke tiket hasil terusan --}}
                     @if ($t->tiket)
                         <a href="{{ route('tiket.show', $t->tiket_id) }}" class="font-semibold text-aksen">→ {{ $t->tiket->no_reg }}</a>

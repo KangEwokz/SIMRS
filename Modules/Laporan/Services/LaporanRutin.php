@@ -8,8 +8,6 @@ use Modules\Laporan\Services\Concerns\PunyaPeriode;
 // Periode laporan (rentang tanggal)
 use Modules\Laporan\Support\Periode;
 
-// Enum shift
-use App\Enums\Shift;
 // Master hari libur (Minggu otomatis + tanggal merah)
 use App\Models\HariLibur;
 // Helper tanggal
@@ -20,7 +18,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 // Model temuan pekerjaan rutin
 use Modules\Rutin\Models\MorningCheckTemuan;
-// Penghitung kepatuhan per tanggal × shift
+// Penghitung kepatuhan per tanggal × jadwal
 use Modules\Rutin\Services\KepatuhanRutin;
 
 // Rekap Laporan Pekerjaan Rutin untuk rentang tanggal awal – akhir (langkah 10.4, rentang bebas sejak 10.11). Semua rekap memakai rentang tanggal yang sama
@@ -33,7 +31,7 @@ class LaporanRutin
     // Hasil KepatuhanRutin (disimpan supaya tidak dihitung dua kali)
     private ?array $kepatuhan = null;
 
-    // Kepatuhan per tanggal × shift + ringkasan (lengkap / terlewat / persen)
+    // Kepatuhan per tanggal × jadwal + ringkasan (lengkap / terlewat / persen)
     public function kepatuhan(): array
     {
         // Hitung sekali
@@ -44,7 +42,7 @@ class LaporanRutin
     private ?Collection $perSdm = null;
 
     // Pekerjaan rutin per SDM (R10 6 Des 2026, patokan teguran): SDM = petugas aktif bertanda "wajib pekerjaan rutin".
-    // Setiap hari kerja SDM wajib submit checklist minimal sekali (shift apa pun, lengkap/sebagian tidak dipermasalahkan).
+    // Setiap hari kerja SDM wajib submit checklist minimal sekali (jadwal apa pun, lengkap/sebagian tidak dipermasalahkan).
     // Hari wajib = hari dalam periode s/d kemarin (hari ini hanya kalau sudah submit), mulai tanggal masuk, selain Minggu & tanggal merah;
     // hari libur yang tetap ia submit ikut dihitung. Tidak melakukan = hari wajib − hari submit. Panjang bulan (28/30/31) otomatis dari kalender.
     public function perSdm(): Collection
@@ -138,14 +136,14 @@ class LaporanRutin
     {
         // Ringkasan kepatuhan
         $r = $this->kepatuhan()['ringkasan'];
-        // Jumlah shift berstatus sebagian
+        // Jumlah jadwal berstatus sebagian
         $sebagian = collect($this->kepatuhan()['baris'])->flatten(1)->where('status', 'sebagian')->count();
         // Jumlah temuan + yang diteruskan jadi tiket (1 query)
         $temuan = $this->queryTemuan()->selectRaw('COUNT(*) AS total, COUNT(t.tiket_id) AS jadi_tiket')->first();
 
         // Gabungkan
         return $r + [
-            // Shift sebagian
+            // Jadwal sebagian
             'sebagian' => $sebagian,
             // Total temuan
             'temuan' => (int) $temuan->total,
@@ -156,13 +154,13 @@ class LaporanRutin
         ];
     }
 
-    // Tren kepatuhan per hari / minggu / bulan: item tercentang vs seharusnya + shift lengkap/sebagian/terlewat per kelompok.
-    // Dihitung dari sel KepatuhanRutin (sudah GROUP BY tanggal + shift di database), persen dihitung ulang dari total kelompok
+    // Tren kepatuhan per hari / minggu / bulan: item tercentang vs seharusnya + jadwal lengkap/sebagian/terlewat per kelompok.
+    // Dihitung dari sel KepatuhanRutin (sudah GROUP BY tanggal + jadwal di database), persen dihitung ulang dari total kelompok
     public function tren(): Collection
     {
-        // Banyak item aktif (patokan satu shift lengkap)
+        // Banyak item aktif (patokan satu jadwal lengkap)
         $totalItem = $this->kepatuhan()['totalItem'];
-        // Semua sel shift yang sudah selesai, dengan kunci kelompok tren
+        // Semua sel jadwal yang sudah selesai, dengan kunci kelompok tren
         $sel = collect($this->kepatuhan()['baris'])->flatten(1)->filter(fn ($s) => in_array($s['status'], ['lengkap', 'sebagian', 'terlewat'], true));
         // Satuan tren
         $satuan = $this->periode->satuanTren();
@@ -189,27 +187,27 @@ class LaporanRutin
 
             // Gabungkan
             return $k + [
-                // Item tercentang (maks. item aktif per shift)
+                // Item tercentang (maks. item aktif per jadwal)
                 'itemSelesai' => $selesai,
                 // Seharusnya
                 'itemSeharusnya' => $seharusnya,
                 // Persen
                 'persen' => $seharusnya ? min(100, (int) round($selesai / $seharusnya * 100)) : null,
-                // Shift lengkap
+                // Jadwal lengkap
                 'lengkap' => $g->where('status', 'lengkap')->count(),
-                // Shift sebagian
+                // Jadwal sebagian
                 'sebagian' => $g->where('status', 'sebagian')->count(),
-                // Shift terlewat
+                // Jadwal terlewat
                 'terlewat' => $g->where('status', 'terlewat')->count(),
             ];
         });
     }
 
-    // Per item checklist: berapa kali dicentang dibanding jumlah shift yang sudah lewat
+    // Per item checklist: berapa kali dicentang dibanding jumlah jadwal yang sudah lewat
     public function perItem(): Collection
     {
-        // Jumlah shift yang sudah lewat (patokan "seharusnya")
-        $seharusnya = $this->kepatuhan()['ringkasan']['shiftSelesai'];
+        // Jumlah jadwal yang sudah lewat (patokan "seharusnya")
+        $seharusnya = $this->kepatuhan()['ringkasan']['jadwalSelesai'];
 
         // Item aktif + jumlah centang selesai periode ini (LEFT JOIN supaya item tanpa centang tetap tampil)
         return DB::table('checklist_item AS c')
@@ -246,17 +244,20 @@ class LaporanRutin
             });
     }
 
-    // Daftar shift terlewat (tidak ada item dicentang), urut tanggal
-    public function shiftTerlewat(): Collection
+    // Daftar jadwal terlewat (tidak ada item dicentang), urut tanggal lalu urutan jadwal
+    public function jadwalTerlewat(): Collection
     {
+        // Jadwal per kode (objek model, untuk nama & urutan)
+        $jadwal = $this->kepatuhan()['jadwal']->keyBy('kode');
+
         // Semua sel grid, ambil yang terlewat
         return collect($this->kepatuhan()['baris'])
-            // [shift => sel...] → sel dengan nama shift
-            ->flatMap(fn ($sel, $shift) => collect($sel)->map(fn ($s) => $s + ['shift' => Shift::from($shift)]))
+            // [kode jadwal => sel...] → sel dengan objek jadwal
+            ->flatMap(fn ($sel, $kode) => collect($sel)->map(fn ($s) => $s + ['jadwal' => $jadwal[$kode]]))
             // Hanya terlewat
             ->where('status', 'terlewat')
-            // Urut tanggal lalu shift
-            ->sortBy(fn ($s) => $s['tanggal']->format('Y-m-d').$s['shift']->value)
+            // Urut tanggal lalu urutan jadwal (urutan diberi nol di depan supaya urut sebagai teks)
+            ->sortBy(fn ($s) => $s['tanggal']->format('Y-m-d').sprintf('%05d', $s['jadwal']->urutan))
             // Indeks ulang
             ->values();
     }
@@ -286,7 +287,7 @@ class LaporanRutin
             // Hanya temuan dari checklist periode ini (subquery, tanpa N+1)
             ->whereIn('morning_check_id', fn ($q) => $q->select('id')->from('morning_check')->whereNull('deleted_at')->whereBetween('tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()]))
             // Relasi yang ditampilkan
-            ->with(['morningCheck:id,tanggal,shift,petugas_id', 'morningCheck.petugas:id,nama', 'unit:id,nama', 'asset:id,kode_asset', 'tiket:id,no_reg'])
+            ->with(['morningCheck:id,tanggal,jadwal_morning_check_id,petugas_id', 'morningCheck.jadwal:id,nama', 'morningCheck.petugas:id,nama', 'unit:id,nama', 'asset:id,kode_asset', 'tiket:id,no_reg'])
             // Urut id (sama dengan urutan dicatat)
             ->orderBy('id')
             // Ambil hasil

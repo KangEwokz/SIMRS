@@ -17,7 +17,7 @@ return [
         // Laporan maintenance (laporan bulanan lama, bagian 7)
         'maintenance' => ['judul' => 'Laporan Maintenance', 'keterangan' => 'Rekap tiket per unit, perangkat, kategori, status, petugas, waktu respon & penyelesaian, top 10 aset.', 'ikon' => 'tiket', 'kelompok' => 'modul', 'route' => 'laporan.maintenance', 'modul' => 'laporan'],
         // Pekerjaan rutin
-        'rutin' => ['judul' => 'Laporan Pekerjaan Rutin', 'keterangan' => 'Kepatuhan checklist per shift, shift terlewat, per petugas, temuan & yang jadi tiket.', 'ikon' => 'rutin', 'kelompok' => 'modul', 'route' => 'laporan.rutin', 'modul' => 'laporan_rutin'],
+        'rutin' => ['judul' => 'Laporan Pekerjaan Rutin', 'keterangan' => 'Kepatuhan checklist per jadwal, jadwal terlewat, per petugas, temuan & yang jadi tiket.', 'ikon' => 'rutin', 'kelompok' => 'modul', 'route' => 'laporan.rutin', 'modul' => 'laporan_rutin'],
         // Mutasi asset
         'mutasi' => ['judul' => 'Laporan Mutasi Asset', 'keterangan' => 'Perpindahan aset antar titik lokasi, rekap per unit, aset rusak & tidak aktif.', 'ikon' => 'asset', 'kelompok' => 'modul', 'route' => 'laporan.mutasi', 'modul' => 'laporan_mutasi', 'langkah' => '10.5'],
         // Asset care

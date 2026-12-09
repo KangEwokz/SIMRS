@@ -21,7 +21,7 @@ class DashboardTest extends TestCase
     // Database test dikosongkan dan dimigrasi ulang setiap test
     use RefreshDatabase;
 
-    // Data dummy lengkap, waktu dikunci 8 Nov 2026 jam 10.00 (shift pagi)
+    // Data dummy lengkap, waktu dikunci 8 Nov 2026 jam 10.00 (jadwal pagi)
     protected function setUp(): void
     {
         // Persiapan bawaan Laravel
@@ -49,8 +49,8 @@ class DashboardTest extends TestCase
         $response->assertSeeText('Tiket November')->assertSeeText('18')->assertSeeText('Oktober: 15 tiket')->assertSeeText('1 dikerjakan · 1 antri');
         // Tiket terbaru: no. reg tiket paling baru ada di tautan
         $response->assertSee(route('tiket.show', TiketMaintenance::latest('panggil_at')->first()));
-        // Checklist shift pagi, kontrak, agenda, program kerja
-        $response->assertSee('Checklist shift pagi')->assertSee('Hosting rsbh.co.id')->assertSee('23 hari lagi')->assertSee('Rapat koordinasi SIMRS')->assertSee('Program kerja 2026')->assertSee('Peremajaan PC rawat jalan');
+        // Checklist jadwal pagi, kontrak, agenda, program kerja
+        $response->assertSee('Checklist pagi')->assertSee('Hosting rsbh.co.id')->assertSee('23 hari lagi')->assertSee('Rapat koordinasi SIMRS')->assertSee('Program kerja 2026')->assertSee('Peremajaan PC rawat jalan');
         // Jumlah query tetap kecil (tanpa N+1)
         $this->assertLessThan(35, count(DB::getQueryLog()));
     }

@@ -8,6 +8,16 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.6 Master Data Jadwal Morning Check (pengganti Shift)
+- Tabel baru `jadwal_morning_check` + menu **Master Data › Jadwal morning check** (tambah, ubah, nonaktifkan/aktifkan). Sebelumnya jam shift tertulis di kode (`App\Enums\Shift` + `config/worklog.php`, keduanya dihapus).
+- Nama sengaja **"Jadwal Morning Check"**, bukan "Shift", atas keputusan Mas Rahman: istilah shift disisakan untuk HRIS nanti (shift pegawai jauh lebih kompleks).
+- Data lama aman: kolom `morning_check.shift` (88 pagi + 84 siang di data uji) dipindah ke `jadwal_morning_check_id` sesuai kode, lalu kolom lama dihapus. Migration bisa dibatalkan (rollback) dan mengembalikan kolom `shift` beserta isinya.
+- Isi awal sama dengan jam lama: Pagi 07–14, Siang 14–21 aktif; Malam 21–07 nonaktif.
+- Aturan: jam jadwal aktif tidak boleh bertabrakan (termasuk yang lewat tengah malam), jam mulai ≠ selesai, minimal satu jadwal aktif, mengaktifkan kembali dicek tabrakan, kode otomatis & tetap.
+- Semua tempat ikut membaca jadwal dari tabel: checklist Pekerjaan Rutin (tab, centang, temuan), rekap kepatuhan, Dashboard, header ("Jadwal Pagi"), Laporan Pekerjaan Rutin (layar, Excel, PDF), Rekap IT, seeder, dan `migrasi:worklog`.
+- Tulisan di layar ikut berganti: "Shift terlewat/lengkap/sebagian" → "Jadwal terlewat/lengkap/sebagian"; alamat `?shift=pagi` → `?jadwal=pagi`.
+- Tanpa beban tambahan: daftar jadwal aktif disimpan di cache file + memori per request, jadi header & checklist tidak menambah query.
+
 ### 13.5 Parameter Monitoring
 - 5 pengaturan pindah dari `Modules/Monitoring/Config/monitoring.php` ke Setting Parameter kelompok **Monitoring** (nilai awal sama dengan nilai lama):
   - `monitoring_cache_resource_detik` (15 detik, 5–300): lama data CPU/RAM/disk disimpan sebelum SSH ulang.
