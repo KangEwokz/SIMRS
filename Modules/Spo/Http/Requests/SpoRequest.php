@@ -58,7 +58,7 @@ class SpoRequest extends FormRequest
             // Jumlah halaman SPO lama (SPO sistem dihitung otomatis dari PDF)
             'jumlah_halaman' => ['nullable', 'integer', 'min:1', 'max:500'],
             // Berkas SPO lama: wajib saat tambah / kalau belum ada berkas (mis. setelah Buat revisi)
-            'file_dokumen' => [! $sistem && ! $spo?->file_dokumen ? 'required' : 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
+            'file_dokumen' => [! $sistem && ! $spo?->file_dokumen ? 'required' : 'nullable', 'file', 'mimes:pdf,doc,docx', \App\Support\Unggahan::aturan('dokumen')],
             // Form terkait (formulir yang belum dihapus)
             'formulir' => ['nullable', 'array', 'max:50'],
             'formulir.*' => ['integer', 'distinct', Rule::exists('formulir', 'id')->whereNull('deleted_at')],

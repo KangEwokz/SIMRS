@@ -35,7 +35,7 @@ class VerifikasiRequest extends FormRequest
             // Keterangan wajib
             'keterangan' => ['required', 'string', 'max:2000'],
             // Foto wajib saat pertama diisi (boleh kosong saat mengubah form yang sudah ada fotonya), maks 8 MB
-            'foto' => [$kasus?->foto ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'foto' => [$kasus?->foto ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', \App\Support\Unggahan::aturan('foto')],
         ];
     }
 

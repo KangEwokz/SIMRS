@@ -72,7 +72,7 @@ class SuratKeluarRequest extends FormRequest
                 'ttd.*.jabatan' => ['nullable', 'string', 'max:150'],
                 // Berkas lampiran (sama dengan surat biasa)
                 'berkas' => ['nullable', 'array', 'max:10'],
-                'berkas.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+                'berkas.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', \App\Support\Unggahan::aturan('lampiran')],
             ];
         }
 
@@ -95,7 +95,7 @@ class SuratKeluarRequest extends FormRequest
             // Berkas lampiran (boleh beberapa)
             'berkas' => ['nullable', 'array', 'max:10'],
             // Setiap berkas: dokumen / gambar, maks. 10 MB
-            'berkas.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+            'berkas.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', \App\Support\Unggahan::aturan('lampiran')],
         ];
     }
 

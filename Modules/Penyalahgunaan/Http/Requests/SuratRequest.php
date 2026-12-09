@@ -16,7 +16,7 @@ class SuratRequest extends FormRequest
         // Daftar aturan per kolom
         return [
             // Berkas wajib: PDF hasil scan atau foto surat yang sudah TTD, maks 8 MB
-            'file_surat' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:8192'],
+            'file_surat' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', \App\Support\Unggahan::aturan('scan')],
         ];
     }
 

@@ -308,7 +308,7 @@
                     <input type="file" id="berkas" name="berkas[]" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                            class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold">
                     {{-- Petunjuk --}}
-                    <p class="mt-1 text-xs text-teks-sekunder">PDF, gambar, Word, Excel; maks. 10 MB per berkas, 10 berkas sekali unggah.@if ($surat->exists && $surat->berkas->isNotEmpty()) Sudah ada {{ $surat->berkas->count() }} berkas (hapus di halaman detail).@endif</p>
+                    <p class="mt-1 text-xs text-teks-sekunder">PDF, gambar, Word, Excel; maks. {{ \App\Support\Unggahan::mb('lampiran') }} MB per berkas, 10 berkas sekali unggah.@if ($surat->exists && $surat->berkas->isNotEmpty()) Sudah ada {{ $surat->berkas->count() }} berkas (hapus di halaman detail).@endif</p>
                     {{-- Pesan error --}}
                     <x-input-error :messages="array_merge($errors->get('berkas'), $errors->get('berkas.*') ? array_merge(...array_values($errors->get('berkas.*'))) : [])" class="mt-2" />
                 </div>

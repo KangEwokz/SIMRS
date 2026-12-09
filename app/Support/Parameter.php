@@ -26,6 +26,18 @@ class Parameter
         'log_audit_simpan_bulan' => [1, 1, 24, 'bulan'],
         // Pengingat bawaan saat membuat kontrak Service Agreement baru (H-sekian sebelum berakhir)
         'kontrak_ingatkan_hari' => [30, 1, 365, 'hari'],
+        // Batas ukuran unggahan per jenis (langkah 13.4, dibaca lewat App\Support\Unggahan). Juga dibatasi batas server PHP
+        'unggah_scan_mb' => [8, 1, 20, 'MB'],
+        // Lampiran umum
+        'unggah_lampiran_mb' => [10, 1, 20, 'MB'],
+        // Dokumen SPO & formulir
+        'unggah_dokumen_mb' => [20, 1, 40, 'MB'],
+        // Foto asli sebelum dikompres
+        'unggah_foto_mb' => [10, 1, 20, 'MB'],
+        // Lebar maksimal foto setelah dikompres (FotoKompres)
+        'foto_lebar_px' => [1280, 640, 2560, 'piksel'],
+        // Kualitas JPEG foto setelah dikompres (makin tinggi = makin tajam tapi makin besar)
+        'foto_kualitas' => [80, 50, 95, ''],
     ];
 
     // Nilai parameter bilangan bulat yang terdaftar di ANGKA: kosong / bukan angka → bawaan, di luar batas → dipotong ke batas

@@ -8,6 +8,13 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.4 Parameter unggahan & foto
+- 6 parameter sistem baru di kelompok **Unggahan & Foto**: `unggah_scan_mb` (8), `unggah_lampiran_mb` (10), `unggah_dokumen_mb` (20), `unggah_foto_mb` (10), `foto_lebar_px` (1280), `foto_kualitas` (80). Nilai awal sama dengan angka lama, **kecuali** pas foto penyalahgunaan: dulu 8 MB, sekarang ikut batas foto 10 MB.
+- Helper baru `App\Support\Unggahan`: `aturan('scan')` → `max:8192` untuk Form Request, `mb('scan')` → 8 untuk teks petunjuk. 17 aturan validasi di 14 file dan 10 teks petunjuk "maks. X MB" sekarang membaca parameter.
+- `FotoKompres::simpan()` memakai `foto_lebar_px` & `foto_kualitas` (foto lama tidak diproses ulang).
+- Batas unggahan tidak bisa disimpan melebihi batas server PHP (`Unggahan::batasServerMb()`, sekarang 40 MB). Pesan validasi angka tanpa satuan tidak lagi berakhir dengan spasi.
+- Catatan kerja: `sed` di Git Bash mengubah `\U` jadi huruf besar — untuk teks berisi `\App\...` pakai skrip Python dari file.
+
 ### 13.3 Parameter umum
 - 7 parameter sistem baru (nilai awal **sama dengan perilaku lama**, jadi tidak ada yang berubah sampai admin mengubahnya):
   - Login & Keamanan: `login_batas_gagal` (5 kali, 3–20), `login_blokir_menit` (1 menit, 1–60; sebelumnya bawaan Laravel 1 menit, sekarang bisa diatur), `login_konfirmasi_menit` (5 menit, 1–30), `log_audit_simpan_bulan` (1 bulan, 1–24).

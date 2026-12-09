@@ -98,7 +98,7 @@
                             <x-input-label for="file_dokumen">Berkas SPO @if (! $spo->file_dokumen)<span class="text-rusak" aria-hidden="true">*</span>@endif</x-input-label>
                             <input type="file" id="file_dokumen" name="file_dokumen" accept=".pdf,.doc,.docx" @if (! $spo->file_dokumen) required @endif
                                    class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold">
-                            <p class="mt-1 text-xs text-teks-sekunder">PDF / Word, maks. 20 MB.@if ($spo->file_dokumen) Berkas sekarang: {{ $spo->nama_file_dokumen }} (pilih berkas baru untuk mengganti).@endif</p>
+                            <p class="mt-1 text-xs text-teks-sekunder">PDF / Word, maks. {{ \App\Support\Unggahan::mb('dokumen') }} MB.@if ($spo->file_dokumen) Berkas sekarang: {{ $spo->nama_file_dokumen }} (pilih berkas baru untuk mengganti).@endif</p>
                             <x-input-error :messages="$errors->get('file_dokumen')" class="mt-2" />
                         </div>
                         {{-- Jumlah halaman --}}

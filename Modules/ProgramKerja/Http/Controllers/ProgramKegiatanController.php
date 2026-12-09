@@ -88,7 +88,7 @@ class ProgramKegiatanController extends Controller
             // Catatan boleh kosong
             'catatan' => ['nullable', 'string', 'max:2000'],
             // Bukti boleh kosong: foto atau PDF, maks 10 MB
-            'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
+            'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', \App\Support\Unggahan::aturan('lampiran')],
         ], [], ['progres' => 'progres', 'catatan' => 'catatan', 'bukti' => 'bukti']);
 
         // Simpan file bukti: gambar dikompres, PDF disimpan apa adanya, di program_kerja/YYYY-MM/

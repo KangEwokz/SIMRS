@@ -13,12 +13,15 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 // Pembantu simpan foto (CLAUDE.md aturan 10): disimpan di storage/app/public/<modul>/<YYYY-MM>/,
-// dikompres ke lebar maksimal 1280 px dan format JPEG kualitas 80. Memakai ekstensi GD bawaan PHP.
+// dikompres ke lebar maksimal & kualitas JPEG dari Setting Parameter foto_lebar_px (bawaan 1280) dan foto_kualitas (bawaan 80),
+// langkah 13.4. Memakai ekstensi GD bawaan PHP.
 class FotoKompres
 {
     // Simpan foto, kembalikan path relatif, mis. "maintenance/2026-11/9f1c....jpg"
-    public static function simpan(UploadedFile $file, string $modul, int $lebarMaks = 1280): string
+    public static function simpan(UploadedFile $file, string $modul, ?int $lebarMaks = null): string
     {
+        // Lebar maksimal: dari pemanggil, atau Setting Parameter foto_lebar_px
+        $lebarMaks ??= Parameter::angka('foto_lebar_px');
         // Baca isi file menjadi gambar GD (mendukung JPEG, PNG, WebP, GIF)
         $gambar = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
 
@@ -50,10 +53,10 @@ class FotoKompres
         // Bebaskan memori gambar asli
         imagedestroy($gambar);
 
-        // Tulis JPEG kualitas 80 ke memori
+        // Tulis JPEG ke memori dengan kualitas dari Setting Parameter foto_kualitas
         ob_start();
         // Encode kanvas ke JPEG
-        imagejpeg($kanvas, null, 80);
+        imagejpeg($kanvas, null, Parameter::angka('foto_kualitas'));
         // Ambil hasil encode
         $isi = (string) ob_get_clean();
         // Bebaskan memori kanvas

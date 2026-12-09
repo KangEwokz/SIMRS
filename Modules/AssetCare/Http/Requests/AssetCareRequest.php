@@ -27,9 +27,9 @@ class AssetCareRequest extends FormRequest
             // Periode wajib: mingguan / bulanan
             'periode' => ['required', Rule::in(['mingguan', 'bulanan'])],
             // Foto sebelum boleh kosong, gambar maks 10 MB
-            'foto_sebelum' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'foto_sebelum' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', \App\Support\Unggahan::aturan('foto')],
             // Foto sesudah boleh kosong, gambar maks 10 MB
-            'foto_sesudah' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'foto_sesudah' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', \App\Support\Unggahan::aturan('foto')],
             // Keterangan boleh kosong
             'keterangan' => ['nullable', 'string', 'max:2000'],
         ];

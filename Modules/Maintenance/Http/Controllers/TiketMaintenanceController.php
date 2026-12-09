@@ -260,7 +260,7 @@ class TiketMaintenanceController extends Controller
             // Daftar file wajib, maksimal 6
             'foto' => ['required', 'array', 'max:6'],
             // Setiap file harus gambar jpg/png/webp, maksimal 10 MB
-            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'foto.*' => ['image', 'mimes:jpg,jpeg,png,webp', \App\Support\Unggahan::aturan('foto')],
             // Keterangan boleh kosong
             'keterangan' => ['nullable', 'string', 'max:255'],
         ], [], ['foto' => 'foto', 'foto.*' => 'foto']);

@@ -121,7 +121,7 @@
                         {{-- Tombol --}}
                         <x-secondary-button type="submit">{{ $surat->file_scan ? 'Ganti scan' : 'Unggah scan' }}</x-secondary-button>
                         {{-- Petunjuk --}}
-                        <p class="text-xs text-teks-sekunder">PDF / JPG / PNG, maks. 8 MB.</p>
+                        <p class="text-xs text-teks-sekunder">PDF / JPG / PNG, maks. {{ \App\Support\Unggahan::mb('scan') }} MB.</p>
                     </form>
                 @endakses
             </x-kartu>

@@ -41,7 +41,7 @@ class KontrakRequest extends FormRequest
             // Hari pengingat wajib 1–365 (bawaan dari Setting Parameter kontrak_ingatkan_hari)
             'ingatkan_hari' => ['required', 'integer', 'min:1', 'max:365'],
             // Dokumen boleh kosong: PDF / Word / gambar, maks 10 MB
-            'file_dokumen' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
+            'file_dokumen' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', \App\Support\Unggahan::aturan('lampiran')],
             // Keterangan boleh kosong
             'keterangan' => ['nullable', 'string', 'max:2000'],
         ];

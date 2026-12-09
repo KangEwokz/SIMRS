@@ -13,7 +13,7 @@ class ScanSpoRequest extends FormRequest
     public function rules(): array
     {
         // PDF / gambar maks. 8 MB
-        return ['file_scan' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:8192']];
+        return ['file_scan' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', \App\Support\Unggahan::aturan('scan')]];
     }
 
     // Nama kolom di pesan galat

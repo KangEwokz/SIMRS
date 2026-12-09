@@ -87,7 +87,12 @@ class SettingParameterRequest extends FormRequest
                 // Value harus bilangan bulat dalam batas
                 if (! ctype_digit($value) || (int) $value < $min || (int) $value > $maks) {
                     // Pesan, mis. "Isi bilangan bulat 5 sampai 1440 menit."
-                    $validator->errors()->add('value', "Isi bilangan bulat {$min} sampai {$maks} {$satuan}.");
+                    $validator->errors()->add('value', rtrim("Isi bilangan bulat {$min} sampai {$maks} {$satuan}").'.');
+                }
+                // Batas unggahan tidak boleh melebihi batas server PHP (berkas lebih besar sudah ditolak server lebih dulu)
+                if (str_starts_with($kode, 'unggah_') && ctype_digit($value) && (int) $value > ($server = \App\Support\Unggahan::batasServerMb())) {
+                    // Pesan
+                    $validator->errors()->add('value', "Server hanya menerima berkas sampai {$server} MB (upload_max_filesize / post_max_size di php.ini). Isi paling besar {$server}, atau naikkan dulu batas di php.ini.");
                 }
             }
             // Saklar login satu perangkat: Y atau T

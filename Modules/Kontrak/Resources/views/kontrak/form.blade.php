@@ -45,7 +45,7 @@
             {{-- Dokumen kontrak --}}
             <div>
                 {{-- Label --}}
-                <x-input-label for="file_dokumen" value="Dokumen kontrak (PDF / Word / gambar, maks. 10 MB)" />
+                <x-input-label for="file_dokumen" :value="'Dokumen kontrak (PDF / Word / gambar, maks. '.\App\Support\Unggahan::mb('lampiran').' MB)'" />
                 {{-- Tautan dokumen lama --}}
                 @if ($kontrak->url_dokumen)
                     <p class="mt-1 text-sm"><a href="{{ $kontrak->url_dokumen }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">Lihat dokumen saat ini</a> <span class="text-teks-sekunder">— pilih file baru untuk mengganti</span></p>

@@ -187,7 +187,7 @@ class RutinController extends Controller
             // Keterangan wajib
             'keterangan' => ['required', 'string', 'max:2000'],
             // Foto boleh kosong, gambar maks 10 MB
-            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', \App\Support\Unggahan::aturan('foto')],
             // Centang "langsung buat tiket" (hanya boleh kalau grup punya izin tambah tiket)
             'buat_tiket' => ['nullable', 'boolean', fn ($attr, $nilai, $gagal) => $nilai && ! $request->user()->boleh('tiket', 'tambah') ? $gagal('Grup Anda tidak punya izin membuat tiket maintenance.') : null],
             // Perangkat wajib kalau buat tiket

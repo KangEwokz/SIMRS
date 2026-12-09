@@ -225,7 +225,7 @@ Aturan keamanan 9 Des 2026.
 
 ### 7.1 Penyimpanan
 
-- Disimpan di `storage/app/public/<modul>/<YYYY-MM>/`. Foto dikompres ke lebar maksimal 1280 px.
+- Disimpan di `storage/app/public/<modul>/<YYYY-MM>/`. Foto dikompres ke lebar maksimal Setting Parameter `foto_lebar_px` (bawaan 1280 px) dengan kualitas JPEG `foto_kualitas` (bawaan 80).
 - **Tidak ada link `public/storage`** (`filesystems.links` kosong). **Jangan menjalankan `storage:link`**.
 
 ### 7.2 Cara berkas dibuka
@@ -237,12 +237,17 @@ Aturan keamanan 9 Des 2026.
 
 ### 7.3 Batas ukuran unggahan
 
-| Berkas | Jenis | Maks. |
-| --- | --- | --- |
-| Scan surat / Surat Pernyataan / scan SPO | PDF, JPG, PNG | 8 MB |
-| Bukti tindak lanjut SPA | PDF, JPG, PNG | 8 MB |
-| Lampiran surat keluar | PDF, gambar, Word, Excel | 10 MB, maks. 10 sekali unggah |
-| SPO lama, formulir | PDF, Word (+ Excel, gambar untuk formulir) | 20 MB |
+Batas ukuran diatur di **Setting Parameter, kelompok Unggahan & Foto** (langkah 13.4), dibaca lewat `App\Support\Unggahan`. Jenis berkas (mimes) tetap di kode.
+
+| Jenis (parameter) | Berkas | Jenis file | Bawaan | Batas aman |
+| --- | --- | --- | --- | --- |
+| Scan (`unggah_scan_mb`) | Scan surat / Surat Pernyataan / scan SPO, bukti tindak lanjut & follow-up | PDF, JPG, PNG | 8 MB | 1–20 MB |
+| Lampiran (`unggah_lampiran_mb`) | Dokumen kontrak, lampiran surat keluar (maks. 10 sekali unggah), bukti progres program kerja | PDF, gambar, Word, Excel | 10 MB | 1–20 MB |
+| Dokumen (`unggah_dokumen_mb`) | SPO lama, formulir | PDF, Word (+ Excel, gambar untuk formulir) | 20 MB | 1–40 MB |
+| Foto (`unggah_foto_mb`) | Foto tiket, pekerjaan rutin, asset care, pas foto penyalahgunaan (sebelum dikompres) | JPG, PNG, WebP | 10 MB | 1–20 MB |
+
+- Nilai batas unggahan **tidak bisa disimpan melebihi batas server PHP** (`upload_max_filesize` / `post_max_size` di php.ini, nilai terkecil). Berkas yang lebih besar dari batas server sudah ditolak server sebelum sampai aplikasi.
+- Logo Identitas Aplikasi tetap 2 MB (di kode).
 
 ### 7.4 Penjaga otomatis
 

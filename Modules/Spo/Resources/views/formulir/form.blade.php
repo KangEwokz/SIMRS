@@ -34,7 +34,7 @@
                 <x-input-label for="file">Berkas formulir @if (! $formulir->file)<span class="text-rusak" aria-hidden="true">*</span>@endif</x-input-label>
                 <input type="file" id="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" @if (! $formulir->file) required @endif
                        class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold">
-                <p class="mt-1 text-xs text-teks-sekunder">PDF / Word / Excel / gambar, maks. 20 MB.@if ($formulir->file) Berkas sekarang: {{ $formulir->nama_file }}.@endif</p>
+                <p class="mt-1 text-xs text-teks-sekunder">PDF / Word / Excel / gambar, maks. {{ \App\Support\Unggahan::mb('dokumen') }} MB.@if ($formulir->file) Berkas sekarang: {{ $formulir->nama_file }}.@endif</p>
                 <x-input-error :messages="$errors->get('file')" class="mt-2" />
             </div>
 

@@ -21,7 +21,7 @@ class FollowUpRequest extends FormRequest
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
             'jam' => ['nullable', 'date_format:H:i'],
             // Bukti follow up (opsional): PDF / gambar maks. 8 MB
-            'bukti' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:8192'],
+            'bukti' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', \App\Support\Unggahan::aturan('scan')],
             // Hasil follow up
             'hasil' => ['required', 'in:perpanjang,tidak_realisasi,belum_ada_kepastian'],
             // Tanggal estimasi baru wajib kalau diperpanjang

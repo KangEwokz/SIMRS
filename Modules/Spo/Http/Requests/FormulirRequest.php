@@ -26,7 +26,7 @@ class FormulirRequest extends FormRequest
             // Tanggal formulir
             'tanggal' => ['required', 'date'],
             // Berkas formulir: wajib saat tambah / kalau belum ada
-            'file' => [$formulir?->file ? 'nullable' : 'required', 'file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 'max:20480'],
+            'file' => [$formulir?->file ? 'nullable' : 'required', 'file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', \App\Support\Unggahan::aturan('dokumen')],
             // Keterangan
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ];

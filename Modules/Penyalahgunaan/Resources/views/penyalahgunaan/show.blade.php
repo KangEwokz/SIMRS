@@ -222,7 +222,7 @@
                         <x-primary-button x-bind:disabled="kirim"><span x-text="kirim ? 'Mengunggah…' : 'Simpan surat'">Simpan surat</span></x-primary-button>
                     </div>
                     {{-- Petunjuk + galat --}}
-                    <p class="mt-1 text-xs text-teks-sekunder">Format PDF / JPG / PNG, maksimal 8 MB.</p>
+                    <p class="mt-1 text-xs text-teks-sekunder">Format PDF / JPG / PNG, maksimal {{ \App\Support\Unggahan::mb('scan') }} MB.</p>
                     @error('file_surat')<p class="mt-1 text-xs text-rusak">{{ $message }}</p>@enderror
                 </form>
             @endakses

@@ -250,7 +250,7 @@
                                     <div class="sm:col-span-2">
                                         <label for="fu-bukti" class="text-xs font-semibold">Bukti follow up (jika ada)</label>
                                         <input type="file" id="fu-bukti" name="bukti" accept="application/pdf,image/jpeg,image/png" class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-semibold">
-                                        <p class="mt-1 text-xs text-teks-sekunder">Opsional. PDF / JPG / PNG, maks. 8 MB (mis. tangkapan layar chat, memo).</p>
+                                        <p class="mt-1 text-xs text-teks-sekunder">Opsional. PDF / JPG / PNG, maks. {{ \App\Support\Unggahan::mb('scan') }} MB (mis. tangkapan layar chat, memo).</p>
                                         <x-input-error :messages="$galatFu->get('bukti')" class="mt-1" />
                                     </div>
                                     {{-- Hasil follow up --}}
@@ -389,7 +389,7 @@
                                         <div>
                                             <label for="bukti_invoice" class="text-xs font-semibold">Bukti invoice <span class="text-rusak">*</span></label>
                                             <input type="file" id="bukti_invoice" name="bukti_invoice" accept="application/pdf,image/jpeg,image/png" required class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-semibold">
-                                            <p class="mt-1 text-xs text-teks-sekunder">PDF / JPG / PNG, maks. 8 MB.</p>
+                                            <p class="mt-1 text-xs text-teks-sekunder">PDF / JPG / PNG, maks. {{ \App\Support\Unggahan::mb('scan') }} MB.</p>
                                             <x-input-error :messages="$errors->get('bukti_invoice')" class="mt-1" />
                                         </div>
                                         {{-- Nama barang --}}
@@ -427,7 +427,7 @@
                                         <div>
                                             <label for="bukti_serah_terima" class="text-xs font-semibold">Bukti serah terima kembalian <span class="text-rusak">*</span></label>
                                             <input type="file" id="bukti_serah_terima" name="bukti_serah_terima" accept="application/pdf,image/jpeg,image/png" required class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-semibold">
-                                            <p class="mt-1 text-xs text-teks-sekunder">PDF / JPG / PNG, maks. 8 MB.</p>
+                                            <p class="mt-1 text-xs text-teks-sekunder">PDF / JPG / PNG, maks. {{ \App\Support\Unggahan::mb('scan') }} MB.</p>
                                             <x-input-error :messages="$errors->get('bukti_serah_terima')" class="mt-1" />
                                         </div>
                                         @break

@@ -29,7 +29,7 @@ class TindakLanjutRequest extends FormRequest
     public function rules(): array
     {
         // Bukti: PDF / gambar maks. 8 MB
-        $bukti = ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:8192'];
+        $bukti = ['required', 'file', 'mimes:pdf,jpg,jpeg,png', \App\Support\Unggahan::aturan('scan')];
 
         // Sesuai tahap
         return match ($this->route('tahap')) {

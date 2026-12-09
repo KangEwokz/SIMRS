@@ -235,7 +235,7 @@ Supaya tidak rancu, ada dua sudut pandang:
 - Nama/NIK/unit dari form, hari & tanggal dari waktu ditindak, "akses ke" dari temuan, **pas foto 3×4** pelaku.
 - Tujuan "Yang terhormat." dari Setting Parameter `pernyataan_tujuan` (bawaan "Kepala Bidang HRD"); **Tembusan** dari `pernyataan_tembusan` (satu butir per baris; kosong = tidak dicetak). Langkah 13.3.
 - Lampiran halaman terpisah: bukti log DNS, bisa disaring (tanggal, jam, cari domain, hanya berisiko); lampiran mencetak hasil saringan yang sama.
-- Surat yang sudah ditandatangani basah di-scan dan **diunggah kembali** (PDF/JPG/PNG ≤ 8 MB).
+- Surat yang sudah ditandatangani basah di-scan dan **diunggah kembali** (PDF/JPG/PNG ≤ 8 MB; batas ukuran unggahan diatur di Setting Parameter kelompok Unggahan & Foto, lihat SECURITY.md 7.3).
 
 **Rekap** + filter, ekspor Excel & PDF ber-kop. Modul ini **tidak berhubungan** dengan tiket/laporan maintenance.
 

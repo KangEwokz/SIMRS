@@ -64,13 +64,13 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [ ] Unggah logo + pratinjau (PNG/JPG/WebP, bukan SVG), bisa kembali ke logo bawaan
   - [ ] Dipakai di: halaman login, sidebar, header HP, judul tab browser, nama saat dipasang di HP, ikon tab (favicon)
 - [x] **13.2 Kolom `kelompok` di Setting Parameter** — *disetujui Mas Rahman 9 Des 2026*: parameter tampil per bagian (Umum / Login & Keamanan / Surat / Unggahan / Monitoring), supaya rapi sebelum parameter bertambah
-- [ ] **13.3 Parameter umum** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (bonus: lama blokir `login_blokir_menit`)
+- [x] **13.3 Parameter umum** — *disetujui Mas Rahman 9 Des 2026* (bonus: lama blokir `login_blokir_menit`)
   - [ ] Batas salah password sebelum diblokir sementara (sekarang 5 kali)
   - [ ] Lama penyimpanan log audit (sekarang 1 bulan)
   - [ ] Waktu tunggu konfirmasi login satu perangkat (sekarang 5 menit)
   - [ ] Pengingat kontrak habis, bawaan (sekarang 30 hari)
   - [ ] Penerima & tembusan Surat Pernyataan Penyalahgunaan (sekarang teks mati "Kepala Bidang HRD")
-- [ ] **13.4 Parameter unggahan & foto**
+- [ ] **13.4 Parameter unggahan & foto** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (tambahan: batas foto `unggah_foto_mb`)
   - [ ] Batas ukuran unggahan scan / lampiran / SPO-formulir (sekarang 8 / 10 / 20 MB)
   - [ ] Lebar maksimal & kualitas foto kompres (sekarang 1280 px, kualitas 80)
 - [ ] **13.5 Parameter Monitoring**
