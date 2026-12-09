@@ -51,8 +51,9 @@
                 {{-- Input cari --}}
                 <input type="search" x-model="cari" placeholder="Cari dari {{ $daftarUnit->count() }} unit…" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm focus:ring-0">
             </label>
-            {{-- Daftar unit --}}
-            <nav class="flex flex-col">
+            {{-- Daftar unit. Di HP & tablet (< 1024px) tingginya dibatasi dan digulir sendiri, supaya isi unit di bawahnya
+                 tidak tertutup daftar 60-an unit; di PC tetap memanjang penuh --}}
+            <nav class="flex flex-col max-lg:max-h-72 max-lg:overflow-y-auto max-lg:overscroll-contain">
                 {{-- Ulangi setiap unit --}}
                 @foreach ($daftarUnit as $u)
                     @php

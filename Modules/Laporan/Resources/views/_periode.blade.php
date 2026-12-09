@@ -16,16 +16,16 @@
 {{-- Form rentang tanggal (GET, supaya alamat bisa disimpan / dibagikan) --}}
 <form method="GET" action="{{ route($route) }}" class="flex flex-wrap items-center gap-2">
     {{-- Tanggal awal --}}
-    <label class="flex items-center gap-2 text-[13px] text-teks-sekunder">
-        {{-- Label --}}
-        Dari
+    <label class="flex items-center gap-2 text-[13px] text-teks-sekunder max-sm:w-full max-sm:[&>input]:min-w-0 max-sm:[&>input]:flex-1">
+        {{-- Label (lebar tetap di HP supaya kedua kalender sejajar) --}}
+        <span class="max-sm:w-7 max-sm:shrink-0">Dari</span>
         {{-- Kalender tanggal awal --}}
         <x-text-input type="date" name="awal" :value="$periode->awal->toDateString()" required aria-label="Tanggal awal" />
     </label>
     {{-- Tanggal akhir --}}
-    <label class="flex items-center gap-2 text-[13px] text-teks-sekunder">
-        {{-- Label --}}
-        s/d
+    <label class="flex items-center gap-2 text-[13px] text-teks-sekunder max-sm:w-full max-sm:[&>input]:min-w-0 max-sm:[&>input]:flex-1">
+        {{-- Label (lebar tetap di HP supaya kedua kalender sejajar) --}}
+        <span class="max-sm:w-7 max-sm:shrink-0">s/d</span>
         {{-- Kalender tanggal akhir --}}
         <x-text-input type="date" name="akhir" :value="$periode->akhir->toDateString()" required aria-label="Tanggal akhir" />
     </label>

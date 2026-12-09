@@ -52,8 +52,9 @@
 
     {{-- Bagian kanan: tombol aksi halaman (dan menu pengguna di PC) --}}
     @if (isset($aksi) && trim((string) $aksi) !== '')
-        {{-- Ada tombol aksi: di HP tombol melebar mengisi baris (*:flex-grow) supaya mudah disentuh --}}
-        <div class="flex flex-wrap items-center gap-2.5 max-sm:*:grow lg:gap-3">
+        {{-- Ada tombol aksi: di HP tombol melebar mengisi baris (*:flex-grow) supaya mudah disentuh.
+             Tombol yang dibungkus <form> (mis. Nonaktifkan) ikut melebar lewat [&>form>*]:w-full --}}
+        <div class="flex flex-wrap items-center gap-2.5 max-sm:*:grow max-sm:[&>form>*]:w-full lg:gap-3">
             {{-- Tombol aksi khusus halaman (mis. "+ Tiket baru") --}}
             {{ $aksi }}
             {{-- Menu pengguna lengkap, hanya di PC (di HP sudah ada di bilah atas) --}}

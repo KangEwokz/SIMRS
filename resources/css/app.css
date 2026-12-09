@@ -112,6 +112,61 @@
     body {
         /* Huruf lebih halus dan tajam di semua layar */
         text-rendering: optimizeLegibility;
+        /* Pengaman terakhir: isi yang terlalu lebar tidak boleh membuat halaman bisa digeser ke samping
+           ("goyang") di HP. clip (bukan hidden) supaya posisi sticky header tetap jalan */
+        overflow-x: clip;
+    }
+
+    /* Anak grid boleh menyempit lebih kecil dari isinya (bawaan CSS: selebar isi terpanjang).
+       Tanpa ini, kartu berisi tabel lebar di dalam grid mendorong halaman melebar di HP,
+       padahal tabelnya sudah punya gulir sendiri (komponen x-tabel) */
+    .grid > * {
+        /* Lebar minimal 0 → tabel/grafik di dalamnya yang digulir, bukan halaman */
+        min-width: 0;
+    }
+
+    /* Wadah gulir samping (tabel lebar) dijadikan patokan posisi. Tanpa ini, elemen position:absolute di dalamnya
+       (mis. teks pembaca layar sr-only di judul kolom) lolos dari wadah dan ikut melebarkan halaman di HP */
+    .overflow-x-auto,
+    .overflow-y-auto,
+    .overflow-auto,
+    .geser-samping {
+        /* Patokan posisi untuk anak absolute */
+        position: relative;
+    }
+
+    /* Isian, pilihan, dan tombol tidak boleh lebih lebar dari wadahnya */
+    input,
+    select,
+    textarea,
+    button {
+        /* Paling lebar 100% wadah */
+        max-width: 100%;
+    }
+
+    /* Teks panjang tanpa spasi (URL, nama file, MAC) dipatahkan supaya tidak menembus kartu */
+    td,
+    dd,
+    p,
+    li,
+    h1,
+    h2,
+    h3 {
+        /* Patahkan kata hanya kalau tidak muat satu baris. break-word (bukan anywhere) supaya lebar minimal
+           kolom tabel tetap selebar kata terpanjang: tabel lebar digulir, kata tidak terpotong per huruf */
+        overflow-wrap: break-word;
+    }
+
+    /* Judul kolom tabel tidak dipatah per huruf; tabel yang lebar digulir di dalam wadahnya */
+    th {
+        /* Satu baris */
+        white-space: nowrap;
+    }
+
+    /* Grafik Chart.js mengikuti lebar wadah, tidak melebarkannya */
+    canvas {
+        /* Paling lebar 100% wadah */
+        max-width: 100%;
     }
 
     /* Di HP & tablet (< 640px) semua kotak isian memakai huruf 16px.

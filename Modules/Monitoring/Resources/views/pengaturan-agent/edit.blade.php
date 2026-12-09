@@ -8,7 +8,7 @@
     {{-- Dua kolom: form (kiri) + cara pasang (kanan) --}}
     <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         {{-- Form pengaturan --}}
-        <x-kartu class="kartu-3d sm:p-8">
+        <x-kartu class="kartu-3d">
             {{-- Judul --}}
             <h2 class="text-base font-bold">Alamat server untuk agent</h2>
             {{-- Penjelasan --}}

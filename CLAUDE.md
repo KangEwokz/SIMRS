@@ -312,6 +312,7 @@ Grafik memakai Chart.js.
 
 - Font **Plus Jakarta Sans** (Google Fonts), angka `tabular-nums`.
 - Layout: sidebar putih 240 px (logo + menu berkelompok: Utama, Pekerjaan, Aset, Laporan, Pengaturan) dan header putih (breadcrumb, judul, aksi, user). Konten di latar `#F5F7F8`, kartu putih dengan border `#E3E8EC` dan radius 12 px. Di layar HP, sidebar ditumpuk ke atas.
+- **Responsif** (9 Des 2026, permintaan Mas Rahman: wajib rapi di HP 360–430 px, HP landscape 576, tablet 768, laptop 992, desktop 1200 & ≥1400 px, tanpa halaman "goyang"/geser ke samping): aturan global di `resources/css/app.css` → `body { overflow-x: clip }` (pengaman), `.grid > * { min-width: 0 }` (kartu berisi tabel lebar tidak melebarkan halaman), wadah gulir `.overflow-x-auto/.overflow-y-auto/.overflow-auto/.geser-samping` = `position: relative` (teks `sr-only` / elemen absolute di dalam tabel tidak lolos keluar wadah — inilah penyebab halaman melebar & laci menu tidak bisa digulir ke atas di Voucher/Monitoring/Privilege/Asset per Unit), input/select/textarea/button `max-width: 100%`, `th` satu baris, teks `overflow-wrap: break-word` (bukan `anywhere`, supaya kolom tabel tidak terpotong per huruf), `canvas` max 100%. Tabel selalu lewat `<x-tabel>` / wadah `overflow-x-auto`. Di header, tombol aksi (termasuk yang dibungkus `<form>`) melebar penuh di HP. Cek: buka halaman di lebar 360 px, `document.documentElement.scrollWidth` harus = lebar layar
 
 Warna:
 
