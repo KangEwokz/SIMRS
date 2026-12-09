@@ -38,6 +38,14 @@ class Parameter
         'foto_lebar_px' => [1280, 640, 2560, 'piksel'],
         // Kualitas JPEG foto setelah dikompres (makin tinggi = makin tajam tapi makin besar)
         'foto_kualitas' => [80, 50, 95, ''],
+        // Monitoring (langkah 13.5): lama data resource perangkat disimpan di cache, supaya beberapa admin cukup 1 kali SSH
+        'monitoring_cache_resource_detik' => [15, 5, 300, 'detik'],
+        // Monitoring: lama hasil cek update Ubuntu disimpan sebelum dicek ulang ke server
+        'monitoring_cek_update_menit' => [60, 5, 1440, 'menit'],
+        // Monitoring: rentang Riwayat DNS per PC kalau sumbernya file log server (makin panjang = makin berat dibaca)
+        'monitoring_riwayat_dns_menit' => [120, 10, 1440, 'menit'],
+        // Monitoring: penerima log DNS dianggap mati kalau file hari ini tidak berubah selama sekian detik
+        'monitoring_penerima_mati_detik' => [180, 60, 900, 'detik'],
     ];
 
     // Nilai parameter bilangan bulat yang terdaftar di ANGKA: kosong / bukan angka → bawaan, di luar batas → dipotong ke batas

@@ -70,10 +70,10 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [ ] Waktu tunggu konfirmasi login satu perangkat (sekarang 5 menit)
   - [ ] Pengingat kontrak habis, bawaan (sekarang 30 hari)
   - [ ] Penerima & tembusan Surat Pernyataan Penyalahgunaan (sekarang teks mati "Kepala Bidang HRD")
-- [ ] **13.4 Parameter unggahan & foto** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (tambahan: batas foto `unggah_foto_mb`)
+- [x] **13.4 Parameter unggahan & foto** — *disetujui Mas Rahman 9 Des 2026* (tambahan: batas foto `unggah_foto_mb`)
   - [ ] Batas ukuran unggahan scan / lampiran / SPO-formulir (sekarang 8 / 10 / 20 MB)
   - [ ] Lebar maksimal & kualitas foto kompres (sekarang 1280 px, kualitas 80)
-- [ ] **13.5 Parameter Monitoring**
+- [ ] **13.5 Parameter Monitoring** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman*
   - [ ] Kecepatan muat ulang data (sekarang 15 detik / 1 jam)
   - [ ] Rentang Riwayat DNS (120 menit) & batas penerima log dianggap mati (180 detik)
   - [ ] IP yang dilindungi, tidak boleh diblokir (sekarang 10.11.12.1, 10.10.10.1)

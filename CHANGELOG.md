@@ -8,6 +8,16 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.5 Parameter Monitoring
+- 5 pengaturan pindah dari `Modules/Monitoring/Config/monitoring.php` ke Setting Parameter kelompok **Monitoring** (nilai awal sama dengan nilai lama):
+  - `monitoring_cache_resource_detik` (15 detik, 5–300): lama data CPU/RAM/disk disimpan sebelum SSH ulang.
+  - `monitoring_cek_update_menit` (60 menit, 5–1440): lama hasil cek update Ubuntu disimpan.
+  - `monitoring_riwayat_dns_menit` (120 menit, 10–1440): rentang Riwayat DNS per PC dari file log server. Nilai awal ikut `LOG_DNS_RIWAYAT_MENIT` di .env kalau pernah diisi; setelah itu .env tidak dipakai lagi.
+  - `monitoring_penerima_mati_detik` (180 detik, 60–900): batas penerima log DNS dianggap mati.
+  - `monitoring_ip_dilindungi` (10.11.12.1, 10.10.10.1; satu IP per baris, wajib IP sah): IP yang tidak boleh diputus / diblokir. IP router itu sendiri tetap selalu dilindungi di kode.
+- Kunci lama dihapus dari config supaya hanya ada satu sumber nilai.
+- Catatan: kalau `LOG_DNS_RIWAYAT_MENIT` masih ada di .env server, boleh dihapus (tidak dipakai lagi).
+
 ### 13.4 Parameter unggahan & foto
 - 6 parameter sistem baru di kelompok **Unggahan & Foto**: `unggah_scan_mb` (8), `unggah_lampiran_mb` (10), `unggah_dokumen_mb` (20), `unggah_foto_mb` (10), `foto_lebar_px` (1280), `foto_kualitas` (80). Nilai awal sama dengan angka lama, **kecuali** pas foto penyalahgunaan: dulu 8 MB, sekarang ikut batas foto 10 MB.
 - Helper baru `App\Support\Unggahan`: `aturan('scan')` → `max:8192` untuk Form Request, `mb('scan')` → 8 untuk teks petunjuk. 17 aturan validasi di 14 file dan 10 teks petunjuk "maks. X MB" sekarang membaca parameter.

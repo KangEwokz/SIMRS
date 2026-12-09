@@ -108,6 +108,16 @@ class SettingParameterRequest extends FormRequest
                     $validator->errors()->add('value', 'Isi Y (aktif) atau T (mati).');
                 }
             }
+            // IP yang dilindungi Monitoring (langkah 13.5): setiap baris wajib alamat IP yang sah
+            if ($kode === 'monitoring_ip_dilindungi') {
+                // Baris yang bukan IP
+                $salah = array_filter(array_map('trim', preg_split('/\R/', $value)), fn ($baris) => $baris !== '' && ! filter_var($baris, FILTER_VALIDATE_IP));
+                // Ada yang salah
+                if ($salah) {
+                    // Pesan menyebut baris yang salah
+                    $validator->errors()->add('value', 'Isi satu alamat IP per baris. Bukan IP: '.implode(', ', array_slice($salah, 0, 5)).'.');
+                }
+            }
             // Identitas aplikasi (langkah 13.1): logo hanya lewat menu Identitas Aplikasi (berkas harus diunggah & diperiksa)
             if ($kode === 'logo_aplikasi' && $value !== (string) $this->route('settingParameter')?->value) {
                 // Pesan

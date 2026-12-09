@@ -88,7 +88,7 @@ class LogDnsBerkas
         return count($baris);
     }
 
-    // Penerima dianggap HIDUP kalau file hari ini ada dan baru saja ditulis (config basi_detik, bawaan 180 dtk).
+    // Penerima dianggap HIDUP kalau file hari ini ada dan baru saja ditulis (Setting Parameter monitoring_penerima_mati_detik, bawaan 180 dtk).
     // Jaringan RS selalu ada permintaan DNS setiap detik, jadi file yang lama tidak berubah = penerima mati
     public function tersedia(): bool
     {
@@ -98,7 +98,7 @@ class LogDnsBerkas
         clearstatcache(true, $berkas);
 
         // Ada dan belum basi
-        return is_file($berkas) && (time() - filemtime($berkas)) <= (int) config('monitoring.log_dns.basi_detik', 180);
+        return is_file($berkas) && (time() - filemtime($berkas)) <= \App\Support\Parameter::angka('monitoring_penerima_mati_detik');
     }
 
     // Jam catatan paling awal yang tersimpan (file kemarin kalau ada, kalau tidak file hari ini); null = belum ada

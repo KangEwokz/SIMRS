@@ -646,8 +646,8 @@ class MikrotikMonitoring
 
         // 3. Riwayat DNS PC ini (bukti per PC, tidak tercampur PC lain & tidak tergantung umur cache)
         if ($pakaiBerkas) {
-            // Dari file harian server: N menit terakhir (config log_dns.riwayat_menit, bawaan 120)
-            $entri = $this->entriDariBerkas($ip, now()->subMinutes((int) config('monitoring.log_dns.riwayat_menit', 120)));
+            // Dari file harian server: N menit terakhir (Setting Parameter monitoring_riwayat_dns_menit, bawaan 120)
+            $entri = $this->entriDariBerkas($ip, now()->subMinutes(\App\Support\Parameter::angka('monitoring_riwayat_dns_menit')));
             // Hitung riwayat (selalu aktif karena penerima hidup)
             $riwayat = $this->riwayatDns($entri, true, $this->labelSejakBerkas(), 'berkas', $aturan, $abaikan, $domainDoh);
         } else {
@@ -854,7 +854,7 @@ class MikrotikMonitoring
     private function labelSejakBerkas(): string
     {
         // Awal rentang riwayat
-        $awal = now()->subMinutes((int) config('monitoring.log_dns.riwayat_menit', 120));
+        $awal = now()->subMinutes(\App\Support\Parameter::angka('monitoring_riwayat_dns_menit'));
         // Catatan paling awal di file
         $pertama = $this->berkasDns->sejak();
         // Yang lebih baru dari keduanya
@@ -1096,11 +1096,11 @@ class MikrotikMonitoring
         return (bool) preg_match('/(^|\.)'.preg_quote($kata, '/').'/', $domain);
     }
 
-    // IP yang tidak boleh diputus / diblokir: IP router sendiri + gateway utama (config)
+    // IP yang tidak boleh diputus / diblokir: IP router sendiri (selalu, di kode) + daftar Setting Parameter monitoring_ip_dilindungi
     protected function dilindungi(PerangkatJaringan $perangkat, string $ip): bool
     {
-        // Daftar IP dilindungi
-        return in_array($ip, [$perangkat->alamat_ip, ...config('monitoring.ip_dilindungi', [])], true);
+        // Daftar IP dilindungi (satu per baris di parameter)
+        return in_array($ip, [$perangkat->alamat_ip, ...\App\Support\Parameter::daftar('monitoring_ip_dilindungi')], true);
     }
 
     // Putus sesi sementara satu IP (hotspot aktif, lease DHCP, koneksi aktif) sebagai peringatan

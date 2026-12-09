@@ -103,7 +103,7 @@ class MonitoringController extends Controller
         }
 
         // Ambil dari cache, atau SSH kalau belum ada / kadaluarsa
-        $hasil = Cache::remember($kunci, now()->addSeconds(config('monitoring.cache_resource_detik', 15)), function () use ($perangkat) {
+        $hasil = Cache::remember($kunci, now()->addSeconds(\App\Support\Parameter::angka('monitoring_cache_resource_detik')), function () use ($perangkat) {
             // Pilih service sesuai kategori
             $hasil = $perangkat->isMikrotik() ? $this->mikrotik->ambilResource($perangkat) : $this->linux->ambilResource($perangkat);
             // Status baru
@@ -158,7 +158,7 @@ class MonitoringController extends Controller
         }
 
         // Kirim JSON
-        return response()->json(Cache::remember($kunci, now()->addSeconds(config('monitoring.cache_update_detik', 3600)), fn () => $this->linux->updateTertunda($perangkat)));
+        return response()->json(Cache::remember($kunci, now()->addMinutes(\App\Support\Parameter::angka('monitoring_cek_update_menit')), fn () => $this->linux->updateTertunda($perangkat)));
     }
 
     // Live torch MikroTik 2 detik (?interface=nama)

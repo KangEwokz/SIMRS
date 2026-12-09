@@ -10,15 +10,8 @@ return [
     // Ubah lewat .env AGENT_IP_IZIN, dipisah koma
     'agent_ip_izin' => array_values(array_filter(array_map('trim', explode(',', (string) env('AGENT_IP_IZIN', '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,21.22.23.0/24,127.0.0.1,::1'))))),
 
-    // Lama data resource perangkat disimpan di cache (detik). Halaman auto-refresh 30 detik,
-    // jadi dalam 15 detik beberapa admin yang membuka bersamaan cukup 1 kali SSH
-    'cache_resource_detik' => 15,
-
-    // Lama hasil cek update Ubuntu disimpan (detik) = 1 jam
-    'cache_update_detik' => 3600,
-
-    // IP yang tidak boleh diputus / diblokir (selain IP router itu sendiri): gateway utama RS
-    'ip_dilindungi' => ['10.11.12.1', '10.10.10.1'],
+    // Lama cache resource, lama cek update Ubuntu, dan IP yang dilindungi PINDAH ke Setting Parameter kelompok Monitoring
+    // (langkah 13.5): monitoring_cache_resource_detik, monitoring_cek_update_menit, monitoring_ip_dilindungi.
 
     // Segmen jaringan (/24) untuk filter "Segmen" di halaman Log DNS (permintaan Mas Rahman 6 Des 2026).
     // Kunci = 3 oktet awal IP (tanpa titik akhir), nilai = label pilihan. Tambah baris di sini kalau ada segmen baru.
@@ -95,10 +88,8 @@ return [
         // IP pengirim yang diterima, dipisah koma (paket dari IP lain dibuang supaya log tidak bisa dipalsukan PC user).
         // Kosong = hanya IP MikroTik yang terdaftar di menu Perangkat Jaringan. Uji lewat VPN: paket datang dari 21.22.23.1
         'pengirim' => array_values(array_filter(array_map('trim', explode(',', (string) env('LOG_DNS_PENGIRIM', ''))))),
-        // Penerima dianggap mati kalau file hari ini tidak berubah selama sekian detik (lalu pakai buffer router)
-        'basi_detik' => 180,
-        // Rentang Riwayat DNS di Aktivitas web kalau sumbernya file (menit ke belakang)
-        'riwayat_menit' => (int) (env('LOG_DNS_RIWAYAT_MENIT') ?: 120),
+        // Batas penerima dianggap mati & rentang Riwayat DNS PINDAH ke Setting Parameter kelompok Monitoring (langkah 13.5):
+        // monitoring_penerima_mati_detik, monitoring_riwayat_dns_menit. LOG_DNS_RIWAYAT_MENIT di .env hanya dipakai sekali sebagai nilai awal migration.
     ],
 
     // Layanan DNS terenkripsi (DNS over HTTPS / DoH). Kalau PC memakainya (mis. Firefox / Chrome "Secure DNS"),
