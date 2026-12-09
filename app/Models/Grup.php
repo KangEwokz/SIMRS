@@ -35,6 +35,8 @@ class Grup extends Model
             'is_sistem' => 'boolean',
             // Status aktif dibaca sebagai true / false
             'is_active' => 'boolean',
+            // Login satu perangkat (diatur di Privilege) dibaca sebagai true / false
+            'satu_perangkat' => 'boolean',
         ];
     }
 

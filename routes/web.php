@@ -151,6 +151,8 @@ Route::middleware('auth')->group(function () {
     Route::get('privilege', [PrivilegeController::class, 'edit'])->name('privilege.edit')->middleware('akses:grup,lihat');
     // Simpan matriks privilege satu grup (= ubah grup)
     Route::put('privilege/{grup}', [PrivilegeController::class, 'update'])->name('privilege.update')->middleware('akses:grup,ubah');
+    // Simpan aturan login satu perangkat satu grup (boleh juga grup Administrator)
+    Route::put('privilege/{grup}/login', [PrivilegeController::class, 'updateLogin'])->name('privilege.login')->middleware('akses:grup,ubah');
 });
 
 // ===== Route per modul (folder Modules/), satu file per modul di routes/web/ =====

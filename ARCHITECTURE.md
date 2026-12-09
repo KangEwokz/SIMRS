@@ -195,7 +195,7 @@ Modules/<Modul>/
 
 **setting_parameter** (migration `2026_12_07_000003`)
 - `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
-- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`
+- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit)
 - Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
 
 **pengaturan** (migration `2026_11_30_000003`, model `App\Models\Pengaturan`)
@@ -275,7 +275,7 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 
 ### 4.10 Hak akses
 
-**grup**: `nama` (unik), `keterangan`, `is_sistem` (grup Administrator), `is_active`, softDeletes
+**grup**: `nama` (unik), `keterangan`, `is_sistem` (grup Administrator), `satu_perangkat` (login satu perangkat; bawaan ya, Administrator tidak — migration `2026_12_09_000002`), `is_active`, softDeletes
 
 **grup_privilege**: `grup_id` (ikut terhapus), `modul`, kolom ya/tidak `lihat`, `tambah`, `ubah`, `hapus`, `cetak`, `ekspor`; unik (grup_id, modul)
 
@@ -345,6 +345,10 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 ### 4.15 Log audit
 
 **log_audit** (migration `2026_12_09_000001`, tanpa softDeletes) — rinciannya di SECURITY.md
+
+**sesi_login** (migration `2026_12_09_000002`, tanpa softDeletes) — perangkat yang sedang sah memakai sebuah akun (login satu perangkat)
+- `user_id` (unik, ikut terhapus bersama akun), `token` (pasangan token di sesi browser), `ip`, `nama_perangkat` (dari Master IP per Unit), `user_agent`, `login_at`, `terakhir_at` (diperbarui paling sering 1 menit sekali)
+- Rinciannya di SECURITY.md bagian 1.6
 
 ---
 
@@ -592,5 +596,5 @@ Salin 3 folder `foto_progres/`, `morning_check/`, `asset_care/` dari `storage/ap
 ### 10.1 Catatan lingkungan lokal
 
 - `localhost:8000` dilayani **Apache XAMPP dengan OPcache** (penyimpan kode PHP di memori). Setelah file PHP diubah, kalau muncul "Route not defined" atau menu baru tidak tampil → restart Apache atau kosongkan OPcache.
-- Sesi login 120 menit (`SESSION_LIFETIME`). Form yang dibiarkan terbuka lebih lama → 419 Page Expired, cukup muat ulang.
+- Lama sesi login diatur di Setting Parameter `sesi_menit` (bawaan 120 menit). Form yang dibiarkan terbuka lebih lama → 419 Page Expired, cukup muat ulang.
 - Test `MigrasiWorklogTest` butuh MySQL (XAMPP) hidup.

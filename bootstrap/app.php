@@ -8,6 +8,10 @@ use App\Http\Middleware\CekAkses;
 use App\Http\Middleware\CegahSerangan;
 // Middleware global penulis Log Audit
 use App\Http\Middleware\CatatAudit;
+// Middleware pengatur lama sesi dari Setting Parameter sesi_menit
+use App\Http\Middleware\AturLamaSesi;
+// Middleware login satu perangkat (perangkat lama dikeluarkan)
+use App\Http\Middleware\CekSesiTunggal;
 // Class aplikasi Laravel
 use Illuminate\Foundation\Application;
 // Pengaturan penanganan error
@@ -38,7 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Daftarkan nama pendek "akses", dipakai di route: ->middleware('akses:tiket,hapus')
         $middleware->alias(['akses' => CekAkses::class]);
         // Pasang pengecek akun nonaktif di semua halaman web
-        $middleware->web(append: [CekAkunAktif::class, CegahSerangan::class]);
+        $middleware->web(append: [CekAkunAktif::class, CekSesiTunggal::class, CegahSerangan::class]);
+        // Lama sesi login dari Setting Parameter, dipasang paling awal (sebelum sesi dibuka)
+        $middleware->web(prepend: [AturLamaSesi::class]);
         // Log Audit: catat cetak / ekspor / unduh / akses ditolak / pemindaian lalu tulis antrean, SETELAH jawaban terkirim
         $middleware->append(CatatAudit::class);
         // Halaman yang wajib login dibuka tanpa login (mis. ketik langsung /master/unit): tolak, ke halaman login + alert peringatan

@@ -16,6 +16,8 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     // Proses form login
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    // Jawaban "akun masih aktif di perangkat lain": Ya = masuk di sini, Tidak = batal (login satu perangkat, 9 Des 2026)
+    Route::post('login/konfirmasi', [AuthenticatedSessionController::class, 'konfirmasi'])->name('login.konfirmasi');
 });
 
 // Route untuk pengguna yang sudah login

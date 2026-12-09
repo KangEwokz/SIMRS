@@ -22,7 +22,7 @@ class PrivilegeController extends Controller
     public function edit(Request $request): View
     {
         // Semua grup untuk pilihan di atas (grup sistem paling atas)
-        $daftarGrup = Grup::orderByDesc('is_sistem')->orderBy('nama')->get(['id', 'nama', 'is_sistem', 'is_active']);
+        $daftarGrup = Grup::orderByDesc('is_sistem')->orderBy('nama')->get(['id', 'nama', 'is_sistem', 'is_active', 'satu_perangkat']);
         // Grup terpilih: dari alamat, atau grup non-sistem pertama, atau grup pertama
         $grup = $daftarGrup->firstWhere('id', $request->integer('grup'))
             ?? $daftarGrup->firstWhere('is_sistem', false)
@@ -66,5 +66,25 @@ class PrivilegeController extends Controller
 
         // Kembali ke halaman privilege grup ini
         return redirect()->route('privilege.edit', ['grup' => $grup->id])->with('sukses', "Privilege grup {$grup->nama} berhasil disimpan.");
+    }
+
+    // Simpan aturan login satu perangkat untuk satu grup (9 Des 2026).
+    // Berlaku juga untuk grup Administrator, supaya admin bebas memilih (bawaan Administrator = bebas)
+    public function updateLogin(Request $request, Grup $grup): RedirectResponse
+    {
+        // Centang = hanya boleh login di satu perangkat
+        $satu = $request->boolean('satu_perangkat');
+        // Simpan (memicu Log Audit "ubah grup")
+        $grup->forceFill(['satu_perangkat' => $satu])->save();
+
+        // Pesan hasil
+        $pesan = $satu
+            // Diaktifkan
+            ? "Akun grup {$grup->nama} sekarang hanya boleh login di satu perangkat."
+            // Dimatikan
+            : "Akun grup {$grup->nama} sekarang boleh login di beberapa perangkat sekaligus.";
+
+        // Kembali ke halaman privilege grup ini
+        return redirect()->route('privilege.edit', ['grup' => $grup->id])->with('sukses', $pesan);
     }
 }

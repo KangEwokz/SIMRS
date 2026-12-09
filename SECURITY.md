@@ -38,7 +38,31 @@ Akun dibuat dan password di-reset hanya oleh Administrator (menu Pengaturan › 
 
 ### 1.5 Sesi
 
-- Sesi login berlaku **120 menit** (`SESSION_LIFETIME`).
+- Lama sesi login diatur di **Pengaturan › Setting Parameter**, kode **`sesi_menit`** (bawaan 120 menit, boleh 5–1440 menit). Tidak membuka halaman selama itu = otomatis keluar.
+- Dibaca middleware `AturLamaSesi` di setiap permintaan, sebelum sesi dibuka. Nilai `SESSION_LIFETIME` di `.env` hanya dipakai kalau parameter kosong.
+
+### 1.6 Login satu perangkat
+
+Permintaan Mas Rahman 9 Des 2026. Tujuannya: satu akun Staf IT / grup lain tidak dipakai bersamaan di beberapa perangkat.
+
+**Cara diatur (dua lapis):**
+
+| Lapis | Tempat | Arti |
+| --- | --- | --- |
+| Saklar utama | Setting Parameter **`login_satu_perangkat`** (Y/T, bawaan Y) | T = fitur mati untuk semua grup |
+| Per grup | Pengaturan › Privilege › kartu **"Login satu perangkat"** | Dicentang = akun grup itu hanya boleh aktif di satu perangkat. Bawaan: semua grup dicentang, **Administrator tidak** (admin bebas memilih, termasuk untuk grupnya sendiri) |
+
+**Alur saat akun login di perangkat baru, sementara perangkat lama masih aktif:**
+1. Password benar → login **ditahan**, muncul jendela "Akun ini sedang dipakai di perangkat lain" yang menyebut perangkat lama: nama perangkat + unit (dari Master IP per Unit, kalau IP-nya terdaftar), IP, browser, dan jam terakhir aktif.
+2. **Ya, masuk di sini** → login berhasil. Perangkat lama otomatis keluar saat membuka halaman berikutnya, dengan pemberitahuan "Anda telah keluar otomatis" yang menyebut perangkat baru. Cookie "Ingat saya" di perangkat lama ikut tidak berlaku.
+3. **Tidak** → login batal, perangkat lama tetap masuk.
+4. Jendela ini hanya berlaku 5 menit; lewat dari itu harus login ulang.
+
+**Kapan perangkat lama dianggap "masih aktif":** membuka halaman dalam rentang lama sesi (`sesi_menit`). Perangkat yang sama (IP + browser sama, mis. cookie terhapus) tidak dianggap perangkat lain. Logout menghapus catatan perangkat, jadi login berikutnya tidak ditanya.
+
+**Cara kerja teknis:** saat login dibuat token acak yang disimpan di sesi browser **dan** di tabel `sesi_login` (satu baris per akun). Middleware `CekSesiTunggal` membandingkan keduanya di setiap halaman; tidak cocok = perangkat lain sudah mengambil alih → keluar. Biaya 1 query kecil per halaman; waktu aktif ditulis paling sering 1 menit sekali. Kode di `App\Support\SesiTunggal`. Tercatat di Log Audit sebagai logout "Dikeluarkan otomatis: akun login di perangkat lain (…)". Tabel `sesi_login` sendiri tidak dicatat (berubah tiap menit).
+
+Dijaga `tests/Feature/Auth/SesiTunggalTest.php`.
 
 ---
 
@@ -55,10 +79,11 @@ Aturan dari Mas Rahman (9 Des 2026).
 
 ### 2.2 Yang boleh terbuka tanpa login
 
-Hanya tiga:
+Hanya empat:
 1. Halaman login.
-2. `/` (hanya mengalihkan).
-3. `api/client-alert/check` — dipakai agent di PC user (lihat 4.1).
+2. `login/konfirmasi` — jawaban Ya / Tidak saat akun masih aktif di perangkat lain (bagian dari proses login, lihat 1.6).
+3. `/` (hanya mengalihkan).
+4. `api/client-alert/check` — dipakai agent di PC user (lihat 4.1).
 
 ### 2.3 Yang dimatikan
 

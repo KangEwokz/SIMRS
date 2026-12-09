@@ -68,6 +68,8 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 
 - Login memakai **nama pengguna** (bukan email), huruf besar/kecil tidak dibedakan. Detail di SECURITY.md.
 - Akun dibuat dan password di-reset oleh Administrator (tidak ada daftar sendiri / lupa password lewat email).
+- **Login satu perangkat**: akun Staf IT dan grup lain (selain Administrator, bisa diatur per grup di Privilege) hanya boleh aktif di satu perangkat. Login di perangkat baru memunculkan pertanyaan yang menyebut perangkat lama; **Ya** = masuk dan perangkat lama otomatis keluar, **Tidak** = batal. Saklar utama di Setting Parameter `login_satu_perangkat`. Detail di SECURITY.md bagian 1.6.
+- **Lama sesi login** diatur di Setting Parameter `sesi_menit` (bawaan 120 menit).
 
 ---
 

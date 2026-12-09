@@ -20,6 +20,23 @@
         </div>
     @endif
 
+    {{-- Pemberitahuan: perangkat ini dikeluarkan karena akun yang sama masuk di perangkat lain (login satu perangkat) --}}
+    @if (session('sesi_diambil'))
+        <div role="alert" class="mt-4 flex gap-3 rounded-lg border border-antri/30 bg-antri-latar p-3 text-sm text-antri">
+            {{-- Ikon informasi --}}
+            <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16v.5"></path></svg>
+            {{-- Isi pesan --}}
+            <div>
+                {{-- Judul --}}
+                <p class="font-bold">Anda telah keluar otomatis</p>
+                {{-- Perangkat yang mengambil alih + jamnya --}}
+                <p>Akun Anda baru saja dipakai masuk di perangkat lain: <span class="font-semibold break-words">{{ session('sesi_diambil.perangkat') }}</span>, pukul {{ session('sesi_diambil.jam') }}. Satu akun hanya boleh aktif di satu perangkat.</p>
+                {{-- Saran kalau bukan dirinya --}}
+                <p class="mt-1">Kalau itu bukan Anda, segera hubungi admin IT untuk mengganti password.</p>
+            </div>
+        </div>
+    @endif
+
     {{-- Pesan status dari halaman sebelumnya (kalau ada) --}}
     <x-auth-session-status class="mt-4" :status="session('status')" />
 
@@ -62,4 +79,56 @@
         {{-- Petunjuk lupa password (reset dilakukan admin) --}}
         <p class="text-center text-sm text-teks-sekunder">Lupa password? Hubungi admin IT.</p>
     </form>
+
+    {{-- Pertanyaan: akun masih aktif di perangkat lain → Ya (masuk di sini, perangkat lain keluar) / Tidak (batal) --}}
+    @if ($konfirmasiAkun)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-teks/50 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">
+            {{-- Kotak pertanyaan --}}
+            <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
+                {{-- Ikon + judul --}}
+                <div class="flex items-start gap-3">
+                    {{-- Ikon perangkat --}}
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-antri-latar text-antri" aria-hidden="true">
+                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>
+                    </span>
+                    {{-- Judul --}}
+                    <div>
+                        <h2 id="judul-konfirmasi" class="text-base font-bold">Akun ini sedang dipakai di perangkat lain</h2>
+                        <p class="mt-1 text-sm text-teks-sekunder">Akun <span class="font-semibold text-teks">{{ $konfirmasiAkun }}</span> saat ini masih aktif di:</p>
+                    </div>
+                </div>
+
+                {{-- Rincian perangkat lain --}}
+                <div class="mt-4 rounded-lg border border-garis bg-latar p-3 text-sm">
+                    {{-- Nama perangkat / IP / browser --}}
+                    <p class="font-semibold break-words">{{ $konfirmasiPerangkat }}</p>
+                    {{-- Terakhir aktif --}}
+                    <p class="mt-1 text-xs text-teks-sekunder">Terakhir membuka halaman: {{ $konfirmasiTerakhir->format('H:i') }} ({{ $konfirmasiTerakhir->diffForHumans() }})</p>
+                </div>
+
+                {{-- Penjelasan pilihan --}}
+                <div class="mt-4 space-y-1.5 text-sm">
+                    <p>Satu akun hanya boleh dipakai di satu perangkat dalam waktu yang sama.</p>
+                    <p><span class="font-semibold">Ya, masuk di sini</span> — Anda masuk di perangkat ini dan perangkat tersebut otomatis dikeluarkan.</p>
+                    <p><span class="font-semibold">Tidak</span> — login dibatalkan, perangkat tersebut tetap masuk.</p>
+                </div>
+
+                {{-- Tombol jawaban --}}
+                <div class="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                    {{-- Tidak: batal --}}
+                    <form method="POST" action="{{ route('login.konfirmasi') }}">
+                        @csrf
+                        <input type="hidden" name="pilihan" value="tidak">
+                        <x-secondary-button type="submit" class="w-full justify-center sm:w-auto">Tidak</x-secondary-button>
+                    </form>
+                    {{-- Ya: masuk di sini --}}
+                    <form method="POST" action="{{ route('login.konfirmasi') }}">
+                        @csrf
+                        <input type="hidden" name="pilihan" value="ya">
+                        <x-primary-button class="w-full justify-center sm:w-auto" autofocus>Ya, masuk di sini</x-primary-button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 </x-guest-layout>

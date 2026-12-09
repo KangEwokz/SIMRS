@@ -48,6 +48,41 @@
             @endif
         </div>
 
+        {{-- Aturan login satu perangkat (9 Des 2026). Berlaku juga untuk grup Administrator supaya admin bebas memilih --}}
+        @php
+            // Boleh mengubah aturan login? Cukup punya izin ubah grup (grup sistem juga boleh)
+            $bolehLogin = auth()->user()->boleh('grup', 'ubah');
+            // Saklar utama di Setting Parameter
+            $saklarAktif = strtoupper(\App\Support\Parameter::ambil('login_satu_perangkat', 'Y')) === 'Y';
+        @endphp
+        <x-kartu class="mb-4">
+            <form method="POST" action="{{ route('privilege.login', $grup) }}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                {{-- Token keamanan form --}}
+                @csrf
+                {{-- Method PUT --}}
+                @method('PUT')
+                {{-- Kotak centang + penjelasan --}}
+                <label class="flex items-start gap-3">
+                    {{-- Centang: akun grup ini hanya boleh login di satu perangkat --}}
+                    <input type="checkbox" name="satu_perangkat" value="1" class="mt-0.5 size-5 rounded border-garis-input text-aksen focus:ring-aksen disabled:opacity-60"
+                           @checked($grup->satu_perangkat) @disabled(! $bolehLogin)>
+                    {{-- Penjelasan --}}
+                    <span>
+                        <span class="block font-semibold">Login satu perangkat</span>
+                        <span class="block text-xs text-teks-sekunder">Dicentang: akun di grup {{ $grup->nama }} hanya boleh aktif di satu perangkat. Kalau login di perangkat lain, muncul pertanyaan dulu; jika dilanjutkan, perangkat lama otomatis keluar. Tidak dicentang: bebas login di beberapa perangkat sekaligus.</span>
+                        {{-- Peringatan kalau saklar utama dimatikan --}}
+                        @unless ($saklarAktif)
+                            <span class="mt-1 block text-xs font-semibold text-antri">Saat ini tidak berlaku untuk grup mana pun karena parameter <code>login_satu_perangkat</code> di Setting Parameter bernilai T.</span>
+                        @endunless
+                    </span>
+                </label>
+                {{-- Tombol simpan --}}
+                @if ($bolehLogin)
+                    <x-secondary-button type="submit" class="shrink-0">Simpan aturan login</x-secondary-button>
+                @endif
+            </form>
+        </x-kartu>
+
         {{-- Form matriks: satu centang per modul × fungsi --}}
         <form method="POST" action="{{ route('privilege.update', $grup) }}">
             {{-- Token keamanan form --}}

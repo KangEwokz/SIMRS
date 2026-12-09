@@ -69,8 +69,8 @@ class PencatatAudit
     // Catat peristiwa model Eloquent: created / updated / deleted / restored
     public function catatModel(string $peristiwa, Model $model): void
     {
-        // Di luar request web, atau model log itu sendiri
-        if (! $this->aktif() || $model instanceof LogAudit) {
+        // Di luar request web, model log itu sendiri, atau catatan perangkat login (tabel teknis, berubah tiap menit)
+        if (! $this->aktif() || $model instanceof LogAudit || $model instanceof \App\Models\SesiLogin) {
             // Tidak dicatat
             return;
         }

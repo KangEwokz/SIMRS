@@ -8,6 +8,14 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Persiapan deploy (langkah 8.3)
 
+### Login satu perangkat + lama sesi dari Setting Parameter
+- Permintaan Mas Rahman: akun yang sama login di 2 perangkat → perangkat lama keluar. Di perangkat baru muncul pertanyaan dulu yang menyebut perangkat lama (nama perangkat dari Master IP per Unit, IP, browser, jam terakhir aktif); **Ya** = masuk, **Tidak** = batal.
+- Diatur dua lapis: saklar utama Setting Parameter `login_satu_perangkat` (Y) + centang per grup di Privilege (bawaan semua grup, Administrator bebas).
+- Lama sesi login pindah ke Setting Parameter `sesi_menit` (bawaan 120, batas 5–1440) lewat middleware `AturLamaSesi`.
+- Migration `2026_12_09_000002`: tabel `sesi_login`, kolom `grup.satu_perangkat`, 2 parameter sistem. Sudah dijalankan di `worklog` (Staf IT, HRD, PENDAFTARAN, dosen = satu perangkat; Administrator = bebas).
+- Proses login diubah: `LoginRequest::authenticate()` hanya memeriksa password (tidak langsung login, event login gagal tetap tercatat Log Audit), login sungguhan lewat `SesiTunggal::masuk()`. Route baru `POST login/konfirmasi`. Middleware `CekSesiTunggal`.
+- Test `tests/Feature/Auth/SesiTunggalTest.php` (11 test).
+
 ### Alert "Akses ditolak" saat baru membuka aplikasi (bug)
 - **Masalah**: membuka `http://<server>:8000` langsung memunculkan alert "Akses ditolak", padahal pengguna belum melakukan apa-apa.
 - **Penyebab**: alamat utama `/` dialihkan ke `/dashboard`, lalu karena belum login dianggap mengetik alamat terlarang.

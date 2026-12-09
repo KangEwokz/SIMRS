@@ -22,6 +22,7 @@ Sudah dikerjakan di langkah ini (9 Des 2026), menunggu pengecekan Mas Rahman:
 - [x] Log Audit + deteksi SQL injection / XSS
 - [x] Tampilan responsif HP / tablet / desktop (termasuk Monitoring)
 - [x] Alert "Akses ditolak" tidak muncul saat baru membuka aplikasi
+- [x] Login satu perangkat (Setting Parameter + Privilege) + lama sesi dari Setting Parameter
 
 ---
 

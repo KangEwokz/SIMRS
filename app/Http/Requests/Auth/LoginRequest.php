@@ -5,6 +5,12 @@ namespace App\Http\Requests\Auth;
 
 // Event "akun dikunci sementara" karena terlalu banyak percobaan login
 use Illuminate\Auth\Events\Lockout;
+// Event "login gagal" (dicatat Log Audit)
+use Illuminate\Auth\Events\Failed;
+// Jenis aktivitas Log Audit
+use App\Enums\AktivitasAudit;
+// Penampung Log Audit
+use App\Support\Audit\PencatatAudit;
 // Tipe aturan validasi
 use Illuminate\Contracts\Validation\ValidationRule;
 // Class dasar Form Request
@@ -49,8 +55,10 @@ class LoginRequest extends FormRequest
         ];
     }
 
-    // Coba login dengan nama pengguna dan password yang diisi
-    public function authenticate(): void
+    // Periksa nama pengguna + password TANPA langsung login, lalu kembalikan akunnya.
+    // Login sungguhan dilakukan controller lewat SesiTunggal::masuk(), karena kalau akun masih aktif di perangkat lain
+    // pengguna ditanya dulu "Ya / Tidak" (fitur login satu perangkat, 9 Des 2026).
+    public function authenticate(): User
     {
         // Tolak dulu kalau sudah terlalu banyak percobaan gagal
         $this->ensureIsNotRateLimited();
@@ -58,27 +66,42 @@ class LoginRequest extends FormRequest
         // PostgreSQL membedakan huruf besar/kecil, jadi cari dulu nama akun yang tersimpan tanpa membedakannya
         // (mis. diketik "agung", tersimpan "Agung"). Tidak ketemu: pakai nama apa adanya (nanti gagal login biasa)
         $nama = User::whereRaw('LOWER(name) = ?', [Str::lower($this->string('name'))])->value('name') ?? $this->string('name')->toString();
+        // Data yang dicocokkan
+        $kredensial = ['name' => $nama, 'password' => $this->string('password')->toString()];
+        // Penjaga login bawaan (web)
+        $guard = Auth::guard('web');
 
-        // Coba cocokkan nama + password. "Ingat saya" dicentang = sesi tetap tersimpan
-        if (! Auth::attempt(['name' => $nama, 'password' => $this->string('password')->toString()], $this->boolean('remember'))) {
+        // Cocokkan nama + password tanpa login
+        if (! $guard->validate($kredensial)) {
             // Gagal: catat satu percobaan gagal
             RateLimiter::hit($this->throttleKey());
+            // Kabarkan login gagal (dicatat Log Audit sebagai "Nama atau password salah")
+            event(new Failed('web', $guard->getLastAttempted(), $kredensial));
 
             // Tampilkan pesan "nama pengguna atau password salah" di bawah kolom nama
             throw ValidationException::withMessages(['name' => trans('auth.failed')]);
         }
 
-        // Password benar, tetapi akun dinonaktifkan admin: keluarkan lagi
-        if (! Auth::user()->is_active) {
-            // Batalkan login
-            Auth::guard('web')->logout();
+        // Akun yang cocok
+        /** @var User $user */
+        $user = $guard->getLastAttempted();
+
+        // Password benar, tetapi akun dinonaktifkan admin
+        if (! $user->is_active) {
+            // Catat sebagai login gagal di Log Audit
+            app(PencatatAudit::class)->catat(AktivitasAudit::LoginGagal, 'Akun nonaktif', ['user_id' => $user->id, 'nama_akun' => $user->name]);
 
             // Tampilkan pesan "akun dinonaktifkan"
             throw ValidationException::withMessages(['name' => trans('auth.nonaktif')]);
         }
 
+        // Perbarui hash password kalau standar hash berubah (sama seperti Auth::attempt bawaan)
+        $guard->getProvider()->rehashPasswordIfRequired($user, $kredensial);
         // Berhasil: hapus catatan percobaan gagal
         RateLimiter::clear($this->throttleKey());
+
+        // Akun yang lolos pemeriksaan
+        return $user;
     }
 
     // Pastikan percobaan login belum melewati batas (5 kali)

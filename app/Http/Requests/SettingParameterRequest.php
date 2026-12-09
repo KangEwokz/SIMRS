@@ -57,6 +57,44 @@ class SettingParameterRequest extends FormRequest
         ];
     }
 
+    // Pemeriksaan tambahan untuk parameter yang dipakai sistem login (9 Des 2026)
+    public function after(): array
+    {
+        // Satu pemeriksaan
+        return [function (\Illuminate\Validation\Validator $validator) {
+            // Kode parameter: yang sedang diubah, atau yang diketik saat tambah
+            $kode = mb_strtolower((string) ($this->route('settingParameter')?->kode ?? $this->input('kode')));
+            // Tipe & value isian
+            [$tipe, $value] = [(string) $this->input('tipe'), (string) $this->input('value')];
+            // Lama sesi login: bilangan bulat 5–1440 menit
+            if ($kode === 'sesi_menit') {
+                // Tipe harus angka
+                if ($tipe !== 'angka') {
+                    // Pesan
+                    $validator->errors()->add('tipe', 'Parameter sesi_menit harus bertipe Angka.');
+                }
+                // Value harus bilangan bulat dalam batas
+                if (! ctype_digit($value) || (int) $value < 5 || (int) $value > 1440) {
+                    // Pesan
+                    $validator->errors()->add('value', 'Lama sesi login harus bilangan bulat 5 sampai 1440 menit (1440 = 24 jam).');
+                }
+            }
+            // Saklar login satu perangkat: Y atau T
+            if ($kode === 'login_satu_perangkat') {
+                // Tipe harus Ya / Tidak
+                if ($tipe !== 'ya_tidak') {
+                    // Pesan
+                    $validator->errors()->add('tipe', 'Parameter login_satu_perangkat harus bertipe Ya / Tidak.');
+                }
+                // Value wajib Y atau T
+                if (! in_array($value, ['Y', 'T'], true)) {
+                    // Pesan
+                    $validator->errors()->add('value', 'Isi Y (aktif) atau T (mati).');
+                }
+            }
+        }];
+    }
+
     // Pesan khusus
     public function messages(): array
     {

@@ -15,6 +15,8 @@ class WajibLoginTest extends TestCase
     private const TERBUKA = [
         // Halaman login
         'login',
+        // Jawaban Ya / Tidak saat akun masih aktif di perangkat lain (bagian dari proses login)
+        'login/konfirmasi',
         // Halaman awal (dialihkan ke dashboard → login)
         '/',
         // API agent PC user (dipanggil tanpa login, sesuai rancangan Tahap 9)
