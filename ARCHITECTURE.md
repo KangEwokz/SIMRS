@@ -1,0 +1,596 @@
+# ARCHITECTURE.md — Arsitektur Teknis SIMRS (Worklog IT RS Bhakti Husada)
+
+File ini menjelaskan **bagaimana aplikasi dibangun**: teknologi yang dipakai, susunan folder, isi database, hak akses, dan perintah yang sering dipakai.
+
+- Apa saja fitur aplikasi dan aturan bisnisnya → lihat **PRD.md**
+- Aturan keamanan → lihat **SECURITY.md**
+- Daftar pekerjaan → lihat **TASK.md**
+- Riwayat perubahan → lihat **CHANGELOG.md**
+
+---
+
+## 1. Teknologi yang dipakai
+
+### 1.1 Ringkasan
+
+| Bagian | Pilihan | Penjelasan singkat |
+| --- | --- | --- |
+| Kerangka aplikasi | **Laravel 12** | Kerangka kerja PHP. Laravel 13 tidak dipakai karena butuh PHP 8.3, sedangkan server RS memakai PHP 8.2 (keputusan 10 Nov 2026) |
+| Bahasa server | **PHP 8.2** | Disamakan dengan server RS dan sistem lain. Di komputer pengembang boleh 8.2 atau 8.3. Pengaturan `config.platform.php` di `composer.json` mengunci versi paket supaya tetap cocok dengan PHP 8.2 |
+| Tampilan | **Blade + Alpine.js + Tailwind CSS** | Blade = cetakan halaman HTML milik Laravel. Alpine.js = JavaScript ringan untuk interaksi kecil (buka/tutup, isi otomatis). Tailwind = kumpulan kelas CSS siap pakai. **Tidak** memakai SPA (aplikasi satu halaman seperti React/Vue) |
+| Database | **PostgreSQL 15** | Diganti dari MySQL pada 29 Nov 2026 (langkah 8.0). Database data asli bernama `worklog`, database untuk test `worklog_test`, user `postgres` |
+| Login | **Laravel Breeze (Blade)** | Paket login bawaan Laravel, sudah disesuaikan (lihat SECURITY.md) |
+| Grafik | **Chart.js** | Grafik di halaman web |
+| Ekspor Excel | `maatwebsite/excel` | |
+| Ekspor PDF | `barryvdh/laravel-dompdf` | dompdf lambat untuk tabel panjang, jadi lampiran PDF dipecah per 20–30 baris |
+| Ekspor PowerPoint | `phpoffice/phppresentation` 1.2.0 | Grafiknya grafik asli PowerPoint yang bisa diedit |
+| Ekspor Word | `phpoffice/phpword` 1.4 | Untuk surat keluar dan SPO |
+| Editor teks kaya | **Jodit 4.21** (npm) | Editor seperti Word di browser, dipakai di surat keluar, jenis surat, dan SPO |
+| Penyaring HTML | HTMLPurifier 4.19 | Membuang kode berbahaya dari isi editor (lihat SECURITY.md) |
+| Koneksi SSH | `phpseclib/phpseclib` ^4 | Untuk memeriksa MikroTik dan server Linux |
+
+### 1.2 Masa dukungan versi
+
+- Perbaikan keamanan PHP 8.2 berakhir **31 Des 2026**.
+- Laravel 12 berakhir **24 Feb 2027**.
+- Kenaikan versi direncanakan bersama sistem lain di RS.
+
+### 1.3 Server
+
+- Aplikasi dipasang di server RS, berbagi dengan sistem lain yang juga memakai PHP 8.2.
+- Server RS **bisa dipasangi PostgreSQL** (dikonfirmasi 29 Nov 2026). PHP butuh ekstensi `pdo_pgsql` (penghubung PHP ke PostgreSQL).
+- Server harus mengizinkan fungsi `exec()` (menjalankan ping) dan koneksi SSH keluar ke perangkat jaringan.
+- Tampilan (CSS/JS) dibangun di komputer pengembang dengan `npm run build`, lalu folder `public/build` ikut diunggah.
+- Cara deploy dipastikan di langkah 8.3 (lihat TASK.md).
+
+### 1.4 Zona waktu
+
+- Aplikasi memakai zona waktu `Asia/Jakarta` (WIB) dan bahasa `id`.
+- Koneksi database `pgsql` di `config/database.php` diberi `'timezone' => env('DB_TIMEZONE', 'Asia/Jakarta')`. Artinya: jam di database selalu sama dengan jam aplikasi, apa pun zona waktu servernya.
+- Kolom waktu seperti `created_at` bertipe `timestamp` **tanpa** zona waktu dan sudah berisi jam WIB (disalin dari MySQL yang memakai sesi `+07:00`).
+
+---
+
+## 2. Struktur folder
+
+### 2.1 Pembagian besar
+
+Kode dibagi dua kelompok:
+
+1. **Inti** — tetap di folder bawaan Laravel (`app/` dan `resources/views`). Isinya: login, pengguna, grup & privilege, master data (unit, titik lokasi, petugas, perangkat, kategori, item checklist, dll.), persetujuan bersama, enum (`app/Enums`), helper (`app/Support`), middleware, perintah artisan, layout & komponen Blade, kop & gaya PDF.
+2. **Modul** — setiap fitur besar punya folder sendiri di `Modules/<NamaModul>/`. Pola ini meniru aplikasi acj_nexus (dikerjakan di langkah 8.0b, 29 Nov 2026).
+
+### 2.2 Isi satu folder modul
+
+```
+Modules/<Modul>/
+├── Http/Controllers/        ← pengendali halaman
+├── Http/Requests/           ← aturan validasi isian form (Form Request)
+├── Models/                  ← model database
+├── Services/                ← logika hitungan / proses
+├── Exports/                 ← ekspor Excel / Word / PPT
+├── Resources/views/         ← tampilan Blade
+└── Providers/<Modul>ServiceProvider.php   ← mendaftarkan nama pendek tampilan
+```
+
+- Namespace PHP (alamat kelas) = `Modules\<Modul>\...`.
+- Tampilan dipanggil dengan nama pendek, mis. `view('maintenance::tiket.index')` = file `Modules/Maintenance/Resources/views/tiket/index.blade.php`.
+- Provider modul wajib didaftarkan di `bootstrap/providers.php`.
+- **Route (alamat URL) tidak di folder modul**, tetapi di `routes/web/<nama>.php` yang dipanggil dari `routes/web.php`.
+- Model modul yang memakai factory (pembuat data contoh) wajib punya `newFactory()`, dan factory-nya wajib punya `protected $model`.
+
+### 2.3 Daftar modul
+
+| Folder | Nama pendek tampilan | Isi utama | File route |
+| --- | --- | --- | --- |
+| `Modules/Dashboard` | `dashboard::` | Halaman dashboard & sambutan | `routes/web/dashboard.php` |
+| `Modules/Maintenance` | `maintenance::` | Tiket maintenance, foto, PDF bukti | `routes/web/maintenance.php` |
+| `Modules/Laporan` | `laporan::` | Semua laporan, Rekap IT, ekspor | `routes/web/laporan.php` |
+| `Modules/Rutin` | `rutin::` | Pekerjaan rutin (checklist), temuan, `KepatuhanRutin` | `routes/web/rutin.php` |
+| `Modules/Asset` | `asset::` | Asset IT, Asset per Unit, mutasi, label, `RekapAset` | `routes/web/asset.php` |
+| `Modules/AssetCare` | `asset-care::` | Asset care | `routes/web/asset-care.php` |
+| `Modules/Kontrak` | `kontrak::` | Service agreement | `routes/web/kontrak.php` |
+| `Modules/Agenda` | `agenda::` | Agenda rapat, peserta, tindak lanjut, PDF notulen | `routes/web/agenda.php` |
+| `Modules/ProgramKerja` | `program-kerja::` | Program kerja, kegiatan, riwayat progres | `routes/web/program-kerja.php` |
+| `Modules/Monitoring` | `monitoring::` | Perangkat jaringan, halaman Monitoring, API agent, Pengaturan Agent | `routes/web/monitoring.php`, `routes/api.php` |
+| `Modules/Penyalahgunaan` | `penyalahgunaan::` | Penyalahgunaan Internet, Surat Pernyataan, Log DNS | `routes/web/penyalahgunaan.php` |
+| `Modules/Voucher` | `voucher::` | Voucher hotspot | `routes/web/voucher.php` |
+| `Modules/Backup` | `backup::` | Catatan backup | `routes/web/backup.php` |
+| `Modules/SuratKeluar` | `surat-keluar::` | Surat keluar, tindak lanjut SPA, berita acara | `routes/web/surat-keluar.php` |
+| `Modules/Spo` | `spo::` | SPO & formulir | `routes/web/spo.php` |
+
+### 2.4 Cara membuat modul baru
+
+1. Buat folder sesuai pola 2.2 beserta provider-nya.
+2. Daftarkan provider di `bootstrap/providers.php`.
+3. Buat file route `routes/web/<nama>.php` dan panggil dari `routes/web.php` (wajib di dalam grup login, lihat SECURITY.md).
+4. Daftarkan modul hak akses di `config/akses.php` dan menunya di `config/menu.php`.
+5. Kalau modul punya folder unggahan berkas, daftarkan di `config/berkas.php`.
+
+### 2.5 File JavaScript & CSS khusus
+
+- `resources/js/app.js` — JS utama (komponen `kerangka` untuk laci menu HP).
+- `resources/js/monitoring.js` — JS halaman Monitoring, dimuat **sebelum** app.js lewat `@push('skrip-awal')`.
+- `resources/js/editor-surat.js` + `resources/css/editor-surat.css` — editor Jodit (surat keluar, jenis surat, SPO).
+- `resources/css/app.css` — aturan tampilan global, termasuk aturan responsif (lihat PRD.md bagian Tampilan).
+
+---
+
+## 3. Konvensi penamaan & penulisan kode
+
+- Nama tabel dan kolom memakai **bahasa Indonesia** dengan gaya `snake_case` (huruf kecil, kata dipisah garis bawah), mis. `tiket_maintenance`, `panggil_at`.
+- Nama tabel **tidak dijamakkan**, sehingga **setiap model wajib menulis `protected $table`** (nama tabelnya).
+- Kunci utama selalu `id`. Kunci tamu (penghubung ke tabel lain) = `<tabel>_id`, mis. `unit_id`.
+- Semua tabel punya `timestamps()` (kolom waktu dibuat & diubah).
+- Tabel transaksi dan master punya `softDeletes()` = hapus lunak: data tidak benar-benar dihapus, hanya ditandai terhapus sehingga bisa dipulihkan.
+- Kunci tamu ke tabel master memakai `restrictOnDelete()` = master tidak bisa dihapus selama masih dipakai. **Bukan** cascade (ikut terhapus).
+- Enum (pilihan tetap) disimpan sebagai teks huruf kecil dengan garis bawah, mis. `on_site`. Label tampilannya diatur di model, enum (`app/Enums`), atau helper.
+- Format tanggal tampilan: `7 Nov 2026`.
+- Nama controller per modul: `TiketMaintenanceController`, `AssetController`, dst.
+- Validasi isian form selalu lewat **Form Request** (kelas khusus aturan validasi).
+
+---
+
+## 4. Database
+
+### 4.1 Gambaran umum
+
+- 24 tabel awal (22 rancangan awal + `grup` + `grup_privilege`), lalu bertambah dari Tahap 9–12.
+- Tabel bawaan Laravel (`password_reset_tokens`, `sessions`, `cache`, `jobs`) tetap ada dan tidak dihitung.
+- **Semua tabel wajib punya migration** (file pembuat tabel). Tujuannya: database bisa dibangun ulang atau dipindah ke server lain cukup dengan `php artisan migrate`. Tabel dari acj_nexus juga dibuatkan migration.
+- Kolom wajib **tidak** dibuat boleh-kosong demi data lama. Data lama yang kosong diisi baris master khusus **"Belum diisi"** (petugas dan kategori perbaikan, nonaktif supaya tidak muncul di pilihan form) dan nilai enum `belum_diisi` untuk `jenis_proses` (keputusan langkah 1.1).
+
+### 4.2 Hubungan antar tabel (gambaran)
+
+- `units` (unit kerja), `assets` (aset), dan `petugas` adalah data inti yang dirujuk hampir semua modul.
+- Maintenance, pekerjaan rutin, dan asset care merujuk ke unit/titik lokasi, aset, dan petugas.
+- Program kerja dan agenda hanya merujuk ke petugas (sebagai PIC = penanggung jawab).
+- Tindak lanjut rapat bisa dihubungkan ke kegiatan program kerja.
+- Kontrak berdiri sendiri.
+
+### 4.3 Akun & master data
+
+**users** — akun pengguna
+- `name` (nama login, wajib unik tanpa membedakan huruf besar/kecil — dicek di Form Request, bukan index database), `email` (unik), `password`
+- `grup_id` → tabel `grup` (restrict). Menggantikan kolom `role` lama (migration `2026_11_28_000002`)
+- `is_active` (aktif/nonaktif), `remember_token`
+
+**petugas** — SDM IT
+- `user_id` → users (boleh kosong; kalau akun dihapus jadi kosong)
+- `kode` (unik, 20), `nama` (100), `nik`, `no_hp`, `email`, `tgl_masuk` (boleh kosong), `is_active`
+- `wajib_rutin` (default tidak): SDM yang wajib mengisi Pekerjaan Rutin setiap hari kerja (migration `2026_12_07_000002`; data asli: Agung & Bayu)
+
+**units** — unit kerja RS
+- `kode` (unik), `nama`, `is_active`
+- `aset_aktif` (default ya, migration `2026_12_08_000002`): aktif/nonaktif **khusus di Asset per Unit**, terpisah dari `is_active`
+- Baris khusus kode `DOWNTIME` "Semua unit (Downtime)" (nonaktif, terkunci, dibuat otomatis oleh `Unit::downtime()`)
+
+**perangkat** — jenis perangkat yang dilaporkan rusak
+- `nama` (unik), `is_active`. Contoh: Printer, CPU, Monitor, SIMRS, EMR, Aplikasi Penunjang, WebSite, Jaringan Internet, Desain Grafis, CCTV, Server
+
+**kategori_perbaikan**
+- `nama` (unik), `is_active`. Contoh: Hardware, Software, Jaringan, Desain Grafis, Administrasi, Lainnya
+
+**checklist_item** — item pekerjaan rutin
+- `nama`, `urutan`, `is_active`
+
+**hari_libur** (migration `2026_12_07_000001`, model `app/Models/HariLibur.php`)
+- `tanggal` (unik), `keterangan`, `is_active`, softDeletes
+- Tanggal merah / cuti bersama. Hari **Minggu otomatis libur** (tidak perlu dicatat)
+
+**ip_unit** — Master IP per Unit (migration `2026_12_05_000002`, revisi `2026_12_07_000010`)
+- Satu baris = satu perangkat: `unit_id` → units (restrict), `nama_perangkat` (wajib), `ip_awal` (tipe `inet` = alamat IP), `ip_akhir` (otomatis sama dengan IP), `mac_address` (boleh kosong, otomatis dirapikan jadi `AA:BB:CC:DD:EE:FF`), `keterangan`, `is_active`, softDeletes
+- IP & MAC tidak boleh dipakai perangkat aktif lain
+- Fungsi `IpUnit::memuat($ip)` = mencari baris yang memuat IP tertentu (dipakai laporan DNS, Rekap IT, Log Audit)
+
+**jenis_backup** (migration `2026_12_05_000011`)
+- `nama` (unik), `is_active`, softDeletes. Isi awal: Belum diisi (nonaktif), Database, Aplikasi, File / Dokumen, Konfigurasi Jaringan, Server (image / VM)
+
+**jenis_surat** (migration `2026_12_07_000004`, model `app/Models/JenisSurat.php`)
+- `nama` (unik), `kode` (unik, huruf besar), `template` (HTML isi bawaan), `format` (`surat` / `berita_acara`), `pakai_tindak_lanjut` (ya untuk SPA), `is_active`, softDeletes
+- Isi awal: Pengajuan Anggaran **SPA**, Undangan **SU**, Pemberitahuan **SP**, Berita Acara **BA**
+
+**kelompok_spo** (migration `2026_12_08_000003`, model `app/Models/KelompokSpo.php`)
+- Isi awal: Kelompok Manajemen dan Akses, Kelompok Keamanan Sistem dan Gangguan
+
+**setting_parameter** (migration `2026_12_07_000003`)
+- `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
+- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`
+- Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
+
+**pengaturan** (migration `2026_11_30_000003`, model `App\Models\Pengaturan`)
+- Kunci–nilai khusus **Pengaturan Agent** (alamat server & jeda cek). Dibaca dari cache file supaya API agent tetap 1 query
+
+### 4.4 Maintenance
+
+**tiket_maintenance**
+- `no_reg` (unik, format `MAINTYYYYMMDDHHmmss`)
+- `panggil_at` (waktu dipanggil), `unit_id`, `nama_pemanggil`
+- `perangkat_id`, `kategori_perbaikan_id`, `asset_id` (boleh kosong)
+- `problem`, `mulai_at`, `selesai_at`, `petugas_id`, `detail_perbaikan`
+- `jenis_proses`: `on_site`, `remote`, `on_call`, `eksternal`, `belum_diisi` (khusus data lama)
+- `dampak_layanan`: `perbaikan_biasa` (bawaan) / `downtime` (migration `2026_11_28_000001`)
+- `status`: `antri` (bawaan), `dikerjakan`, `selesai`
+- `created_by` → users
+- Index: `panggil_at`, `status`, `unit_id`, `petugas_id`, `dampak_layanan`
+
+**tiket_foto**
+- `tiket_maintenance_id` (ikut terhapus bersama tiket karena anak langsung), `path`, `keterangan`
+
+### 4.5 Pekerjaan rutin
+
+**morning_check**
+- `tanggal`, `jam`, `shift` (`pagi`, `siang`, `malam` — `malam` tidak dipakai lagi, kolom tetap 3 nilai supaya struktur sama dengan data lama), `petugas_id`, `checklist_item_id`
+- `status`: `selesai`, `belum`, `tidak_tercatat`
+- Unik: (tanggal, shift, checklist_item_id)
+
+**morning_check_temuan**
+- `morning_check_id`, `unit_id`, `asset_id` (boleh kosong), `foto`, `keterangan`, `tiket_id` (tiket yang dibuat dari temuan, boleh kosong)
+
+### 4.6 Aset
+
+**titik_lokasi** — titik tempat aset berada
+- `kode` (unik, mis. `FO-LKT-01`), `unit_id`, `nama_lokasi`, `is_active`
+
+**assets**
+- `kode_asset` (unik), `merk`, `kategori`, `jenis`, `spesifikasi`
+- `tgl_beli`, `tgl_distribusi`, `tgl_rusak`
+- `status`: `aktif` (tampil "Baik"), `rusak`, `tidak_aktif` (tampil "Musnah"), `cadangan`
+- `unit_id`, `titik_lokasi_id` (boleh kosong)
+- `peran` (teks lama, tidak diisi lagi — peran sekarang dihitung otomatis, lihat PRD.md), `keterangan`
+
+**asset_mutasi** — riwayat pindah aset
+- `asset_id`, `dari_titik_id`, `ke_titik_id`, `tanggal`, `petugas_id`, `alasan`
+
+**asset_care** — perawatan berkala
+- `titik_lokasi_id`, `tanggal`, `petugas_id`, `pic_unit`, `periode` (`mingguan`/`bulanan`), `foto_sebelum`, `foto_sesudah`, `keterangan`
+
+**persetujuan** — dipakai bersama
+- `approvable_type` + `approvable_id` (bisa milik asset care, tiket, atau program kerja), `tanggal`, `nama_penyetuju`, `jabatan`, `catatan`
+- Memakai `enforceMorphMap`, jadi isi `approvable_type` berupa nama pendek (mis. `asset_care`), bukan nama kelas
+
+### 4.7 Service agreement
+
+**kontrak**
+- `nama`, `layanan`, `vendor`, `no_kontrak`, `nilai`, `tgl_mulai`, `tgl_berakhir`, `ingatkan_hari` (bawaan 30), `file_dokumen`, `keterangan`
+- Status (aktif / segera habis / berakhir) **dihitung** dari tanggal, tidak disimpan
+
+### 4.8 Program kerja
+
+**program_kerja**: `tahun`, `nama`, `deskripsi`, `target`, `pic_id` → petugas, `tgl_mulai`, `tgl_selesai`
+
+**program_kegiatan**: `program_kerja_id`, `nama`, `pic_id`, `tgl_mulai`, `tgl_selesai`, `bobot` (bawaan 1), `progres` (0–100), `status` (`belum_mulai`, `berjalan`, `berisiko`, `selesai`)
+
+**kegiatan_progres_log**: `program_kegiatan_id`, `tanggal`, `progres`, `catatan`, `bukti`, `created_by`
+
+Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
+
+### 4.9 Agenda rapat
+
+**agenda**: `judul`, `jenis` (`rapat`/`kegiatan`), `tempat`, `tanggal`, `jam`, `link`, `notulen`, `status` (`terjadwal`, `selesai`, `batal`)
+
+**agenda_peserta**: `agenda_id`, `nama`, `jabatan`, `hadir`
+
+**agenda_tindak_lanjut**: `agenda_id`, `uraian`, `pic_id`, `tenggat`, `status` (`belum`, `proses`, `selesai`), `program_kegiatan_id` (boleh kosong)
+
+### 4.10 Hak akses
+
+**grup**: `nama` (unik), `keterangan`, `is_sistem` (grup Administrator), `is_active`, softDeletes
+
+**grup_privilege**: `grup_id` (ikut terhapus), `modul`, kolom ya/tidak `lihat`, `tambah`, `ubah`, `hapus`, `cetak`, `ekspor`; unik (grup_id, modul)
+
+### 4.11 Jaringan (dari acj_nexus, Tahap 9)
+
+**perangkat_jaringan** (pengganti `devices`)
+- `kategori` (`mikrotik` / `server_linux`), `alamat_ip` (unik hanya di antara yang belum dihapus), port SSH, user SSH
+- `ssh_password` disimpan **terenkripsi** dan disembunyikan dari keluaran
+- `unit_id`, `asset_id` (boleh kosong)
+
+**voucher_hotspot** (pengganti `hotspot_vouchers`)
+- `perangkat_jaringan_id` (restrict), `kode_batch`, profil, no. MR, `pertama_dipakai_at`, `created_by`
+
+**peringatan_klien** (pengganti `client_alerts`)
+- mode sekali/terus, status aktif/dibaca/dihentikan. API mengirim nilai lama (once/persistent, active/read/stopped) lewat `PeringatanKlien::untukAgent()` supaya agent lama tetap paham
+
+**penyalahgunaan_internet** (migration `2026_11_30_000001`) — satu baris = satu kasus
+- Pelaku: `ip`, `mac`, `nama_perangkat`, `temuan`
+- Tindakan: `peringatan_klien_id`, `blokir_jenis` (ip/mac), `blokir_daftar`, `blokir_komentar` (comment rule MikroTik), `blokir_batas_waktu`, `ditindak_oleh`, `ditindak_at`
+- Status: `aktif` → `terverifikasi` (form diisi) → `dibuka`
+- Form: `nik`, `nama`, `unit_id`, `keterangan`, `foto`, `diverifikasi_oleh/at`, `dibuka_oleh/at`
+- `log_dns` (migration `2026_12_03_000001`): bukti log DNS asli 30 menit terakhir
+- Surat Pernyataan (migration `2026_12_01_000001`): `nomor_surat_urut`, `nomor_surat_at`, `file_surat`, `surat_oleh`, `surat_at`
+
+**performa_harian** (migration `2026_12_05_000012`)
+- `perangkat_jaringan_id` (restrict), `tanggal`, `sampel`, `cpu_jumlah`, `cpu_maks`, `ram_persen_jumlah`, `disk_persen_jumlah`, kapasitas & pemakaian RAM/disk, `terakhir_at`; unik (perangkat, tanggal)
+- Rata-rata harian = jumlah ÷ sampel
+
+**log_dns_ringkasan** (migration `2026_12_05_000009`)
+- `tanggal`, `ip` (inet), `platform`, `jumlah`; unik (tanggal, ip, platform). Tanpa softDeletes
+
+### 4.12 Catatan backup
+
+**catatan_backup** (migration `2026_12_05_000001`)
+- `nama_file`, `tanggal`, `jam`, `ukuran_mb`, `jenis_backup_id` (wajib, restrict), `hasil_restore` (`berhasil` / `tidak` / `belum_diuji`), `petugas_id`, `created_by`, softDeletes
+
+### 4.13 Surat keluar
+
+**surat_keluar** (migration `2026_12_07_000004`, `000009`)
+- `jenis_surat_id`, `tahun`, `nomor_urut`, `nomor` (lengkap), `tanggal`, `sifat` (penting/biasa), `perihal`, `lampiran` (teks "Lamp"), `tujuan`, `isi`
+- Salinan saat disimpan: `mengetahui_kode`, `mengetahui_nama/jabatan`, `pembuat_nama/jabatan`
+- Berita acara: `ba_hari`, `ba_tanggal`, `ba_bulan`, `ba_tahun`, `ba_tempat`
+- Scan TTD: `file_scan`, `scan_oleh`, `scan_at`; `created_by`, softDeletes
+- Unik: (jenis, tahun, nomor_urut)
+
+**surat_keluar_lampiran**: `path`, `nama_asli`, `ukuran`
+
+**surat_keluar_ttd** (penanda tangan berita acara): `urutan`, `peran`, `kode_parameter`, `nama`, `jabatan`
+
+**surat_keluar_tindak_lanjut** (migration `2026_12_07_000005`, `000006`) — satu baris per surat SPA
+- `kirim_logistik_at`, `kirim_keuangan_at`, `kirim_pt_at`, `estimasi_realisasi`, `status_pt`, `info_dari`, `status_pt_catatan`, `nominal_cair`, `cair_sesuai`, `cair_catatan`, `nominal_netto`, `barang_dibelanjakan`, `bukti_invoice`, `nominal_kembalian`, `penerima_kembalian`, `bukti_serah_terima`, `status` (proses/selesai), `selesai_at`
+
+**surat_keluar_tindak_lanjut_log**: `tahap`, `keterangan`, `created_by`
+
+**surat_keluar_tindak_lanjut_follow_up** (migration `2026_12_07_000007`): `ke`, `follow_up_at`, `bukti`, `hasil`, `estimasi_lama`, `estimasi_baru`, `keterangan`, `created_by`
+
+### 4.14 SPO & formulir (migration `2026_12_08_000003`)
+
+**spo**: `kelompok_spo_id`, `tahun`, `nomor_urut`, `nomor` (unik di antara yang belum dihapus, tanpa beda huruf), `judul`, `tanggal_terbit` (kosong = konsep), `revisi`, `sumber` (`sistem`/`unggah`), 5 kolom isi (`pengertian`, `tujuan`, `kebijakan`, `prosedur`, `unit_terkait`), `ditetapkan_nama/jabatan`, `jumlah_halaman`, `file_dokumen`, `nama_file_dokumen`, `file_scan`, `scan_oleh`, `scan_at`, `created_by`, softDeletes
+
+**formulir**: `tahun`, `nomor_urut`, `nomor` (unik), `nama`, `tanggal`, `file`, `nama_file`, `keterangan`, `created_by`, softDeletes
+
+**spo_formulir**: penghubung SPO ↔ formulir (Form Terkait)
+
+**spo_revisi**: `spo_id`, `revisi`, `data` (salinan versi lama, JSON), berkas & scan versi itu, `catatan` (alasan revisi), `created_by`
+
+### 4.15 Log audit
+
+**log_audit** (migration `2026_12_09_000001`, tanpa softDeletes) — rinciannya di SECURITY.md
+
+---
+
+## 5. Hak akses (RBAC)
+
+### 5.1 Cara kerja
+
+RBAC = hak akses berdasarkan peran. Ada 3 lapis:
+
+1. **Privilege** — centang modul × fungsi (Lihat / Tambah / Ubah / Hapus / Cetak / Export Excel) untuk satu grup.
+2. **Grup** — kumpulan privilege, mis. "Administrator", "Staf IT".
+3. **Pengguna** — 1 akun = 1 grup.
+
+Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatasan data (mis. hanya melihat tiket sendiri) **tidak** termasuk.
+
+### 5.2 Cara memakai di kode
+
+| Tempat | Cara | Arti |
+| --- | --- | --- |
+| Route | middleware `akses:<modul>,<fungsi>` (kelas `CekAkses`). Route resource memakai `->middlewareFor()` | Server menolak dengan 403 kalau tidak punya izin |
+| Blade | `@akses('<modul>', '<fungsi>') ... @endakses` | Tombol disembunyikan |
+| PHP | `$user->boleh('<modul>', '<fungsi>')` | Cek izin di kode |
+| Akun nonaktif | middleware `CekAkunAktif` | Akun nonaktif dikeluarkan |
+
+### 5.3 Daftar modul hak akses
+
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, setting_parameter, pengguna, grup, log_audit.
+
+### 5.4 Fungsi khusus ikut fungsi utama
+
+- **Ubah**: mulai/selesai tiket, foto, persetujuan, status & mutasi aset, notulen, tindak lanjut, kegiatan program, reset password.
+- **Hapus**: menonaktifkan master/akun/grup.
+- **Tambah**: centang checklist & catat temuan. Batal centang = **Ubah**.
+- Temuan yang langsung dibuatkan tiket butuh juga izin Tambah tiket.
+
+### 5.5 Aturan pengaman
+
+- Grup **Administrator** (`is_sistem`) selalu akses penuh, tidak bisa diubah / dinonaktifkan / diatur privilege-nya.
+- Akun tidak bisa mengganti grupnya sendiri atau menonaktifkan dirinya sendiri.
+- Administrator aktif terakhir tidak bisa dinonaktifkan atau dipindah grup.
+- Grup yang masih dipakai akun aktif tidak bisa dinonaktifkan. Grup nonaktif tidak bisa dipilih dan tidak punya akses.
+- Grup tanpa izin Dashboard melihat halaman sambutan (bukan 403).
+
+### 5.6 Hak awal grup Staf IT
+
+| Modul | Staf IT |
+| --- | --- |
+| Dashboard | Lihat |
+| Maintenance | Lihat, Tambah, Ubah, Cetak (tanpa Hapus, tanpa ubah waktu panggil) |
+| Pekerjaan rutin | Lihat, Tambah, Ubah |
+| Program kerja | Lihat + Progres kegiatan (Ubah) |
+| Agenda rapat | Lihat, Tambah, Ubah, Cetak |
+| Asset IT | Lihat, Tambah, Ubah, Cetak |
+| Asset per unit | Lihat |
+| Asset care | Lihat, Tambah, Ubah |
+| Service agreement | Lihat |
+| Laporan (semua laporan modul, Rekap IT, Aset, Surat Keluar) | Lihat, Cetak, Export — kecuali Laporan Jaringan & Platform Internet: **hanya Lihat** (berisi data pribadi) |
+| Catatan backup | Lihat, Tambah, Ubah |
+| Monitoring | Lihat |
+| Voucher | Lihat, Tambah, Cetak |
+| Penyalahgunaan Internet | Lihat (menindak & membuka hanya Administrator) |
+| Pengaturan Agent | Lihat |
+| Surat keluar, SPO, Formulir | Semua kecuali Hapus |
+| Master data, Pengguna, Grup & Privilege, Setting Parameter, Log DNS, Log Audit | — (hanya Administrator) |
+
+Semua hak di atas bisa diubah di menu Pengaturan › Privilege.
+
+---
+
+## 6. Aturan performa
+
+Aplikasi lama lambat karena hal-hal berikut, jadi aturan ini wajib:
+
+1. **Semua daftar memakai `paginate(25)`** (25 baris per halaman). Pengecualian: daftar Tiket Maintenance punya pilihan Tampilkan 5 / 10 / 30 / 100 / Semua (bawaan 10, parameter `per_halaman`).
+2. **Selalu muat relasi sekaligus** dengan `with([...])` supaya tidak terjadi N+1 (satu query per baris). Dijaga oleh `Model::preventLazyLoading()` di `AppServiceProvider`: saat test → error, saat lokal → dicatat di log, di production → mati.
+3. **Rekap dihitung di database** dengan `GROUP BY`, bukan di PHP.
+4. **Tambahkan index** pada kolom yang sering difilter.
+5. Pemeriksaan SSH / ping hanya saat tombol ditekan, dengan batas waktu — **tidak** setiap halaman dibuka.
+6. Target go-live: setiap halaman **< 500 ms**.
+
+---
+
+## 7. Catatan PostgreSQL
+
+Perbandingan teks di PostgreSQL **membedakan huruf besar/kecil**, jadi:
+
+- Pencarian memakai `ilike` (bukan `like`).
+- Aturan validasi `unique` / `exists` memakai `App\Validation\PemeriksaTanpaBedaHuruf` (didaftarkan di `AppServiceProvider`).
+- Login mencari nama dengan `LOWER(name)`.
+
+Query mentah wajib memakai sintaks PostgreSQL:
+
+| Jangan (MySQL) | Pakai (PostgreSQL) |
+| --- | --- |
+| `MONTH(x)` | `EXTRACT(MONTH FROM x)` |
+| `TIMESTAMPDIFF(MINUTE, a, b)` | `EXTRACT(EPOCH FROM (b - a)) / 60` |
+| `DATEDIFF(a, b)` | `(a - b::date)` |
+| `DATE_FORMAT` | `TO_CHAR` |
+| `regexp` | `~` / `!~` |
+
+Lain-lain:
+- Enum Laravel di PostgreSQL menjadi `varchar` + `CHECK`.
+- Setelah menyalin data, nomor urut id (sequence) harus di-reset dengan `setval` supaya id baru tidak bentrok.
+
+---
+
+## 8. Integrasi acj_nexus (Tahap 9)
+
+### 8.1 Apa itu acj_nexus
+
+Aplikasi terpisah di `G:\01. AINK\applications\acj_nexus` (Laravel 12, PHP 8.2, PostgreSQL 15) berisi: monitoring MikroTik & server Linux lewat SSH, ping, torch, blokir/kick IP; Client Alert (kunci layar) ke PC user lewat agent; laporan dari PC user; voucher hotspot.
+
+**Keputusan (29 Nov 2026, "Cara A")**: kodenya **dipindah ke SIMRS** — satu login, satu RBAC, satu database, satu laporan. acj_nexus tidak dipakai lagi.
+
+### 8.2 Pemetaan tabel
+
+| acj_nexus | SIMRS | Catatan |
+| --- | --- | --- |
+| `locations` | `units` | Tidak membuat daftar lokasi kedua |
+| `devices` | `perangkat_jaringan` | Password SSH lama tidak bisa dibuka dengan kunci SIMRS, jadi diisi ulang (5 perangkat) |
+| `hotspot_vouchers` | `voucher_hotspot` | |
+| `client_alerts` | `peringatan_klien` | |
+| `client_alert_reports` | `penyalahgunaan_internet` | |
+| `users` + role | `users` + grup | Tidak disalin (data uji) |
+
+Perintah `php artisan salin:nexus` menyalin perangkat dari database acj_nexus (aman diulang).
+
+### 8.3 Komponen modul Monitoring
+
+- Model: `PerangkatJaringan`, `PeringatanKlien`
+- Service: `SshConnector`, `MikrotikMonitoring`, `LinuxMonitoring`, `JaringanMonitoring`, `PencatatPerforma`, `LogDnsBerkas`
+- Config `monitoring.php`: kamus platform web (nama ramah per domain + warna risiko), daftar domain latar belakang yang disembunyikan, domain DoH, IP dilindungi, port, lama cache, segmen log DNS
+- Test memakai `Tests\Support\SshTiruan` (tanpa perangkat sungguhan)
+
+### 8.4 API untuk agent PC
+
+- `GET /api/client-alert/check?ip=` — format JSON sama persis dengan acj_nexus, 1 query, ±2 ms, tanpa login (dibatasi IP, lihat SECURITY.md).
+- Ditambah kunci `"agent": {server_url, interval_detik}` dari Pengaturan Agent (agent lama mengabaikannya).
+- `ack` & `report` tidak dibuat (agent tidak memakainya).
+
+### 8.5 Agent PC (`agent/Program.cs`)
+
+- Build: `agent\build.bat` → `agent/dist/ACJNexusAgent.exe` (ikut di-commit, bisa diunduh dari halaman Pengaturan Agent bersama `server.txt`).
+- Membaca alamat server dari `%LocalAppData%\ACJNexusAgent\server.txt` (baris 1 aktif, baris 2 cadangan). Pindah otomatis kalau server mengirim alamat baru; kalau alamat baru gagal ±1 menit → kembali ke cadangan.
+- Cek setiap 3 detik. Selama ada peringatan aktif, layar tertutup pop-up **tanpa tombol tutup**.
+- Berjalan **diam tanpa ikon tray**. Uninstall hanya oleh IT: `"%LocalAppData%\ACJNexusAgent\ACJNexusAgent.exe" --uninstall`.
+
+### 8.6 Penerima log DNS
+
+- MikroTik Utama mengirim log DNS lewat syslog (UDP 514) ke server (action `simrsdnsremote`). Buffer memori `simrsdns` di router tetap ada sebagai cadangan.
+- `php artisan log-dns:terima` (jalan terus) menyimpan baris permintaan DNS ke file harian `storage/app/log-dns/YYYY-MM-DD.log` dengan format `tanggal jam IP domain`. Hanya menerima dari IP di `LOG_DNS_PENGIRIM`.
+- File disimpan 2 hari (hari ini + kemarin); tiap lewat 00.00 file lama dihapus.
+- Ringkasan per hari masuk tabel `log_dns_ringkasan` (`log-dns:ringkas`), dijalankan otomatis: kemarin setelah 00.00, hari ini setiap pergantian jam.
+- Aplikasi tray `tools/log-dns/dist/SIMRS-LogDNS.exe` (source `tools/log-dns/Program.cs`, build `tools\log-dns\build.bat`) menjalankan penerima tanpa jendela terminal, dengan menu Start / Stop / Restart / Tampilkan log / Buka folder / Jalan otomatis saat login / Keluar. Uninstall: `SIMRS-LogDNS.exe --uninstall`.
+- Agar jalan di jaringan lokal maupun VPN: `LOG_DNS_PENGIRIM` berisi semua IP sumber MikroTik; `remote=` di MikroTik = IP server yang dipakai; Windows Firewall mengizinkan UDP 514.
+- Soket UDP selalu non-blocking (tidak macet kalau sepi). "diterima 0" di laporan per menit = paket tidak sampai ke PC (alamat atau firewall).
+
+---
+
+## 9. Data
+
+### 9.1 Data dummy (seeder) untuk pengembangan
+
+Factory + Faker locale `id_ID`. Isi: 10–15 unit, 3 petugas + akun (1 admin, 2 staf IT), master perangkat + kategori, 3 item checklist, ±150 tiket Feb–Nov 2026, ±60 aset di ±20 titik, checklist 30 hari, 2 kontrak, 4 program kerja + 15 kegiatan, 3 agenda, catatan backup 30 hari, 2 MikroTik + 2 server + performa 30 hari, 5 perangkat IP per unit. Akun uji: **Andi Pratama / password**.
+
+### 9.2 Data asli di PostgreSQL (cara sekarang)
+
+Database `worklog` berisi data asli, disalin dari MySQL `simrs_new` dengan `php artisan salin:mysql` (29 Nov 2026).
+
+Membuat ulang dari MySQL:
+1. `.env`: `DB_CONNECTION=pgsql`, `DB_DATABASE=worklog`, password postgres, dan `DB_SUMBER_*` menunjuk ke MySQL sumber.
+2. `php artisan migrate --force` (membuat database kalau belum ada + semua migration).
+3. `php artisan salin:mysql` — mengosongkan tabel tujuan, menyalin 24 tabel (id sama, data terhapus-lunak ikut), me-reset sequence, menampilkan jumlah baris sumber vs tujuan. Semua dalam satu transaksi.
+
+Memindah ke server: `pg_dump -Fc worklog > worklog.dump` di lokal, lalu `pg_restore -d worklog worklog.dump` di server. **File dump berisi data pribadi, jangan masuk repo.**
+
+### 9.3 Cara lama: file SQL MySQL (cadangan)
+
+- File `simrs_data_asli.sql` = struktur aplikasi + data asli `acjbuild_worklog` (dump 27 Nov 2026). Import ke database MySQL kosong, lalu `php artisan migrate` sekali, lalu `salin:mysql`.
+- Command `php artisan migrasi:worklog` (koneksi `DB_LEGACY_*`) masih ada sebagai pembanding. **Jangan dihapus sebelum go-live.**
+
+### 9.4 Aturan konversi data lama
+
+| Lama | Baru | Catatan |
+| --- | --- | --- |
+| `unit` (62) | `units` | |
+| `petugas` (6) | `petugas` | + petugas khusus kode `BELUM-DIISI` (nonaktif) |
+| `users` (4) | `users` | role lama → grup; hash password lama tetap berlaku. Tabel `akun` (password tanpa enkripsi) **tidak** dipindah |
+| isi unik `JnsPerangkat` | `perangkat` | |
+| isi unik `JnsPerbaikan` | `kategori_perbaikan` | + "Belum diisi" |
+| `maintenance` (489) | `tiket_maintenance` | `lapmaintenance` (salinan) diabaikan |
+| `HslFoto` | `tiket_foto` | folder `foto_progres/` |
+| `unit_asset` (78) | `titik_lokasi` | |
+| `asset_it` (417) + `unit_asset_detail` | `assets` | |
+| `item_mc` | `checklist_item` | |
+| `morning_check` + `detail_mc` | `morning_check` + `morning_check_temuan` | status kosong → `tidak_tercatat`; folder `morning_check/` |
+| `asset_care` + `approve` | `asset_care` + `persetujuan` | `Weekly` → `mingguan` |
+| `kontrak`, `agenda` | `kontrak`, `agenda` | |
+
+### 9.5 Data bermasalah dari aplikasi lama
+
+| Masalah | Jumlah | Penanganan |
+| --- | --- | --- |
+| Tiket tanpa petugas | 18 | Diisi petugas "Belum diisi", lalu **di-soft delete** atas permintaan Mas Rahman (27 Nov 2026). Pulihkan: `TiketMaintenance::onlyTrashed()->restore()` |
+| Tiket tanpa tanggal panggil (`MAINT20260827172618`) | 1 | Diisi dari tanggal mulai |
+| Kategori / jenis proses kosong | 7 / 7 | "Belum diisi" / `belum_diisi` |
+| Status morning check kosong | 61 | `tidak_tercatat` |
+| Morning check dobel di slot yang sama | 12 | Digabung (yang selesai dipertahankan) |
+| Aset tanpa titik lokasi | 65 | titik dikosongkan |
+| Aset di 2 titik (#217, #297) | 2 | Satu titik dipilih, sisanya jadi riwayat mutasi |
+| Aset tanpa merk | 4 | "Belum diisi" |
+| `approve` tanpa induk | 10 | Tidak dipindah |
+| Agenda tanpa jenis & status | 1 | `kegiatan`, `selesai` |
+
+### 9.6 Foto lama
+
+Salin 3 folder `foto_progres/`, `morning_check/`, `asset_care/` dari `storage/app/public/` aplikasi lama ke `storage/app/public/` aplikasi ini **apa adanya**. Cek dengan `php artisan foto:cek` (`--daftar` untuk melihat yang hilang). **Jangan** `storage:link` (lihat SECURITY.md).
+
+---
+
+## 10. Perintah yang sering dipakai
+
+| Perintah | Kegunaan |
+| --- | --- |
+| `composer install && npm install` | Pasang paket PHP dan JavaScript |
+| `npm run dev` | Jalankan Vite (pembangun tampilan) saat pengembangan |
+| `npm run build` | Bangun tampilan untuk server (wajib setelah mengubah CSS/kelas Blade) |
+| `php artisan serve` | Jalankan server lokal |
+| `server-lokal.bat` | Opsional: HTTP `0.0.0.0:8000` + HTTPS `:8443` (sertifikat lokal otomatis) supaya kamera PC bisa dipakai di "Foto langsung" |
+| `php artisan migrate --force` | Buat database kalau belum ada + jalankan migration |
+| `php artisan migrate:fresh --seed` | Bangun ulang database + data dummy. **JANGAN di database `worklog` (data asli)** |
+| `DB_DATABASE=worklog_test php artisan migrate --force` | Siapkan database test (sekali) |
+| `php artisan test` | Jalankan semua test |
+| `php artisan optimize` | Cache config/route/view saat deploy |
+| `php artisan salin:mysql` | Salin data asli dari MySQL ke PostgreSQL |
+| `php artisan salin:nexus` | Salin perangkat dari acj_nexus |
+| `php artisan foto:cek` | Cek file foto lama ada semua |
+| `php artisan log-dns:terima` | Penerima log DNS MikroTik (jalan terus, Ctrl+C untuk berhenti) |
+| `php artisan log-dns:bersihkan` | Hapus file log DNS lama (otomatis tiap 00.00) |
+| `php artisan log-dns:ringkas [--tanggal=YYYY-MM-DD] [--jika-belum]` | Ringkas log DNS ke tabel (otomatis) |
+| `php artisan log-audit:bersihkan` | Hapus log audit lebih dari 1 bulan (cadangan manual) |
+| `composer audit` | Cek celah keamanan paket |
+| `php artisan migrasi:worklog --fresh` | Cadangan/pembanding: isi database dari `acjbuild_worklog` |
+
+### 10.1 Catatan lingkungan lokal
+
+- `localhost:8000` dilayani **Apache XAMPP dengan OPcache** (penyimpan kode PHP di memori). Setelah file PHP diubah, kalau muncul "Route not defined" atau menu baru tidak tampil → restart Apache atau kosongkan OPcache.
+- Sesi login 120 menit (`SESSION_LIFETIME`). Form yang dibiarkan terbuka lebih lama → 419 Page Expired, cukup muat ulang.
+- Test `MigrasiWorklogTest` butuh MySQL (XAMPP) hidup.

@@ -1,0 +1,276 @@
+# CHANGELOG.md — Catatan Perubahan SIMRS (Worklog IT RS Bhakti Husada)
+
+File ini berisi **riwayat perubahan penting** dan **bug yang sudah diperbaiki**, diurutkan dari yang **terbaru** di atas.
+
+Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kecepatan halaman dengan data asli. Istilah teknis yang muncul diberi penjelasan singkat dalam kurung.
+
+---
+
+## 9 Des 2026 — Persiapan deploy (langkah 8.3)
+
+### Alert "Akses ditolak" saat baru membuka aplikasi (bug)
+- **Masalah**: membuka `http://<server>:8000` langsung memunculkan alert "Akses ditolak", padahal pengguna belum melakukan apa-apa.
+- **Penyebab**: alamat utama `/` dialihkan ke `/dashboard`, lalu karena belum login dianggap mengetik alamat terlarang.
+- **Perbaikan**: `/` dan `/dashboard` dikecualikan dari alert di `bootstrap/app.php`. Test baru `test_halaman_awal_tanpa_alert`.
+
+### Monitoring rapi di HP
+- Sel tabel pengguna, live torch, interface, dan proses diberi jarak (dulu IP dan MAC menempel).
+- Pilihan interface torch selebar kartu di HP (dulu keluar dari kartu dan melebarkan halaman).
+- Tombol "Sebelumnya / Berikutnya" tidak terlipat.
+- Kolom konten di layout diberi pengaman `overflow-x-clip` (isi tidak bisa melebarkan halaman).
+- Diuji dengan data contoh (38 pengguna, MAC & nama interface panjang) di lebar 360 / 412 / 768 px.
+
+### Tampilan responsif semua halaman
+- Temuan Mas Rahman: Asset IT, Asset per Unit, Monitoring, Voucher, Pengaturan Agent, semua Laporan, Grup, Privilege tidak responsif dan "goyang" di HP; laci menu tidak bisa digulir ke atas di Monitoring & Voucher.
+- **Penyebab utama**: teks tersembunyi (`sr-only`, posisi absolut) di dalam tabel lolos keluar dari wadah geser, sehingga halaman melebar, browser HP memperkecil tampilan, dan laci menu jadi lebih tinggi dari layar.
+- **Perbaikan** di `resources/css/app.css`: wadah geser diberi posisi relatif, isi grid `min-width: 0`, `body` `overflow-x: clip`, isian form maks. 100%, judul kolom satu baris, teks dipotong per kata (`break-word`; `anywhere` sempat dicoba tapi memotong kata tabel per huruf), grafik maks. 100%.
+- Tombol aksi header & kalender laporan penuh di HP; daftar unit Asset per Unit digulir sendiri.
+- Diukur di 56+ halaman × 7 lebar layar.
+
+### Log Audit
+- Mencatat semua tambah/ubah/hapus/pulihkan, login/logout/login gagal, cetak/ekspor/unduh, akses ditolak, dan serangan, lengkap dengan IP + MAC dari Master IP per Unit.
+- Deteksi SQL injection & XSS → ditolak 403.
+- Hapus otomatis log lebih dari 1 bulan.
+- Ringan: ditulis satu INSERT setelah halaman terkirim.
+- Rincian di SECURITY.md bagian 5 & 6. Test `tests/Feature/LogAuditTest.php` (13 test).
+
+### Keamanan berkas & akses luar
+- Berkas unggahan wajib login + izin modul lewat `/berkas` (tanpa `public/storage`).
+- `/up` dan `storage/{path}` bawaan Laravel dimatikan.
+- API agent hanya menjawab IP jaringan RS / VPN.
+
+### Wajib login
+- Halaman yang diketik langsung tanpa login ditolak ke login dengan alert "Akses ditolak".
+- Test penjaga: semua route wajib `auth`.
+
+### Status tahap
+- Mas Rahman menyatakan Tahap 9 (termasuk uji agent kunci layar), 10, 11, dan 12 sudah diuji dan aman → dicentang.
+
+---
+
+## 8 Des 2026
+
+### Salin 14 SPO manual ke sistem
+- 14 SPO Word Unit SIMRS 2026 (002–005, 007–016) disalin sebagai SPO buatan sistem lewat skrip sekali jalan (tidak di repo).
+- Nomor diseragamkan `0xx/SPO/SIMRS/RSBH-II/XII/2026`, penomoran daftar mengikuti Word, tanggal terbit 9 Des 2026, revisi sesuai dokumen (013, 014, 016 = 01).
+- SPO 001 dibuat manual oleh Mas Rahman. SPO 006 belum (isi Word masih salinan SPO 005).
+
+### 12.1 SPO & Formulir
+- Modul `Modules/Spo`, menu Pekerjaan › SPO dan › Formulir, Master Kelompok SPO (master data jadi 11 tabel).
+- Migration `2026_12_08_000003`: tabel `kelompok_spo`, `formulir`, `spo`, `spo_formulir`, `spo_revisi` + parameter `spo_kebijakan`.
+- Nomor otomatis lewat trait `PunyaNomorTahunan` (`simpanBernomor()` dengan `pg_advisory_xact_lock` = kunci di database supaya dua orang tidak dapat nomor sama).
+- PDF lewat `Services/CetakSpo` + `Services/IsiSpo::blok()` (isi dipecah per paragraf/butir karena dompdf tidak bisa memotong satu baris tabel). "Halaman n/N" ditulis `page_text` di posisi tetap (CSS `counter(pages)` di dompdf selalu 0).
+- Word lewat `Exports/SpoWord` (kepala di header halaman Word dengan field PAGE/NUMPAGES). Perapian HTML untuk Word dipindah ke helper bersama `App\Support\HtmlWord::siapkan()`.
+- Editor Jodit: nomor/poin daftar tidak terpotong (`resources/css/editor-surat.css`).
+- Data asli: register 59 ms, form SPO 82 ms, formulir 55 ms; PDF ±0,6 dtk.
+
+### Skema aset: per item vs per perangkat (R10)
+- Service tunggal `Modules/Asset/Services/RekapAset.php` (`perItem()`, `totalItem()`, `peran()`, `hitungPerangkat()`, `perangkatPerUnit()`, `komponenLepas()`, `jumlahMusnah()`).
+- Asset IT: 4 kartu + tabel per item. Asset per Unit: hanya kondisi baik, CPU + komponen menjorok, komponen lepas ditandai. Kolom `peran` dihapus dari form.
+- **Laporan Aset** baru `/laporan/aset` (migration `2026_12_08_000001`) = isi persis bagian Aset Rekap IT.
+- **Aktif/nonaktif unit khusus Asset per Unit**: kolom `units.aset_aktif` (migration `2026_12_08_000002`), route `PATCH /asset-unit/{unit}/status`, hak akses `asset_unit` Ubah.
+- **Istilah Kondisi & Musnah**: aktif = Baik, rusak = Rusak, cadangan = Cadangan, tidak_aktif = Musnah (tidak dihitung di mana pun). Data asli: 2 barang "tidak aktif" (Scanner id 126, Server id 132) ternyata cadangan → diubah jadi `cadangan`.
+- Data asli: 77 titik masing-masing ≤ 1 CPU. Asset IT 56 ms, Asset per Unit 78 ms, Laporan Aset 50 ms, Dashboard 56 ms.
+
+### Penerima log DNS lewat jalur lokal / VPN (bug, R10)
+- **Masalah**: penerima macet kalau paket ditolak / lalu lintas sepi, sehingga laporan per menit, tulis berkala, ringkasan per jam, dan bersih-bersih tengah malam tertahan.
+- **Perbaikan**: soket UDP selalu non-blocking; laporan per menit menyebut IP pengirim yang ditolak.
+
+---
+
+## 7 Des 2026
+
+### 11.2 Berita Acara
+- Jenis surat BA dengan format cetak sendiri (migration `2026_12_07_000009`): kolom `jenis_surat.format`, kolom `ba_*` di `surat_keluar`, tabel `surat_keluar_ttd`.
+- Penanda `[HARI_TANGGAL]` (`SuratKeluar::PENANDA_HARI_TANGGAL`, wajib ada — dicek `SuratKeluarRequest::after()`), diganti saat cetak (`kalimatHariTanggal()`, `isiCetak()`).
+- Penanda tangan berupa daftar (Alpine `formSurat` di `editor-surat.js`).
+- Revisi: tombol toolbar 📄 Template dan 📅 Hari/Tanggal dibuat menonjol.
+- **Bug Word rusak** (semua jenis surat): isi berisi "&" membuat `.docx` tidak bisa dibuka karena PhpWord tidak meng-escape XML → `Settings::setOutputEscapingEnabled(true)`. Nama font hasil tempel Google Docs dirapikan, font tak umum diganti Times New Roman.
+- Data asli: form 49 ms, daftar 43 ms.
+
+### 11.1c Laporan Surat Keluar
+- `/laporan/surat-keluar` (migration `2026_12_07_000008`), isi persis bagian Surat Keluar Rekap IT, kolom Aksi › Tracking (hanya di halaman laporan).
+- Satu penyusun `LaporanRekapIt::suratKeluar()` + service `LaporanSuratKeluar`. Partial bersama `laporan::rekap-it._bagian`; konfigurasi Chart.js dipindah ke `LaporanRekapIt::konfigurasiGrafik()`.
+- **Bug**: grafik banyak deret di PDF menggambar batang semua deret sama panjang (dompdf berbagi lebar kolom) → satu tabel per deret.
+- Data asli: halaman 107–113 ms, Excel ±240 ms, PDF ±0,7 dtk.
+
+### 11.1b Tindak Lanjut SPA
+- Migration `2026_12_07_000005` (tabel tindak lanjut + log), `000006` (4 status di PT, `info_dari`, `status_pt_catatan`), `000007` (tabel follow up).
+- Model `SuratKeluarTindakLanjut`, service `TindakLanjutSpa` (transaksi + `lockForUpdate`), `TindakLanjutController`, `TindakLanjutRequest`, `FollowUpRequest`.
+- Animasi `animate-kedip` di `app.css` untuk tanggal estimasi lewat.
+- Status `menggantung` lama (dulu = masih menunggu) diubah jadi `proses`.
+- Bagian B laporan SPA **tidak dibuat** (keputusan Mas Rahman).
+
+### Master IP per Unit: satu perangkat per baris (revisi 10.2)
+- Migration `2026_12_07_000010` menambah `nama_perangkat` & `mac_address`. Form: unit, nama perangkat, satu IP, MAC, keterangan. CIDR & IP akhir tidak dipakai lagi (`ip_akhir` otomatis = IP).
+
+### Rekap IT: grafik pembuka "dari bulan ke bulan" (R10)
+- `Periode::bulanan()`, tren dipaksa per bulan. Tren per jam/shift/hari/minggu dihapus dari Rekap IT (laporan modul tetap). Order voucher per profil: `LaporanVoucher::trenOrderPerProfil()`.
+- Data asli: halaman 190–370 ms, Excel ±0,4 dtk, PDF ±2,7 dtk, PPT ±1 dtk.
+
+---
+
+## 6 Des 2026
+
+### 11.1 Surat Keluar
+- Modul `Modules/SuratKeluar`, migration `2026_12_07_000004` (`jenis_surat`, `surat_keluar`, `surat_keluar_lampiran`, parameter `surat_kode_instansi`).
+- Nomor otomatis `SuratKeluar::buatBernomor()` (kunci baris jenis `lockForUpdate`).
+- Editor Jodit 4.21 (entry Vite `resources/js/editor-surat.js`), isi disaring `HtmlAman`.
+- PDF dompdf, Word `phpoffice/phpword` 1.4 (diuji di Microsoft Word).
+- Data asli: daftar 41–126 ms, form 55–66 ms.
+
+### 10.15 Setting Parameter
+- Awalnya dibuat sebagai "Preferences" (daftar tetap di config), lalu diganti karena tidak sesuai harapan. `config/preferensi.php`, `PreferensiController`, `App\Support\Preferensi` dihapus; `config('worklog.rs')` dihapus.
+- Tabel `setting_parameter` (migration `2026_12_07_000003`), `SettingParameterController`, `App\Support\Parameter`.
+- Semua laporan IT memakai satu partial tanda tangan `pdf._ttd` (kiri Direktur, kanan Kepala Unit IT). Baris kecil "Dicetak … oleh …" di bawah TTD dihapus. Kop `pdf._kop`, Surat Pernyataan, PPT, label aset memakai parameter `kop_*`. Bukti tiket & notulen TTD-nya tetap.
+
+### Pekerjaan rutin per SDM & hari libur (R10)
+- Master Hari Libur (migration `2026_12_07_000001`), status sel `libur` di `KepatuhanRutin` (tampil "L" bergaris). Data asli 23 Okt – 22 Nov: 62 → 52 shift seharusnya, kepatuhan 44%.
+- Kolom `petugas.wajib_rutin` (migration `2026_12_07_000002`), `LaporanRutin::perSdm()`. Data asli November: 25 hari kerja, Agung 13 submit / 12 kali tidak, Bayu 11 / 14 kali.
+- **Kepatuhan per petugas dihapus** (sudah terwakili per SDM): `LaporanRutin::perPetugas()` & `kepatuhanPerPetugas()` dibuang; Excel Laporan Rutin jadi 8 sheet.
+- Halaman Rekap IT: tabel lebar (≥ 5 kolom) urutan pertama tampil selebar kartu di atas grafik.
+- **Bug Blade**: `@php(...)` sebaris di view Rekap IT diganti blok karena Blade salah membaca kalau dicampur.
+
+### Rekap IT Jaringan disusun per kelompok A–D (R10)
+- Kunci bagian `sub` (`LaporanRekapIt::sub()`), grafik banyak deret `grafikSeri()` + `LaporanRekapIt::seri()`.
+- Tabel "20 besar per unit yang membuka platform tidak wajar" satu tabel per segmen, satu baris per IP (`LaporanDns::segmen()->platformTidakWajar(20)`, `STRING_AGG`).
+- PPT: lebar kolom memberi sisa ruang ke kolom yang terlipat, tinggi baris dari simulasi lipatan per kata (`lipatan()`).
+- Grafik akses per platform (log DNS) ditambahkan; grafik kasus selalu tampil (kosong = keterangan "Tidak ada kasus").
+- Data asli: halaman 150–470 ms, Excel ±0,3 dtk, PDF ±2,2 dtk, PPT ±0,7 dtk.
+
+### Filter segmen /24 di Log DNS & Laporan Platform Internet (R10)
+- Config `monitoring.segmen_log_dns` (10.10.10.x / 10.11.12.x / 10.0.0.x). Log 5 Des tidak berisi IP 10.0.0.x (DNS segmen server tidak lewat MikroTik Utama).
+- Data asli 5 Des (72 ribu baris): Log DNS 46–250 ms; laporan 58–150 ms.
+
+---
+
+## 5 Des 2026 — Tahap 10 (Catatan Backup & Laporan)
+
+> Keputusan hari ini: Laporan Bulanan + Tahunan digabung jadi **Laporan Rekap IT**; semua laporan memakai filter tanggal awal–akhir; tidak ada monitoring otomatis.
+
+### 10.13g Rapikan tata letak halaman Rekap IT
+- Baris 1: grafik tren + tabel; baris 2: grafik tambahan maks. 3 kolom, kotak maks. 420 px dengan gulir di dalam; label mendatar dipendekkan maks. 17 huruf.
+
+### 10.13f Tabel diganti grafik
+- Maintenance: tabel per unit/perangkat/kategori dihapus, grafik memuat semua baris (PPT tetap 10 teratas + "Lainnya"). Jaringan: tabel kasus diganti grafik.
+- **Bug**: pembanding tanpa data periode sebelumnya tampil "%" → sekarang "–".
+
+### 10.13e Revisi Rekap IT lanjutan
+- Grafik batang mendatar per unit/perangkat/kategori (`grafikKategori()`), tabel kasus penyalahgunaan, pelaku berulang & order voucher per profil selalu tampil. PPT: lebar kolom mengikuti isi.
+
+### 10.13d Susun ulang Rekap IT
+- 11 bagian (Platform Internet & Voucher dilebur ke Jaringan). Method baru di `LaporanMutasi`, `LaporanAssetCare`, `LaporanJaringan`; `LaporanRekapIt::angkaKanan()`.
+- Data asli: halaman 210–262 ms, PDF ±2,6 dtk, PPT ±0,6 dtk.
+
+### 10.13c Performa harian perangkat jaringan
+- Tabel `performa_harian` (migration `2026_12_05_000012`), `PencatatPerforma::catat()` — satu upsert (`ON CONFLICT`) setiap data resource baru diambil, tanpa SSH tambahan. Hasil offline / RAM 0 tidak dicatat.
+
+### 10.13b Master Jenis Backup
+- Tabel `jenis_backup` (migration `2026_12_05_000011`), catatan lama = "Belum diisi". Laporan Backup: tabel per jenis.
+
+### 10.14 Export PPT Rekap IT
+- `phpoffice/phppresentation` 1.2.0, `Modules/Laporan/Exports/LaporanRekapItPpt.php`. Grafik asli PowerPoint dengan data Excel tertanam (klik kanan › Edit Data). Diuji terbuka di PowerPoint tanpa perbaikan.
+- Data asli: 17–18 slide, 360–590 ms.
+
+### 10.13 Laporan Rekap IT
+- `/laporan/rekap-it` (migration `2026_12_05_000010`), service `LaporanRekapIt`, `LaporanRekapIt::pembanding()`. Print out & PDF satu view `laporan::rekap-it.dokumen`.
+- Data asli: halaman 130–320 ms, Print out ±370 ms, Excel ±380 ms, PDF ±2–2,5 dtk.
+
+### 10.12 Ringkasan DNS hari ini tiap 1 jam
+- `log-dns:terima` meringkas hari ini setiap pergantian jam (tidak menumpuk, `sedangMeringkas()`). `LaporanDns::keteranganHariIni()`.
+
+### 10.11 Filter tanggal awal–akhir di semua laporan
+- Value object `Modules/Laporan/Support/Periode` + trait `PunyaPeriode`. Tren otomatis (`sqlTren()` = `DATE_TRUNC` di database).
+- Performa setahun: `KepatuhanRutin` hanya menghitung jam shift untuk kemarin & hari ini; lampiran PDF dipecah per 20/30 baris. PDF Maintenance setahun ±12 dtk (dulu 52 dtk).
+
+### 10.10 Ringkasan DNS harian + Laporan Platform Internet
+- Tabel `log_dns_ringkasan` (migration `2026_12_05_000009`), command `log-dns:ringkas`, dijalankan sebagai proses terpisah oleh `log-dns:terima`. Satu query `GROUPING SETS` untuk semua tingkat rekap.
+- Uji beban 124 ribu baris/bulan (500 PC) ±650 ms.
+
+### 10.9 Laporan Jaringan & Server
+- Migration `2026_12_05_000008`. Kasus per platform dicocokkan dengan kamus `monitoring.platform` (`ILIKE` lewat `VALUES`).
+
+### 10.8 Laporan Catatan Backup (migration `2026_12_05_000007`)
+### 10.7 Laporan Voucher Hotspot (migration `2026_12_05_000006`)
+### 10.6 Laporan Asset Care (migration `2026_12_05_000005`)
+### 10.5 Laporan Mutasi Asset (migration `2026_12_05_000004`)
+### 10.4 Laporan Pekerjaan Rutin (migration `2026_12_05_000003`)
+- Bagian bersama: header `laporan::_periode`, trait `AmbilPeriode`, tanda tangan `pdf._ttd`.
+- **Bug lingkungan**: `vendor/sebastian/global-state` & `exporter` rusak di disk (test gagal terbaca lulus) → dipasang ulang dengan `composer install`.
+
+### 10.3 Halaman induk Laporan
+- `/laporan` = induk (`LaporanIndukController`, kartu di `config/laporan.php`), Laporan Maintenance pindah ke `/laporan/maintenance`, alamat lama dialihkan.
+
+### 10.2 Master IP per Unit (migration `2026_12_05_000002`)
+### 10.1 Catatan Backup (migration `2026_12_05_000001`, enum `App\Enums\HasilRestore`)
+
+---
+
+## 1–4 Des 2026 — Tahap 9 lanjutan
+
+### 4 Des 2026
+- **Log DNS syslog remote**: penerima `log-dns:terima`, file harian, opsi B (simpan 2 hari), file di `storage` juga saat go-live.
+- **Halaman Log DNS** (`/log-dns`, hak akses `log_dns`), pencarian biner + baca blok 1 MB (file 1 juta baris: 12–130 ms).
+- **Filter bukti log DNS** di Detail kasus (`SaringBuktiLog`, `FilterBuktiLogRequest`); lampiran Surat Pernyataan mencetak hasil saringan.
+
+### 5 Des 2026 (aplikasi tray)
+- `tools/log-dns/dist/SIMRS-LogDNS.exe` dengan ikon tray (Start / Stop / Restart / log live / autostart). php dimasukkan Job Object supaya ikut mati (port 514 tidak tertahan).
+
+### 3 Des 2026
+- Kolom `log_dns` di kasus (migration `2026_12_03_000001`): bukti 30 menit diambil otomatis saat kunci/blokir (`Penindakan::simpanLogDns`).
+- Temuan kasus diisi otomatis dari Riwayat DNS lengkap dengan domain + jam.
+- **Bug**: kata kunci kamus cocok sebagian (`x.com` cocok dengan `accounts.firefox.com` → PC fo-4 dituduh membuka Twitter) → dicocokkan per bagian domain (`cocokKata`).
+
+### 2 Des 2026 — akurasi Aktivitas web
+- Membaca `/ip dns cache all print` + menelusuri rantai CNAME (`telusuriCname`): YouTube tidak lagi terbaca `google.com`, LK21 tidak `cloudflare.net`, TikTok tidak disembunyikan sebagai `akamaiedge`.
+- Tanda `ip_bersama` ("?") untuk IP CDN dipakai >1 situs; deteksi DoH (`pakai_doh`).
+- Riwayat DNS per PC dari buffer router `simrsdns`.
+- Tahap 2 (paksa DNS ke router, matikan DoH) & Tahap 3 (`tls-host` + blokir QUIC) = konfigurasi MikroTik, dikerjakan bertahap oleh Mas Rahman.
+
+### 1 Des 2026
+- Tiket Maintenance: pilihan Tampilkan 5/10/30/100/Semua (commit `b113266`). Badge status ditulis langsung dan `Format::tanggalJam` memakai daftar bulan tetap supaya cepat. Data asli: bawaan 70 ms, Semua (473 tiket) 432 ms.
+- **Bug**: tombol "Kunci layar sekarang" di Monitoring selalu nonaktif → diperbaiki (commit `c9f69ce`).
+- Foto form Penyalahgunaan: 2 pilihan "Foto langsung" + "Upload foto"; pindah otomatis ke HTTPS sempat dibuat lalu dihapus.
+- Surat Pernyataan + nomor otomatis per bulan + pas foto 3×4 + unggah surat TTD (migration `2026_12_01_000001`).
+- Aktivitas web: daftar domain latar belakang diperluas (telemetri Azure/Microsoft, captive-portal Firefox) + `rapikanDomain()` (`tv13.lk21official.cc` → `lk21official.cc`).
+- Agent berjalan diam tanpa ikon tray.
+
+---
+
+## 29–30 Nov 2026 — Tahap 9 (acj_nexus), PostgreSQL, Modules
+
+### 30 Nov 2026
+- 9.2 Pengaturan Agent (tabel `pengaturan`, migration `2026_11_30_000003`) + agent baru `agent/Program.cs`.
+- 9.3 Modul Penyalahgunaan Internet (migration `2026_11_30_000001`; `000002` memindah privilege `peringatan_klien` → `penyalahgunaan`). Kirim/hentikan peringatan langsung dari Monitoring dihapus.
+- 9.5 Kartu jaringan di Dashboard.
+
+### 29 Nov 2026
+- **8.0 Pindah ke PostgreSQL**: koneksi `pgsql`, query mentah sintaks PostgreSQL, `ilike`, unique/login tanpa beda huruf, command `salin:mysql`. Isi 19 tabel sama persis, rekap Feb–Nov identik, 20 halaman 24–112 ms.
+- **8.0b Struktur Modules**: 9 modul, 37 kelas + 36 view dipindah dengan `git mv`, 136 route identik sebelum/sesudah, 20 halaman 26–82 ms.
+- 9.1 Monitoring + Perangkat Jaringan (migration `2026_11_29_000001`–`000004`), command `salin:nexus`.
+- 9.4 Voucher Hotspot (halaman hanya database ±45 ms; cek pemakaian lewat tombol).
+- Perbaikan dibanding acj_nexus: deteksi "pertama dipakai" voucher mengenali format log `username (IP): logged in`; cek port paralel memakai port SSH perangkat (MikroTik RS port 2244), ping bersamaan (±1 dtk di Linux, ±2,5 dtk di Windows lokal).
+- `composer audit`: Symfony diperbarui ke 7.4.24+.
+
+---
+
+## 27–28 Nov 2026
+
+- **RBAC** Privilege → Grup → Pengguna menggantikan role admin/staf_it (migration `2026_11_28_000002`).
+- **Dampak Layanan** di tiket (migration `2026_11_28_000001`), unit khusus `DOWNTIME`, perangkat Server.
+- Petugas tiket otomatis dari akun; waktu panggil real time & terkunci untuk Staf IT; Hapus tiket → kembali ke Dashboard.
+- Dashboard: Inventory Assets Overview.
+- Shift malam dihapus.
+- Login pakai nama pengguna + standar password.
+- Audit performa sebelum hosting: semua halaman 2–19 query & < 160 ms, tidak ada N+1, `preventLazyLoading`, Excel laporan tidak query ulang, perintah `php artisan foto:cek`.
+- Data asli `simrs_new`: 18 tiket "perlu dilengkapi" di-soft delete; password semua akun di-reset (Agung & Bayu diganti, Helmiii & user masih sementara).
+- Cara memasukkan data asli diganti: file `simrs_data_asli.sql` (bukan lagi command `migrasi:worklog`). Skrip upgrade di tempat (`upgrade_acjbuild_worklog.sql`) sempat dibuat lalu dibatalkan.
+
+---
+
+## 7–10 Nov 2026
+
+- 10 Nov: Laravel 12 dipilih (bukan 13) karena server RS PHP 8.2.
+- 8 Nov: Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah, review digabung.
+- 7 Nov: Temuan dump lama — aset beda unit dengan titiknya, tiket selesai sebelum mulai, beda `maintenance` vs `lapmaintenance` (dipindah apa adanya).
+- Tahap 0–1 selesai dan disetujui (R1).

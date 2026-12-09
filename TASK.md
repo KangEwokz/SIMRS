@@ -1,0 +1,153 @@
+# TASK.md — Daftar Tugas SIMRS (Worklog IT RS Bhakti Husada)
+
+File ini berisi **daftar pekerjaan**: apa yang sedang dikerjakan, apa yang belum, dan apa yang sudah selesai.
+
+- Rincian teknis setiap langkah yang sudah selesai → **CHANGELOG.md**
+- Cara kerja per langkah (satu langkah, satu commit, lapor) → **CLAUDE.md**
+
+**Arti tanda:**
+- `[x]` = sudah disetujui Mas Rahman
+- `[ ]` = belum disetujui / belum dikerjakan
+- **R1, R2, …** = titik review (pemeriksaan oleh Mas Rahman sebelum lanjut tahap berikutnya)
+
+---
+
+## 1. Sedang dikerjakan (In Progress)
+
+### 1.1 Persiapan deploy (langkah 8.3)
+
+Sudah dikerjakan di langkah ini (9 Des 2026), menunggu pengecekan Mas Rahman:
+- [x] Wajib login di semua halaman + alert "Akses ditolak"
+- [x] Keamanan berkas unggahan (`/berkas`, tanpa `public/storage`), `/up` & `storage/{path}` dimatikan, API agent dibatasi IP
+- [x] Log Audit + deteksi SQL injection / XSS
+- [x] Tampilan responsif HP / tablet / desktop (termasuk Monitoring)
+- [x] Alert "Akses ditolak" tidak muncul saat baru membuka aplikasi
+
+---
+
+## 2. Belum dikerjakan (Todo)
+
+### 2.1 Menuju go-live (urutan wajib)
+
+Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **setiap halaman < 500 ms**. Urutan: Tahap 9 → Tahap 10 → 8.1–8.4 → R8.
+
+- [ ] **Review gabungan Tahap 2–7** (R2–R7 digabung, lihat 3.3)
+- [ ] **8.0** Pindah ke PostgreSQL — sudah dibuat 29 Nov 2026, menunggu persetujuan
+- [ ] **8.0b** Susun ulang ke struktur `Modules/` — sudah dibuat 29 Nov 2026, menunggu persetujuan
+- [ ] **8.1** Data asli siap dipakai (sekarang lewat `worklog` PostgreSQL; file `simrs_data_asli.sql` sebagai cadangan)
+- [ ] **8.2** Cocokkan rekap Feb–Okt 2026 dengan Excel lama + lengkapi data bermasalah (18 tiket "perlu dilengkapi" sudah di-soft delete)
+- [ ] **8.3** Deploy ke server RS:
+  - [ ] Pasang PostgreSQL 15 + ekstensi `pdo_pgsql` di server
+  - [ ] Pindah database (`pg_dump` → `pg_restore`)
+  - [ ] Salin 3 folder foto lama ke `storage/app/public` (**tanpa** `storage:link`), lalu `php artisan foto:cek`
+  - [ ] `APP_DEBUG=false`, `php artisan optimize`, `npm run build`, backup
+  - [ ] Ganti password sementara akun Helmiii & user
+  - [ ] Tentukan cara menjalankan `log-dns:terima` terus-menerus (NSSM / Task Scheduler / SIMRS-LogDNS.exe)
+  - [ ] Atur `remote=` MikroTik ke IP server go-live + Windows Firewall UDP 514
+  - [ ] Isi ulang password SSH 5 perangkat jaringan
+  - [ ] Ganti agent lama di PC user dengan agent baru (sekali)
+- [ ] **8.4** Uji pakai 1–2 minggu berdampingan dengan aplikasi lama
+- [ ] **R8** Persetujuan go-live
+
+### 2.2 Lain-lain
+
+- [ ] SPO 006 belum disalin ke sistem (isi Word-nya masih salinan SPO 005, menunggu isi dari Mas Rahman)
+- [ ] Hapus command `migrasi:worklog` & koneksi `DB_LEGACY_*` **setelah** go-live (sebelum itu masih dipakai sebagai pembanding)
+- [ ] Rencana kenaikan versi PHP (dukungan 8.2 berakhir 31 Des 2026) & Laravel (12 berakhir 24 Feb 2027) bersama sistem lain RS
+
+---
+
+## 3. Sudah selesai (Done)
+
+### 3.1 Tahap 0 — Persiapan
+- [x] 0.1 Project Laravel, repo Git, `.env`, koneksi database
+- [x] 0.2 Breeze (Blade) + Tailwind, layout sidebar + header sesuai mockup
+
+### 3.2 Tahap 1 — Fondasi & master data
+- [x] 1.1 Migration 22 tabel
+- [x] 1.2 Seeder data dummy master
+- [x] 1.3 Login + role + middleware (sekarang RBAC)
+- [x] 1.4 CRUD master data
+- [x] 1.5 Kelola pengguna + reset password
+- [x] **R1** Review login, menu, master data
+
+### 3.3 Tahap 2–7 — sudah dibuat, menunggu review gabungan
+
+> Catatan 8 Nov 2026: atas permintaan Mas Rahman, Tahap 2–7 dikerjakan berurutan tanpa berhenti per langkah (tetap satu commit per langkah). Review R2–R7 digabung jadi satu di akhir.
+
+**Tahap 2 — Maintenance**
+- [ ] 2.1 Daftar tiket + filter + pagination
+- [ ] 2.2 Form tiket baru (no. reg otomatis, validasi)
+- [ ] 2.3 Detail, Mulai/Selesai, unggah foto
+- [ ] 2.4 Cetak bukti pekerjaan (PDF)
+- [ ] **R2**
+
+**Tahap 3 — Laporan bulanan**
+- [ ] 3.1 Query 6 rekap + rata-rata respon/penyelesaian
+- [ ] 3.2 Grafik Chart.js
+- [ ] 3.3 Ekspor Excel
+- [ ] 3.4 Ekspor PDF (kop + tanda tangan)
+- [ ] **R3**
+
+**Tahap 4 — Asset IT & Asset per Unit**
+- [ ] 4.1 Asset IT: daftar, filter, detail, ubah status
+- [ ] 4.2 Asset per Unit: titik lokasi + aset
+- [ ] 4.3 Mutasi aset + riwayat tiket per aset
+- [ ] 4.4 Cetak label kode aset
+- [ ] **R4**
+
+**Tahap 5 — Pekerjaan rutin & asset care**
+- [ ] 5.1 Checklist per shift
+- [ ] 5.2 Temuan + teruskan jadi tiket
+- [ ] 5.3 Rekap kepatuhan mingguan/bulanan
+- [ ] 5.4 Asset care + foto sebelum/sesudah + persetujuan
+- [ ] **R5**
+
+**Tahap 6 — Service agreement & agenda**
+- [ ] 6.1 Kontrak + dokumen + status + pengingat H-30
+- [ ] 6.2 Agenda + peserta + notulen + tindak lanjut + cetak notulen
+- [ ] **R6**
+
+**Tahap 7 — Program kerja & dashboard**
+- [ ] 7.1 Program, kegiatan, update progres + riwayat
+- [ ] 7.2 Timeline Gantt
+- [ ] 7.3 Dashboard ringkasan
+- [ ] **R7** Review keseluruhan dengan data dummy
+
+### 3.4 Tahap 9 — Integrasi acj_nexus (selesai, diuji Mas Rahman 9 Des 2026)
+- [x] 9.1 Modul Monitoring + Perangkat Jaringan
+- [x] 9.2 API agent + Pengaturan Agent + agent baru
+- [x] 9.3 Modul Penyalahgunaan Internet + Surat Pernyataan
+- [x] 9.4 Modul Voucher Hotspot
+- [x] 9.5 Kartu jaringan di Dashboard
+- [x] **R9** Review integrasi (termasuk uji kunci layar di PC kantor)
+
+### 3.5 Tahap 10 — Catatan Backup & Laporan (selesai, diuji Mas Rahman)
+- [x] 10.1 Catatan Backup
+- [x] 10.2 Master IP per Unit (revisi 7 Des: satu perangkat per baris)
+- [x] 10.3 Halaman induk Laporan + Laporan Maintenance
+- [x] 10.4 Laporan Pekerjaan Rutin
+- [x] 10.5 Laporan Mutasi Asset
+- [x] 10.6 Laporan Asset Care
+- [x] 10.7 Laporan Voucher Hotspot
+- [x] 10.8 Laporan Catatan Backup
+- [x] 10.9 Laporan Jaringan & Server
+- [x] 10.10 Ringkasan DNS harian + Laporan Platform Internet
+- [x] 10.11 Filter tanggal awal–akhir di semua laporan
+- [x] 10.12 Ringkasan DNS hari ini tiap 1 jam
+- [x] 10.13 Laporan Rekap IT
+- [x] 10.13b Master Jenis Backup
+- [x] 10.13c Performa harian perangkat jaringan
+- [x] 10.13d–g Susun ulang & rapikan Rekap IT
+- [x] 10.14 Export PPT Rekap IT
+- [x] 10.15 Setting Parameter
+- [x] **R10** Review laporan (direview manual sambil dikembangkan; perubahan berawalan `R10:`)
+
+### 3.6 Tahap 11 — Surat Keluar (selesai, diuji Mas Rahman)
+- [x] 11.1 Surat Keluar (SPA, SU, SP)
+- [x] 11.1b Tindak Lanjut SPA
+- [x] 11.1c Laporan Surat Keluar
+- [x] 11.2 Berita Acara
+
+### 3.7 Tahap 12 — SPO & Formulir (selesai, diuji Mas Rahman)
+- [x] 12.1 SPO + Formulir + salin 14 SPO Word ke sistem
