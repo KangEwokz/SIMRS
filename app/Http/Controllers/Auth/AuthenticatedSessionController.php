@@ -57,8 +57,8 @@ class AuthenticatedSessionController extends Controller
 
         // Akun ini wajib satu perangkat dan masih aktif di perangkat lain: tanya dulu "Ya / Tidak"
         if (SesiTunggal::berlaku($user) && SesiTunggal::aktifLain($user, $request)) {
-            // Simpan login yang menunggu jawaban (berlaku 5 menit)
-            $request->session()->put(SesiTunggal::KUNCI_TERTUNDA, ['id' => $user->id, 'ingat' => $ingat, 'sampai' => now()->timestamp + SesiTunggal::BATAS_KONFIRMASI]);
+            // Simpan login yang menunggu jawaban (berlaku sesuai Setting Parameter login_konfirmasi_menit, bawaan 5 menit)
+            $request->session()->put(SesiTunggal::KUNCI_TERTUNDA, ['id' => $user->id, 'ingat' => $ingat, 'sampai' => now()->timestamp + SesiTunggal::batasKonfirmasi()]);
 
             // Kembali ke halaman login yang menampilkan pertanyaan
             return redirect()->route('login');
@@ -79,7 +79,7 @@ class AuthenticatedSessionController extends Controller
         // Data tertunda dipakai sekali saja
         $request->session()->forget(SesiTunggal::KUNCI_TERTUNDA);
 
-        // Tidak ada / sudah lewat 5 menit: minta login ulang
+        // Tidak ada / sudah lewat batas waktu (login_konfirmasi_menit): minta login ulang
         if (! $tertunda) {
             // Kembali ke login dengan pesan
             return redirect()->route('login')->withErrors(['name' => 'Waktu konfirmasi sudah habis. Silakan masuk lagi.']);

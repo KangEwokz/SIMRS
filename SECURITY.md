@@ -30,6 +30,11 @@ Akun dibuat dan password di-reset hanya oleh Administrator (menu Pengaturan › 
 - Minimal **8 karakter**, wajib campuran **huruf dan angka** (keputusan 27 Nov 2026).
 - Diatur sekali di `Password::defaults()` dalam `AppServiceProvider`, berlaku untuk: buat akun, reset password, dan ganti password sendiri.
 
+### 1.3b Salah password berulang
+
+- Setelah salah password **`login_batas_gagal`** kali berturut-turut (bawaan 5, boleh 3–20), login dari nama akun + IP itu **diblokir sementara** selama **`login_blokir_menit`** (bawaan 1 menit, boleh 1–60). Keduanya di Setting Parameter, kelompok Login & Keamanan (langkah 13.3).
+- Selama diblokir, password yang benar pun ditolak. Setiap percobaan gagal tercatat di Log Audit.
+
 ### 1.4 Akun nonaktif
 
 - Middleware `CekAkunAktif` (pemeriksa yang berjalan di setiap permintaan) mengeluarkan akun yang dinonaktifkan.
@@ -58,7 +63,7 @@ Permintaan Mas Rahman 9 Des 2026. Tujuannya: satu akun Staf IT / grup lain tidak
    - IP ditulis dalam bentuk biasa: `::1` (dibuka lewat `localhost`) menjadi `127.0.0.1 (komputer server)`, `::ffff:10.10.10.5` menjadi `10.10.10.5`.
 2. **Ya, masuk di sini** → login berhasil. Perangkat lama otomatis keluar saat membuka halaman berikutnya, dengan pemberitahuan "Anda telah keluar otomatis" yang menyebut perangkat baru. Cookie "Ingat saya" di perangkat lama ikut tidak berlaku.
 3. **Tidak** → login batal, perangkat lama tetap masuk.
-4. Jendela ini hanya berlaku 5 menit; lewat dari itu harus login ulang.
+4. Jendela ini hanya berlaku selama **`login_konfirmasi_menit`** (Setting Parameter, bawaan 5 menit, boleh 1–30); lewat dari itu harus login ulang.
 
 **Kapan perangkat lama dianggap "masih aktif":** membuka halaman dalam rentang lama sesi (`sesi_menit`). Perangkat yang sama (IP + browser sama, mis. cookie terhapus) tidak dianggap perangkat lain. Logout menghapus catatan perangkat, jadi login berikutnya tidak ditanya.
 
@@ -177,7 +182,7 @@ Permintaan Mas Rahman 9 Des 2026. Menu Pengaturan › Log Audit (`/log-audit`), 
 
 ### 5.4 Hapus otomatis
 
-- Log lebih dari **1 bulan** dihapus sekali sehari saat ada aktivitas pertama hari itu (penanda cache `log-audit:bersih:<tanggal>`).
+- Log yang lebih lama dari **`log_audit_simpan_bulan`** (Setting Parameter, bawaan 1 bulan, boleh 1–24) dihapus sekali sehari saat ada aktivitas pertama hari itu (penanda cache `log-audit:bersih:<tanggal>`).
 - Cadangan manual: `php artisan log-audit:bersihkan`.
 
 ### 5.5 Penjaga otomatis

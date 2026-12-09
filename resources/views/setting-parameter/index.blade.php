@@ -118,7 +118,7 @@
                         @if ($p->is_sistem) <x-badge warna="aksen">Sistem</x-badge> @endif
                     </td>
                     {{-- Value; kosong ditandai --}}
-                    <td class="max-w-sm align-top break-words">{!! filled($p->value) ? e($p->value) : '<span class="text-teks-sekunder">(kosong)</span>' !!}</td>
+                    <td class="max-w-sm align-top break-words whitespace-pre-line">{!! filled($p->value) ? e($p->value) : '<span class="text-teks-sekunder">(kosong)</span>' !!}</td>
                     {{-- Tipe --}}
                     <td class="whitespace-nowrap align-top text-teks-sekunder">{{ $p->tipe->label() }}</td>
                     {{-- Keterangan + pengubah terakhir --}}

@@ -8,6 +8,16 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.3 Parameter umum
+- 7 parameter sistem baru (nilai awal **sama dengan perilaku lama**, jadi tidak ada yang berubah sampai admin mengubahnya):
+  - Login & Keamanan: `login_batas_gagal` (5 kali, 3–20), `login_blokir_menit` (1 menit, 1–60; sebelumnya bawaan Laravel 1 menit, sekarang bisa diatur), `login_konfirmasi_menit` (5 menit, 1–30), `log_audit_simpan_bulan` (1 bulan, 1–24).
+  - Umum: `kontrak_ingatkan_hari` (30 hari, 1–365) = isian awal "Ingatkan H-" kontrak baru.
+  - Surat & Dokumen: `pernyataan_tujuan` ("Kepala Bidang HRD") dan `pernyataan_tembusan` (satu butir per baris; kosong = bagian tembusan tidak dicetak) di Surat Pernyataan Penyalahgunaan Internet.
+- Batas aman parameter angka dikumpulkan di satu tempat `Parameter::ANGKA`, dipakai untuk validasi Setting Parameter **dan** saat membaca (`Parameter::angka()` memotong nilai di luar batas). `sesi_menit` ikut pindah ke sini. Teks berisi daftar dibaca `Parameter::daftar()`.
+- Halaman Log Audit menyebut lama simpan sesuai parameter. Nilai bertipe banyak baris tampil per baris di daftar Setting Parameter.
+- Catatan Blade: `@php(...)` satu baris tidak boleh dipakai di file yang juga punya blok `@php ... @endphp` (bentrok, variabel di blok jadi tidak terbaca) — di Surat Pernyataan dipakai bentuk blok.
+- Performa: tidak ada query tambahan (semua dibaca dari salinan cache per request).
+
 ### 13.2 Setting Parameter dikelompokkan
 - Kolom baru `kelompok` di `setting_parameter` (enum `App\Enums\KelompokParameter`): Identitas Aplikasi, Login & Keamanan, Surat & Dokumen, Unggahan & Foto, Monitoring, Umum. Parameter sistem yang sudah ada dikelompokkan oleh migration (identitas 3, login 2, surat 12).
 - Halaman Setting Parameter: tombol pilihan kelompok + jumlah (dihitung di database dengan `GROUP BY`, 1 query), judul kelompok di dalam tabel, urut per kelompok lalu kode. Pencarian kode/value tetap jalan bersama pilihan kelompok. Data asli: 4 query ±30 ms.

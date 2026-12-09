@@ -195,7 +195,7 @@ Modules/<Modul>/
 
 **setting_parameter** (migration `2026_12_07_000003`)
 - `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `kelompok` (langkah 13.2, enum `KelompokParameter`: identitas / login / surat / unggahan / monitoring / umum; bawaan umum, ber-index), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
-- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
+- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `login_batas_gagal`, `login_blokir_menit`, `login_konfirmasi_menit`, `log_audit_simpan_bulan`, `kontrak_ingatkan_hari`, `pernyataan_tujuan`, `pernyataan_tembusan` (langkah 13.3), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
 - Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Dalam satu request, cache file hanya dibaca **sekali** lalu disalin di memori (`SettingParameter::semua()`), jadi memanggil parameter berkali-kali di satu halaman tidak menambah beban. Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
 
 **pengaturan** (migration `2026_11_30_000003`, model `App\Models\Pengaturan`)
@@ -589,7 +589,7 @@ Salin 3 folder `foto_progres/`, `morning_check/`, `asset_care/` dari `storage/ap
 | `php artisan log-dns:terima` | Penerima log DNS MikroTik (jalan terus, Ctrl+C untuk berhenti) |
 | `php artisan log-dns:bersihkan` | Hapus file log DNS lama (otomatis tiap 00.00) |
 | `php artisan log-dns:ringkas [--tanggal=YYYY-MM-DD] [--jika-belum]` | Ringkas log DNS ke tabel (otomatis) |
-| `php artisan log-audit:bersihkan` | Hapus log audit lebih dari 1 bulan (cadangan manual) |
+| `php artisan log-audit:bersihkan` | Hapus log audit yang melewati lama simpan `log_audit_simpan_bulan` (cadangan manual) |
 | `composer audit` | Cek celah keamanan paket |
 | `php artisan migrasi:worklog --fresh` | Cadangan/pembanding: isi database dari `acjbuild_worklog` |
 
@@ -624,7 +624,7 @@ Cara memilih:
 
 ### 11.2 Syarat setiap parameter baru
 
-1. **Batas aman** divalidasi di `SettingParameterRequest`, contohnya `sesi_menit` hanya boleh 5–1440. Admin tidak bisa mengisi nilai yang membuat sistem macet.
+1. **Batas aman**: parameter bilangan bulat didaftarkan di **`Parameter::ANGKA`** (kode => [bawaan, minimal, maksimal, satuan]). Daftar itu dipakai sekaligus untuk validasi di `SettingParameterRequest` dan untuk membaca nilai lewat `Parameter::angka('<kode>')` (nilai di luar batas dipotong, bukan angka → bawaan). Contohnya `sesi_menit` hanya boleh 5–1440. Parameter teks berisi daftar (satu butir per baris) dibaca dengan `Parameter::daftar('<kode>')`. Admin tidak bisa mengisi nilai yang membuat sistem macet.
 2. **`is_sistem = true`**: kodenya terkunci dan barisnya tidak bisa dihapus.
 3. **Ada nilai cadangan** di kode (`Parameter::ambil(kode, bawaan)`). Kalau parameternya hilang atau kosong, sistem tetap jalan.
 4. **Masuk kelompok yang tepat** (kolom `kelompok`, diisi di migration parameter itu) supaya tampil di bagian yang benar di halaman Setting Parameter.

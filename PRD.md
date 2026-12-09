@@ -159,7 +159,7 @@ Ekspor:
 
 ### 4.7 Service Agreement (kontrak)
 
-- Kontrak + dokumen + status otomatis (aktif / segera habis / berakhir) + pengingat H-30 (bisa diatur per kontrak).
+- Kontrak + dokumen + status otomatis (aktif / segera habis / berakhir) + pengingat H-30 (bisa diatur per kontrak; isian awal kontrak baru dari Setting Parameter `kontrak_ingatkan_hari`, langkah 13.3).
 
 ---
 
@@ -233,6 +233,7 @@ Supaya tidak rancu, ada dua sudut pandang:
 - PDF ber-kop RSBH II Purwakarta, mirip contoh resmi.
 - Nomor otomatis `001/SP/SIMRS/RSBH-II/<bulan Romawi>/<tahun>`, **kembali ke 001 setiap bulan**, disimpan saat cetak pertama.
 - Nama/NIK/unit dari form, hari & tanggal dari waktu ditindak, "akses ke" dari temuan, **pas foto 3×4** pelaku.
+- Tujuan "Yang terhormat." dari Setting Parameter `pernyataan_tujuan` (bawaan "Kepala Bidang HRD"); **Tembusan** dari `pernyataan_tembusan` (satu butir per baris; kosong = tidak dicetak). Langkah 13.3.
 - Lampiran halaman terpisah: bukti log DNS, bisa disaring (tanggal, jam, cari domain, hanya berisiko); lampiran mencetak hasil saringan yang sama.
 - Surat yang sudah ditandatangani basah di-scan dan **diunggah kembali** (PDF/JPG/PNG ≤ 8 MB).
 

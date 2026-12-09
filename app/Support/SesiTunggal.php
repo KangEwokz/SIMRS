@@ -28,17 +28,19 @@ class SesiTunggal
     // Nama kunci data login yang menunggu konfirmasi "Ya / Tidak"
     public const KUNCI_TERTUNDA = 'login_tertunda';
 
-    // Batas waktu menjawab konfirmasi (detik)
-    public const BATAS_KONFIRMASI = 300;
 
     // Lama sesi login (menit) dari Setting Parameter sesi_menit, dibatasi 5–1440. Bawaan = config session.lifetime
     public static function menit(): int
     {
-        // Nilai parameter (kosong = bawaan config)
-        $nilai = (int) Parameter::ambil('sesi_menit', (string) config('session.lifetime', 120));
+        // Nilai parameter sesi_menit, dibatasi 5–1440 (batas di Parameter::ANGKA)
+        return Parameter::angka('sesi_menit');
+    }
 
-        // Dibatasi supaya tidak 0 / tidak lebih dari sehari
-        return max(5, min(1440, $nilai ?: 120));
+    // Batas waktu menjawab pertanyaan "akun dipakai di perangkat lain", dalam detik (Setting Parameter login_konfirmasi_menit)
+    public static function batasKonfirmasi(): int
+    {
+        // Menit → detik
+        return Parameter::angka('login_konfirmasi_menit') * 60;
     }
 
     // Apakah aturan satu perangkat berlaku untuk akun ini? (saklar utama Setting Parameter + centang grup di Privilege)

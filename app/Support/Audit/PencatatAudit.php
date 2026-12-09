@@ -9,6 +9,8 @@ use App\Enums\AktivitasAudit;
 use App\Models\IpUnit;
 // Model log
 use App\Models\LogAudit;
+// Pembaca Setting Parameter (lama simpan log, langkah 13.3)
+use App\Support\Parameter;
 // Antarmuka enum bernilai
 use BackedEnum;
 // Antarmuka tanggal
@@ -238,7 +240,7 @@ class PencatatAudit
         }
     }
 
-    // Hapus log lebih dari 1 bulan, paling banyak sekali sehari (penanda di cache)
+    // Hapus log yang melewati lama simpan, paling banyak sekali sehari (penanda di cache)
     public function bersihkanHarian(): void
     {
         // Penanda hari ini belum ada → pasang lalu bersihkan
@@ -248,11 +250,11 @@ class PencatatAudit
         }
     }
 
-    // Hapus log yang lebih lama dari 1 bulan. Hasil: jumlah baris terhapus
+    // Hapus log yang lebih lama dari lama simpan (Setting Parameter log_audit_simpan_bulan, bawaan 1 bulan). Hasil: jumlah baris terhapus
     public static function bersihkan(): int
     {
-        // Batas 1 bulan ke belakang
-        return LogAudit::where('created_at', '<', now()->subMonthNoOverflow())->delete();
+        // Batas sekian bulan ke belakang (memakai index created_at)
+        return LogAudit::where('created_at', '<', now()->subMonthsNoOverflow(Parameter::angka('log_audit_simpan_bulan')))->delete();
     }
 
     // Data perangkat untuk IP (aktif di Master IP per Unit), null kalau tidak terdaftar

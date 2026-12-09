@@ -75,17 +75,19 @@ class SettingParameterRequest extends FormRequest
             $kode = mb_strtolower((string) ($this->route('settingParameter')?->kode ?? $this->input('kode')));
             // Tipe & value isian
             [$tipe, $value] = [(string) $this->input('tipe'), (string) $this->input('value')];
-            // Lama sesi login: bilangan bulat 5–1440 menit
-            if ($kode === 'sesi_menit') {
+            // Parameter bilangan bulat yang dipakai sistem (sesi, login, log audit, kontrak, ...): batasnya di Parameter::ANGKA
+            if (isset(\App\Support\Parameter::ANGKA[$kode])) {
+                // Batas & satuan
+                [, $min, $maks, $satuan] = \App\Support\Parameter::ANGKA[$kode];
                 // Tipe harus angka
                 if ($tipe !== 'angka') {
                     // Pesan
-                    $validator->errors()->add('tipe', 'Parameter sesi_menit harus bertipe Angka.');
+                    $validator->errors()->add('tipe', "Parameter {$kode} harus bertipe Angka.");
                 }
                 // Value harus bilangan bulat dalam batas
-                if (! ctype_digit($value) || (int) $value < 5 || (int) $value > 1440) {
-                    // Pesan
-                    $validator->errors()->add('value', 'Lama sesi login harus bilangan bulat 5 sampai 1440 menit (1440 = 24 jam).');
+                if (! ctype_digit($value) || (int) $value < $min || (int) $value > $maks) {
+                    // Pesan, mis. "Isi bilangan bulat 5 sampai 1440 menit."
+                    $validator->errors()->add('value', "Isi bilangan bulat {$min} sampai {$maks} {$satuan}.");
                 }
             }
             // Saklar login satu perangkat: Y atau T

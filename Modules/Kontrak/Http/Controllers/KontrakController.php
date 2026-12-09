@@ -51,8 +51,8 @@ class KontrakController extends Controller
     // Halaman form tambah kontrak (admin)
     public function create(): View
     {
-        // Kontrak baru dengan pengingat bawaan 30 hari
-        return view('kontrak::kontrak.form', ['kontrak' => new Kontrak(['ingatkan_hari' => 30])]);
+        // Kontrak baru dengan pengingat bawaan dari Setting Parameter kontrak_ingatkan_hari (bawaan 30 hari)
+        return view('kontrak::kontrak.form', ['kontrak' => new Kontrak(['ingatkan_hari' => \App\Support\Parameter::angka('kontrak_ingatkan_hari')])]);
     }
 
     // Simpan kontrak baru (admin)

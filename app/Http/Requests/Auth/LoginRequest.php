@@ -11,6 +11,8 @@ use Illuminate\Auth\Events\Failed;
 use App\Enums\AktivitasAudit;
 // Penampung Log Audit
 use App\Support\Audit\PencatatAudit;
+// Pembaca Setting Parameter (batas salah password & lama blokir, langkah 13.3)
+use App\Support\Parameter;
 // Tipe aturan validasi
 use Illuminate\Contracts\Validation\ValidationRule;
 // Class dasar Form Request
@@ -73,8 +75,8 @@ class LoginRequest extends FormRequest
 
         // Cocokkan nama + password tanpa login
         if (! $guard->validate($kredensial)) {
-            // Gagal: catat satu percobaan gagal
-            RateLimiter::hit($this->throttleKey());
+            // Gagal: catat satu percobaan gagal; catatan berlaku selama lama blokir (Setting Parameter login_blokir_menit)
+            RateLimiter::hit($this->throttleKey(), Parameter::angka('login_blokir_menit') * 60);
             // Kabarkan login gagal (dicatat Log Audit sebagai "Nama atau password salah")
             event(new Failed('web', $guard->getLastAttempted(), $kredensial));
 
@@ -104,11 +106,11 @@ class LoginRequest extends FormRequest
         return $user;
     }
 
-    // Pastikan percobaan login belum melewati batas (5 kali)
+    // Pastikan percobaan login belum melewati batas (Setting Parameter login_batas_gagal, bawaan 5 kali)
     public function ensureIsNotRateLimited(): void
     {
-        // Masih di bawah 5 kali gagal: boleh lanjut
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        // Masih di bawah batas salah password: boleh lanjut
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), Parameter::angka('login_batas_gagal'))) {
             // Keluar dari fungsi tanpa error
             return;
         }

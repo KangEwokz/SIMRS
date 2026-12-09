@@ -147,7 +147,7 @@
         <div class="border-t border-garis p-4">
             {{ $daftar->links() }}
             {{-- Catatan --}}
-            <p class="mt-2 text-xs text-teks-sekunder">Log disimpan 1 bulan; yang lebih lama dihapus otomatis. MAC & perangkat diambil dari Master Data › IP per Unit (IP yang belum terdaftar: "MAC tidak diketahui"). Membuka halaman tanpa mengubah data tidak dicatat.</p>
+            <p class="mt-2 text-xs text-teks-sekunder">Log disimpan {{ \App\Support\Parameter::angka('log_audit_simpan_bulan') }} bulan (Setting Parameter <span class="font-mono">log_audit_simpan_bulan</span>); yang lebih lama dihapus otomatis. MAC & perangkat diambil dari Master Data › IP per Unit (IP yang belum terdaftar: "MAC tidak diketahui"). Membuka halaman tanpa mengubah data tidak dicatat.</p>
         </div>
     </x-kartu>
 </x-app-layout>

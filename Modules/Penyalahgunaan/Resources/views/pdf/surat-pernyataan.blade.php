@@ -97,9 +97,9 @@
         <tr><td class="label">Lamp</td><td class="pisah">:</td><td>1 Berkas</td></tr>
     </table>
 
-    {{-- ===== Tujuan (statis) ===== --}}
+    {{-- ===== Tujuan (Setting Parameter pernyataan_tujuan, bawaan "Kepala Bidang HRD") ===== --}}
     <p style="margin: 14px 0 0;">Yang terhormat.</p>
-    <p style="margin: 0; font-weight: bold;">Kepala Bidang HRD</p>
+    <p style="margin: 0; font-weight: bold;">{{ \App\Support\Parameter::ambil('pernyataan_tujuan', 'Kepala Bidang HRD') }}</p>
     <p style="margin: 0;">Di</p>
     <p style="margin: 0 0 0 40px; font-weight: bold;">Tempat</p>
 
@@ -178,16 +178,24 @@
         </tr>
     </table>
 
-    {{-- ===== Tembusan (statis) ===== --}}
-    <div class="tembusan">
-        {{-- Judul --}}
-        <div style="text-decoration: underline;">Tembusan :</div>
-        {{-- Daftar --}}
-        <ol>
-            <li>Direktur</li>
-            <li>Kepala Bidang………………</li>
-        </ol>
-    </div>
+    {{-- ===== Tembusan (Setting Parameter pernyataan_tembusan, satu butir per baris; kosong = bagian tembusan tidak dicetak) ===== --}}
+    @php
+        // Butir tembusan dari Setting Parameter (bentuk blok, karena @php satu baris bentrok dengan blok @php di bawah)
+        $tembusan = \App\Support\Parameter::daftar('pernyataan_tembusan');
+    @endphp
+    @if ($tembusan)
+        <div class="tembusan">
+            {{-- Judul --}}
+            <div style="text-decoration: underline;">Tembusan :</div>
+            {{-- Daftar bernomor --}}
+            <ol>
+                {{-- Satu butir per baris parameter --}}
+                @foreach ($tembusan as $butir)
+                    <li>{{ $butir }}</li>
+                @endforeach
+            </ol>
+        </div>
+    @endif
 
     {{-- ===== Lampiran: Log DNS asli MikroTik (halaman terpisah, hanya kalau kasus punya log) — 3 Des 2026 =====
          Dipisah ke halaman sendiri supaya halaman Surat Pernyataan tetap rapi. Isi log ditulis APA ADANYA dari router. --}}

@@ -10,6 +10,36 @@ use App\Models\SettingParameter;
 // Dokumen apa pun yang butuh TTD Direktur cukup merujuk kode parameter itu, nilainya diatur di Pengaturan › Setting Parameter.
 class Parameter
 {
+    // Parameter bilangan bulat beserta batas amannya (langkah 13.3): kode => [bawaan, minimal, maksimal, satuan].
+    // SATU sumber untuk dua hal: validasi di Setting Parameter (SettingParameterRequest) dan pembacaan nilai (angka()),
+    // jadi nilai di luar batas tidak bisa disimpan, dan kalau terlanjur ada pun tetap dipotong ke batas saat dibaca.
+    public const ANGKA = [
+        // Lama sesi login (menit). Bawaan 120 = 2 jam, maksimal 1440 = 24 jam
+        'sesi_menit' => [120, 5, 1440, 'menit'],
+        // Batas salah password berturut-turut sebelum login diblokir sementara
+        'login_batas_gagal' => [5, 3, 20, 'kali'],
+        // Lama blokir sementara setelah batas salah password tercapai
+        'login_blokir_menit' => [1, 1, 60, 'menit'],
+        // Waktu menjawab pertanyaan "akun dipakai di perangkat lain" sebelum harus login ulang
+        'login_konfirmasi_menit' => [5, 1, 30, 'menit'],
+        // Lama penyimpanan Log Audit; maksimal 24 bulan supaya tabel tidak membengkak
+        'log_audit_simpan_bulan' => [1, 1, 24, 'bulan'],
+        // Pengingat bawaan saat membuat kontrak Service Agreement baru (H-sekian sebelum berakhir)
+        'kontrak_ingatkan_hari' => [30, 1, 365, 'hari'],
+    ];
+
+    // Nilai parameter bilangan bulat yang terdaftar di ANGKA: kosong / bukan angka → bawaan, di luar batas → dipotong ke batas
+    public static function angka(string $kode): int
+    {
+        // Bawaan & batas parameter ini
+        [$bawaan, $min, $maks] = self::ANGKA[$kode];
+        // Nilai tersimpan
+        $nilai = self::ambil($kode);
+
+        // Bukan bilangan bulat → bawaan; selain itu dipotong ke batas
+        return ctype_digit($nilai) ? max($min, min($maks, (int) $nilai)) : $bawaan;
+    }
+
     // Value satu parameter (kode tidak membedakan huruf besar/kecil). Kosong / tidak ada = $bawaan
     public static function ambil(string $kode, string $bawaan = ''): string
     {
@@ -73,6 +103,13 @@ class Parameter
             // Fax
             'fax' => self::ambil('kop_fax'),
         ];
+    }
+
+    // Parameter teks berisi daftar (satu butir per baris), mis. tembusan surat. Baris kosong dibuang
+    public static function daftar(string $kode, string $bawaan = ''): array
+    {
+        // Pecah per baris, rapikan, buang yang kosong
+        return array_values(array_filter(array_map('trim', preg_split('/\R/', self::ambil($kode, $bawaan))), fn ($baris) => $baris !== ''));
     }
 
     // Nama RS + kota, mis. "Rumah Sakit Bhakti Husada II Purwakarta"

@@ -38,7 +38,7 @@ class KontrakRequest extends FormRequest
             'tgl_mulai' => ['required', 'date'],
             // Tanggal berakhir wajib, setelah tanggal mulai
             'tgl_berakhir' => ['required', 'date', 'after:tgl_mulai'],
-            // Hari pengingat wajib 1–365 (bawaan 30)
+            // Hari pengingat wajib 1–365 (bawaan dari Setting Parameter kontrak_ingatkan_hari)
             'ingatkan_hari' => ['required', 'integer', 'min:1', 'max:365'],
             // Dokumen boleh kosong: PDF / Word / gambar, maks 10 MB
             'file_dokumen' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
