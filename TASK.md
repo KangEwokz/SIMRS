@@ -79,6 +79,7 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [ ] IP yang dilindungi, tidak boleh diblokir (sekarang 10.11.12.1, 10.10.10.1)
 - [ ] **13.6 Master Data Jadwal Morning Check** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (tabel baru `jadwal_morning_check`, diputuskan 9 Des 2026 supaya jadwal bisa ditambah, mis. malam): nama, jam mulai, jam selesai (boleh melewati tengah malam), urutan, aktif. Menggantikan enum `App\Enums\Shift` + jam di `config/worklog.php`. Sengaja **tidak** dinamai "Shift" supaya istilah shift tetap kosong untuk HRIS nanti (shift kerja pegawai jauh lebih kompleks). Data lama `morning_check.shift` (`pagi` / `siang`) dipindah ke kolom `jadwal_morning_check_id` tanpa kehilangan data
 - [ ] **13.7 Master Data Profil Voucher** — *sudah dibuat 10 Des 2026, menunggu pengecekan Mas Rahman* (tabel baru `profil_voucher`): nama profil (sama dengan MikroTik, terkunci setelah dibuat), awalan username, batas waktu, keterangan, urutan, aktif. Menggantikan konstanta `VoucherHotspotService::PROFIL` (PANDU / HALAYAK UMUM / TAMU AULA)
+  - [x] 13.7b Nama RS di kartu voucher PDF ikut Identitas Aplikasi (permintaan Mas Rahman 10 Des 2026)
 - [ ] **13.8 Master Data Kamus Platform Monitoring** (tabel baru): nama, kategori, warna, kata kunci domain; termasuk daftar domain yang diabaikan & daftar DNS terenkripsi (DoH)
 - [ ] **R13** Review Tahap 13 oleh Mas Rahman
 

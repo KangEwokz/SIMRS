@@ -8,6 +8,11 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.7b Nama RS di kartu voucher ikut Identitas Aplikasi
+- Kartu voucher PDF dulu menulis "RSBH II PURWAKARTA" dan "Wi-Fi Hotspot RS Bhakti Husada II" langsung di kode. Sekarang memakai **nama RS singkat** dari Pengaturan › Identitas Aplikasi (huruf besar di baris atas, dan di kaki kartu kalau catatan kosong).
+- Perhatian: nilai nama RS singkat saat ini "RS Bhakti Husada", jadi kartu menulis "RS BHAKTI HUSADA". Kalau ingin seperti dulu, ubah nama RS singkat di Identitas Aplikasi menjadi mis. "RSBH II Purwakarta" (berlaku juga di sidebar & halaman login).
+- Tulisan "WIFI RSBH2PWK" (nama jaringan Wi-Fi) sengaja belum diubah.
+
 ### 13.7 Master Data Profil Voucher
 - Tabel baru `profil_voucher` + menu **Master Data › Profil voucher** (tambah, ubah, nonaktifkan/aktifkan). Sebelumnya PANDU / HALAYAK UMUM / TAMU AULA tertulis sebagai konstanta `VoucherHotspotService::PROFIL` dan dipakai di 6 file.
 - Isi awal sama persis dengan profil lama (nama, awalan `pnd`/`umm`/`aul`, batas `3d`/`4h`/`8h`, keterangan).

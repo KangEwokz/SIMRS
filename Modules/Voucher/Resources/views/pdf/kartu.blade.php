@@ -1,4 +1,9 @@
-{{-- PDF kartu voucher hotspot satu batch (A4, 2 kolom, hitam-putih, ±80×50 mm per kartu). Dibuat dompdf --}}
+{{-- PDF kartu voucher hotspot satu batch (A4, 2 kolom, hitam-putih, ±80×50 mm per kartu). Dibuat dompdf.
+     Nama RS dari Pengaturan › Identitas Aplikasi (nama RS singkat), bukan tulisan tetap di kode --}}
+@php
+    // Nama RS singkat, dibaca sekali untuk semua kartu (dari cache parameter, tanpa query tambahan)
+    $namaRs = \App\Support\Identitas::namaRs();
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -52,7 +57,7 @@
                         {{-- Satu kartu --}}
                         <div class="kartu">
                             {{-- Nama RS + profil --}}
-                            <div class="atas"><span class="profil">{{ $v->label_profil }}</span><span class="rs">RSBH II PURWAKARTA</span></div>
+                            <div class="atas"><span class="profil">{{ $v->label_profil }}</span><span class="rs">{{ mb_strtoupper($namaRs) }}</span></div>
                             {{-- Pasien + MR --}}
                             <div><span class="pasien">{{ $v->nama_pasien ?: '-' }}</span> · MR <strong>{{ $v->no_mr ?: '-' }}</strong></div>
                             {{-- Username + password --}}
@@ -69,7 +74,7 @@
                             {{-- Peringatan --}}
                             <div class="peringatan">"Mohon pastikan voucher ini hanya diterima oleh pihak yang berhak."</div>
                             {{-- Catatan / kaki --}}
-                            <div class="kaki">{{ $v->catatan ?: 'Wi-Fi Hotspot RS Bhakti Husada II' }}</div>
+                            <div class="kaki">{{ $v->catatan ?: 'Wi-Fi Hotspot '.$namaRs }}</div>
                         </div>
                     </td>
                 @endforeach
