@@ -598,3 +598,4 @@ Salin 3 folder `foto_progres/`, `morning_check/`, `asset_care/` dari `storage/ap
 - `localhost:8000` dilayani **Apache XAMPP dengan OPcache** (penyimpan kode PHP di memori). Setelah file PHP diubah, kalau muncul "Route not defined" atau menu baru tidak tampil → restart Apache atau kosongkan OPcache.
 - Lama sesi login diatur di Setting Parameter `sesi_menit` (bawaan 120 menit). Form yang dibiarkan terbuka lebih lama → 419 Page Expired, cukup muat ulang.
 - Test `MigrasiWorklogTest` butuh MySQL (XAMPP) hidup.
+- Apache XAMPP memakai PHP thread-safe. Karena itu `bootstrap/app.php` memanggil `Env::disablePutenv()` (isi `.env` tidak lewat `putenv()`); **jangan dihapus** — tanpa itu muncul "500 Server Error" acak yang hilang setelah di-refresh.

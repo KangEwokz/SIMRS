@@ -8,6 +8,11 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Persiapan deploy (langkah 8.3)
 
+### "500 Server Error" acak saat login / logout, hilang setelah di-refresh (bug)
+- **Penyebab**: Apache XAMPP memakai PHP thread-safe (`php8ts.dll`) sehingga beberapa permintaan jalan bersamaan dalam satu proses. Laravel menaruh isi `.env` lewat `putenv()` yang berlaku untuk seluruh proses dan tidak aman dipakai bersamaan → kadang satu permintaan kehilangan isi `.env` (log: `production.ERROR: No application encryption key has been specified`). Login/logout memicu beberapa permintaan sekaligus, jadi paling sering kena.
+- **Perbaikan**: `Env::disablePutenv()` di `bootstrap/app.php` — isi `.env` hanya disimpan di `$_ENV`/`$_SERVER` milik tiap permintaan. Uji 360 permintaan bersamaan: semua normal. Test tetap memakai `worklog_test`.
+- Error `relation "sesi_login" does not exist` pukul 11.45 terjadi sesaat sebelum migration fitur login satu perangkat dijalankan (tidak berulang).
+
 ### Login satu perangkat + lama sesi dari Setting Parameter
 - Permintaan Mas Rahman: akun yang sama login di 2 perangkat → perangkat lama keluar. Di perangkat baru muncul pertanyaan dulu yang menyebut perangkat lama (nama perangkat dari Master IP per Unit, IP, browser, jam terakhir aktif); **Ya** = masuk, **Tidak** = batal.
 - Diatur dua lapis: saklar utama Setting Parameter `login_satu_perangkat` (Y) + centang per grup di Privilege (bawaan semua grup, Administrator bebas).

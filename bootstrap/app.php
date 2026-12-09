@@ -20,6 +20,14 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 // Objek request
 use Illuminate\Http\Request;
+// Pembaca isi .env
+use Illuminate\Support\Env;
+
+// Isi .env JANGAN ditaruh lewat putenv() (berlaku untuk seluruh proses), cukup di $_ENV/$_SERVER milik permintaan itu sendiri.
+// Apache XAMPP memakai PHP thread-safe (php8ts.dll): beberapa permintaan jalan bersamaan dalam satu proses, dan putenv()
+// tidak aman untuk itu → kadang satu permintaan kehilangan isi .env (APP_KEY kosong, mode production) dan muncul
+// "500 Server Error" yang hilang setelah di-refresh, terutama saat login / logout (9 Des 2026)
+Env::disablePutenv();
 
 // Susun dan kembalikan aplikasi Laravel
 return Application::configure(basePath: dirname(__DIR__))
