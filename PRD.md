@@ -42,7 +42,7 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 | 12 | SPO & Formulir | Register SPO (buat di sistem / unggah lama) + revisi; register formulir |
 | 13 | Laporan | Laporan per modul + Laporan Rekap IT |
 | 14 | Dashboard | Ringkasan semua modul |
-| 15 | Pengaturan | Master data, pengguna, grup, privilege, Setting Parameter, Log Audit |
+| 15 | Pengaturan | Master data, pengguna, grup, privilege, Identitas Aplikasi, Setting Parameter, Log Audit |
 
 ---
 
@@ -444,7 +444,16 @@ Lihat ARCHITECTURE.md bagian 5.
 - **Parameter sistem**: nilai & keterangan boleh diubah, **kode terkunci & tidak bisa dihapus**.
 - Parameter tambahan bebas ditambah/diubah/dihapus, baru terpakai setelah dirujuk di kode.
 
-### 10.4 Log Audit
+### 10.4 Identitas Aplikasi (langkah 13.1)
+
+- Satu halaman untuk mengatur **nama aplikasi** (bawaan "IT Worklog", maks 30 huruf), **nama RS singkat** (bawaan "RS Bhakti Husada", maks 40 huruf), dan **logo**.
+- Tampil di: halaman login, sidebar, header HP, judul tab browser, nama saat aplikasi dipasang di layar HP, ikon tab (favicon), catatan "dicetak dari aplikasi …" di bukti tiket & PPT Rekap IT.
+- Kop surat & PDF **tidak** ikut berubah (tetap Setting Parameter `kop_*`).
+- Logo: PNG / JPG / WebP, maks 2 MB, minimal 32 × 32 px; **SVG ditolak**. Otomatis dikecilkan (sisi terpanjang 512 px) dan disimpan sebagai PNG. Ada pilihan "Kembalikan ke logo bawaan".
+- Pratinjau langsung (sidebar, header HP, login, tab browser) sebelum disimpan.
+- Hak akses modul `identitas_aplikasi` (Lihat, Ubah).
+
+### 10.5 Log Audit
 
 Lihat SECURITY.md bagian 5.
 

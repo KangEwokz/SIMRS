@@ -6,6 +6,16 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
+## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
+
+### 13.1 Identitas Aplikasi: nama aplikasi, nama RS singkat, logo
+- Menu baru **Pengaturan › Identitas Aplikasi** (modul hak akses `identitas_aplikasi`: Lihat, Ubah). Sebelumnya "IT Worklog", "RS Bhakti Husada", dan logo tertulis mati di kode.
+- Nilainya disimpan di Setting Parameter (`nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi`, parameter sistem), **tanpa tabel baru**. Dibaca lewat `App\Support\Identitas`.
+- Dipakai di: halaman login, sidebar, header HP, judul tab browser, nama saat dipasang di layar HP, ikon tab (favicon), catatan "dicetak dari aplikasi …" di bukti tiket & PPT Rekap IT. Kop surat tidak berubah.
+- Logo: PNG/JPG/WebP maks 2 MB (SVG ditolak), dikecilkan ke 512 px dan ditulis ulang sebagai PNG, disimpan di `storage/app/private/identitas`, dibuka lewat route terbuka `identitas/logo/{nama}` (SECURITY.md 2.2). Ada pratinjau langsung dan pilihan "Kembalikan ke logo bawaan". Logo lama terhapus otomatis saat diganti.
+- Di halaman Setting Parameter, `logo_aplikasi` tidak bisa diisi manual; `nama_aplikasi` / `nama_rs_singkat` dibatasi 30 / 40 huruf.
+- **Performa**: `SettingParameter::semua()` sekarang menyalin isi cache ke memori selama satu request, sehingga file cache hanya dibaca sekali per halaman walau nama/logo dipanggil di banyak tempat (diuji: 0 query tambahan). Logo diberi header cache 1 tahun (nama berkas berganti setiap unggah), dan route logo tidak lewat middleware web (tanpa sesi/cookie).
+
 ## 9 Des 2026 — Persiapan deploy (langkah 8.3)
 
 ### Rincian perangkat lama di jendela konfirmasi login

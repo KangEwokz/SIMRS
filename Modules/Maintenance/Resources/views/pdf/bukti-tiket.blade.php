@@ -96,6 +96,6 @@
     </table>
 
     {{-- Waktu cetak di bawah --}}
-    <p class="kecil" style="margin-top: 24px;">Dicetak {{ Format::tanggalJam(now()) }} dari aplikasi {{ config('app.name') }}.</p>
+    <p class="kecil" style="margin-top: 24px;">Dicetak {{ Format::tanggalJam(now()) }} dari aplikasi {{ \App\Support\Identitas::nama() }}.</p>
 </body>
 </html>

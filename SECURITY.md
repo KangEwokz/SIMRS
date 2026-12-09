@@ -81,11 +81,17 @@ Aturan dari Mas Rahman (9 Des 2026).
 
 ### 2.2 Yang boleh terbuka tanpa login
 
-Hanya empat:
+Hanya lima:
 1. Halaman login.
 2. `login/konfirmasi` — jawaban Ya / Tidak saat akun masih aktif di perangkat lain (bagian dari proses login, lihat 1.6).
 3. `/` (hanya mengalihkan).
 4. `api/client-alert/check` — dipakai agent di PC user (lihat 4.1).
+5. `identitas/logo/{nama}` — logo aplikasi unggahan (langkah 13.1), karena tampil di halaman login & ikon tab sebelum orang login. Pengamannya:
+   - Hanya menerima nama berkas buatan sistem `logo-<kode acak>.png`; nama lain = 404 (tidak bisa dipakai membuka berkas lain).
+   - Berkas disimpan di `storage/app/private/identitas` (tidak bisa dibuka langsung oleh web server), dan **selalu ditulis ulang** lewat GD (pengolah gambar bawaan PHP) sebagai PNG, sehingga isi asing yang diselipkan di gambar ikut terbuang.
+   - SVG ditolak saat unggah (SVG bisa berisi skrip).
+   - Tanpa middleware web (tanpa sesi / cookie), dengan header `nosniff`.
+   - Logo memang bukan data rahasia.
 
 ### 2.3 Yang dimatikan
 

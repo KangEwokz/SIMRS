@@ -11,14 +11,14 @@
     <div class="flex items-center justify-between gap-3 px-5 pt-5 pb-4 lg:px-6 lg:pt-6 lg:pb-5">
         {{-- Logo bisa diklik untuk kembali ke dashboard --}}
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-lg">
-            {{-- Ikon logo: gambar logo SIMRS (public/Theme/assets/img/logosimrsaja.png) --}}
+            {{-- Ikon logo: dari Pengaturan › Identitas Aplikasi (bawaan public/Theme/assets/img/logosimrsaja.png) --}}
             <x-application-logo class="size-9 shrink-0" />
             {{-- Nama aplikasi dan nama rumah sakit --}}
             <span>
-                {{-- Nama aplikasi --}}
-                <span class="block text-[15px] font-bold text-teks">IT Worklog</span>
-                {{-- Nama rumah sakit --}}
-                <span class="block text-xs text-teks-sekunder">RS Bhakti Husada</span>
+                {{-- Nama aplikasi (Identitas Aplikasi, dibaca dari cache) --}}
+                <span class="block text-[15px] font-bold text-teks">{{ \App\Support\Identitas::nama() }}</span>
+                {{-- Nama rumah sakit singkat (Identitas Aplikasi) --}}
+                <span class="block text-xs text-teks-sekunder">{{ \App\Support\Identitas::namaRs() }}</span>
             </span>
         </a>
 

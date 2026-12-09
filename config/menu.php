@@ -110,6 +110,8 @@ return [
             ['label' => 'Grup', 'ikon' => 'grup', 'route' => 'grup.index', 'aktif' => 'grup.*', 'modul' => 'grup'],
             // Privilege: matriks modul × fungsi per grup
             ['label' => 'Privilege', 'ikon' => 'privilege', 'route' => 'privilege.edit', 'aktif' => 'privilege.*', 'modul' => 'grup'],
+            // Identitas Aplikasi: nama aplikasi, nama RS singkat, logo (langkah 13.1)
+            ['label' => 'Identitas Aplikasi', 'ikon' => 'profil', 'route' => 'identitas-aplikasi.edit', 'aktif' => 'identitas-aplikasi.*', 'modul' => 'identitas_aplikasi'],
             // Setting Parameter: parameter rujukan kode → value (R10 6 Des 2026)
             ['label' => 'Setting Parameter', 'ikon' => 'parameter', 'route' => 'setting-parameter.index', 'aktif' => 'setting-parameter.*', 'modul' => 'setting_parameter'],
             // Log Audit: semua aktivitas + percobaan serangan (keamanan 9 Des 2026)

@@ -118,6 +118,8 @@ return [
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
         'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan']],
+        // Identitas Aplikasi: nama aplikasi, nama RS singkat, logo (langkah 13.1)
+        'identitas_aplikasi' => ['label' => 'Identitas Aplikasi', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'ganti nama & logo']],
         // Setting Parameter: parameter rujukan kode → value, mis. TTD Direktur, kop surat (R10 6 Des 2026)
         'setting_parameter' => ['label' => 'Setting Parameter', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'ubah value parameter', 'hapus' => 'parameter sistem tidak bisa dihapus']],
         // Log Audit: catatan semua aktivitas + percobaan serangan (keamanan 9 Des 2026). Hanya dibaca, tidak bisa diubah / dihapus

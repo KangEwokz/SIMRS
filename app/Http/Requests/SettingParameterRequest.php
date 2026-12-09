@@ -92,6 +92,18 @@ class SettingParameterRequest extends FormRequest
                     $validator->errors()->add('value', 'Isi Y (aktif) atau T (mati).');
                 }
             }
+            // Identitas aplikasi (langkah 13.1): logo hanya lewat menu Identitas Aplikasi (berkas harus diunggah & diperiksa)
+            if ($kode === 'logo_aplikasi' && $value !== (string) $this->route('settingParameter')?->value) {
+                // Pesan
+                $validator->errors()->add('value', 'Logo diganti lewat menu Pengaturan › Identitas Aplikasi, bukan di sini.');
+            }
+            // Nama aplikasi & nama RS singkat: wajib terisi dan pendek supaya muat di sidebar / header HP
+            $batas = ['nama_aplikasi' => 30, 'nama_rs_singkat' => 40];
+            // Hanya untuk kedua kode itu
+            if (isset($batas[$kode]) && (trim($value) === '' || mb_strlen(trim($value)) > $batas[$kode])) {
+                // Pesan
+                $validator->errors()->add('value', "Isi 1 sampai {$batas[$kode]} huruf (tampil di sidebar & header HP).");
+            }
         }];
     }
 

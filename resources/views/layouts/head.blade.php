@@ -9,11 +9,11 @@
 <meta name="theme-color" content="#FFFFFF">
 {{-- Jangan ubah nomor telepon / angka jadi tautan otomatis di iPhone (mis. no. reg tiket) --}}
 <meta name="format-detection" content="telephone=no">
-{{-- Nama aplikasi saat disimpan ke layar utama iPhone --}}
-<meta name="apple-mobile-web-app-title" content="IT Worklog">
+{{-- Nama aplikasi saat disimpan ke layar utama iPhone (Identitas Aplikasi) --}}
+<meta name="apple-mobile-web-app-title" content="{{ \App\Support\Identitas::nama() }}">
 
-{{-- Judul tab browser: "<judul halaman> — <nama aplikasi>", atau nama aplikasi saja --}}
-<title>@isset($judul){{ strip_tags($judul) }} — @endisset{{ config('app.name') }}</title>
+{{-- Judul tab browser: "<judul halaman> — <nama aplikasi>", atau nama aplikasi saja (nama dari Identitas Aplikasi) --}}
+<title>@isset($judul){{ strip_tags($judul) }} — @endisset{{ \App\Support\Identitas::nama() }}</title>
 
 {{-- Font Plus Jakarta Sans sekarang ikut di dalam CSS hasil build (disimpan di server sendiri),
      tidak lagi memanggil Google Fonts, jadi halaman tidak menunggu internet --}}
@@ -25,7 +25,9 @@
 {{-- CSS (Tailwind) dan JS (Alpine) hasil build Vite --}}
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-{{-- Ikon tab browser (favicon) dan ikon saat disimpan ke layar utama HP: logo SIMRS --}}
-<link rel="icon" type="image/png" href="{{ asset('Theme/assets/img/logosimrsaja.png') }}">
+{{-- Alamat logo dari Identitas Aplikasi (bawaan: logo SIMRS), dihitung sekali untuk dua ikon di bawah --}}
+@php($alamatLogo = \App\Support\Identitas::logoUrl())
+{{-- Ikon tab browser (favicon) dan ikon saat disimpan ke layar utama HP --}}
+<link rel="icon" type="image/png" href="{{ $alamatLogo }}">
 {{-- Ikon untuk iPhone/iPad saat "Tambahkan ke Layar Utama" --}}
-<link rel="apple-touch-icon" href="{{ asset('Theme/assets/img/logosimrsaja.png') }}">
+<link rel="apple-touch-icon" href="{{ $alamatLogo }}">

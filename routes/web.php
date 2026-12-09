@@ -36,6 +36,14 @@ use Illuminate\Support\Facades\Route;
 // Halaman awal langsung diarahkan ke dashboard (yang belum login otomatis dibawa ke halaman login)
 Route::redirect('/', '/dashboard');
 
+// Logo aplikasi unggahan (langkah 13.1): TERBUKA tanpa login karena tampil di halaman login & ikon tab browser.
+// Hanya nama berkas buatan sistem (logo-<uuid>.png) yang diterima. Tanpa middleware web (tanpa sesi/cookie) supaya ringan
+Route::get('identitas/logo/{nama}', [\App\Http\Controllers\IdentitasAplikasiController::class, 'logo'])->name('identitas.logo')
+    // Pola nama berkas yang sah
+    ->where('nama', 'logo-[a-f0-9\-]{36}\.png')
+    // Lewati grup middleware web (sesi, CSRF, cek sesi tunggal, dll.)
+    ->withoutMiddleware('web');
+
 // Route inti (profil, persetujuan, master data, pengaturan) butuh login. Hak akses per modul + fungsi dijaga middleware "akses:<modul>,<fungsi>"
 // (daftar modul & fungsi di config/akses.php, izin per grup diatur di menu Privilege)
 Route::middleware('auth')->group(function () {
@@ -111,6 +119,12 @@ Route::middleware('auth')->group(function () {
     Route::put('setting-parameter/{settingParameter}', [\App\Http\Controllers\SettingParameterController::class, 'update'])->name('setting-parameter.update')->middleware('akses:setting_parameter,ubah');
     // Hapus (soft delete; parameter sistem ditolak)
     Route::delete('setting-parameter/{settingParameter}', [\App\Http\Controllers\SettingParameterController::class, 'destroy'])->name('setting-parameter.destroy')->middleware('akses:setting_parameter,hapus');
+
+    // ===== Identitas Aplikasi (langkah 13.1): nama aplikasi, nama RS singkat, logo =====
+    // Form identitas
+    Route::get('identitas-aplikasi', [\App\Http\Controllers\IdentitasAplikasiController::class, 'edit'])->name('identitas-aplikasi.edit')->middleware('akses:identitas_aplikasi,lihat');
+    // Simpan identitas
+    Route::put('identitas-aplikasi', [\App\Http\Controllers\IdentitasAplikasiController::class, 'update'])->name('identitas-aplikasi.update')->middleware('akses:identitas_aplikasi,ubah');
 
     // ===== Log Audit (keamanan 9 Des 2026): hanya baca, tanpa ubah / hapus =====
     // Daftar + ringkasan hari ini

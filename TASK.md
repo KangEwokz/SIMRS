@@ -58,7 +58,7 @@ Tujuan: hal yang sering berubah bisa diatur admin dari layar, tanpa mengubah kod
 
 Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
 
-- [ ] **13.1 Pengaturan "Identitas Aplikasi"** (menu baru di kelompok Pengaturan, data disimpan di `setting_parameter`, tanpa tabel baru)
+- [ ] **13.1 Pengaturan "Identitas Aplikasi"** — *sudah dibuat 9 Des 2026, menunggu pengecekan Mas Rahman* (menu baru di kelompok Pengaturan, data disimpan di `setting_parameter`, tanpa tabel baru)
   - [ ] Nama aplikasi (bawaan "IT Worklog")
   - [ ] Nama RS singkat (bawaan "RS Bhakti Husada"); kop surat tetap memakai `kop_*`
   - [ ] Unggah logo + pratinjau (PNG/JPG/WebP, bukan SVG), bisa kembali ke logo bawaan

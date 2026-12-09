@@ -195,8 +195,8 @@ Modules/<Modul>/
 
 **setting_parameter** (migration `2026_12_07_000003`)
 - `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
-- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit)
-- Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
+- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
+- Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Dalam satu request, cache file hanya dibaca **sekali** lalu disalin di memori (`SettingParameter::semua()`), jadi memanggil parameter berkali-kali di satu halaman tidak menambah beban. Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
 
 **pengaturan** (migration `2026_11_30_000003`, model `App\Models\Pengaturan`)
 - Kunci–nilai khusus **Pengaturan Agent** (alamat server & jeda cek). Dibaca dari cache file supaya API agent tetap 1 query
@@ -375,7 +375,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -628,7 +628,7 @@ Cara memilih:
 2. **`is_sistem = true`**: kodenya terkunci dan barisnya tidak bisa dihapus.
 3. **Ada nilai cadangan** di kode (`Parameter::ambil(kode, bawaan)`). Kalau parameternya hilang atau kosong, sistem tetap jalan.
 4. **Tidak menambah beban**: dibaca dari cache file, tanpa query ke database per halaman. Cache dikosongkan otomatis saat parameter disimpan.
-5. **Berkas** (mis. logo) disimpan di folder yang terdaftar di `config/berkas.php` (tanpa `storage:link`). Alamatnya diberi nomor versi supaya browser menyimpannya sekali dan langsung memakai berkas baru begitu diganti.
+5. **Berkas** unggahan disimpan di folder yang terdaftar di `config/berkas.php` (tanpa `storage:link`). Pengecualian: logo aplikasi (langkah 13.1) disimpan di `storage/app/private/identitas` dan dibuka lewat route terbuka `identitas/logo/{nama}` karena tampil di halaman login (lihat SECURITY.md 2.2). Nama berkasnya acak dan berganti setiap unggah, jadi berfungsi sebagai "nomor versi": browser menyimpannya 1 tahun dan langsung memakai logo baru begitu diganti.
 6. **Perubahan tercatat** di Log Audit.
 
 ### 11.3 Yang sengaja TIDAK dijadikan parameter

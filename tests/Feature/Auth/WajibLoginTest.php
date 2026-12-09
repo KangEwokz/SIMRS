@@ -21,6 +21,8 @@ class WajibLoginTest extends TestCase
         '/',
         // API agent PC user (dipanggil tanpa login, sesuai rancangan Tahap 9)
         'api/client-alert/check',
+        // Logo aplikasi unggahan (langkah 13.1): tampil di halaman login & ikon tab, hanya nama berkas buatan sistem
+        'identitas/logo/{nama}',
     ];
 
     // Setiap route di luar daftar terbuka harus memakai middleware auth

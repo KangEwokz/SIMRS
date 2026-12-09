@@ -12,14 +12,14 @@
         <div class="min-h-screen flex flex-col items-center justify-center px-4 py-10">
             {{-- Logo + nama aplikasi di atas kartu --}}
             <a href="/" class="flex items-center gap-3">
-                {{-- Ikon logo: gambar logo SIMRS (public/Theme/assets/img/logosimrsaja.png) --}}
+                {{-- Ikon logo: dari Pengaturan › Identitas Aplikasi (bawaan public/Theme/assets/img/logosimrsaja.png) --}}
                 <x-application-logo class="size-11" />
                 {{-- Nama aplikasi dan nama rumah sakit --}}
                 <span>
-                    {{-- Nama aplikasi --}}
-                    <span class="block text-lg font-bold">IT Worklog</span>
-                    {{-- Nama rumah sakit --}}
-                    <span class="block text-sm text-teks-sekunder">RS Bhakti Husada</span>
+                    {{-- Nama aplikasi (Identitas Aplikasi, dibaca dari cache) --}}
+                    <span class="block text-lg font-bold">{{ \App\Support\Identitas::nama() }}</span>
+                    {{-- Nama rumah sakit singkat (Identitas Aplikasi) --}}
+                    <span class="block text-sm text-teks-sekunder">{{ \App\Support\Identitas::namaRs() }}</span>
                 </span>
             </a>
 

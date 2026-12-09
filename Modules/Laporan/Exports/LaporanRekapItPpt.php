@@ -118,7 +118,7 @@ class LaporanRekapItPpt
         // Periode + pembanding
         $this->teks($slide, 70, 295, 820, 70, [['Periode '.$this->laporan->namaPeriode(), 20, true, self::TEKS], ['Pembanding: '.$this->laporan->namaSebelumnya(), 13, false, self::SEKUNDER]]);
         // Pembuat + waktu
-        $this->teks($slide, 70, 450, 820, 40, [['Disusun oleh '.$this->pembuat.' · '.Format::tanggalJam(now()).' · aplikasi '.config('app.name'), 11, false, self::SEKUNDER]]);
+        $this->teks($slide, 70, 450, 820, 40, [['Disusun oleh '.$this->pembuat.' · '.Format::tanggalJam(now()).' · aplikasi '.\App\Support\Identitas::nama(), 11, false, self::SEKUNDER]]);
     }
 
     // Slide ringkasan: satu baris per bagian yang punya angka utama (sama dengan halaman & PDF)

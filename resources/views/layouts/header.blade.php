@@ -24,8 +24,8 @@
         <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2 py-2">
             {{-- Logo SIMRS --}}
             <x-application-logo class="size-8 shrink-0" />
-            {{-- Nama aplikasi --}}
-            <span class="truncate text-[15px] font-bold text-teks">IT Worklog</span>
+            {{-- Nama aplikasi (Identitas Aplikasi, dibaca dari cache) --}}
+            <span class="truncate text-[15px] font-bold text-teks">{{ \App\Support\Identitas::nama() }}</span>
         </a>
     </div>
     {{-- Kanan: avatar pengguna saja --}}

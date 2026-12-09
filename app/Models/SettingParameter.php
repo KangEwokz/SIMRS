@@ -49,18 +49,36 @@ class SettingParameter extends Model
         return Cache::store(app()->runningUnitTests() ? 'array' : 'file');
     }
 
-    // Semua value aktif [kode huruf kecil => value] dari cache (1× query saat cache kosong)
+    // Kunci salinan di memori selama satu request (container aplikasi)
+    private const KUNCI_MEMORI = 'setting_parameter.memori';
+
+    // Semua value aktif [kode huruf kecil => value]. Urutan baca: memori request → cache file → database (1× query saat cache kosong).
+    // Salinan memori membuat file cache cukup dibaca SEKALI per halaman, walau parameter dipanggil berkali-kali (nama aplikasi, logo, dll.)
     public static function semua(): array
     {
+        // Container aplikasi (dibuat baru setiap request / setiap test)
+        $app = app();
+        // Sudah dibaca di request ini → pakai salinan memori
+        if ($app->bound(self::KUNCI_MEMORI)) {
+            // Salinan memori
+            return $app->make(self::KUNCI_MEMORI);
+        }
         // Ambil dari cache atau database
-        return self::cache()->rememberForever(self::KUNCI_CACHE, fn () => static::query()->pluck('value', 'kode')
+        $semua = self::cache()->rememberForever(self::KUNCI_CACHE, fn () => static::query()->pluck('value', 'kode')
             // Kode dibuat huruf kecil supaya pencarian tidak membedakan huruf besar/kecil
             ->mapWithKeys(fn ($value, $kode) => [mb_strtolower($kode) => (string) $value])->all());
+        // Simpan salinan di memori untuk sisa request ini
+        $app->instance(self::KUNCI_MEMORI, $semua);
+
+        // Semua value
+        return $semua;
     }
 
     // Buang cache (dipanggil setiap kali data berubah)
     public static function lupakanCache(): void
     {
+        // Buang salinan memori request ini
+        app()->forgetInstance(self::KUNCI_MEMORI);
         // Hapus cache
         self::cache()->forget(self::KUNCI_CACHE);
     }
