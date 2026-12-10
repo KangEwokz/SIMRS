@@ -34,7 +34,7 @@
                 {{-- Label untuk pembaca layar --}}
                 <label for="cari" class="sr-only">Cari</label>
                 {{-- Input cari --}}
-                <x-text-input id="cari" name="cari" type="search" :value="request('cari')" placeholder="Cari nomor, nama pemohon, atau perihal…" class="w-full" />
+                <x-text-input id="cari" name="cari" type="search" :value="request('cari')" placeholder="Cari nomor atau nama pemohon…" class="w-full" />
             </div>
             {{-- Filter jenis formulir --}}
             <div class="min-w-0 max-w-full">
@@ -47,6 +47,20 @@
                     {{-- Satu pilihan per master --}}
                     @foreach ($daftarMaster as $m)
                         <option value="{{ $m->id }}" @selected(request('master') == $m->id)>{{ $m->kode }} — {{ $m->nama }}</option>
+                    @endforeach
+                </x-select>
+            </div>
+            {{-- Filter perihal --}}
+            <div>
+                {{-- Label untuk pembaca layar --}}
+                <label for="perihal" class="sr-only">Perihal</label>
+                {{-- Dropdown perihal --}}
+                <x-select id="perihal" name="perihal">
+                    {{-- Semua perihal --}}
+                    <option value="">Semua perihal</option>
+                    {{-- Satu pilihan per perihal --}}
+                    @foreach (\Modules\Spo\Enums\PerihalFormulir::cases() as $p)
+                        <option value="{{ $p->value }}" @selected(request('perihal') === $p->value)>{{ $p->label() }}</option>
                     @endforeach
                 </x-select>
             </div>
@@ -126,7 +140,7 @@
                         <div class="text-xs text-teks-sekunder">{{ $f->unit?->nama }}</div>
                     </td>
                     {{-- Perihal --}}
-                    <td class="min-w-[180px] max-w-sm">{{ $f->perihal }}</td>
+                    <td class="min-w-[180px] max-w-sm">{{ $f->perihal?->label() }}</td>
                     {{-- Aksi --}}
                     <td class="whitespace-nowrap text-right">
                         <div class="inline-flex items-center gap-3">

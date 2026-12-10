@@ -12,6 +12,7 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 - **Modul Formulir sekarang arsip** formulir yang sudah diisi & ditandatangani user: jenis formulir, tanggal pembuatan, unit pemohon, nama pemohon, perihal, scan wajib. Nomor otomatis `001/FORM-1/SIMRS/RSBH-II/XII/2026` — urut per jenis formulir per tahun (FORM-1 dan FORM-2 masing-masing mulai dari 001, kembali ke 001 setiap tahun). Ganti jenis / tahun saat Ubah = dapat nomor urut baru; ganti bulan saja = urut tetap, bulan Romawi menyesuaikan.
 - Sebelumnya modul Formulir mencampur formulir kosong dan nomornya (`FORM-1/SIMRS/RSBH-II/XII/2026` diperlakukan sebagai nomor dokumen). Data lama (1 formulir: FORMULIR PERMINTAAN AKSES DATA DAN INFORMASI) dipindah otomatis menjadi Master Formulir FORM-1 beserta berkasnya; Form Terkait SPO ikut dipindah ke Master Formulir.
 - Berkas master disimpan di folder terpisah (`master-formulir/`) sehingga izin melihat Master Formulir tidak membuka scan arsip formulir user.
+- **Perihal jadi pilihan tetap** (permintaan Mas Rahman, 13.11b): Penambahan Akun Baru, Pembaruan Data / Mutasi, Penonaktifan / Cabut Akses. Daftar arsip mendapat filter Perihal.
 - Diperbaiki saat pengujian: penomoran ulang arsip yang dipindah jenis sempat ikut menghitung dirinya sendiri (hasil 003, seharusnya 002).
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)

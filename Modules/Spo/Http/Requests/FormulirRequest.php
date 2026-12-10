@@ -4,6 +4,8 @@
 namespace Modules\Spo\Http\Requests;
 
 // Batas ukuran unggahan dari Setting Parameter
+// Pilihan perihal
+use Modules\Spo\Enums\PerihalFormulir;
 use App\Support\Unggahan;
 // Form Request dasar
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,8 +31,8 @@ class FormulirRequest extends FormRequest
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->whereNull('deleted_at')->where(fn ($q) => $q->where(fn ($w) => $w->where('is_active', true)->when($formulir, fn ($x) => $x->orWhere('id', $formulir->unit_id))))],
             // Nama pemohon
             'nama_pemohon' => ['required', 'string', 'max:150'],
-            // Perihal / keterangan singkat
-            'perihal' => ['required', 'string', 'max:255'],
+            // Perihal = salah satu pilihan tetap
+            'perihal' => ['required', Rule::enum(PerihalFormulir::class)],
             // Nomor: kosong = otomatis; diketik = nomor asli formulir lama
             'nomor' => ['nullable', 'string', 'max:80', Rule::unique('formulir', 'nomor')->whereNull('deleted_at')->ignore($formulir?->id)],
             // Scan formulir ber-TTD: wajib saat tambah; PDF / JPG / PNG

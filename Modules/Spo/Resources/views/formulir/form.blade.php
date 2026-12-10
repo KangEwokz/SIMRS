@@ -54,7 +54,14 @@
 
                 {{-- Perihal --}}
                 <div class="md:col-span-2">
-                    <x-isian label="Perihal" name="perihal" :value="old('perihal', $formulir->perihal)" required maxlength="255" placeholder="mis. permintaan akun SIMRS untuk perawat baru" />
+                    <x-isian-pilihan label="Perihal" name="perihal" required>
+                        {{-- Pilihan kosong --}}
+                        <option value="">— Pilih perihal —</option>
+                        {{-- Satu pilihan per perihal --}}
+                        @foreach (\Modules\Spo\Enums\PerihalFormulir::cases() as $p)
+                            <option value="{{ $p->value }}" @selected(old('perihal', $formulir->perihal?->value) === $p->value)>{{ $p->label() }}</option>
+                        @endforeach
+                    </x-isian-pilihan>
                 </div>
 
                 {{-- Scan formulir ber-TTD --}}

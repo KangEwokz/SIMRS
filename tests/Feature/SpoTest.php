@@ -227,7 +227,7 @@ class SpoTest extends TestCase
             // Nama pemohon
             'nama_pemohon' => 'Siti Aminah',
             // Perihal
-            'perihal' => 'Permintaan akses data rekam medis',
+            'perihal' => 'penambahan_akun',
             // Scan wajib
             'file' => UploadedFile::fake()->create('scan.pdf', 20, 'application/pdf'),
         ], $tambahan);
@@ -251,6 +251,12 @@ class SpoTest extends TestCase
             '001/FORM-1/SIMRS/RSBH-II/XII/2026', '002/FORM-1/SIMRS/RSBH-II/XII/2026',
             '001/FORM-2/SIMRS/RSBH-II/XII/2026', '001/FORM-1/SIMRS/RSBH-II/III/2025',
         ], Formulir::pluck('nomor')->all());
+        // Perihal harus salah satu pilihan
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f1, ['perihal' => 'Permintaan bebas']))->assertSessionHasErrors('perihal');
+        // Daftar menampilkan label perihal; filter perihal
+        Formulir::where('nomor', '001/FORM-2/SIMRS/RSBH-II/XII/2026')->update(['perihal' => 'penonaktifan_akses']);
+        $this->actingAs($admin)->get('/formulir')->assertOk()->assertSee('Penambahan Akun Baru')->assertSee('Penonaktifan / Cabut Akses');
+        $this->actingAs($admin)->get('/formulir?perihal=penonaktifan_akses')->assertOk()->assertSee('001/FORM-2/SIMRS/RSBH-II/XII/2026')->assertDontSee('001/FORM-1/SIMRS/RSBH-II/XII/2026');
         // Scan wajib; tanggal tidak boleh di masa depan
         $this->actingAs($admin)->post('/formulir', $this->arsip($f1, ['file' => null]))->assertSessionHasErrors('file');
         $this->actingAs($admin)->post('/formulir', $this->arsip($f1, ['tanggal' => now()->addDay()->toDateString()]))->assertSessionHasErrors('tanggal');

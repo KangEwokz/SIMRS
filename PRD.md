@@ -438,8 +438,8 @@ Daftar Surat Keluar punya kolom **Tindak lanjut** berisi posisi (Belum dikirim, 
 
 ### 9.7 Formulir (arsip yang sudah diisi & ditandatangani)
 
-- Isian: Jenis formulir (dari Master Formulir), Tanggal pembuatan (tidak boleh setelah hari ini), Unit pemohon, Nama pemohon, Perihal / keterangan, Nomor (kosong = otomatis), Scan wajib (PDF/JPG/PNG, batas = parameter `unggah_scan_mb`).
-- Daftar: cari nomor / pemohon / perihal, filter jenis, unit, tahun; View scan, Ubah, Hapus; ekspor Excel.
+- Isian: Jenis formulir (dari Master Formulir), Tanggal pembuatan (tidak boleh setelah hari ini), Unit pemohon, Nama pemohon, Perihal (pilihan tetap: Penambahan Akun Baru / Pembaruan Data / Mutasi / Penonaktifan / Cabut Akses), Nomor (kosong = otomatis), Scan wajib (PDF/JPG/PNG, batas = parameter `unggah_scan_mb`).
+- Daftar: cari nomor / pemohon, filter jenis, perihal, unit, tahun; View scan, Ubah, Hapus; ekspor Excel.
 
 ---
 

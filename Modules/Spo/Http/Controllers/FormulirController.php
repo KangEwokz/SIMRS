@@ -4,6 +4,8 @@
 namespace Modules\Spo\Http\Controllers;
 
 // Controller dasar
+// Pilihan perihal
+use Modules\Spo\Enums\PerihalFormulir;
 use App\Http\Controllers\Controller;
 // Model unit (pilihan unit pemohon)
 use App\Models\Unit;
@@ -52,7 +54,7 @@ class FormulirController extends Controller
         // Baris Excel
         $baris = $this->query($request)->with(['master:id,kode,nama', 'unit:id,nama', 'pembuat:id,name'])->get()->values()
             // Satu baris per arsip
-            ->map(fn (Formulir $f, $i) => [$i + 1, $f->nomor, $f->master?->kode.' — '.$f->master?->nama, $f->tanggal?->format('d/m/Y'), $f->unit?->nama, $f->nama_pemohon, $f->perihal, $f->pembuat?->name])->all();
+            ->map(fn (Formulir $f, $i) => [$i + 1, $f->nomor, $f->master?->kode.' — '.$f->master?->nama, $f->tanggal?->format('d/m/Y'), $f->unit?->nama, $f->nama_pemohon, $f->perihal?->label(), $f->pembuat?->name])->all();
 
         // Unduh
         return Excel::download(new TabelSheet('Arsip Formulir', ['No', 'Nomor', 'Jenis formulir', 'Tanggal pembuatan', 'Unit pemohon', 'Nama pemohon', 'Perihal', 'Dicatat oleh'], $baris), 'arsip-formulir-'.now()->format('Ymd-His').'.xlsx');
@@ -159,7 +161,7 @@ class FormulirController extends Controller
         return Storage::disk('public')->response($formulir->file, $formulir->nama_file ?: basename($formulir->file));
     }
 
-    // Query daftar sesuai filter: tahun, jenis, unit, cari nomor / pemohon / perihal
+    // Query daftar sesuai filter: tahun, jenis, unit, perihal, cari nomor / pemohon
     private function query(Request $request)
     {
         // Kata cari
@@ -173,8 +175,10 @@ class FormulirController extends Controller
             ->when($request->integer('master'), fn ($q, $master) => $q->where('master_formulir_id', $master))
             // Unit pemohon
             ->when($request->integer('unit'), fn ($q, $unit) => $q->where('unit_id', $unit))
-            // Cari nomor / nama pemohon / perihal
-            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nomor', 'ilike', "%{$cari}%")->orWhere('nama_pemohon', 'ilike', "%{$cari}%")->orWhere('perihal', 'ilike', "%{$cari}%")))
+            // Perihal (hanya nilai pilihan yang sah)
+            ->when(PerihalFormulir::tryFrom((string) $request->query('perihal')), fn ($q, $perihal) => $q->where('perihal', $perihal->value))
+            // Cari nomor / nama pemohon
+            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nomor', 'ilike', "%{$cari}%")->orWhere('nama_pemohon', 'ilike', "%{$cari}%")))
             // Terbaru dulu
             ->orderByDesc('tanggal')->orderByDesc('formulir.id');
     }

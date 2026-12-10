@@ -354,7 +354,7 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 
 **master_formulir** (migration `2026_12_10_000003`, langkah 13.11): `kode_urut` (angka FORM-n, unik), `kode` (`FORM-n`, unik tanpa beda huruf), `nama`, `file`, `nama_file`, `keterangan`, `is_active`, `created_by`, softDeletes. Berkas di folder `master-formulir/`. Data `formulir` lama dipindah ke sini (id sama).
 
-**formulir** (dibangun ulang di `2026_12_10_000003` sebagai arsip formulir terisi): `master_formulir_id`, `tahun`, `nomor_urut` (per jenis per tahun), `nomor` (unik tanpa beda huruf), `tanggal` (tanggal pembuatan), `unit_id`, `nama_pemohon`, `perihal`, `file` (scan, wajib), `nama_file`, `created_by`, softDeletes. Index (`master_formulir_id`, `tahun`, `nomor_urut`), `unit_id`, `tanggal`. Berkas di folder `formulir/`.
+**formulir** (dibangun ulang di `2026_12_10_000003` sebagai arsip formulir terisi): `master_formulir_id`, `tahun`, `nomor_urut` (per jenis per tahun), `nomor` (unik tanpa beda huruf), `tanggal` (tanggal pembuatan), `unit_id`, `nama_pemohon`, `perihal` (enum `Modules\Spo\Enums\PerihalFormulir`: `penambahan_akun` / `pembaruan_data` / `penonaktifan_akses`), `file` (scan, wajib), `nama_file`, `created_by`, softDeletes. Index (`master_formulir_id`, `tahun`, `nomor_urut`), `unit_id`, `tanggal`. Berkas di folder `formulir/`.
 
 **spo_formulir**: penghubung SPO ↔ master_formulir (Form Terkait), unik (`spo_id`, `master_formulir_id`)
 

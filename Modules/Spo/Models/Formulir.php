@@ -4,6 +4,8 @@
 namespace Modules\Spo\Models;
 
 // Model unit pemohon
+// Pilihan perihal
+use Modules\Spo\Enums\PerihalFormulir;
 use App\Models\Unit;
 // Model pengguna (pencatat)
 use App\Models\User;
@@ -36,8 +38,8 @@ class Formulir extends Model
     // Konversi tipe kolom
     protected function casts(): array
     {
-        // Tanggal pembuatan = tanggal
-        return ['tanggal' => 'date'];
+        // Tanggal pembuatan = tanggal; perihal = pilihan tetap (enum)
+        return ['tanggal' => 'date', 'perihal' => PerihalFormulir::class];
     }
 
     // Hitungan nomor dipisah per jenis formulir (FORM-1 001, 002…; FORM-2 mulai 001 lagi)
