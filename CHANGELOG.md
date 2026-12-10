@@ -8,6 +8,10 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.10 Tombol mata di kolom password halaman login
+- Ikon mata di sisi kanan kolom password: klik = password terlihat (ikon berubah jadi mata dicoret), klik lagi = disamarkan kembali. Tombol tidak mengirim form, bisa dipakai dengan keyboard, dan punya label untuk pembaca layar. Memakai Alpine.js yang sudah ada (tanpa pustaka baru).
+- Diuji di browser 360 / 768 / 1280 px: berganti tampil/samar dengan benar, halaman tidak melebar, login tetap berhasil walau password sedang ditampilkan.
+
 ### 13.9 Halaman SIMRS-LogDNS (unduh, pasang, uninstall) + exe lebih fleksibel
 - Tombol **SIMRS-LogDNS** di halaman Jaringan › Log DNS (hanya izin baru **Ubah** di modul Log DNS = Admin) membuka tab baru berisi tombol unduh exe, cara pasang, cara menyalakan lagi setelah "Keluar", cara memperbarui, dan 3 cara uninstall (ikon, kotak Run, CMD).
 - SIMRS-LogDNS.exe sekarang **memasang dirinya** ke `%LocalAppData%\SIMRS-LogDNS` (tanpa hak admin) dan membuat pintasan **SIMRS Log DNS** di Start Menu & Desktop, jadi file unduhan boleh dihapus dan menyalakan lagi cukup lewat Start Menu. Sebelumnya exe harus tetap di folder `tools\log-dns\dist` dan diklik dari sana.

@@ -82,6 +82,7 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
   - [x] 13.7b Nama RS di kartu voucher PDF ikut Identitas Aplikasi (permintaan Mas Rahman 10 Des 2026)
 - [x] **13.8 Master Data Kamus Platform Monitoring** — *disetujui Mas Rahman 10 Des 2026* (tabel baru `platform_monitoring`): nama, kategori, warna, kata kunci domain, urutan, aktif. Daftar domain yang diabaikan & DNS terenkripsi (domain + IP DoH) dijadikan 3 Setting Parameter kelompok Monitoring (daftar satu per baris, sama seperti IP dilindungi)
 - [x] **13.9 Halaman SIMRS-LogDNS** — *disetujui Mas Rahman 10 Des 2026 (pasang, jalan otomatis setelah restart, uninstall diuji di laptop)* (permintaan Mas Rahman 10 Des 2026): tombol di Log DNS (izin Ubah = Admin) → tab baru unduh + cara pasang / menyalakan lagi / uninstall; exe memasang diri ke %LocalAppData%, pintasan Start Menu & Desktop, folder proyek & php diingat, menu Ganti folder proyek & Uninstall
+- [ ] **13.10 Tombol mata di kolom password login** — *sudah dibuat 10 Des 2026, menunggu pengecekan Mas Rahman* (permintaan Mas Rahman 10 Des 2026)
 - [ ] **R13** Review Tahap 13 oleh Mas Rahman
 
 Keputusan Mas Rahman (9 Des 2026):

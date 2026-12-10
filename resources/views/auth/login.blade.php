@@ -59,8 +59,20 @@
         <div>
             {{-- Label kolom --}}
             <x-input-label for="password" value="Password" />
-            {{-- Input password (karakter disamarkan) --}}
-            <x-text-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="current-password" />
+            {{-- Wadah input + tombol mata; "lihat" = password sedang ditampilkan (Alpine) --}}
+            <div class="relative mt-1" x-data="{ lihat: false }">
+                {{-- Input password: bawaan disamarkan; berubah jadi teks biasa saat tombol mata ditekan. Ruang kanan untuk tombol --}}
+                <x-text-input id="password" class="block w-full pr-11" type="password" x-bind:type="lihat ? 'text' : 'password'" name="password" required autocomplete="current-password" />
+                {{-- Tombol mata di sisi kanan kotak (type=button supaya tidak mengirim form) --}}
+                <button type="button" x-on:click="lihat = ! lihat" x-bind:aria-pressed="lihat.toString()" x-bind:aria-label="lihat ? 'Sembunyikan password' : 'Tampilkan password'" x-bind:title="lihat ? 'Sembunyikan password' : 'Tampilkan password'"
+                        aria-label="Tampilkan password" title="Tampilkan password"
+                        class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-teks-sekunder hover:text-aksen focus:outline-none focus-visible:text-aksen focus-visible:ring-2 focus-visible:ring-aksen">
+                    {{-- Ikon mata terbuka: tampil saat password disamarkan (klik = tampilkan) --}}
+                    <svg x-show="! lihat" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    {{-- Ikon mata dicoret: tampil saat password terlihat (klik = sembunyikan lagi) --}}
+                    <svg x-show="lihat" x-cloak class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.5M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path><path d="M3 3l18 18"></path></svg>
+                </button>
+            </div>
             {{-- Pesan error password --}}
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
