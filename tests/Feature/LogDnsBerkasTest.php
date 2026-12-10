@@ -404,4 +404,28 @@ class LogDnsBerkasTest extends TestCase
         $this->assertStringContainsString('10.11.12.5 social.d21.team', $log);
         $this->assertStringContainsString('10.11.12.5 www.youtube.com', $log);
     }
+    // Halaman SIMRS-LogDNS: hanya izin log_dns:ubah (Admin), tombol di halaman Log DNS, unduh exe
+    public function test_halaman_simrs_logdns(): void
+    {
+        // Admin (grup sistem)
+        $admin = User::factory()->create(['grup_id' => Grup::where('is_sistem', true)->value('id')]);
+        // Grup Staf IT diberi izin LIHAT Log DNS saja (tanpa ubah)
+        $staf = User::factory()->create(['grup_id' => Grup::where('nama', 'Staf IT')->value('id')]);
+        // Izin lihat
+        \Illuminate\Support\Facades\DB::table('grup_privilege')->updateOrInsert(['grup_id' => $staf->grup_id, 'modul' => 'log_dns'], ['lihat' => true, 'ubah' => false, 'created_at' => now(), 'updated_at' => now()]);
+
+        // Admin: tombol SIMRS-LogDNS tampil di Log DNS, dibuka di tab baru
+        $this->actingAs($admin)->get('/log-dns')->assertOk()->assertSee('SIMRS-LogDNS')->assertSee(route('log-dns.penerima'), false)->assertSee('target="_blank"', false);
+        // Admin: halaman berisi unduh, cara pasang, menyalakan lagi, dan perintah uninstall
+        $this->actingAs($admin)->get('/log-dns/penerima')->assertOk()->assertSee('Unduh SIMRS-LogDNS.exe')->assertSee('Cara pasang')->assertSee('Menyalakan lagi')->assertSee('SIMRS-LogDNS.exe --uninstall');
+        // Admin: unduh exe (file hasil build ada di repo)
+        $this->actingAs($admin)->get('/log-dns/penerima/unduh')->assertOk()->assertDownload('SIMRS-LogDNS.exe');
+
+        // Staf dengan izin lihat saja: halaman Log DNS terbuka tapi tanpa tombol
+        $this->actingAs($staf)->get('/log-dns')->assertOk()->assertDontSee(route('log-dns.penerima'), false);
+        // Halaman & unduhan ditolak
+        $this->actingAs($staf)->get('/log-dns/penerima')->assertForbidden();
+        // Unduhan ditolak
+        $this->actingAs($staf)->get('/log-dns/penerima/unduh')->assertForbidden();
+    }
 }

@@ -6,6 +6,13 @@
     <x-slot name="judul">Log DNS</x-slot>
     {{-- Breadcrumb --}}
     <x-slot name="breadcrumb">Jaringan › Log DNS</x-slot>
+    {{-- Tombol kanan header: halaman SIMRS-LogDNS (unduh + cara pasang / uninstall) di tab baru, hanya izin ubah (Admin) --}}
+    @akses('log_dns', 'ubah')
+        <x-slot name="aksi">
+            {{-- Tautan berpenampilan tombol, dibuka di tab baru --}}
+            <x-secondary-button :href="route('log-dns.penerima')" target="_blank" rel="noopener"><x-ikon nama="terminal" class="size-4" /> SIMRS-LogDNS</x-secondary-button>
+        </x-slot>
+    @endakses
 
     {{-- Keterangan status penerima syslog --}}
     <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">

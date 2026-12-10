@@ -68,7 +68,7 @@ return [
         'penyalahgunaan' => ['label' => 'Penyalahgunaan internet', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'cetak', 'ekspor'], 'catatan' => ['tambah' => 'kunci layar & blokir IP/MAC', 'ubah' => 'isi form & buka', 'cetak' => 'rekap PDF']],
         // Log DNS (4 Des 2026): lihat file log DNS harian dari syslog MikroTik dengan filter tanggal/jam/IP/domain.
         // Hak TERSENDIRI karena isinya kebiasaan internet seluruh pegawai; awalnya hanya Administrator (atur di Privilege)
-        'log_dns' => ['label' => 'Log DNS', 'kelompok' => 'Jaringan', 'aksi' => ['lihat'], 'catatan' => ['lihat' => 'riwayat situs semua PC (data pribadi)']],
+        'log_dns' => ['label' => 'Log DNS', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['lihat' => 'riwayat situs semua PC (data pribadi)', 'ubah' => 'unduh & cara pasang SIMRS-LogDNS (penerima log)']],
         // Pengaturan agent PC user: alamat server yang dicek agent + jeda cek, unduh agent
         'pengaturan_agent' => ['label' => 'Pengaturan agent', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['lihat' => 'termasuk unduh agent', 'ubah' => 'ganti alamat server agent']],
         // Voucher hotspot pasien / tamu

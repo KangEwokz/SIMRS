@@ -248,7 +248,8 @@ Supaya tidak rancu, ada dua sudut pandang:
 
 - Menu Jaringan › Log DNS (hak akses tersendiri, awalnya hanya Administrator).
 - Membaca langsung file log harian (tanpa database). Filter: tanggal & jam awal–akhir (bisa melintasi tengah malam, bawaan 1 jam terakhir), segmen /24, IP, cari domain, hanya platform berisiko. 25 baris per halaman.
-- Tanpa unduh/cetak (bukti per kasus sudah ada di Surat Pernyataan).
+- Tanpa unduh/cetak log (bukti per kasus sudah ada di Surat Pernyataan).
+- Tombol **SIMRS-LogDNS** di kanan atas (hanya izin **Ubah** Log DNS = Admin, langkah 13.9) membuka tab baru: unduh SIMRS-LogDNS.exe (penerima log DNS dengan ikon tray), cara pasang, cara menyalakan lagi, cara memperbarui, dan cara uninstall (lewat ikon, kotak Run, atau CMD). Dipasang di PC/server yang menjalankan aplikasi; setelah terpasang file unduhan boleh dihapus.
 - Log mentah hanya disimpan **2 hari** (hari ini + kemarin).
 
 ### 6.5 Voucher Hotspot

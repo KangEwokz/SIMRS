@@ -1,11 +1,16 @@
 // SIMRS-LogDNS.exe — penjalan penerima log DNS MikroTik dengan IKON TRAY (permintaan Mas Rahman 5 Des 2026).
-// Klik dua kali → TERPASANG (jalan otomatis saat Windows login) dan muncul ikon di area panah "Show hidden icons"
-// pojok kanan bawah taskbar. Ikon hijau = penerima berjalan, abu-abu = dihentikan, merah = gagal (dicoba ulang otomatis).
-// Klik kanan ikon: Start / Stop / Restart penerima, Tampilkan log (live, platform berisiko merah), Buka folder log,
-// centang "Jalan otomatis saat Windows login", Keluar. Klik dua kali ikon = Tampilkan log.
+// PASANG (10 Des 2026): file ini boleh dijalankan dari folder mana saja (mis. Downloads). Klik dua kali → exe menyalin
+// dirinya ke %LocalAppData%\SIMRS-LogDNS, membuat pintasan "SIMRS Log DNS" di Start Menu & Desktop, mendaftarkan
+// jalan otomatis saat Windows login, lalu menyala. Setelah itu file unduhan BOLEH DIHAPUS. Menjalankan file versi
+// baru dengan cara yang sama = memperbarui (versi lama dihentikan & ditimpa).
+// Folder proyek SIMRS: diingat; kalau tidak ketemu (exe di luar proyek) ditanyakan sekali lewat jendela pilih folder.
+// php.exe: dicari di PATH & lokasi umum; kalau tidak ketemu ditanyakan sekali lewat jendela pilih file.
+// Ikon di area panah "Show hidden icons" pojok kanan bawah taskbar. Hijau = berjalan, abu-abu = dihentikan,
+// merah = gagal (dicoba ulang otomatis). Klik kanan ikon: Start / Stop / Restart, Tampilkan log (live, berisiko merah),
+// Buka folder log, centang "Jalan otomatis saat Windows login", Ganti folder proyek, Keluar, Uninstall.
 // Di belakang layar menjalankan "php artisan log-dns:terima --tampil --ansi" TANPA jendela terminal.
-// Letak: <project>\tools\log-dns\dist\SIMRS-LogDNS.exe — folder project dicari otomatis (naik ke atas sampai ada file "artisan").
-// Uninstall (hapus autostart + hentikan yang sedang berjalan): SIMRS-LogDNS.exe --uninstall
+// UNINSTALL: klik kanan ikon → Uninstall, atau Windows+R / CMD: "%LocalAppData%\SIMRS-LogDNS\SIMRS-LogDNS.exe" --uninstall
+// (hentikan penerima, hapus autostart, pintasan, pengaturan, dan folder pasang; log DNS yang tersimpan tidak terhapus).
 // Ditulis untuk compiler C# bawaan Windows (.NET Framework 4, C# 5): tanpa string interpolation / operator ?. dll.
 
 // Pustaka dasar (Environment, Exception, IntPtr)
@@ -18,6 +23,8 @@ using System.Drawing;
 using System.IO;
 // Pemanggilan fungsi Windows (Job Object)
 using System.Runtime.InteropServices;
+// Pemanggilan objek COM (membuat pintasan .lnk)
+using System.Reflection;
 // Penyandian teks UTF-8
 using System.Text;
 // Pola teks (membuang kode warna ANSI)
@@ -36,7 +43,7 @@ namespace SimrsLogDns
     internal static class Program
     {
         // Nama mutex supaya hanya satu SIMRS-LogDNS berjalan per Windows
-        private const string NamaMutex = "Global\\SIMRS-LogDNS";
+        internal const string NamaMutex = "Global\\SIMRS-LogDNS";
         // Nama sinyal "tampilkan jendela log" (dikirim saat exe diklik lagi padahal sudah berjalan)
         private const string NamaSinyalTampil = "Global\\SIMRS-LogDNS-Tampil";
         // Nama sinyal "keluar" (dikirim oleh --uninstall)
@@ -46,25 +53,30 @@ namespace SimrsLogDns
         [STAThread]
         private static int Main(string[] args)
         {
-            // Mode uninstall: hapus autostart + hentikan instance yang berjalan, tanpa pesan lain
+            // Gaya visual Windows (tombol, menu, dan jendela pilih folder modern)
+            Application.EnableVisualStyles();
+            // Teks memakai GDI+ bawaan
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            // Mode uninstall: hentikan yang berjalan, hapus autostart, pintasan, pengaturan, dan folder pasang
             if (args.Length > 0 && args[0].Equals("--uninstall", StringComparison.OrdinalIgnoreCase))
             {
-                // Hapus dari startup
-                Autostart.Hapus();
-                // Tandai bahwa autostart sengaja dimatikan (supaya klik berikutnya tidak memasang ulang diam-diam)
-                Autostart.SimpanPilihan(false);
                 // Kirim sinyal keluar ke instance yang berjalan (kalau ada)
                 KirimSinyal(NamaSinyalKeluar);
-                // Info singkat
-                MessageBox.Show("SIMRS-LogDNS dihapus dari startup Windows dan dihentikan.", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // Info singkat (ditampilkan dulu: selama pesan terbuka exe ini masih berjalan dan mengunci foldernya)
+                MessageBox.Show("SIMRS-LogDNS sudah di-uninstall:\n- penerima dihentikan\n- tidak lagi jalan otomatis saat Windows login\n- pintasan Start Menu & Desktop dihapus", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // Hapus semua jejak pemasangan (folder pasang dihapus ±5 detik kemudian, saat exe ini sudah keluar)
+                Pemasangan.Hapus();
                 // Selesai
                 return 0;
             }
 
-            // Gaya visual Windows (tombol & menu modern)
-            Application.EnableVisualStyles();
-            // Teks memakai GDI+ bawaan
-            Application.SetCompatibleTextRenderingDefault(false);
+            // Dijalankan dari luar folder pasang (mis. hasil unduhan / folder proyek) = PASANG atau PERBARUI
+            if (!Pemasangan.SedangDariLokasiPasang())
+            {
+                // Pasang lalu jalankan salinan yang terpasang
+                return Pemasangan.Pasang(NamaSinyalKeluar) ? 0 : 1;
+            }
 
             // Penanda apakah mutex baru dibuat (= belum ada instance lain)
             bool baru;
@@ -80,25 +92,21 @@ namespace SimrsLogDns
                     return 0;
                 }
 
-                // Cari folder project (yang berisi file "artisan")
-                string project = CariProject(AppDomain.CurrentDomain.BaseDirectory);
-                // Tidak ketemu
+                // Folder project: yang diingat → cari dari folder exe → tanya lewat jendela pilih folder
+                string project = AmbilProject();
+                // Dibatalkan / tidak ketemu
                 if (project == null)
                 {
-                    // Pesan
-                    MessageBox.Show("Folder project SIMRS tidak ditemukan.\nLetakkan exe ini di <project>\\tools\\log-dns\\dist\\.", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    // Gagal
+                    // Gagal (pesan sudah ditampilkan)
                     return 1;
                 }
 
-                // Cari php.exe
-                string php = CariPhp();
-                // Tidak ketemu
+                // php.exe: yang diingat → PATH & lokasi umum → tanya lewat jendela pilih file
+                string php = AmbilPhp();
+                // Dibatalkan / tidak ketemu
                 if (php == null)
                 {
-                    // Pesan
-                    MessageBox.Show("php.exe tidak ditemukan.\nPastikan folder PHP ada di PATH Windows (mis. C:\\xampp\\php atau D:\\worklog\\php).", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    // Gagal
+                    // Gagal (pesan sudah ditampilkan)
                     return 1;
                 }
 
@@ -115,7 +123,7 @@ namespace SimrsLogDns
         }
 
         // Kirim sinyal bernama ke instance lain (diabaikan kalau tidak ada yang mendengarkan)
-        private static void KirimSinyal(string nama)
+        internal static void KirimSinyal(string nama)
         {
             // Tangkap kalau sinyal belum ada / tidak boleh dibuka
             try
@@ -133,8 +141,33 @@ namespace SimrsLogDns
             }
         }
 
+        // Apakah SIMRS-LogDNS lain sedang berjalan (kunci satu-instance masih dipegang)?
+        internal static bool AdaYangBerjalan()
+        {
+            // Tangkap kalau kunci tidak ada / tidak boleh dibuka
+            try
+            {
+                // Coba buka kunci milik instance yang berjalan
+                using (Mutex m = Mutex.OpenExisting(NamaMutex))
+                {
+                    // Masih ada
+                    return true;
+                }
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+                // Tidak ada yang berjalan
+                return false;
+            }
+            catch (Exception)
+            {
+                // Ada tapi tidak boleh dibuka = tetap dianggap berjalan
+                return true;
+            }
+        }
+
         // Naik dari folder exe sampai menemukan folder yang berisi file "artisan" (maks. 6 tingkat)
-        private static string CariProject(string mulai)
+        internal static string CariProject(string mulai)
         {
             // Folder saat ini
             DirectoryInfo folder = new DirectoryInfo(mulai);
@@ -202,6 +235,137 @@ namespace SimrsLogDns
             // Tidak ketemu
             return null;
         }
+
+        // Apakah folder ini folder project SIMRS (berisi file "artisan")?
+        internal static bool FolderProjectSah(string folder)
+        {
+            // Kosong = tidak sah
+            if (string.IsNullOrEmpty(folder))
+            {
+                // Tidak sah
+                return false;
+            }
+            // Tangkap path dengan karakter aneh
+            try
+            {
+                // Ada artisan = sah
+                return File.Exists(Path.Combine(folder, "artisan"));
+            }
+            catch (Exception)
+            {
+                // Path tidak valid
+                return false;
+            }
+        }
+
+        // Folder project: yang diingat di registry → dicari dari folder exe → ditanyakan ke petugas (lalu diingat)
+        private static string AmbilProject()
+        {
+            // Yang diingat (diisi saat pasang / dipilih sebelumnya)
+            string ingat = Pengaturan.Baca("Project");
+            // Masih ada
+            if (FolderProjectSah(ingat))
+            {
+                // Pakai
+                return ingat;
+            }
+            // Cari naik dari folder exe (kalau exe kebetulan ada di dalam project)
+            string cari = CariProject(AppDomain.CurrentDomain.BaseDirectory);
+            // Ketemu
+            if (cari != null)
+            {
+                // Ingat
+                Pengaturan.Simpan("Project", cari);
+                // Pakai
+                return cari;
+            }
+            // Tanya petugas
+            return PilihProject(null);
+        }
+
+        // Jendela pilih folder project SIMRS; diulang sampai folder sah atau dibatalkan. Hasil sah diingat.
+        internal static string PilihProject(string awal)
+        {
+            // Terus bertanya sampai benar / batal
+            while (true)
+            {
+                // Jendela pilih folder
+                using (FolderBrowserDialog dlg = new FolderBrowserDialog())
+                {
+                    // Petunjuk di atas daftar folder
+                    dlg.Description = "Pilih folder proyek SIMRS (folder yang berisi file \"artisan\", mis. D:\\worklog\\simrs).";
+                    // Tidak perlu tombol buat folder baru
+                    dlg.ShowNewFolderButton = false;
+                    // Mulai dari folder sebelumnya (kalau ada)
+                    if (!string.IsNullOrEmpty(awal) && Directory.Exists(awal))
+                    {
+                        // Folder awal
+                        dlg.SelectedPath = awal;
+                    }
+                    // Dibatalkan
+                    if (dlg.ShowDialog() != DialogResult.OK)
+                    {
+                        // Pesan
+                        MessageBox.Show("Folder proyek SIMRS belum dipilih, penerima log DNS tidak dijalankan.\nJalankan lagi SIMRS-LogDNS dan pilih foldernya.", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        // Batal
+                        return null;
+                    }
+                    // Sah
+                    if (FolderProjectSah(dlg.SelectedPath))
+                    {
+                        // Ingat
+                        Pengaturan.Simpan("Project", dlg.SelectedPath);
+                        // Pakai
+                        return dlg.SelectedPath;
+                    }
+                    // Tidak sah: beri tahu lalu ulangi
+                    MessageBox.Show("Folder ini bukan folder proyek SIMRS (tidak ada file \"artisan\").\nPilih folder yang benar.", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    // Ulangi dari folder ini
+                    awal = dlg.SelectedPath;
+                }
+            }
+        }
+
+        // php.exe: yang diingat → PATH & lokasi umum → ditanyakan ke petugas (lalu diingat)
+        private static string AmbilPhp()
+        {
+            // Yang diingat
+            string ingat = Pengaturan.Baca("Php");
+            // Masih ada
+            if (!string.IsNullOrEmpty(ingat) && File.Exists(ingat))
+            {
+                // Pakai
+                return ingat;
+            }
+            // Cari otomatis
+            string cari = CariPhp();
+            // Ketemu
+            if (cari != null)
+            {
+                // Pakai (tidak diingat, supaya kalau PATH berubah ikut berubah)
+                return cari;
+            }
+            // Jendela pilih file
+            using (OpenFileDialog dlg = new OpenFileDialog())
+            {
+                // Judul
+                dlg.Title = "php.exe tidak ditemukan — pilih php.exe (mis. D:\\worklog\\php\\php.exe atau C:\\xampp\\php\\php.exe)";
+                // Hanya php.exe
+                dlg.Filter = "php.exe|php.exe";
+                // Dibatalkan
+                if (dlg.ShowDialog() != DialogResult.OK)
+                {
+                    // Pesan
+                    MessageBox.Show("php.exe belum dipilih, penerima log DNS tidak dijalankan.", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    // Batal
+                    return null;
+                }
+                // Ingat
+                Pengaturan.Simpan("Php", dlg.FileName);
+                // Pakai
+                return dlg.FileName;
+            }
+        }
     }
 
     // Aplikasi tray: memegang ikon, menu, jendela log, dan proses penerima
@@ -209,8 +373,8 @@ namespace SimrsLogDns
     {
         // Lokasi php.exe
         private readonly string php;
-        // Folder project SIMRS
-        private readonly string project;
+        // Folder project SIMRS (bisa diganti lewat menu "Ganti folder proyek")
+        private string project;
         // Ikon di area notifikasi
         private readonly NotifyIcon ikon;
         // Jendela log (dibuat sekali, disembunyikan saat ditutup)
@@ -290,8 +454,12 @@ namespace SimrsLogDns
             ToolStripMenuItem menuFolder = new ToolStripMenuItem("Buka folder log", null, delegate { BukaFolderLog(); });
             // Menu centang autostart
             menuAutostart = new ToolStripMenuItem("Jalan otomatis saat Windows login", null, delegate { UbahAutostart(); });
+            // Menu ganti folder proyek (kalau proyek SIMRS dipindah)
+            ToolStripMenuItem menuProject = new ToolStripMenuItem("Ganti folder proyek...", null, delegate { GantiProject(); });
             // Menu Keluar
             ToolStripMenuItem menuKeluar = new ToolStripMenuItem("Keluar", null, delegate { Keluar(true); });
+            // Menu uninstall (hapus dari PC ini)
+            ToolStripMenuItem menuUninstall = new ToolStripMenuItem("Uninstall...", null, delegate { Uninstall(); });
 
             // Susun menu klik kanan
             ContextMenuStrip menu = new ContextMenuStrip();
@@ -315,8 +483,14 @@ namespace SimrsLogDns
             menu.Items.Add(new ToolStripSeparator());
             // Autostart
             menu.Items.Add(menuAutostart);
+            // Ganti folder proyek
+            menu.Items.Add(menuProject);
+            // Garis
+            menu.Items.Add(new ToolStripSeparator());
             // Keluar
             menu.Items.Add(menuKeluar);
+            // Uninstall
+            menu.Items.Add(menuUninstall);
 
             // Ikon tray
             ikon = new NotifyIcon();
@@ -349,8 +523,10 @@ namespace SimrsLogDns
             // Mulai menunggu
             penunggu.Start();
 
-            // Pemasangan: pertama kali (atau belum pernah dimatikan) → daftarkan autostart ke lokasi exe ini
-            bool pertamaKali = !Autostart.Terpasang();
+            // Baru dipasang (ditandai pemasang) atau autostart belum terdaftar → tampilkan balon "terpasang"
+            bool pertamaKali = "1".Equals(Pengaturan.Baca("BaruDipasang")) || !Autostart.Terpasang();
+            // Tanda cukup dipakai sekali
+            Pengaturan.HapusNilai("BaruDipasang");
             // Ikuti pilihan terakhir (bawaan: aktif)
             if (Autostart.PilihanAktif())
             {
@@ -376,7 +552,7 @@ namespace SimrsLogDns
             if (pertamaKali && menuAutostart.Checked)
             {
                 // Balon notifikasi
-                ikon.ShowBalloonTip(8000, "SIMRS Log DNS terpasang", "Penerima log DNS berjalan dan otomatis menyala saat Windows login. Start/Stop lewat ikon ini (panah ^ pojok kanan bawah).", ToolTipIcon.Info);
+                ikon.ShowBalloonTip(10000, "SIMRS Log DNS terpasang", "Penerima berjalan & otomatis menyala saat Windows login. Start/Stop lewat ikon ini (panah ^ kanan bawah). File unduhan boleh dihapus.", ToolTipIcon.Info);
             }
         }
 
@@ -676,7 +852,7 @@ namespace SimrsLogDns
         private void Keluar(bool tanya)
         {
             // Konfirmasi supaya tidak tertutup tidak sengaja
-            if (tanya && MessageBox.Show("Penerima log DNS akan BERHENTI dan ikon hilang sampai Windows login berikutnya.\nYakin keluar?", "SIMRS - Log DNS", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (tanya && MessageBox.Show("Penerima log DNS akan BERHENTI dan ikon hilang.\nUntuk menyalakan lagi: buka Start Menu, ketik \"SIMRS Log DNS\", Enter (atau tunggu Windows login berikutnya).\n\nYakin keluar?", "SIMRS - Log DNS", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 // Batal
                 return;
@@ -693,6 +869,48 @@ namespace SimrsLogDns
             jendela.TutupBetulan();
             // Akhiri putaran pesan
             ExitThread();
+        }
+
+        // Ganti folder proyek SIMRS lalu nyalakan ulang penerima dengan folder baru
+        private void GantiProject()
+        {
+            // Tanya folder baru (mulai dari folder sekarang)
+            string baru = Program.PilihProject(project);
+            // Dibatalkan
+            if (baru == null)
+            {
+                // Tetap pakai yang lama
+                return;
+            }
+            // Pakai folder baru
+            project = baru;
+            // Catat
+            jendela.Tambah(Jam() + " Folder proyek diganti: " + project, Color.Khaki);
+            // Nyalakan ulang penerima dengan folder baru
+            Hentikan();
+            // Start lagi
+            Mulai();
+        }
+
+        // Uninstall dari menu: konfirmasi, hapus semua jejak, lalu keluar
+        private void Uninstall()
+        {
+            // Konfirmasi
+            if (MessageBox.Show("SIMRS-LogDNS akan dihapus dari PC ini:\n- penerima log DNS dihentikan\n- tidak lagi jalan otomatis saat Windows login\n- pintasan Start Menu & Desktop dihapus\n\nLog DNS yang sudah tersimpan TIDAK ikut terhapus.\nYakin uninstall?", "SIMRS - Log DNS", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            {
+                // Batal
+                return;
+            }
+            // Hentikan penerima dulu (php mati, port 514 dilepas)
+            Hentikan();
+            // Sembunyikan ikon supaya terlihat sudah hilang
+            ikon.Visible = false;
+            // Kabari petugas (selama pesan terbuka exe masih berjalan, jadi folder pasang belum dihapus)
+            MessageBox.Show("SIMRS-LogDNS sudah di-uninstall:\n- penerima dihentikan\n- tidak lagi jalan otomatis saat Windows login\n- pintasan Start Menu & Desktop dihapus", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            // Hapus autostart, pintasan, pengaturan, dan jadwalkan hapus folder pasang (±5 detik, saat exe sudah keluar)
+            Pemasangan.Hapus();
+            // Keluar tanpa tanya lagi
+            Keluar(false);
         }
 
         // Thread latar: tunggu sinyal dari instance lain
@@ -935,6 +1153,297 @@ namespace SimrsLogDns
             kotak.AppendText(teks + Environment.NewLine);
             // Gulir ke bawah
             kotak.ScrollToCaret();
+        }
+    }
+
+    // Pengaturan yang diingat per pengguna Windows: HKCU\Software\SIMRS\LogDNS (Project, Php, Autostart, BaruDipasang)
+    internal static class Pengaturan
+    {
+        // Kunci registry (sama dengan kunci pilihan autostart)
+        internal const string Kunci = @"Software\SIMRS\LogDNS";
+
+        // Baca satu nilai (null kalau belum ada)
+        public static string Baca(string nama)
+        {
+            // Buka kunci (baca saja)
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Kunci))
+            {
+                // Belum ada kunci
+                if (k == null)
+                {
+                    // Kosong
+                    return null;
+                }
+                // Ambil nilai
+                object nilai = k.GetValue(nama);
+                // Ubah ke teks
+                return nilai == null ? null : nilai.ToString();
+            }
+        }
+
+        // Simpan satu nilai
+        public static void Simpan(string nama, string nilai)
+        {
+            // Buka / buat kunci
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Kunci))
+            {
+                // Tulis
+                k.SetValue(nama, nilai);
+            }
+        }
+
+        // Hapus satu nilai (abaikan kalau tidak ada)
+        public static void HapusNilai(string nama)
+        {
+            // Buka kunci (boleh tulis)
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Kunci, true))
+            {
+                // Ada kunci
+                if (k != null)
+                {
+                    // Hapus tanpa error kalau tidak ada
+                    k.DeleteValue(nama, false);
+                }
+            }
+        }
+
+        // Hapus semua pengaturan (saat uninstall)
+        public static void HapusSemua()
+        {
+            // Hapus kunci LogDNS beserta isinya (tanpa error kalau tidak ada)
+            Registry.CurrentUser.DeleteSubKeyTree(Kunci, false);
+            // Kunci induk "SIMRS" ikut dihapus kalau sudah kosong
+            using (RegistryKey induk = Registry.CurrentUser.OpenSubKey(@"Software\SIMRS", true))
+            {
+                // Ada dan kosong
+                if (induk != null && induk.SubKeyCount == 0 && induk.ValueCount == 0)
+                {
+                    // Tutup dulu sebelum dihapus
+                    induk.Close();
+                    // Hapus
+                    Registry.CurrentUser.DeleteSubKey(@"Software\SIMRS", false);
+                }
+            }
+        }
+    }
+
+    // Pemasangan: salin exe ke folder tetap, pintasan Start Menu & Desktop, autostart; dan kebalikannya (uninstall)
+    internal static class Pemasangan
+    {
+        // Nama file pintasan
+        private const string NamaPintasan = "SIMRS Log DNS.lnk";
+
+        // Folder pasang tetap: %LocalAppData%\SIMRS-LogDNS (tidak butuh hak admin, tidak terlihat di Desktop)
+        internal static string FolderPasang
+        {
+            // Hitung dari folder AppData\Local pengguna
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SIMRS-LogDNS"); }
+        }
+
+        // Lokasi exe terpasang
+        internal static string ExePasang
+        {
+            // Di dalam folder pasang
+            get { return Path.Combine(FolderPasang, "SIMRS-LogDNS.exe"); }
+        }
+
+        // Lokasi pintasan Start Menu (Start → ketik "SIMRS Log DNS")
+        private static string PintasanStart
+        {
+            // Folder Programs Start Menu pengguna
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), NamaPintasan); }
+        }
+
+        // Lokasi pintasan Desktop
+        private static string PintasanDesktop
+        {
+            // Folder Desktop pengguna
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), NamaPintasan); }
+        }
+
+        // Apakah exe ini sedang dijalankan dari folder pasang?
+        public static bool SedangDariLokasiPasang()
+        {
+            // Bandingkan path lengkap tanpa beda huruf besar/kecil
+            return string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(ExePasang), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Pasang / perbarui: hentikan versi yang berjalan, salin exe, buat pintasan & autostart, lalu jalankan salinannya
+        public static bool Pasang(string namaSinyalKeluar)
+        {
+            // Lokasi exe ini (hasil unduhan / di folder proyek)
+            string sumber = Application.ExecutablePath;
+            // Kalau exe ini ada di dalam folder proyek, ingat folder proyeknya (tidak perlu ditanya lagi)
+            string project = Program.CariProject(Path.GetDirectoryName(sumber));
+            // Ketemu
+            if (project != null)
+            {
+                // Ingat
+                Pengaturan.Simpan("Project", project);
+            }
+
+            // Hentikan SIMRS-LogDNS yang sedang berjalan (versi lama) supaya file bisa ditimpa & port 514 dilepas
+            Program.KirimSinyal(namaSinyalKeluar);
+
+            // Tangkap semua kegagalan pemasangan
+            try
+            {
+                // Buat folder pasang
+                Directory.CreateDirectory(FolderPasang);
+                // Penanda berhasil disalin
+                bool tersalin = false;
+                // Pesan kegagalan terakhir
+                string galat = "";
+                // Coba sampai ±10 detik (menunggu versi lama benar-benar keluar)
+                for (int i = 0; i < 50 && !tersalin; i++)
+                {
+                    // Tangkap file sedang dipakai
+                    try
+                    {
+                        // Salin (timpa versi lama)
+                        File.Copy(sumber, ExePasang, true);
+                        // Berhasil
+                        tersalin = true;
+                    }
+                    catch (IOException e)
+                    {
+                        // Simpan pesan lalu tunggu sebentar
+                        galat = e.Message;
+                        // Jeda
+                        Thread.Sleep(200);
+                    }
+                    catch (UnauthorizedAccessException e)
+                    {
+                        // Simpan pesan lalu tunggu sebentar
+                        galat = e.Message;
+                        // Jeda
+                        Thread.Sleep(200);
+                    }
+                }
+                // Tetap gagal
+                if (!tersalin)
+                {
+                    // Pesan
+                    MessageBox.Show("Gagal memasang SIMRS-LogDNS:\n" + galat + "\n\nTutup SIMRS-LogDNS yang sedang berjalan (klik kanan ikon → Keluar), lalu coba lagi.", "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    // Gagal
+                    return false;
+                }
+
+                // Pintasan Start Menu
+                BuatPintasan(PintasanStart);
+                // Pintasan Desktop
+                BuatPintasan(PintasanDesktop);
+                // Jalan otomatis saat Windows login → ke salinan terpasang
+                Autostart.Pasang(ExePasang);
+                // Ingat pilihan autostart = aktif (memasang ulang setelah uninstall = sengaja)
+                Autostart.SimpanPilihan(true);
+                // Tanda untuk salinan terpasang: tampilkan balon "terpasang"
+                Pengaturan.Simpan("BaruDipasang", "1");
+
+                // Tunggu versi lama melepas kunci satu-instance (maks. ±10 detik)
+                for (int i = 0; i < 50 && Program.AdaYangBerjalan(); i++)
+                {
+                    // Jeda
+                    Thread.Sleep(200);
+                }
+
+                // Jalankan salinan terpasang
+                Process.Start(ExePasang);
+                // Berhasil
+                return true;
+            }
+            catch (Exception e)
+            {
+                // Pesan
+                MessageBox.Show("Gagal memasang SIMRS-LogDNS:\n" + e.Message, "SIMRS - Log DNS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                // Gagal
+                return false;
+            }
+        }
+
+        // Uninstall: hapus autostart, pintasan, pengaturan, lalu folder pasang (setelah exe berhenti)
+        public static void Hapus()
+        {
+            // Hapus dari startup Windows
+            Autostart.Hapus();
+            // Hapus pintasan Start Menu
+            HapusFile(PintasanStart);
+            // Hapus pintasan Desktop
+            HapusFile(PintasanDesktop);
+            // Hapus pengaturan tersimpan (folder proyek, php, pilihan autostart)
+            Pengaturan.HapusSemua();
+            // Folder pasang dihapus oleh cmd tersembunyi setelah ±5 detik (exe yang sedang berjalan sudah keluar)
+            if (Directory.Exists(FolderPasang))
+            {
+                // Tangkap kalau cmd gagal dijalankan
+                try
+                {
+                    // Perintah: tunggu ±5 detik (ping), lalu hapus folder beserta isinya
+                    ProcessStartInfo info = new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 6 > nul & rmdir /s /q \"" + FolderPasang + "\"");
+                    // Tanpa jendela
+                    info.CreateNoWindow = true;
+                    // Jalankan langsung (bukan lewat shell) supaya jendela benar-benar tersembunyi
+                    info.UseShellExecute = false;
+                    // Jalankan
+                    Process.Start(info);
+                }
+                catch (Exception)
+                {
+                    // Folder tertinggal tidak berbahaya (tanpa autostart & pintasan, exe tidak jalan sendiri)
+                }
+            }
+        }
+
+        // Hapus satu file tanpa error
+        private static void HapusFile(string path)
+        {
+            // Tangkap file terkunci / tidak ada izin
+            try
+            {
+                // Ada
+                if (File.Exists(path))
+                {
+                    // Hapus
+                    File.Delete(path);
+                }
+            }
+            catch (Exception)
+            {
+                // Abaikan
+            }
+        }
+
+        // Buat pintasan .lnk ke exe terpasang lewat WScript.Shell (bawaan Windows, tanpa pustaka tambahan)
+        private static void BuatPintasan(string path)
+        {
+            // Tangkap kegagalan (pintasan hanya pelengkap)
+            try
+            {
+                // Tipe COM WScript.Shell
+                Type tipeShell = Type.GetTypeFromProgID("WScript.Shell");
+                // Objek shell
+                object shell = Activator.CreateInstance(tipeShell);
+                // Buat objek pintasan
+                object lnk = tipeShell.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
+                // Tipe objek pintasan
+                Type tipeLnk = lnk.GetType();
+                // Tujuan: exe terpasang
+                tipeLnk.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { ExePasang });
+                // Folder kerja
+                tipeLnk.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { FolderPasang });
+                // Keterangan saat kursor di atas pintasan
+                tipeLnk.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "Menyalakan penerima log DNS MikroTik (SIMRS)" });
+                // Simpan file .lnk
+                tipeLnk.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+                // Lepas objek COM
+                Marshal.FinalReleaseComObject(lnk);
+                // Lepas objek COM
+                Marshal.FinalReleaseComObject(shell);
+            }
+            catch (Exception)
+            {
+                // Abaikan: penerima tetap bisa dijalankan dari folder pasang / autostart
+            }
         }
     }
 

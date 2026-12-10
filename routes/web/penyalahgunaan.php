@@ -46,4 +46,8 @@ Route::middleware('auth')->prefix('penyalahgunaan')->name('penyalahgunaan.')->gr
 Route::middleware('auth')->prefix('log-dns')->name('log-dns.')->group(function () {
     // Halaman Log DNS
     Route::get('/', [LogDnsController::class, 'index'])->name('index')->middleware('akses:log_dns,lihat');
+    // Halaman SIMRS-LogDNS: unduh + cara pasang / menyalakan / uninstall penerima log (10 Des 2026, hanya izin ubah = Admin)
+    Route::get('penerima', [LogDnsController::class, 'penerima'])->name('penerima')->middleware('akses:log_dns,ubah');
+    // Unduh file SIMRS-LogDNS.exe
+    Route::get('penerima/unduh', [LogDnsController::class, 'unduhPenerima'])->name('penerima.unduh')->middleware('akses:log_dns,ubah');
 });

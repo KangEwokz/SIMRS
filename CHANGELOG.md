@@ -8,6 +8,13 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ## 9 Des 2026 — Tahap 13 Fleksibilitas (masukan review manual Mas Rahman)
 
+### 13.9 Halaman SIMRS-LogDNS (unduh, pasang, uninstall) + exe lebih fleksibel
+- Tombol **SIMRS-LogDNS** di halaman Jaringan › Log DNS (hanya izin baru **Ubah** di modul Log DNS = Admin) membuka tab baru berisi tombol unduh exe, cara pasang, cara menyalakan lagi setelah "Keluar", cara memperbarui, dan 3 cara uninstall (ikon, kotak Run, CMD).
+- SIMRS-LogDNS.exe sekarang **memasang dirinya** ke `%LocalAppData%\SIMRS-LogDNS` (tanpa hak admin) dan membuat pintasan **SIMRS Log DNS** di Start Menu & Desktop, jadi file unduhan boleh dihapus dan menyalakan lagi cukup lewat Start Menu. Sebelumnya exe harus tetap di folder `tools\log-dns\dist` dan diklik dari sana.
+- Folder proyek SIMRS dan php.exe diingat; kalau tidak ketemu ditanyakan sekali lewat jendela pilih folder / file. Menu ikon baru: **Ganti folder proyek...** dan **Uninstall...**.
+- Menjalankan exe versi baru = memperbarui: versi lama (termasuk yang dulu dijalankan dari `tools\log-dns\dist`) dihentikan dan diganti, autostart dipindah ke salinan terpasang.
+- Uninstall kini juga menghapus pintasan, pengaturan tersimpan, dan folder program (log DNS yang tersimpan tidak ikut terhapus).
+
 ### Perapian: peringatan merah di editor (surat pernyataan PDF)
 - Komentar di `Modules/Penyalahgunaan/Resources/views/pdf/surat-pernyataan.blade.php` memuat tulisan perintah Blade `@php`, sehingga pemeriksa kode VS Code menganggapnya kode dan memberi tanda error merah. Kalimat komentar diganti; aplikasi sendiri tidak terpengaruh. Seluruh tampilan sudah dicek: tidak ada komentar lain yang serupa.
 
