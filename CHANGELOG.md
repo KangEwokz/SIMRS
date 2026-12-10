@@ -14,6 +14,7 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 - Folder proyek SIMRS dan php.exe diingat; kalau tidak ketemu ditanyakan sekali lewat jendela pilih folder / file. Menu ikon baru: **Ganti folder proyek...** dan **Uninstall...**.
 - Menjalankan exe versi baru = memperbarui: versi lama (termasuk yang dulu dijalankan dari `tools\log-dns\dist`) dihentikan dan diganti, autostart dipindah ke salinan terpasang.
 - Uninstall kini juga menghapus pintasan, pengaturan tersimpan, dan folder program (log DNS yang tersimpan tidak ikut terhapus).
+- **Perbaikan (uji Mas Rahman):** folder program tidak ikut terhapus saat uninstall, karena perintah hapus (cmd) berjalan dengan folder kerja di dalam folder itu sendiri dan Windows menolak menghapus folder yang sedang ditempati. Folder kerja cmd dipindah ke folder Temp; dibuktikan dengan uji perintah yang sama (cara lama: folder tetap ada, cara baru: terhapus).
 
 ### Perapian: peringatan merah di editor (surat pernyataan PDF)
 - Komentar di `Modules/Penyalahgunaan/Resources/views/pdf/surat-pernyataan.blade.php` memuat tulisan perintah Blade `@php`, sehingga pemeriksa kode VS Code menganggapnya kode dan memberi tanda error merah. Kalimat komentar diganti; aplikasi sendiri tidak terpengaruh. Seluruh tampilan sudah dicek: tidak ada komentar lain yang serupa.

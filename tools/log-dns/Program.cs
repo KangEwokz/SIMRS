@@ -1380,6 +1380,9 @@ namespace SimrsLogDns
                 {
                     // Perintah: tunggu ±5 detik (ping), lalu hapus folder beserta isinya
                     ProcessStartInfo info = new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 6 > nul & rmdir /s /q \"" + FolderPasang + "\"");
+                    // Folder kerja cmd di folder Temp: folder yang sedang "ditempati" proses tidak bisa dihapus Windows
+                    // (sebelumnya cmd mewarisi folder kerja exe = folder pasang, sehingga rmdir gagal)
+                    info.WorkingDirectory = Path.GetTempPath();
                     // Tanpa jendela
                     info.CreateNoWindow = true;
                     // Jalankan langsung (bukan lewat shell) supaya jendela benar-benar tersembunyi
