@@ -13,8 +13,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 // Penyimpanan palsu
 use Illuminate\Support\Facades\Storage;
-// Model formulir
+// Model arsip formulir
 use Modules\Spo\Models\Formulir;
+// Model master formulir
+use Modules\Spo\Models\MasterFormulir;
+// Model unit
+use App\Models\Unit;
 // Model SPO
 use Modules\Spo\Models\Spo;
 // Pemecah isi SPO
@@ -156,38 +160,138 @@ class SpoTest extends TestCase
         $this->actingAs($admin)->get("/spo/{$spo->id}/revisi/{$riwayat->id}")->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
-    // Formulir: nomor otomatis per tahun melanjutkan nomor lama, Form Terkait, hapus ditolak kalau masih dirujuk
-    public function test_formulir_dan_form_terkait(): void
+    // Master Formulir: kode FORM-n unik, unduh, Form Terkait SPO, kode terkunci setelah ada arsip, nonaktifkan
+    public function test_master_formulir_dan_form_terkait(): void
     {
         $admin = $this->admin();
-        // Formulir lama nomor 5
-        $this->actingAs($admin)->post('/formulir', ['nomor' => 'FORM-5/SIMRS/RSBH-II/III/2026', 'nama' => 'Formulir Permintaan Akses', 'tanggal' => '2026-03-02', 'file' => UploadedFile::fake()->create('akses.docx', 20)])->assertRedirect(route('formulir.index'));
-        // Formulir baru 2026 → FORM-6 bulan Desember
-        $this->actingAs($admin)->post('/formulir', ['nama' => 'Formulir Ruang Server', 'tanggal' => '2026-12-08', 'file' => UploadedFile::fake()->create('server.pdf', 20, 'application/pdf')])->assertRedirect();
-        $this->assertSame(['FORM-5/SIMRS/RSBH-II/III/2026', 'FORM-6/SIMRS/RSBH-II/XII/2026'], Formulir::orderBy('nomor_urut')->pluck('nomor')->all());
-        // Tahun lain mulai dari 1
-        $this->actingAs($admin)->post('/formulir', ['nama' => 'Formulir 2027', 'tanggal' => '2027-01-05', 'file' => UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')]);
-        $this->assertSame('FORM-1/SIMRS/RSBH-II/I/2027', Formulir::where('tahun', 2027)->value('nomor'));
-        // Berkas wajib saat tambah
-        $this->actingAs($admin)->post('/formulir', ['nama' => 'Tanpa berkas', 'tanggal' => '2026-12-08'])->assertSessionHasErrors('file');
+        // Tambah master FORM-1
+        $this->actingAs($admin)->post('/master-formulir', ['kode_urut' => 1, 'nama' => 'Formulir Permintaan Akses Data', 'file' => UploadedFile::fake()->create('akses.docx', 20)])->assertRedirect(route('master-formulir.index'));
+        $akses = MasterFormulir::firstOrFail();
+        // Kode tersusun FORM-1, identitas berpola …/FORM-1/…/20…
+        $this->assertSame('FORM-1', $akses->kode);
+        $this->assertStringContainsString('/FORM-1/', $akses->identitas());
+        // Berkas disimpan di folder master-formulir
+        $this->assertStringStartsWith('master-formulir/', $akses->file);
+        // Kode ganda ditolak; berkas wajib saat tambah
+        $this->actingAs($admin)->post('/master-formulir', ['kode_urut' => 1, 'nama' => 'Ganda', 'file' => UploadedFile::fake()->create('b.pdf', 5, 'application/pdf')])->assertSessionHasErrors('kode_urut');
+        $this->actingAs($admin)->post('/master-formulir', ['kode_urut' => 2, 'nama' => 'Tanpa berkas'])->assertSessionHasErrors('file');
+        // Daftar & unduh
+        $this->actingAs($admin)->get('/master-formulir')->assertOk()->assertSee('FORM-1')->assertSee('Formulir Permintaan Akses Data');
+        $this->actingAs($admin)->get("/master-formulir/{$akses->id}/unduh")->assertOk();
 
-        // SPO dengan Form Terkait
-        $akses = Formulir::where('nomor_urut', 5)->firstOrFail();
+        // SPO dengan Form Terkait (master)
         $this->actingAs($admin)->post('/spo', $this->data(['formulir' => [$akses->id]]));
         $spo = Spo::firstOrFail();
-        $this->assertSame([$akses->id], $spo->formulir()->pluck('formulir.id')->all());
-        // Register SPO menampilkan form terkait; daftar formulir menampilkan jumlah SPO
-        $this->actingAs($admin)->get('/spo')->assertOk()->assertSee('Formulir Permintaan Akses');
-        $this->actingAs($admin)->get('/formulir')->assertOk()->assertSee('FORM-6/SIMRS/RSBH-II/XII/2026');
-        $this->actingAs($admin)->get("/formulir/{$akses->id}/berkas")->assertOk();
+        $this->assertSame([$akses->id], $spo->formulir()->pluck('master_formulir.id')->all());
+        $this->actingAs($admin)->get('/spo')->assertOk()->assertSee('Formulir Permintaan Akses Data');
+        $this->actingAs($admin)->get("/spo/{$spo->id}")->assertOk()->assertSee(route('master-formulir.unduh', $akses), false);
+
+        // Kode masih boleh diganti selama belum ada arsip
+        $this->actingAs($admin)->put("/master-formulir/{$akses->id}", ['kode_urut' => 3, 'nama' => 'Formulir Permintaan Akses Data'])->assertRedirect(route('master-formulir.index'));
+        $this->assertSame('FORM-3', $akses->fresh()->kode);
+        // Setelah ada arsip, kode terkunci
+        $this->actingAs($admin)->post('/formulir', $this->arsip($akses));
+        $this->actingAs($admin)->put("/master-formulir/{$akses->id}", ['kode_urut' => 4, 'nama' => 'Formulir Permintaan Akses Data'])->assertSessionHasErrors('kode_urut');
+        $this->assertSame('FORM-3', $akses->fresh()->kode);
+
+        // Nonaktifkan → tidak bisa dipakai untuk arsip baru
+        $this->actingAs($admin)->patch("/master-formulir/{$akses->id}/status")->assertRedirect();
+        $this->assertFalse($akses->fresh()->is_active);
+        $this->actingAs($admin)->post('/formulir', $this->arsip($akses))->assertSessionHasErrors('master_formulir_id');
+    }
+
+    // Buat master formulir langsung di database
+    private function master(int $angka, string $nama, string $file): MasterFormulir
+    {
+        // Model baru
+        $master = new MasterFormulir(['nama' => $nama, 'file' => $file, 'nama_file' => basename($file), 'is_active' => true, 'created_by' => $this->admin()->id]);
+        // Kode FORM-n
+        $master->aturKode($angka);
+        // Simpan
+        $master->save();
+        // Kembalikan
+        return $master;
+    }
+
+    // Data arsip formulir yang sudah diisi & ditandatangani
+    private function arsip(MasterFormulir $master, array $tambahan = []): array
+    {
+        // Isian lengkap
+        return array_merge([
+            // Jenis formulir
+            'master_formulir_id' => $master->id,
+            // Tanggal pembuatan
+            'tanggal' => '2026-12-08',
+            // Unit pemohon
+            'unit_id' => Unit::value('id'),
+            // Nama pemohon
+            'nama_pemohon' => 'Siti Aminah',
+            // Perihal
+            'perihal' => 'Permintaan akses data rekam medis',
+            // Scan wajib
+            'file' => UploadedFile::fake()->create('scan.pdf', 20, 'application/pdf'),
+        ], $tambahan);
+    }
+
+    // Arsip Formulir: nomor 001 per jenis per tahun, nomor ulang saat jenis / tahun diganti, scan wajib, hapus
+    public function test_arsip_formulir_penomoran(): void
+    {
+        $admin = $this->admin();
+        // Dua jenis master
+        $f1 = $this->master(1, 'Permintaan Akses', 'master-formulir/a.docx');
+        $f2 = $this->master(2, 'Ruang Server', 'master-formulir/b.docx');
+        // Dua arsip FORM-1 Desember 2026 → 001 & 002
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f1))->assertRedirect(route('formulir.index'));
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f1));
+        // Arsip FORM-2 mulai lagi dari 001
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f2));
+        // Arsip FORM-1 tahun 2025 mulai dari 001
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f1, ['tanggal' => '2025-03-04']));
+        $this->assertEqualsCanonicalizing([
+            '001/FORM-1/SIMRS/RSBH-II/XII/2026', '002/FORM-1/SIMRS/RSBH-II/XII/2026',
+            '001/FORM-2/SIMRS/RSBH-II/XII/2026', '001/FORM-1/SIMRS/RSBH-II/III/2025',
+        ], Formulir::pluck('nomor')->all());
+        // Scan wajib; tanggal tidak boleh di masa depan
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f1, ['file' => null]))->assertSessionHasErrors('file');
+        $this->actingAs($admin)->post('/formulir', $this->arsip($f1, ['tanggal' => now()->addDay()->toDateString()]))->assertSessionHasErrors('tanggal');
+
+        // Ganti jenis → dinomori ulang di jenis baru
+        $arsip = Formulir::where('nomor', '002/FORM-1/SIMRS/RSBH-II/XII/2026')->firstOrFail();
+        $this->actingAs($admin)->put("/formulir/{$arsip->id}", $this->arsip($f2, ['file' => null]))->assertRedirect(route('formulir.index'));
+        $this->assertSame('002/FORM-2/SIMRS/RSBH-II/XII/2026', $arsip->fresh()->nomor);
+        // Ganti bulan saja → urut tetap, Romawi bulan ikut berubah
+        $this->actingAs($admin)->put("/formulir/{$arsip->id}", $this->arsip($f2, ['file' => null, 'tanggal' => '2026-11-20']));
+        $this->assertSame('002/FORM-2/SIMRS/RSBH-II/XI/2026', $arsip->fresh()->nomor);
+
+        // Daftar, filter jenis, lihat scan, Excel
+        $this->actingAs($admin)->get('/formulir')->assertOk()->assertSee('001/FORM-1/SIMRS/RSBH-II/XII/2026')->assertSee('Siti Aminah');
+        $this->actingAs($admin)->get("/formulir?master={$f2->id}")->assertOk()->assertDontSee('001/FORM-1/SIMRS/RSBH-II/XII/2026');
+        $this->actingAs($admin)->get("/formulir/{$arsip->id}/berkas")->assertOk();
         $this->actingAs($admin)->get('/formulir/excel')->assertOk();
-        // Hapus ditolak selama dirujuk SPO
-        $this->actingAs($admin)->delete("/formulir/{$akses->id}")->assertSessionHas('gagal');
-        $this->assertNotSoftDeleted($akses);
-        // Dilepas dari SPO → boleh dihapus
-        $this->actingAs($admin)->put("/spo/{$spo->id}", $this->data(['formulir' => []]));
-        $this->actingAs($admin)->delete("/formulir/{$akses->id}")->assertRedirect(route('formulir.index'));
-        $this->assertSoftDeleted($akses);
+        // Master menampilkan tautan jumlah arsip
+        $this->actingAs($admin)->get('/master-formulir')->assertOk();
+        // Hapus arsip (soft delete)
+        $this->actingAs($admin)->delete("/formulir/{$arsip->id}")->assertRedirect(route('formulir.index'));
+        $this->assertSoftDeleted($arsip);
+    }
+
+    // Staf IT: Master Formulir hanya lihat & unduh; arsip boleh tambah
+    public function test_hak_akses_master_formulir(): void
+    {
+        $admin = $this->admin();
+        $master = $this->master(1, 'Permintaan Akses', 'master-formulir/a.docx');
+        Storage::disk('public')->put('master-formulir/a.docx', 'isi');
+        $staf = $this->staf();
+        // Lihat & unduh boleh
+        $this->actingAs($staf)->get('/master-formulir')->assertOk()->assertSee('FORM-1')->assertDontSee(route('master-formulir.create'));
+        $this->actingAs($staf)->get("/master-formulir/{$master->id}/unduh")->assertOk();
+        // Tambah, ubah, nonaktifkan ditolak
+        $this->actingAs($staf)->get('/master-formulir/create')->assertForbidden();
+        $this->actingAs($staf)->get("/master-formulir/{$master->id}/edit")->assertForbidden();
+        $this->actingAs($staf)->patch("/master-formulir/{$master->id}/status")->assertForbidden();
+        // Arsip formulir boleh ditambah Staf IT
+        $this->actingAs($staf)->get('/formulir/create')->assertOk();
+        $this->actingAs($staf)->post('/formulir', $this->arsip($master))->assertRedirect(route('formulir.index'));
     }
 
     // Hak akses: Staf IT semua kecuali hapus; master Kelompok SPO hanya Administrator

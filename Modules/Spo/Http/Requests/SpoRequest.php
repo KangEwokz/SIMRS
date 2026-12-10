@@ -59,9 +59,9 @@ class SpoRequest extends FormRequest
             'jumlah_halaman' => ['nullable', 'integer', 'min:1', 'max:500'],
             // Berkas SPO lama: wajib saat tambah / kalau belum ada berkas (mis. setelah Buat revisi)
             'file_dokumen' => [! $sistem && ! $spo?->file_dokumen ? 'required' : 'nullable', 'file', 'mimes:pdf,doc,docx', \App\Support\Unggahan::aturan('dokumen')],
-            // Form terkait (formulir yang belum dihapus)
+            // Form terkait = Master Formulir yang belum dihapus (langkah 13.11)
             'formulir' => ['nullable', 'array', 'max:50'],
-            'formulir.*' => ['integer', 'distinct', Rule::exists('formulir', 'id')->whereNull('deleted_at')],
+            'formulir.*' => ['integer', 'distinct', Rule::exists('master_formulir', 'id')->whereNull('deleted_at')],
         ];
     }
 

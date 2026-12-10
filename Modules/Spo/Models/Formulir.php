@@ -1,70 +1,80 @@
 <?php
 
-// Lokasi model modul SPO
+// Lokasi model modul SPO & Formulir
 namespace Modules\Spo\Models;
 
-// Model akun
+// Model unit pemohon
+use App\Models\Unit;
+// Model pengguna (pencatat)
 use App\Models\User;
-// Pembaca Setting Parameter
+// Parameter sistem (kode instansi)
 use App\Support\Parameter;
-// Class dasar model Eloquent
+// Model dasar Eloquent
 use Illuminate\Database\Eloquent\Model;
-// Tipe relasi milik satu
+// Tipe relasi milik
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-// Tipe relasi banyak ke banyak
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-// Trait soft delete
+// Hapus lunak
 use Illuminate\Database\Eloquent\SoftDeletes;
 // Tanggal
 use Illuminate\Support\Carbon;
-// Nomor urut per tahun
+// Nomor urut tahunan bersama SPO
 use Modules\Spo\Models\Concerns\PunyaNomorTahunan;
 
-// Register Formulir (tabel formulir, langkah 12.1): berkas formulir diunggah (tidak ada format baku),
-// nomor otomatis FORM-<urut>/<surat_kode_instansi>/<bulan Romawi>/<tahun> atau diketik untuk formulir lama.
+// Arsip Formulir (langkah 13.11): formulir yang SUDAH DIISI & di-TTD user (hasil scan), berasal dari salah satu Master Formulir.
+// Nomor: 001/FORM-1/SIMRS/RSBH-II/XII/2026 — urut per jenis formulir per tahun, bulan Romawi & tahun dari tanggal pembuatan.
 class Formulir extends Model
 {
-    // Soft delete + nomor urut per tahun
+    // Nomor urut tahunan + hapus lunak
     use PunyaNomorTahunan, SoftDeletes;
 
-    // Nama tabel di database
+    // Nama tabel (tidak dijamakkan)
     protected $table = 'formulir';
 
-    // Kolom yang boleh diisi lewat create() / update() (nomor diisi lewat simpanBernomor / gantiNomor)
-    protected $fillable = ['nama', 'tanggal', 'file', 'nama_file', 'keterangan', 'created_by'];
+    // Kolom yang boleh diisi massal (nomor, nomor_urut, tahun diatur lewat PunyaNomorTahunan)
+    protected $fillable = ['master_formulir_id', 'tanggal', 'unit_id', 'nama_pemohon', 'perihal', 'file', 'nama_file', 'created_by'];
 
-    // Ubah tipe data kolom secara otomatis
+    // Konversi tipe kolom
     protected function casts(): array
     {
-        // Tanggal dibaca sebagai Carbon
+        // Tanggal pembuatan = tanggal
         return ['tanggal' => 'date'];
     }
 
-    // Susun nomor otomatis, mis. FORM-1/SIMRS/RSBH-II/XII/2026
-    public static function susunNomor(int $urut, Carbon $tanggal): string
+    // Hitungan nomor dipisah per jenis formulir (FORM-1 001, 002…; FORM-2 mulai 001 lagi)
+    protected static function lingkupNomor(array $data): array
     {
-        // FORM-urut / instansi / bulan Romawi / tahun
-        return sprintf('FORM-%d/%s/%s/%d', $urut, Parameter::ambil('surat_kode_instansi', 'SIMRS/RSBH-II'), static::bulanRomawi($tanggal->month), $tanggal->year);
+        // Per master formulir
+        return ['master_formulir_id' => $data['master_formulir_id'] ?? null];
     }
 
-    // Relasi: SPO yang merujuk formulir ini (Form Terkait)
-    public function spo(): BelongsToMany
+    // Susun nomor otomatis: 3 digit / kode formulir / kode instansi / bulan Romawi tanggal pembuatan / tahun
+    public static function susunNomor(int $urut, Carbon $tanggal, array $data = []): string
     {
-        // Lewat tabel spo_formulir
-        return $this->belongsToMany(Spo::class, 'spo_formulir')->withTimestamps();
+        // Kode jenis formulir (FORM-1), dari data yang disimpan
+        $kode = MasterFormulir::withTrashed()->whereKey($data['master_formulir_id'] ?? 0)->value('kode') ?? 'FORM-?';
+
+        // Contoh: 001/FORM-1/SIMRS/RSBH-II/XII/2026
+        return sprintf('%03d/%s/%s/%s/%d', $urut, $kode, Parameter::ambil('surat_kode_instansi', 'SIMRS/RSBH-II'), static::bulanRomawi($tanggal->month), $tanggal->year);
     }
 
-    // Relasi: akun pencatat
+    // Relasi: asal formulir (jenis); yang sudah dihapus tetap terbaca
+    public function master(): BelongsTo
+    {
+        // Kolom master_formulir_id
+        return $this->belongsTo(MasterFormulir::class, 'master_formulir_id')->withTrashed();
+    }
+
+    // Relasi: unit pemohon
+    public function unit(): BelongsTo
+    {
+        // Kolom unit_id; unit yang sudah dihapus tetap terbaca namanya
+        return $this->belongsTo(Unit::class, 'unit_id')->withTrashed();
+    }
+
+    // Relasi: pencatat
     public function pembuat(): BelongsTo
     {
-        // created_by → users.id
+        // Kolom created_by
         return $this->belongsTo(User::class, 'created_by');
-    }
-
-    // Teks untuk daftar Form Terkait, mis. "Formulir Permintaan Akses (FORM-1/SIMRS/RSBH-II/XII/2026)"
-    public function labelLengkap(): string
-    {
-        // Nama + nomor
-        return "{$this->nama} ({$this->nomor})";
     }
 }

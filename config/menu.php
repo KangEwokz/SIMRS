@@ -42,7 +42,9 @@ return [
             ['label' => 'Surat Keluar', 'ikon' => 'surat', 'route' => 'surat-keluar.index', 'aktif' => 'surat-keluar.*', 'modul' => 'surat_keluar'],
             // SPO: register Standar Prosedur Operasional (langkah 12.1)
             ['label' => 'SPO', 'ikon' => 'spo', 'route' => 'spo.index', 'aktif' => 'spo.*', 'modul' => 'spo'],
-            // Formulir: register formulir yang dirujuk SPO (langkah 12.1)
+            // Master Formulir: formulir kosong milik IT untuk diunduh (langkah 13.11)
+            ['label' => 'Master Formulir', 'ikon' => 'formulir', 'route' => 'master-formulir.index', 'aktif' => 'master-formulir.*', 'modul' => 'master_formulir'],
+            // Formulir: arsip formulir yang sudah diisi & di-TTD user (langkah 12.1, jadi arsip sejak 13.11)
             ['label' => 'Formulir', 'ikon' => 'formulir', 'route' => 'formulir.index', 'aktif' => 'formulir.*', 'modul' => 'formulir'],
         ],
     ],

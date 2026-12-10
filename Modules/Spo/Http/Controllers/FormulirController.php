@@ -1,162 +1,222 @@
 <?php
 
-// Lokasi controller modul SPO
+// Lokasi controller modul SPO & Formulir
 namespace Modules\Spo\Http\Controllers;
 
-// Class dasar controller
+// Controller dasar
 use App\Http\Controllers\Controller;
-// Tipe response "pindah halaman"
+// Model unit (pilihan unit pemohon)
+use App\Models\Unit;
+// Tipe response redirect
 use Illuminate\Http\RedirectResponse;
-// Objek request dari browser
+// Request HTTP
 use Illuminate\Http\Request;
-// Penyimpanan file
+// Tanggal
+use Illuminate\Support\Carbon;
+// Penyimpanan berkas
 use Illuminate\Support\Facades\Storage;
-// Tipe response halaman view
+// Tipe response halaman
 use Illuminate\View\View;
 // Ekspor Excel
 use Maatwebsite\Excel\Facades\Excel;
-// Sheet tabel sederhana
+// Lembar Excel tabel sederhana
 use Modules\Laporan\Exports\Sheets\TabelSheet;
-// Validasi form formulir
+// Validasi isian
 use Modules\Spo\Http\Requests\FormulirRequest;
-// Model formulir
+// Model arsip formulir
 use Modules\Spo\Models\Formulir;
-// Response unduhan file
+// Model master formulir
+use Modules\Spo\Models\MasterFormulir;
+// Tipe response unduh Excel
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-// Response file dari disk
+// Tipe response tampil berkas
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-// Register Formulir (langkah 12.1): daftar (cari, filter tahun), tambah (nomor otomatis / diketik), ubah, hapus, buka berkas, Excel
+// Arsip Formulir (langkah 13.11): formulir yang SUDAH DIISI & di-TTD user (hasil scan), berasal dari Master Formulir.
+// Nomor 001/FORM-1/SIMRS/RSBH-II/XII/2026 (urut per jenis per tahun). Daftar, cari, filter, tambah, ubah, hapus, View scan, Excel.
 class FormulirController extends Controller
 {
-    // Daftar formulir, 25 per halaman
+    // Daftar arsip
     public function index(Request $request): View
     {
-        // Data sesuai filter + jumlah SPO yang merujuk
-        $daftar = $this->query($request)->withCount('spo')->paginate(25)->withQueryString();
+        // Query sesuai filter + relasi (tanpa N+1)
+        $daftar = $this->query($request)->with(['master:id,kode,nama', 'unit:id,nama'])->paginate(25)->withQueryString();
 
-        // Tampilkan daftar
-        return view('spo::formulir.index', [
-            'daftar' => $daftar,
-            // Pilihan tahun: tahun yang ada + tahun ini
-            'daftarTahun' => Formulir::query()->toBase()->whereNull('deleted_at')->distinct()->pluck('tahun')->push((int) now()->year)->unique()->sortDesc()->values(),
-        ]);
+        // Tampilkan
+        return view('spo::formulir.index', ['daftar' => $daftar] + $this->pilihanFilter());
     }
 
-    // Ekspor Excel register formulir sesuai filter
+    // Ekspor Excel sesuai filter
     public function excel(Request $request): BinaryFileResponse
     {
-        // Semua baris sesuai filter
-        $baris = $this->query($request)->with('spo:spo.id,nomor')->get()->values()
-            // Kolom register
-            ->map(fn (Formulir $f, $i) => [$i + 1, $f->nomor, $f->nama, $f->tanggal?->format('d/m/Y'), $f->spo->pluck('nomor')->implode('; '), $f->keterangan])->all();
+        // Baris Excel
+        $baris = $this->query($request)->with(['master:id,kode,nama', 'unit:id,nama', 'pembuat:id,name'])->get()->values()
+            // Satu baris per arsip
+            ->map(fn (Formulir $f, $i) => [$i + 1, $f->nomor, $f->master?->kode.' — '.$f->master?->nama, $f->tanggal?->format('d/m/Y'), $f->unit?->nama, $f->nama_pemohon, $f->perihal, $f->pembuat?->name])->all();
 
         // Unduh
-        return Excel::download(new TabelSheet('Register Formulir', ['No', 'Nomor', 'Nama formulir', 'Tanggal', 'Dipakai di SPO', 'Keterangan'], $baris), 'register-formulir-'.now()->format('Ymd-His').'.xlsx');
+        return Excel::download(new TabelSheet('Arsip Formulir', ['No', 'Nomor', 'Jenis formulir', 'Tanggal pembuatan', 'Unit pemohon', 'Nama pemohon', 'Perihal', 'Dicatat oleh'], $baris), 'arsip-formulir-'.now()->format('Ymd-His').'.xlsx');
     }
 
-    // Form tambah
-    public function create(): View
+    // Form tambah (jenis bisa dipilih lebih dulu lewat ?master=<id> dari halaman Master Formulir)
+    public function create(Request $request): View
     {
-        // Formulir kosong, tanggal hari ini
-        return view('spo::formulir.form', ['formulir' => new Formulir(['tanggal' => now()])]);
+        // Model kosong: tanggal hari ini + jenis dari alamat
+        $formulir = new Formulir(['tanggal' => now(), 'master_formulir_id' => $request->integer('master') ?: null]);
+
+        // Tampilkan form
+        return view('spo::formulir.form', ['formulir' => $formulir] + $this->pilihanForm(null));
     }
 
-    // Simpan formulir baru
+    // Simpan arsip baru (nomor otomatis per jenis per tahun, atau diketik)
     public function store(FormulirRequest $request): RedirectResponse
     {
-        // Data + berkas
-        $data = $request->safe()->only(['nama', 'tanggal', 'keterangan']) + $this->simpanBerkas($request) + ['created_by' => $request->user()->id];
-        // Simpan dengan nomor (otomatis berdasarkan tanggal formulir / diketik)
-        $formulir = Formulir::simpanBernomor($data, \Illuminate\Support\Carbon::parse($request->validated('tanggal')), $request->input('nomor'));
+        // Data isian + berkas scan + pencatat
+        $data = $request->safe()->only(['master_formulir_id', 'tanggal', 'unit_id', 'nama_pemohon', 'perihal']) + $this->simpanBerkas($request) + ['created_by' => $request->user()->id];
+        // Simpan bernomor
+        $formulir = Formulir::simpanBernomor($data, Carbon::parse($request->validated('tanggal')), $request->input('nomor'));
 
         // Kembali ke daftar
-        return redirect()->route('formulir.index')->with('sukses', "Formulir {$formulir->nomor} berhasil disimpan.");
+        return redirect()->route('formulir.index')->with('sukses', "Formulir {$formulir->nomor} berhasil diarsipkan.");
     }
 
     // Form ubah
     public function edit(Formulir $formulir): View
     {
-        // Form diisi data lama
-        return view('spo::formulir.form', ['formulir' => $formulir]);
+        // Tampilkan form
+        return view('spo::formulir.form', ['formulir' => $formulir] + $this->pilihanForm($formulir));
     }
 
-    // Simpan perubahan
+    // Simpan perubahan; nomor otomatis menyesuaikan kalau jenis / tanggal pembuatan diubah
     public function update(FormulirRequest $request, Formulir $formulir): RedirectResponse
     {
-        // Berkas baru menggantikan yang lama
+        // Keadaan lama (untuk mengenali nomor otomatis)
+        $lamaMaster = (int) $formulir->master_formulir_id;
+        // Tanggal lama
+        $lamaTanggal = $formulir->tanggal->copy();
+        // Nomor lama hasil otomatis? (sama persis dengan susunan otomatis dari data lama)
+        $nomorOtomatis = $formulir->nomor_urut !== null && $formulir->nomor === Formulir::susunNomor($formulir->nomor_urut, $lamaTanggal, ['master_formulir_id' => $lamaMaster]);
+
+        // Berkas scan baru (kalau diunggah)
         $berkas = $this->simpanBerkas($request);
+        // Ada berkas baru & lama → hapus yang lama
         if ($berkas && $formulir->file) {
             // Hapus berkas lama
             Storage::disk('public')->delete($formulir->file);
         }
-        // Isi kolom
-        $formulir->fill($request->safe()->only(['nama', 'tanggal', 'keterangan']) + $berkas);
-        // Nomor diketik ulang (koreksi)
-        if ($request->filled('nomor') && trim($request->input('nomor')) !== $formulir->nomor) {
-            // Ganti nomor
-            $formulir->gantiNomor($request->input('nomor'));
+        // Isi kolom biasa
+        $formulir->fill($request->safe()->only(['master_formulir_id', 'tanggal', 'unit_id', 'nama_pemohon', 'perihal']) + $berkas);
+        // Tanggal baru
+        $tanggal = Carbon::parse($request->validated('tanggal'));
+        // Nomor diketik ulang
+        $nomorIsian = trim((string) $request->input('nomor'));
+
+        // 1) Nomor diketik berbeda → pakai apa adanya
+        if ($nomorIsian !== '' && $nomorIsian !== $formulir->nomor) {
+            // Ganti nomor lalu simpan
+            $formulir->gantiNomor($nomorIsian);
+            // Simpan
+            $formulir->save();
+        // 2) Nomor otomatis & jenis atau tahun berubah → nomor urut baru di jenis / tahun yang baru
+        } elseif ($nomorOtomatis && ((int) $formulir->master_formulir_id !== $lamaMaster || $tanggal->year !== $lamaTanggal->year)) {
+            // Simpan isi dulu, lalu beri nomor baru
+            $formulir->save();
+            // Nomor baru
+            $formulir->nomoriUlang($tanggal);
+        // 3) Nomor otomatis & hanya bulan berubah → urut tetap, bulan Romawi menyesuaikan
+        } elseif ($nomorOtomatis && $tanggal->month !== $lamaTanggal->month) {
+            // Susun ulang dengan urut yang sama
+            $formulir->nomor = Formulir::susunNomor($formulir->nomor_urut, $tanggal, ['master_formulir_id' => $formulir->master_formulir_id]);
+            // Simpan
+            $formulir->save();
+        // 4) Lainnya → simpan saja
+        } else {
+            // Simpan
+            $formulir->save();
         }
-        // Simpan
-        $formulir->save();
 
         // Kembali ke daftar
         return redirect()->route('formulir.index')->with('sukses', "Formulir {$formulir->nomor} berhasil diperbarui.");
     }
 
-    // Hapus (soft delete); ditolak kalau masih dirujuk SPO
+    // Hapus (lunak; nomor tidak dipakai ulang)
     public function destroy(Formulir $formulir): RedirectResponse
     {
-        // Masih dipakai sebagai Form Terkait
-        if ($formulir->spo()->exists()) {
-            // Tolak dengan pesan
-            return back()->with('gagal', "Formulir {$formulir->nomor} masih dipakai sebagai Form Terkait SPO, lepaskan dulu dari SPO tersebut.");
-        }
-        // Soft delete (berkas tetap disimpan)
+        // Hapus lunak
         $formulir->delete();
 
-        // Kembali ke daftar
+        // Kembali dengan pesan
         return redirect()->route('formulir.index')->with('sukses', "Formulir {$formulir->nomor} dihapus.");
     }
 
-    // Buka berkas formulir (PDF & gambar tampil di browser, Word / Excel diunduh)
+    // Tampilkan scan formulir di tab baru
     public function berkas(Formulir $formulir): StreamedResponse
     {
-        // Belum ada berkas / file hilang
+        // Berkas wajib ada
         abort_unless($formulir->file && Storage::disk('public')->exists($formulir->file), 404);
 
-        // Tampil inline dengan nama asli
+        // Tampil di browser (PDF / gambar)
         return Storage::disk('public')->response($formulir->file, $formulir->nama_file ?: basename($formulir->file));
     }
 
-    // Query daftar sesuai filter: tahun, cari nomor / nama
+    // Query daftar sesuai filter: tahun, jenis, unit, cari nomor / pemohon / perihal
     private function query(Request $request)
     {
-        // Kata kunci
+        // Kata cari
         $cari = trim((string) $request->query('cari'));
 
-        // Susun query
+        // Query
         return Formulir::query()
-            // Tahun ("" = semua)
+            // Tahun nomor
             ->when($request->integer('tahun'), fn ($q, $tahun) => $q->where('formulir.tahun', $tahun))
-            // Cari
-            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nomor', 'ilike', "%{$cari}%")->orWhere('nama', 'ilike', "%{$cari}%")))
-            // Terbaru di atas
-            ->orderByDesc('formulir.tahun')->orderByDesc('nomor_urut')->orderByDesc('formulir.id');
+            // Jenis formulir
+            ->when($request->integer('master'), fn ($q, $master) => $q->where('master_formulir_id', $master))
+            // Unit pemohon
+            ->when($request->integer('unit'), fn ($q, $unit) => $q->where('unit_id', $unit))
+            // Cari nomor / nama pemohon / perihal
+            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nomor', 'ilike', "%{$cari}%")->orWhere('nama_pemohon', 'ilike', "%{$cari}%")->orWhere('perihal', 'ilike', "%{$cari}%")))
+            // Terbaru dulu
+            ->orderByDesc('tanggal')->orderByDesc('formulir.id');
     }
 
-    // Simpan berkas yang diunggah (kosong = tidak ada berkas baru)
+    // Pilihan untuk filter daftar
+    private function pilihanFilter(): array
+    {
+        // Tahun, jenis (termasuk nonaktif), unit yang pernah dipakai
+        return [
+            // Tahun yang ada + tahun ini
+            'daftarTahun' => Formulir::query()->toBase()->whereNull('deleted_at')->distinct()->pluck('tahun')->push((int) now()->year)->unique()->sortDesc()->values(),
+            // Semua jenis formulir
+            'daftarMaster' => MasterFormulir::query()->orderBy('kode_urut')->get(['id', 'kode', 'nama']),
+            // Unit yang punya arsip
+            'daftarUnit' => Unit::withTrashed()->whereIn('id', Formulir::query()->select('unit_id'))->orderBy('nama')->get(['id', 'nama']),
+        ];
+    }
+
+    // Pilihan untuk form: jenis aktif & unit aktif (+ yang sedang dipakai baris ini walau sudah nonaktif)
+    private function pilihanForm(?Formulir $formulir): array
+    {
+        // Jenis & unit
+        return [
+            // Master aktif (+ master baris ini)
+            'daftarMaster' => MasterFormulir::query()->where(fn ($q) => $q->where('is_active', true)->when($formulir, fn ($w) => $w->orWhere('id', $formulir->master_formulir_id)))->orderBy('kode_urut')->get(['id', 'kode', 'nama', 'file']),
+            // Unit aktif (+ unit baris ini)
+            'daftarUnit' => Unit::query()->where(fn ($q) => $q->where('is_active', true)->when($formulir, fn ($w) => $w->orWhere('id', $formulir->unit_id)))->orderBy('nama')->get(['id', 'nama']),
+        ];
+    }
+
+    // Simpan scan yang diunggah (kosong kalau tidak ada)
     private function simpanBerkas(FormulirRequest $request): array
     {
         // Tidak ada berkas
         if (! $request->hasFile('file')) {
-            // Kosong
+            // Tidak mengubah apa pun
             return [];
         }
-        // File unggahan
+        // Berkas unggahan
         $file = $request->file('file');
 
-        // Simpan ke disk public per bulan
+        // Simpan di folder per bulan + nama asli (dipotong 200 huruf)
         return ['file' => $file->store('formulir/'.now()->format('Y-m'), 'public'), 'nama_file' => mb_substr($file->getClientOriginalName(), 0, 200)];
     }
 }

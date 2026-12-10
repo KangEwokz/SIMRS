@@ -241,9 +241,9 @@ Batas ukuran diatur di **Setting Parameter, kelompok Unggahan & Foto** (langkah 
 
 | Jenis (parameter) | Berkas | Jenis file | Bawaan | Batas aman |
 | --- | --- | --- | --- | --- |
-| Scan (`unggah_scan_mb`) | Scan surat / Surat Pernyataan / scan SPO, bukti tindak lanjut & follow-up | PDF, JPG, PNG | 8 MB | 1–20 MB |
+| Scan (`unggah_scan_mb`) | Scan surat / Surat Pernyataan / scan SPO / arsip formulir, bukti tindak lanjut & follow-up | PDF, JPG, PNG | 8 MB | 1–20 MB |
 | Lampiran (`unggah_lampiran_mb`) | Dokumen kontrak, lampiran surat keluar (maks. 10 sekali unggah), bukti progres program kerja | PDF, gambar, Word, Excel | 10 MB | 1–20 MB |
-| Dokumen (`unggah_dokumen_mb`) | SPO lama, formulir | PDF, Word (+ Excel, gambar untuk formulir) | 20 MB | 1–40 MB |
+| Dokumen (`unggah_dokumen_mb`) | SPO lama, Master Formulir | PDF, Word (+ Excel untuk Master Formulir) | 20 MB | 1–40 MB |
 | Foto (`unggah_foto_mb`) | Foto tiket, pekerjaan rutin, asset care, pas foto penyalahgunaan (sebelum dikompres) | JPG, PNG, WebP | 10 MB | 1–20 MB |
 
 - Nilai batas unggahan **tidak bisa disimpan melebihi batas server PHP** (`upload_max_filesize` / `post_max_size` di php.ini, nilai terkecil). Berkas yang lebih besar dari batas server sudah ditolak server sebelum sampai aplikasi.

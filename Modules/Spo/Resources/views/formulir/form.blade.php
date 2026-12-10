@@ -1,55 +1,83 @@
-{{-- Form tambah / ubah Formulir (langkah 12.1). Variabel: $formulir. Berkas diunggah (formulir tidak punya format baku). --}}
-@use('Modules\Spo\Models\Formulir')
+{{-- Form arsipkan / ubah arsip Formulir (langkah 13.11): formulir yang sudah diisi & di-TTD user.
+     Variabel: $formulir, $daftarMaster (jenis aktif + jenis baris ini), $daftarUnit (unit aktif + unit baris ini) --}}
 <x-app-layout>
     {{-- Judul berubah sesuai mode --}}
-    <x-slot name="judul">{{ $formulir->exists ? 'Ubah formulir '.$formulir->nomor : 'Tambah formulir' }}</x-slot>
+    <x-slot name="judul">{{ $formulir->exists ? 'Ubah arsip '.$formulir->nomor : 'Arsipkan formulir' }}</x-slot>
     {{-- Breadcrumb di atas judul --}}
     <x-slot name="breadcrumb">Pekerjaan › Formulir</x-slot>
 
     {{-- Kartu form --}}
     <x-kartu class="max-w-3xl sm:p-8">
-        <form method="POST" action="{{ $formulir->exists ? route('formulir.update', $formulir) : route('formulir.store') }}" enctype="multipart/form-data" class="grid gap-5 md:grid-cols-2">
-            {{-- Token keamanan form --}}
-            @csrf
-            {{-- Mode ubah memakai method PUT --}}
-            @if ($formulir->exists) @method('PUT') @endif
+        {{-- Belum ada formulir kosong sama sekali --}}
+        @if ($daftarMaster->isEmpty())
+            {{-- Arahkan ke Master Formulir --}}
+            <p class="text-sm">Belum ada formulir kosong. Tambahkan dulu di <a href="{{ route('master-formulir.index') }}" class="font-semibold text-aksen hover:underline">Master Formulir</a>.</p>
+        @else
+            <form method="POST" action="{{ $formulir->exists ? route('formulir.update', $formulir) : route('formulir.store') }}" enctype="multipart/form-data" class="grid gap-5 md:grid-cols-2">
+                {{-- Token keamanan form --}}
+                @csrf
+                {{-- Mode ubah memakai method PUT --}}
+                @if ($formulir->exists) @method('PUT') @endif
 
-            {{-- Nomor --}}
-            <div class="md:col-span-2">
-                <x-isian label="Nomor formulir" name="nomor" :value="old('nomor', $formulir->exists ? $formulir->nomor : '')" maxlength="80" class="font-mono"
-                    :placeholder="$formulir->exists ? '' : str_replace('FORM-0/', 'FORM-#/', Formulir::susunNomor(0, now()))"
-                    :petunjuk="$formulir->exists ? 'Ubah hanya untuk koreksi salah ketik.' : 'Kosongkan untuk nomor otomatis FORM-<urut>/…/<bulan Romawi>/<tahun> (mengikuti tanggal formulir, melanjutkan nomor terbesar tahun itu). Ketik nomor asli untuk formulir lama.'" />
-            </div>
+                {{-- Jenis formulir (asal master) --}}
+                <div class="md:col-span-2">
+                    <x-isian-pilihan label="Jenis formulir" name="master_formulir_id" required petunjuk="Formulir kosong yang diisi user (dari Master Formulir).">
+                        {{-- Belum dipilih --}}
+                        <option value="">— Pilih jenis formulir —</option>
+                        {{-- Satu pilihan per master --}}
+                        @foreach ($daftarMaster as $m)
+                            <option value="{{ $m->id }}" @selected(old('master_formulir_id', $formulir->master_formulir_id) == $m->id)>{{ $m->kode }} — {{ $m->nama }}</option>
+                        @endforeach
+                    </x-isian-pilihan>
+                </div>
 
-            {{-- Nama --}}
-            <div class="md:col-span-2">
-                <x-isian label="Nama formulir" name="nama" :value="old('nama', $formulir->nama)" required maxlength="200" placeholder="mis. Formulir Permintaan Akses Data dan Informasi" />
-            </div>
+                {{-- Tanggal pembuatan --}}
+                <x-isian label="Tanggal pembuatan" name="tanggal" type="date" :value="old('tanggal', $formulir->tanggal?->toDateString())" required :max="now()->toDateString()" petunjuk="Tanggal formulir diisi user. Menentukan bulan & tahun di nomor." />
 
-            {{-- Tanggal --}}
-            <x-isian label="Tanggal" name="tanggal" type="date" :value="old('tanggal', $formulir->tanggal?->toDateString())" required />
+                {{-- Unit pemohon --}}
+                <x-isian-pilihan label="Unit pemohon" name="unit_id" required>
+                    {{-- Belum dipilih --}}
+                    <option value="">— Pilih unit —</option>
+                    {{-- Satu pilihan per unit --}}
+                    @foreach ($daftarUnit as $u)
+                        <option value="{{ $u->id }}" @selected(old('unit_id', $formulir->unit_id) == $u->id)>{{ $u->nama }}</option>
+                    @endforeach
+                </x-isian-pilihan>
 
-            {{-- Berkas --}}
-            <div>
-                <x-input-label for="file">Berkas formulir @if (! $formulir->file)<span class="text-rusak" aria-hidden="true">*</span>@endif</x-input-label>
-                <input type="file" id="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" @if (! $formulir->file) required @endif
-                       class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold">
-                <p class="mt-1 text-xs text-teks-sekunder">PDF / Word / Excel / gambar, maks. {{ \App\Support\Unggahan::mb('dokumen') }} MB.@if ($formulir->file) Berkas sekarang: {{ $formulir->nama_file }}.@endif</p>
-                <x-input-error :messages="$errors->get('file')" class="mt-2" />
-            </div>
+                {{-- Nama pemohon --}}
+                <x-isian label="Nama pemohon" name="nama_pemohon" :value="old('nama_pemohon', $formulir->nama_pemohon)" required maxlength="150" placeholder="Nama user yang mengisi formulir" />
 
-            {{-- Keterangan --}}
-            <div class="md:col-span-2">
-                <x-input-label for="keterangan">Keterangan</x-input-label>
-                <x-textarea id="keterangan" name="keterangan" rows="2" maxlength="1000" class="mt-1">{{ old('keterangan', $formulir->keterangan) }}</x-textarea>
-                <x-input-error :messages="$errors->get('keterangan')" class="mt-2" />
-            </div>
+                {{-- Nomor (kosong = otomatis) --}}
+                <x-isian label="Nomor" name="nomor" :value="old('nomor', $formulir->exists ? $formulir->nomor : '')" maxlength="80" class="font-mono"
+                    placeholder="otomatis, mis. 001/FORM-1/…/XII/2026"
+                    :petunjuk="$formulir->exists ? 'Ubah hanya untuk koreksi. Kalau jenis / tanggal diganti, nomor otomatis menyesuaikan.' : 'Kosongkan untuk nomor otomatis (urut per jenis formulir, mulai 001 setiap tahun). Ketik nomor asli untuk formulir lama.'" />
 
-            {{-- Tombol --}}
-            <div class="flex items-center gap-3 md:col-span-2">
-                <x-primary-button>Simpan</x-primary-button>
-                <x-secondary-button :href="route('formulir.index')">Batal</x-secondary-button>
-            </div>
-        </form>
+                {{-- Perihal --}}
+                <div class="md:col-span-2">
+                    <x-isian label="Perihal" name="perihal" :value="old('perihal', $formulir->perihal)" required maxlength="255" placeholder="mis. permintaan akun SIMRS untuk perawat baru" />
+                </div>
+
+                {{-- Scan formulir ber-TTD --}}
+                <div class="md:col-span-2">
+                    {{-- Label --}}
+                    <x-input-label for="file">Scan formulir yang sudah diisi &amp; ditandatangani @if (! $formulir->file)<span class="text-rusak" aria-hidden="true">*</span>@endif</x-input-label>
+                    {{-- Pilih berkas --}}
+                    <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png" @if (! $formulir->file) required @endif
+                           class="mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border file:border-garis file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold">
+                    {{-- Petunjuk --}}
+                    <p class="mt-1 text-xs text-teks-sekunder">PDF / JPG / PNG, maks. {{ \App\Support\Unggahan::mb('scan') }} MB.@if ($formulir->file) Berkas sekarang: {{ $formulir->nama_file }} (unggah baru untuk mengganti).@endif</p>
+                    {{-- Pesan error --}}
+                    <x-input-error :messages="$errors->get('file')" class="mt-2" />
+                </div>
+
+                {{-- Tombol --}}
+                <div class="flex items-center gap-3 md:col-span-2">
+                    {{-- Simpan --}}
+                    <x-primary-button>Simpan</x-primary-button>
+                    {{-- Batal --}}
+                    <x-secondary-button :href="route('formulir.index')">Batal</x-secondary-button>
+                </div>
+            </form>
+        @endif
     </x-kartu>
 </x-app-layout>

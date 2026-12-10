@@ -59,7 +59,7 @@ class Spo extends Model
     }
 
     // Susun nomor otomatis, mis. 001/SPO/SIMRS/RSBH-II/XII/2026
-    public static function susunNomor(int $urut, Carbon $tanggal): string
+    public static function susunNomor(int $urut, Carbon $tanggal, array $data = []): string
     {
         // 3 digit / SPO / instansi / bulan Romawi / tahun
         return sprintf('%03d/SPO/%s/%s/%d', $urut, Parameter::ambil('surat_kode_instansi', 'SIMRS/RSBH-II'), static::bulanRomawi($tanggal->month), $tanggal->year);
@@ -87,11 +87,11 @@ class Spo extends Model
         return $this->belongsTo(KelompokSpo::class, 'kelompok_spo_id')->withTrashed();
     }
 
-    // Relasi: Form Terkait (formulir yang dirujuk SPO ini)
+    // Relasi: Form Terkait = Master Formulir (formulir kosong) yang dirujuk SPO ini (langkah 13.11)
     public function formulir(): BelongsToMany
     {
-        // Lewat tabel spo_formulir; formulir yang sudah dihapus tetap terbaca
-        return $this->belongsToMany(Formulir::class, 'spo_formulir')->withTimestamps()->withTrashed()->orderBy('formulir.nomor');
+        // Lewat tabel spo_formulir; formulir yang sudah dihapus tetap terbaca; urut kode FORM-1, FORM-2, …
+        return $this->belongsToMany(MasterFormulir::class, 'spo_formulir', 'spo_id', 'master_formulir_id')->withTimestamps()->withTrashed()->orderBy('master_formulir.kode_urut');
     }
 
     // Relasi: riwayat revisi (versi lama), terbaru dulu
@@ -164,7 +164,7 @@ class Spo extends Model
             'jumlah_halaman' => $this->jumlah_halaman,
             'scan_at' => $this->scan_at?->toDateTimeString(),
             // Form terkait saat itu
-            'formulir' => $this->formulir->map(fn (Formulir $f) => ['id' => $f->id, 'nomor' => $f->nomor, 'nama' => $f->nama])->values()->all(),
+            'formulir' => $this->formulir->map(fn (MasterFormulir $f) => ['id' => $f->id, 'nomor' => $f->nomor, 'nama' => $f->nama])->values()->all(),
         ];
     }
 
@@ -180,7 +180,7 @@ class Spo extends Model
         // Kelompok (nama saat itu)
         $lama->setRelation('kelompok', new KelompokSpo(['nama' => $d['kelompok'] ?? '-']));
         // Form terkait saat itu
-        $lama->setRelation('formulir', collect($d['formulir'] ?? [])->map(fn ($f) => (new Formulir())->forceFill($f)));
+        $lama->setRelation('formulir', collect($d['formulir'] ?? [])->map(fn ($f) => (new MasterFormulir())->forceFill($f)));
 
         // Model versi lama
         return $lama;

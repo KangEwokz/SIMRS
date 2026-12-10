@@ -37,8 +37,8 @@ use Modules\Spo\Http\Requests\RevisiSpoRequest;
 use Modules\Spo\Http\Requests\ScanSpoRequest;
 // Validasi form SPO
 use Modules\Spo\Http\Requests\SpoRequest;
-// Model formulir
-use Modules\Spo\Models\Formulir;
+// Model master formulir (Form Terkait, langkah 13.11)
+use Modules\Spo\Models\MasterFormulir;
 // Model SPO
 use Modules\Spo\Models\Spo;
 // Model riwayat revisi
@@ -60,7 +60,7 @@ class SpoController extends Controller
         // Data sesuai filter
         $daftar = $this->query($request)
             // Kelompok + form terkait (hindari N+1)
-            ->with(['kelompok:id,nama', 'formulir:formulir.id,nomor,nama'])
+            ->with(['kelompok:id,nama', 'formulir:master_formulir.id,kode,kode_urut,nama'])
             // 25 data per halaman
             ->paginate(25)
             // Pertahankan filter saat pindah halaman
@@ -80,7 +80,7 @@ class SpoController extends Controller
     public function excel(Request $request): \Symfony\Component\HttpFoundation\BinaryFileResponse
     {
         // Semua baris sesuai filter (tanpa halaman)
-        $baris = $this->query($request)->with(['kelompok:id,nama', 'formulir:formulir.id,nomor,nama'])->get()
+        $baris = $this->query($request)->with(['kelompok:id,nama', 'formulir:master_formulir.id,kode,kode_urut,nama'])->get()
             // Kolom register
             ->values()->map(fn (Spo $s, $i) => [
                 $i + 1, $s->kelompok?->nama, $s->judul, $s->nomor, $s->tanggal_terbit?->format('d/m/Y'), $s->labelRevisi(),
@@ -139,7 +139,7 @@ class SpoController extends Controller
     public function edit(Spo $spo): View
     {
         // Form diisi data lama
-        return $this->form($spo->load('formulir:formulir.id'));
+        return $this->form($spo->load('formulir:master_formulir.id'));
     }
 
     // Simpan perubahan
@@ -347,8 +347,8 @@ class SpoController extends Controller
             'spo' => $spo,
             // Kelompok aktif (+ kelompok SPO ini walau sudah nonaktif)
             'daftarKelompok' => KelompokSpo::query()->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $spo->kelompok_spo_id))->orderBy('nama')->get(['id', 'nama']),
-            // Semua formulir untuk Form Terkait
-            'daftarFormulir' => Formulir::query()->orderByDesc('tahun')->orderBy('nomor_urut')->get(['id', 'nomor', 'nama']),
+            // Master Formulir aktif (+ yang sudah tercentang di SPO ini walau nonaktif) untuk Form Terkait, urut FORM-1, FORM-2, …
+            'daftarFormulir' => MasterFormulir::query()->where(fn ($q) => $q->where('is_active', true)->when($spo->exists, fn ($w) => $w->orWhereIn('id', $spo->formulir()->pluck('master_formulir.id'))))->orderBy('kode_urut')->get(['id', 'kode', 'nama']),
             // Contoh penanda tangan dari Setting Parameter
             'penandaTangan' => Spo::penandaTangan(),
         ]);

@@ -25,8 +25,10 @@ return [
         'surat-keluar' => ['surat_keluar'],
         // Dokumen SPO lama + scan SPO ber-TTD
         'spo' => ['spo'],
-        // Berkas formulir
+        // Scan arsip formulir yang sudah diisi (data pemohon)
         'formulir' => ['formulir'],
+        // Berkas master formulir (formulir kosong, langkah 13.11)
+        'master-formulir' => ['master_formulir'],
     ],
 
     // Jenis berkas yang boleh tampil langsung di browser; selain ini selalu diunduh (mencegah HTML/SVG berisi script)

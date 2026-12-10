@@ -117,7 +117,7 @@
                 <div class="md:col-span-2">
                     <x-input-label for="cari-form">Form terkait</x-input-label>
                     @if ($daftarFormulir->isEmpty())
-                        <p class="mt-1 text-sm text-teks-sekunder">Belum ada formulir. Tambahkan dulu di menu Pekerjaan › Formulir.</p>
+                        <p class="mt-1 text-sm text-teks-sekunder">Belum ada formulir. Tambahkan dulu di menu Pekerjaan › Master Formulir.</p>
                     @else
                         {{-- Saring daftar --}}
                         <x-text-input id="cari-form" type="search" x-model="cari" placeholder="Cari formulir…" class="mt-1 block w-full" />

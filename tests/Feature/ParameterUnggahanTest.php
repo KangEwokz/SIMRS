@@ -93,8 +93,8 @@ class ParameterUnggahanTest extends TestCase
         $this->actingAs($this->admin)->get('/kontrak/create')->assertOk()->assertSee('maks. 15 MB');
         // Dokumen 30 MB
         $this->atur('unggah_dokumen_mb', '30');
-        // Form formulir menyebut 30 MB
-        $this->actingAs($this->admin)->get('/formulir/create')->assertOk()->assertSee('maks. 30 MB');
+        // Form master formulir menyebut 30 MB
+        $this->actingAs($this->admin)->get('/master-formulir/create')->assertOk()->assertSee('maks. 30 MB');
     }
 
     // Kompres foto mengikuti lebar & kualitas dari parameter

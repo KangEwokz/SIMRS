@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
 // Nomor dokumen urut per tahun (SPO & Formulir, langkah 12.1):
 //   - kosong di form  → nomor otomatis = nomor urut terbesar tahun itu + 1 (termasuk nomor lama yang diketik & yang dihapus)
 //   - diketik (dokumen lama) → disimpan apa adanya; angka pertama = nomor urut, 4 angka terakhir = tahun
-// Model pemakai wajib punya kolom tahun, nomor_urut, nomor, dan method static susunNomor(int $urut, Carbon $tanggal).
+// Model pemakai wajib punya kolom tahun, nomor_urut, nomor, dan method static susunNomor(int $urut, Carbon $tanggal, array $data = []).
+// Hitungan bisa dipisah per kelompok (mis. arsip formulir per jenis) dengan menimpa lingkupNomor() (langkah 13.11).
 trait PunyaNomorTahunan
 {
     // Angka bulan (1–12) ke angka Romawi
@@ -19,6 +20,20 @@ trait PunyaNomorTahunan
     {
         // Daftar Romawi
         return ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$bulan];
+    }
+
+    // Kolom pemisah hitungan nomor (bawaan: satu hitungan per tahun untuk seluruh tabel)
+    protected static function lingkupNomor(array $data): array
+    {
+        // Tidak dipisah
+        return [];
+    }
+
+    // Nomor urut otomatis berikutnya (terbesar + 1 di tahun & lingkup itu, termasuk yang dihapus supaya tidak dipakai ulang)
+    protected static function urutBerikut(int $tahun, array $lingkup, ?int $kecualiId = null): int
+    {
+        // Terbesar + 1 (baris yang sedang dinomori ulang tidak ikut dihitung)
+        return (int) static::withTrashed()->where('tahun', $tahun)->where($lingkup)->when($kecualiId, fn ($q) => $q->whereKeyNot($kecualiId))->max('nomor_urut') + 1;
     }
 
     // Simpan baris baru bernomor. $nomorManual kosong = nomor otomatis berdasarkan $tanggal (bulan Romawi & tahun)
@@ -38,11 +53,11 @@ trait PunyaNomorTahunan
                 return static::buatBaris($data + ['nomor' => $nomor, 'nomor_urut' => static::urutDariNomor($nomor), 'tahun' => static::tahunDariNomor($nomor) ?? $tanggal->year]);
             }
 
-            // Nomor urut terbesar tahun itu (termasuk yang dihapus, nomor tidak dipakai ulang)
-            $urut = (int) static::withTrashed()->where('tahun', $tanggal->year)->max('nomor_urut') + 1;
+            // Nomor urut berikutnya di tahun (dan lingkup, mis. jenis formulir) itu
+            $urut = static::urutBerikut($tanggal->year, static::lingkupNomor($data));
 
             // Simpan dengan nomor otomatis
-            return static::buatBaris($data + ['nomor' => static::susunNomor($urut, $tanggal), 'nomor_urut' => $urut, 'tahun' => $tanggal->year]);
+            return static::buatBaris($data + ['nomor' => static::susunNomor($urut, $tanggal, $data), 'nomor_urut' => $urut, 'tahun' => $tanggal->year]);
         });
     }
 
@@ -56,6 +71,22 @@ trait PunyaNomorTahunan
 
         // Model tersimpan
         return $model;
+    }
+
+    // Beri nomor otomatis baru untuk baris yang SUDAH ada (mis. jenis / tahun diubah saat Ubah), lalu simpan
+    public function nomoriUlang(Carbon $tanggal): void
+    {
+        // Satu transaksi + kunci yang sama dengan simpanBernomor
+        DB::transaction(function () use ($tanggal) {
+            // Antre
+            DB::select('SELECT pg_advisory_xact_lock(?)', [crc32($this->getTable().'-nomor')]);
+            // Data baris ini (untuk lingkup & susunan nomor)
+            $data = $this->getAttributes();
+            // Nomor urut berikutnya
+            $urut = static::urutBerikut($tanggal->year, static::lingkupNomor($data), $this->getKey());
+            // Isi nomor baru lalu simpan
+            $this->forceFill(['nomor' => static::susunNomor($urut, $tanggal, $data), 'nomor_urut' => $urut, 'tahun' => $tanggal->year])->save();
+        });
     }
 
     // Perbarui nomor diketik saat Ubah (urut & tahun ikut dibaca ulang)

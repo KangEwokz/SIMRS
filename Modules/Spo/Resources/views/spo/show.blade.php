@@ -66,9 +66,9 @@
                         <dd class="mt-0.5">
                             @forelse ($spo->formulir as $f)
                                 <div>
-                                    {{-- Buka berkas formulir kalau ada & boleh --}}
-                                    @if ($f->file && auth()->user()->boleh('formulir', 'lihat'))
-                                        <a href="{{ route('formulir.berkas', $f) }}" target="_blank" rel="noopener" class="font-semibold text-aksen hover:underline">{{ $f->nama }}</a>
+                                    {{-- Unduh formulir kosong (Master Formulir) kalau ada berkas, boleh, dan bukan salinan riwayat --}}
+                                    @if ($f->exists && $f->file && auth()->user()->boleh('master_formulir', 'lihat'))
+                                        <a href="{{ route('master-formulir.unduh', $f) }}" class="font-semibold text-aksen hover:underline">{{ $f->nama }}</a>
                                     @else
                                         {{ $f->nama }}
                                     @endif

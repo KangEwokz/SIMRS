@@ -4,8 +4,10 @@
 // Dimuat dari routes/web.php. Controller-nya ada di Modules/Spo/Http/Controllers.
 // Hak akses per fungsi dijaga middleware "akses:spo,<fungsi>" / "akses:formulir,<fungsi>" (config/akses.php)
 
-// Controller formulir
+// Controller formulir (arsip formulir yang sudah diisi)
 use Modules\Spo\Http\Controllers\FormulirController;
+// Controller master formulir (formulir kosong untuk diunduh, langkah 13.11)
+use Modules\Spo\Http\Controllers\MasterFormulirController;
 // Controller SPO
 use Modules\Spo\Http\Controllers\SpoController;
 // Facade untuk mendaftarkan route
@@ -42,7 +44,22 @@ Route::middleware('auth')->group(function () {
     // Lihat versi lama (riwayat revisi): PDF sistem atau berkas
     Route::get('spo/{spo}/revisi/{revisi}', [SpoController::class, 'lihatRevisi'])->whereNumber('spo')->whereNumber('revisi')->name('spo.revisi.lihat')->middleware('akses:spo,lihat');
 
-    // Ekspor Excel register formulir
+    // ===== Master Formulir (langkah 13.11): formulir kosong milik IT =====
+    // /master-formulir: daftar, tambah, ubah (tanpa detail & tanpa hapus; diganti aktif/nonaktif)
+    Route::resource('master-formulir', MasterFormulirController::class)->except(['show', 'destroy'])->whereNumber('master_formulir')
+        // Daftar
+        ->middlewareFor('index', 'akses:master_formulir,lihat')
+        // Tambah
+        ->middlewareFor(['create', 'store'], 'akses:master_formulir,tambah')
+        // Ubah
+        ->middlewareFor(['edit', 'update'], 'akses:master_formulir,ubah');
+    // Aktifkan / nonaktifkan (= fungsi Hapus)
+    Route::patch('master-formulir/{master_formulir}/status', [MasterFormulirController::class, 'status'])->whereNumber('master_formulir')->name('master-formulir.status')->middleware('akses:master_formulir,hapus');
+    // Unduh formulir kosong
+    Route::get('master-formulir/{master_formulir}/unduh', [MasterFormulirController::class, 'unduh'])->whereNumber('master_formulir')->name('master-formulir.unduh')->middleware('akses:master_formulir,lihat');
+
+    // ===== Arsip Formulir (formulir yang sudah diisi & di-TTD user) =====
+    // Ekspor Excel arsip formulir
     Route::get('formulir/excel', [FormulirController::class, 'excel'])->name('formulir.excel')->middleware('akses:formulir,ekspor');
     // /formulir: daftar, tambah, ubah, hapus (tanpa halaman detail)
     Route::resource('formulir', FormulirController::class)->except('show')->whereNumber('formulir')

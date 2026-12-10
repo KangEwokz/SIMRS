@@ -39,7 +39,7 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 | 9 | Catatan Backup | Catatan backup harian + hasil test restore |
 | 10 | Jaringan | Monitoring MikroTik/server, Penyalahgunaan Internet, Log DNS, Voucher Hotspot, Pengaturan Agent |
 | 11 | Surat Keluar | Pengajuan anggaran, undangan, pemberitahuan, berita acara |
-| 12 | SPO & Formulir | Register SPO (buat di sistem / unggah lama) + revisi; register formulir |
+| 12 | SPO & Formulir | Register SPO (buat di sistem / unggah lama) + revisi; Master Formulir (formulir kosong IT, siap unduh) + arsip formulir yang sudah diisi & ditandatangani |
 | 13 | Laporan | Laporan per modul + Laporan Rekap IT |
 | 14 | Dashboard | Ringkasan semua modul |
 | 15 | Pengaturan | Master data, pengguna, grup, privilege, Identitas Aplikasi, Setting Parameter, Log Audit |
@@ -406,8 +406,10 @@ Daftar Surat Keluar punya kolom **Tindak lanjut** berisi posisi (Belum dikirim, 
 
 - Kosong di form = otomatis; diketik = nomor asli dokumen lama.
 - SPO: `001/SPO/<kode instansi>/<bulan Romawi saat disimpan>/<tahun>`.
-- Formulir: `FORM-<urut>/<kode instansi>/<bulan Romawi tanggal formulir>/<tahun>`.
-- Otomatis = nomor urut terbesar tahun itu + 1 (termasuk nomor lama yang diketik & yang dihapus), kembali ke 001 setiap 1 Januari.
+- Master Formulir (identitas jenis formulir, bukan nomor): `FORM-<angka>`, ditampilkan sebagai `…/FORM-<angka>/<kode instansi>/…/20…`. Angka diisi Admin, unik, dan **terkunci** setelah formulir itu punya arsip.
+- Arsip formulir (langkah 13.11): `<urut 3 digit>/FORM-<angka>/<kode instansi>/<bulan Romawi tanggal pembuatan>/<tahun>`, mis. `001/FORM-1/SIMRS/RSBH-II/XII/2026`. Nomor urut **per jenis formulir, per tahun**.
+- Otomatis = nomor urut terbesar tahun itu (untuk arsip: tahun + jenis itu) + 1 (termasuk nomor lama yang diketik & yang dihapus), kembali ke 001 setiap 1 Januari.
+- Arsip diubah: jenis atau tahun diganti → nomor urut baru di jenis / tahun yang baru; hanya bulan diganti → urut tetap, bulan Romawi menyesuaikan; nomor diketik manual tidak diubah sistem.
 
 ### 9.3 SPO buatan sistem
 
@@ -427,10 +429,17 @@ Daftar Surat Keluar punya kolom **Tindak lanjut** berisi posisi (Belum dikirim, 
 - Tabel **Riwayat revisi** dengan View versi lama.
 - Unggah scan ber-TTD (PDF/JPG/PNG ≤ 8 MB).
 
-### 9.6 Formulir
+### 9.6 Master Formulir (langkah 13.11)
 
-- Berkas diunggah (PDF/Word/Excel/gambar ≤ 20 MB, tanpa format baku), cari & filter tahun, kolom "Dipakai di SPO", View berkas, ekspor Excel.
-- Formulir yang masih jadi Form Terkait SPO **tidak bisa dihapus**.
+- Wadah formulir kosong milik IT (PDF/Word/Excel, batas ukuran = parameter `unggah_dokumen_mb`). Kolom: Kode + identitas, Nama formulir, jumlah arsip (klik = daftar arsip jenis itu), jumlah SPO pemakai, Status.
+- Aksi: **Unduh** (formulir kosong untuk diberikan ke user), **+ Arsipkan** (membuka form arsip dengan jenis terisi), Ubah, Nonaktifkan / Aktifkan. Tidak ada hapus; yang nonaktif tidak bisa dipilih untuk arsip / Form Terkait baru.
+- Form Terkait di SPO memilih dari Master Formulir; di detail SPO nama formulir bisa diklik untuk mengunduh formulir kosong.
+- Hak akses: Staf IT **lihat & unduh**; tambah, ubah, nonaktifkan = Administrator.
+
+### 9.7 Formulir (arsip yang sudah diisi & ditandatangani)
+
+- Isian: Jenis formulir (dari Master Formulir), Tanggal pembuatan (tidak boleh setelah hari ini), Unit pemohon, Nama pemohon, Perihal / keterangan, Nomor (kosong = otomatis), Scan wajib (PDF/JPG/PNG, batas = parameter `unggah_scan_mb`).
+- Daftar: cari nomor / pemohon / perihal, filter jenis, unit, tahun; View scan, Ubah, Hapus; ekspor Excel.
 
 ---
 

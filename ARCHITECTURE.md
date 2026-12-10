@@ -352,9 +352,11 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 
 **spo**: `kelompok_spo_id`, `tahun`, `nomor_urut`, `nomor` (unik di antara yang belum dihapus, tanpa beda huruf), `judul`, `tanggal_terbit` (kosong = konsep), `revisi`, `sumber` (`sistem`/`unggah`), 5 kolom isi (`pengertian`, `tujuan`, `kebijakan`, `prosedur`, `unit_terkait`), `ditetapkan_nama/jabatan`, `jumlah_halaman`, `file_dokumen`, `nama_file_dokumen`, `file_scan`, `scan_oleh`, `scan_at`, `created_by`, softDeletes
 
-**formulir**: `tahun`, `nomor_urut`, `nomor` (unik), `nama`, `tanggal`, `file`, `nama_file`, `keterangan`, `created_by`, softDeletes
+**master_formulir** (migration `2026_12_10_000003`, langkah 13.11): `kode_urut` (angka FORM-n, unik), `kode` (`FORM-n`, unik tanpa beda huruf), `nama`, `file`, `nama_file`, `keterangan`, `is_active`, `created_by`, softDeletes. Berkas di folder `master-formulir/`. Data `formulir` lama dipindah ke sini (id sama).
 
-**spo_formulir**: penghubung SPO ↔ formulir (Form Terkait)
+**formulir** (dibangun ulang di `2026_12_10_000003` sebagai arsip formulir terisi): `master_formulir_id`, `tahun`, `nomor_urut` (per jenis per tahun), `nomor` (unik tanpa beda huruf), `tanggal` (tanggal pembuatan), `unit_id`, `nama_pemohon`, `perihal`, `file` (scan, wajib), `nama_file`, `created_by`, softDeletes. Index (`master_formulir_id`, `tahun`, `nomor_urut`), `unit_id`, `tanggal`. Berkas di folder `formulir/`.
+
+**spo_formulir**: penghubung SPO ↔ master_formulir (Form Terkait), unik (`spo_id`, `master_formulir_id`)
 
 **spo_revisi**: `spo_id`, `revisi`, `data` (salinan versi lama, JSON), berkas & scan versi itu, `catatan` (alasan revisi), `created_by`
 
@@ -391,7 +393,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -427,7 +429,8 @@ dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, 
 | Voucher | Lihat, Tambah, Cetak |
 | Penyalahgunaan Internet | Lihat (menindak & membuka hanya Administrator) |
 | Pengaturan Agent | Lihat |
-| Surat keluar, SPO, Formulir | Semua kecuali Hapus |
+| Surat keluar, SPO, Formulir (arsip) | Semua kecuali Hapus |
+| Master Formulir | Lihat (termasuk unduh formulir kosong) |
 | Master data, Pengguna, Grup & Privilege, Setting Parameter, Log DNS, Log Audit | — (hanya Administrator) |
 
 Semua hak di atas bisa diubah di menu Pengaturan › Privilege.
