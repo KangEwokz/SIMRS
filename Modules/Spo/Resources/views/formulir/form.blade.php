@@ -4,7 +4,7 @@
     {{-- Judul berubah sesuai mode --}}
     <x-slot name="judul">{{ $formulir->exists ? 'Ubah arsip '.$formulir->nomor : 'Arsipkan formulir' }}</x-slot>
     {{-- Breadcrumb di atas judul --}}
-    <x-slot name="breadcrumb">Pekerjaan › Formulir</x-slot>
+    <x-slot name="breadcrumb">Pekerjaan › Arsip Formulir</x-slot>
 
     {{-- Kartu form --}}
     <x-kartu class="max-w-3xl sm:p-8">

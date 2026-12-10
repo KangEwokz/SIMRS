@@ -14,7 +14,7 @@
     </x-slot>
 
     {{-- Penjelasan alur singkat --}}
-    <p class="mb-4 text-sm text-teks-sekunder">Formulir kosong milik IT. User butuh formulir → <strong>Unduh</strong> di sini → user mengisi &amp; tanda tangan → scan, lalu simpan di menu <strong>Formulir</strong> (arsip) dengan nomor otomatis, mis. <span class="font-mono">001/FORM-1/…</span>.</p>
+    <p class="mb-4 text-sm text-teks-sekunder">Formulir kosong milik IT. User butuh formulir → <strong>Unduh</strong> di sini → user mengisi &amp; tanda tangan → scan, lalu simpan di menu <strong>Arsip Formulir</strong> dengan nomor otomatis, mis. <span class="font-mono">001/FORM-1/…</span>.</p>
 
     {{-- Kartu berisi filter, tabel, dan pagination --}}
     <x-kartu :padding="false">

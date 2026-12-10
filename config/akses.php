@@ -53,7 +53,7 @@ return [
         // Master Formulir (langkah 13.11): formulir kosong milik IT untuk diunduh
         'master_formulir' => ['label' => 'Master formulir', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['lihat' => 'termasuk unduh formulir kosong', 'hapus' => 'nonaktifkan']],
         // Formulir (langkah 12.1, jadi arsip sejak 13.11): formulir yang sudah diisi & di-TTD user (scan)
-        'formulir' => ['label' => 'Formulir (arsip)', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'buka scan', 'ekspor' => 'Excel arsip']],
+        'formulir' => ['label' => 'Arsip formulir', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'buka scan', 'ekspor' => 'Excel arsip']],
 
         // ===== Aset =====
         'asset' => ['label' => 'Asset IT', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'label kode', 'ubah' => 'termasuk status & mutasi']],

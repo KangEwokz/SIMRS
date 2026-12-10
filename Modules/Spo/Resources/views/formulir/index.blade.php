@@ -3,9 +3,9 @@
 @use('App\Support\Format')
 <x-app-layout>
     {{-- Judul besar di header --}}
-    <x-slot name="judul">Formulir</x-slot>
+    <x-slot name="judul">Arsip Formulir</x-slot>
     {{-- Breadcrumb di atas judul --}}
-    <x-slot name="breadcrumb">Pekerjaan › Formulir</x-slot>
+    <x-slot name="breadcrumb">Pekerjaan › Arsip Formulir</x-slot>
     {{-- Tombol aksi di kanan header --}}
     <x-slot name="aksi">
         {{-- Ke formulir kosong (unduh) --}}
