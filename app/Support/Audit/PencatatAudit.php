@@ -40,7 +40,7 @@ class PencatatAudit
     private const KOLOM_ABAIKAN = ['updated_at', 'created_at', 'remember_token'];
 
     // Kolom penanda data untuk keterangan (yang pertama ada dipakai)
-    private const KOLOM_IDENTITAS = ['no_reg', 'nomor', 'kode_asset', 'kode', 'name', 'nama', 'judul', 'perihal', 'nama_perangkat', 'alamat_ip', 'username', 'nama_file', 'tanggal'];
+    private const KOLOM_IDENTITAS = ['no_reg', 'nomor', 'kode_asset', 'kode', 'name', 'nama', 'nm_templat', 'judul', 'perihal', 'nama_perangkat', 'alamat_ip', 'username', 'nama_file', 'tanggal'];
 
     // Panjang maksimal nilai kolom di rincian perubahan (isi editor panjang dipotong)
     private const MAKS_NILAI = 300;

@@ -6,13 +6,17 @@
 @php
     // Hak akses tombol untuk komponen Alpine
     $izin = [
-        // Putus sesi sementara (monitoring,ubah)
-        'putus' => auth()->user()->boleh('monitoring', 'ubah'),
+        // Kirim Peringatan Pertama / tombol Peringatkan (monitoring,ubah)
+        'peringatkan' => auth()->user()->boleh('monitoring', 'ubah'),
         // Kunci layar & blokir (penyalahgunaan,tambah) — tercatat di menu Penyalahgunaan Internet
         'tindak' => auth()->user()->boleh('penyalahgunaan', 'tambah'),
     ];
-    // Alamat tindakan modul Penyalahgunaan
-    $urlTindakan = ['kunci' => route('penyalahgunaan.kunci'), 'blokir' => route('penyalahgunaan.blokir')];
+    // Alamat tindakan Monitoring (Peringatkan) & modul Penyalahgunaan (Kunci layar & Blokir — 0 perubahan)
+    $urlTindakan = [
+        'peringatkan' => route('monitoring.peringatkan'),
+        'kunci' => route('penyalahgunaan.kunci'),
+        'blokir' => route('penyalahgunaan.blokir'),
+    ];
     // Kelas tombol kecil putih
     $tombolKecil = 'inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-lg border border-garis-input bg-white px-3 text-[13px] font-semibold text-teks hover:bg-latar disabled:opacity-50';
     // Kelas tombol ikon di tabel
@@ -31,7 +35,7 @@
     <x-slot name="breadcrumb">Jaringan › Monitoring</x-slot>
 
     {{-- Seluruh isi dikendalikan komponen Alpine. Esc menutup pop-up --}}
-    <div x-data="monitoringJaringan(@js($perangkatJs), @js($izin), @js($kasusAktif), @js($urlTindakan))" @keydown.escape.window="tutupModal()" class="flex flex-col gap-6">
+    <div x-data="monitoringJaringan(@js($perangkatJs), @js($izin), @js($kasusAktif), @js($urlTindakan), @js($masterPengingat), @js($peringatanBulanIni))" @keydown.escape.window="tutupModal()" class="flex flex-col gap-6">
 
         {{-- Belum ada perangkat aktif --}}
         @if ($daftar->isEmpty())
@@ -86,9 +90,9 @@
                 {{-- Label --}}
                 <p class="text-[13px] text-teks-sekunder">Pengguna terhubung</p>
                 {{-- Angka --}}
-                <p class="mt-2 text-2xl font-bold tabular-nums" x-text="mikrotikOnline.length ? (totalHotspot + totalDhcp) + ' perangkat' : '—'"></p>
+                <p class="mt-2 text-2xl font-bold tabular-nums" x-text="mikrotikOnline.length ? (totalHotspot + totalArp) + ' perangkat' : '—'"></p>
                 {{-- Keterangan --}}
-                <p class="mt-1 text-[13px] text-teks-sekunder" x-text="'Hotspot ' + totalHotspot + ' · LAN ' + totalDhcp"></p>
+                <p class="mt-1 text-[13px] text-teks-sekunder" x-text="'Hotspot ' + totalHotspot + ' · LAN (ARP) ' + totalArp"></p>
             </div>
             {{-- CPU MikroTik --}}
             <div class="kartu-3d rounded-xl border border-garis bg-white p-5">
@@ -269,60 +273,153 @@
                                             </button>
                                         </template>
                                     </div>
-                                    {{-- Kontrol: jumlah baris + cari --}}
+                                    {{-- Kontrol: jumlah baris, filter interface (tab LAN ARP), + cari --}}
                                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                                        {{-- Jumlah baris --}}
-                                        <label class="flex items-center gap-2 text-teks-sekunder">Tampil
-                                            <select class="h-9 rounded-lg border-garis-input py-0 text-[13px]" x-model="stTabel(p.id).per" @change="stTabel(p.id).hal = 1"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="semua">Semua</option></select>
-                                        </label>
+                                        {{-- Kiri: jumlah baris + filter interface ARP --}}
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            {{-- Jumlah baris --}}
+                                            <label class="flex items-center gap-2 text-teks-sekunder">Tampil
+                                                <select class="h-9 rounded-lg border-garis-input py-0 text-[13px]" x-model="stTabel(p.id).per" @change="stTabel(p.id).hal = 1"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="semua">Semua</option></select>
+                                            </label>
+                                            {{-- Filter interface khusus Tab LAN (ARP) --}}
+                                            <label x-show="tabel[p.id].tab !== 'hotspot' && interfaceArp(p.id).length > 0" class="flex items-center gap-2 text-teks-sekunder">Interface
+                                                <select class="h-9 rounded-lg border-garis-input py-0 text-[13px]" x-model="tabel[p.id].arp.iface" @change="tabel[p.id].arp.hal = 1" aria-label="Filter interface ARP">
+                                                    {{-- Semua interface --}}
+                                                    <option value="">Semua interface</option>
+                                                    {{-- Setiap interface di tabel ARP --}}
+                                                    <template x-for="iface in interfaceArp(p.id)" :key="iface"><option :value="iface" x-text="iface" :selected="iface === tabel[p.id].arp.iface"></option></template>
+                                                </select>
+                                            </label>
+                                            {{-- Pilihan urutan A–Z / Z–A khusus Tab LAN (ARP) --}}
+                                            <label x-show="tabel[p.id].tab !== 'hotspot'" class="flex items-center gap-2 text-teks-sekunder">Urutkan
+                                                <select class="h-9 rounded-lg border-garis-input py-0 text-[13px]" x-model="tabel[p.id].arp.urut" @change="tabel[p.id].arp.hal = 1" aria-label="Urutkan tabel ARP">
+                                                    {{-- Urut IP Address --}}
+                                                    <option value="ip:asc">IP Address (A–Z)</option>
+                                                    <option value="ip:desc">IP Address (Z–A)</option>
+                                                    {{-- Urut Comment --}}
+                                                    <option value="komentar:asc">Comment (A–Z)</option>
+                                                    <option value="komentar:desc">Comment (Z–A)</option>
+                                                    {{-- Urut Interface --}}
+                                                    <option value="interface:asc">Interface (A–Z)</option>
+                                                    <option value="interface:desc">Interface (Z–A)</option>
+                                                    {{-- Urut MAC Address --}}
+                                                    <option value="mac:asc">MAC Address (A–Z)</option>
+                                                    <option value="mac:desc">MAC Address (Z–A)</option>
+                                                    {{-- Urutan asli MikroTik --}}
+                                                    <option value="asli:asc">Asli MikroTik</option>
+                                                </select>
+                                            </label>
+                                        </div>
                                         {{-- Cari --}}
-                                        <input type="search" class="h-9 w-full rounded-lg border-garis-input text-[13px] sm:w-56" placeholder="Cari IP / nama / MAC…" x-model="stTabel(p.id).cari" @input="stTabel(p.id).hal = 1" aria-label="Cari pengguna">
+                                        <input type="search" class="h-9 w-full rounded-lg border-garis-input text-[13px] sm:w-56" :placeholder="tabel[p.id].tab === 'hotspot' ? 'Cari user / IP / MAC…' : 'Cari IP / MAC / interface / comment…'" x-model="stTabel(p.id).cari" @input="stTabel(p.id).hal = 1" aria-label="Cari pengguna">
                                     </div>
-                                    {{-- Tabel pengguna --}}
+                                    {{-- Tabel pengguna (dipisah antara Hotspot dan LAN ARP supaya kolom rapi sesuai data MikroTik) --}}
                                     <div class="geser-samping">
-                                        <table class="w-full min-w-[720px] text-[13px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
-                                            {{-- Judul kolom (hotspot berbeda dengan DHCP) --}}
-                                            <thead class="text-left text-xs uppercase text-teks-sekunder">
-                                                <tr x-show="tabel[p.id].tab === 'hotspot'"><th class="py-2">User</th><th>IP</th><th>MAC</th><th>Uptime</th><th>Upload</th><th>Download</th><th>Total</th><th class="text-right">Aksi</th></tr>
-                                                <tr x-show="tabel[p.id].tab !== 'hotspot'"><th class="py-2">Nama perangkat</th><th>IP</th><th>MAC</th><th>Server DHCP</th><th>Terakhir aktif</th><th class="text-right" colspan="3">Aksi</th></tr>
-                                            </thead>
-                                            {{-- Baris --}}
-                                            <tbody>
-                                                <template x-for="(b, n) in barisPengguna(p.id).baris" :key="n">
-                                                    <tr class="border-t border-garis-tipis">
-                                                        {{-- Nama / user --}}
-                                                        <td class="max-w-[240px] truncate py-2 font-semibold" :title="b.user || b.nama"><span x-text="b.user || b.nama"></span><template x-if="statusIp(b.ip)"><span class="ml-1.5 inline-flex gap-1 align-middle"><span x-show="statusIp(b.ip).kunci" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">terkunci</span><span x-show="statusIp(b.ip).blokir" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">diblokir</span></span></template></td>
-                                                        {{-- IP --}}
-                                                        <td class="font-mono text-teks-sekunder" x-text="b.ip"></td>
-                                                        {{-- MAC --}}
-                                                        <td class="font-mono text-xs text-teks-sekunder" x-text="b.mac"></td>
-                                                        {{-- Uptime / server --}}
-                                                        <td class="text-teks-sekunder" x-text="tabel[p.id].tab === 'hotspot' ? b.uptime : b.server"></td>
-                                                        {{-- Upload / terakhir --}}
-                                                        <td class="font-mono" :class="tabel[p.id].tab === 'hotspot' ? 'text-dikerjakan' : 'text-teks-sekunder'" x-text="tabel[p.id].tab === 'hotspot' ? b.upload : b.terakhir"></td>
-                                                        {{-- Download (hotspot) --}}
-                                                        <td class="font-mono text-selesai" x-text="tabel[p.id].tab === 'hotspot' ? b.download : ''"></td>
-                                                        {{-- Total (hotspot) --}}
-                                                        <td class="font-mono font-bold" x-text="tabel[p.id].tab === 'hotspot' ? b.total : ''"></td>
-                                                        {{-- Aksi --}}
-                                                        <td class="whitespace-nowrap text-right">
-                                                            <div class="inline-flex gap-1.5">
-                                                                {{-- Cek website --}}
-                                                                <button type="button" @click="cekAktivitas(p, b.ip)" class="{{ $tombolIkon }}" title="Cek website yang dibuka"><x-ikon nama="globe" class="size-4" /><span class="sr-only">Cek website</span></button>
-                                                                {{-- Peringatan layar --}}
-                                                                <button type="button" x-show="izin.tindak" @click="formPeringatan(p, b.ip)" class="{{ $tombolIkon }} text-dikerjakan" title="Kunci layar PC"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Kunci layar</span></button>
-                                                                {{-- Putus sesi --}}
-                                                                <button type="button" x-show="izin.putus" @click="konfirmasiPutus(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Putus sesi sementara"><x-ikon nama="putus" class="size-4" /><span class="sr-only">Putus sesi</span></button>
-                                                                {{-- Blokir --}}
-                                                                <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
-                                                            </div>
-                                                        </td>
+                                        {{-- Tabel Hotspot aktif --}}
+                                        <template x-if="tabel[p.id].tab === 'hotspot'">
+                                            <table class="w-full min-w-[720px] text-[13px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
+                                                {{-- Judul kolom Hotspot (kolom penanda Peringatan Pertama di posisi paling terakhir) --}}
+                                                <thead class="text-left text-xs uppercase text-teks-sekunder">
+                                                    <tr><th class="py-2">User</th><th>IP</th><th>MAC</th><th>Uptime</th><th>Upload</th><th>Download</th><th>Total</th><th class="text-right">Aksi</th><th>Status peringatan</th></tr>
+                                                </thead>
+                                                {{-- Baris Hotspot --}}
+                                                <tbody>
+                                                    <template x-for="(b, n) in barisPengguna(p.id).baris" :key="n">
+                                                        <tr class="border-t border-garis-tipis">
+                                                            {{-- User + penanda terkunci/diblokir --}}
+                                                            <td class="max-w-[240px] truncate py-2 font-semibold" :title="b.user"><span x-text="b.user"></span><template x-if="statusIp(b.ip)"><span class="ml-1.5 inline-flex gap-1 align-middle"><span x-show="statusIp(b.ip).kunci" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">terkunci</span><span x-show="statusIp(b.ip).blokir" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">diblokir</span></span></template></td>
+                                                            {{-- IP --}}
+                                                            <td class="font-mono text-teks-sekunder" x-text="b.ip"></td>
+                                                            {{-- MAC --}}
+                                                            <td class="font-mono text-xs text-teks-sekunder" x-text="b.mac"></td>
+                                                            {{-- Uptime --}}
+                                                            <td class="text-teks-sekunder" x-text="b.uptime"></td>
+                                                            {{-- Upload --}}
+                                                            <td class="font-mono text-dikerjakan" x-text="b.upload"></td>
+                                                            {{-- Download --}}
+                                                            <td class="font-mono text-selesai" x-text="b.download"></td>
+                                                            {{-- Total --}}
+                                                            <td class="font-mono font-bold" x-text="b.total"></td>
+                                                            {{-- Aksi --}}
+                                                            <td class="whitespace-nowrap text-right">
+                                                                <div class="inline-flex gap-1.5">
+                                                                    {{-- Cek website --}}
+                                                                    <button type="button" @click="cekAktivitas(p, b.ip)" class="{{ $tombolIkon }}" title="Cek website yang dibuka"><x-ikon nama="globe" class="size-4" /><span class="sr-only">Cek website</span></button>
+                                                                    {{-- Peringatan layar --}}
+                                                                    <button type="button" x-show="izin.tindak" @click="formPeringatan(p, b.ip)" class="{{ $tombolIkon }} text-dikerjakan" title="Kunci layar PC"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Kunci layar</span></button>
+                                                                    {{-- Peringatkan (Peringatan Pertama — menggantikan Putus sesi) --}}
+                                                                    <button type="button" x-show="izin.peringatkan" @click="formPeringatanPertama(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Peringatkan (Peringatan Pertama)"><x-ikon nama="peringatan" class="size-4" /><span class="sr-only">Peringatkan</span></button>
+                                                                    {{-- Blokir --}}
+                                                                    <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
+                                                                </div>
+                                                            </td>
+                                                            {{-- Kolom paling terakhir: status Peringatan Pertama bulan berjalan (kosong jika belum pernah) --}}
+                                                            <td class="whitespace-nowrap">
+                                                                <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                    {{-- Kosong --}}
+                                                    <tr x-show="! barisPengguna(p.id).total"><td colspan="9" class="py-6 text-center text-teks-sekunder">Tidak ada data yang cocok.</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </template>
+                                        {{-- Tabel LAN dari ARP MikroTik (IP Address, MAC Address, Interface, Comment) --}}
+                                        <template x-if="tabel[p.id].tab !== 'hotspot'">
+                                            <table class="w-full min-w-[640px] text-[13px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
+                                                {{-- Judul kolom ARP sesuai MikroTik (bisa diklik untuk urut A–Z / Z–A) --}}
+                                                <thead class="text-left text-xs uppercase text-teks-sekunder">
+                                                    <tr>
+                                                        {{-- Urut IP Address --}}
+                                                        <th class="py-2"><button type="button" @click="ubahUrutArp(p.id, 'ip')" class="inline-flex items-center gap-1 uppercase hover:text-teks" title="Urutkan IP Address A–Z / Z–A"><span>IP Address</span><span class="font-mono" x-text="ikonUrutArp(p.id, 'ip')"></span></button></th>
+                                                        {{-- Urut MAC Address --}}
+                                                        <th><button type="button" @click="ubahUrutArp(p.id, 'mac')" class="inline-flex items-center gap-1 uppercase hover:text-teks" title="Urutkan MAC Address A–Z / Z–A"><span>MAC Address</span><span class="font-mono" x-text="ikonUrutArp(p.id, 'mac')"></span></button></th>
+                                                        {{-- Urut Interface --}}
+                                                        <th><button type="button" @click="ubahUrutArp(p.id, 'interface')" class="inline-flex items-center gap-1 uppercase hover:text-teks" title="Urutkan Interface A–Z / Z–A"><span>Interface</span><span class="font-mono" x-text="ikonUrutArp(p.id, 'interface')"></span></button></th>
+                                                        {{-- Urut Comment --}}
+                                                        <th><button type="button" @click="ubahUrutArp(p.id, 'komentar')" class="inline-flex items-center gap-1 uppercase hover:text-teks" title="Urutkan Comment A–Z / Z–A"><span>Comment</span><span class="font-mono" x-text="ikonUrutArp(p.id, 'komentar')"></span></button></th>
+                                                        {{-- Kolom aksi --}}
+                                                        <th class="text-right">Aksi</th>
+                                                        {{-- Kolom paling terakhir: penanda Peringatan Pertama bulan berjalan --}}
+                                                        <th>Status peringatan</th>
                                                     </tr>
-                                                </template>
-                                                {{-- Kosong --}}
-                                                <tr x-show="! barisPengguna(p.id).total"><td colspan="8" class="py-6 text-center text-teks-sekunder">Tidak ada data yang cocok.</td></tr>
-                                            </tbody>
-                                        </table>
+                                                </thead>
+                                                {{-- Baris ARP --}}
+                                                <tbody>
+                                                    <template x-for="(b, n) in barisPengguna(p.id).baris" :key="n">
+                                                        <tr class="border-t border-garis-tipis">
+                                                            {{-- IP Address + penanda terkunci/diblokir --}}
+                                                            <td class="py-2 font-mono font-semibold"><span x-text="b.ip"></span><template x-if="statusIp(b.ip)"><span class="ml-1.5 inline-flex gap-1 align-middle"><span x-show="statusIp(b.ip).kunci" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">terkunci</span><span x-show="statusIp(b.ip).blokir" class="rounded-full bg-rusak-latar px-1.5 py-0.5 text-[10px] font-bold uppercase text-rusak">diblokir</span></span></template></td>
+                                                            {{-- MAC Address --}}
+                                                            <td class="font-mono text-xs text-teks-sekunder" x-text="b.mac"></td>
+                                                            {{-- Interface --}}
+                                                            <td class="font-mono text-teks-sekunder" x-text="b.interface"></td>
+                                                            {{-- Comment --}}
+                                                            <td class="max-w-[240px] truncate" :class="b.komentar !== '-' ? 'font-semibold text-teks' : 'text-teks-sekunder'" :title="b.komentar" x-text="b.komentar"></td>
+                                                            {{-- Aksi --}}
+                                                            <td class="whitespace-nowrap text-right">
+                                                                <div class="inline-flex gap-1.5">
+                                                                    {{-- Cek website --}}
+                                                                    <button type="button" @click="cekAktivitas(p, b.ip)" class="{{ $tombolIkon }}" title="Cek website yang dibuka"><x-ikon nama="globe" class="size-4" /><span class="sr-only">Cek website</span></button>
+                                                                    {{-- Peringatan layar --}}
+                                                                    <button type="button" x-show="izin.tindak" @click="formPeringatan(p, b.ip)" class="{{ $tombolIkon }} text-dikerjakan" title="Kunci layar PC"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Kunci layar</span></button>
+                                                                    {{-- Peringatkan (Peringatan Pertama — menggantikan Putus sesi) --}}
+                                                                    <button type="button" x-show="izin.peringatkan" @click="formPeringatanPertama(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Peringatkan (Peringatan Pertama)"><x-ikon nama="peringatan" class="size-4" /><span class="sr-only">Peringatkan</span></button>
+                                                                    {{-- Blokir --}}
+                                                                    <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
+                                                                </div>
+                                                            </td>
+                                                            {{-- Kolom paling terakhir: status Peringatan Pertama bulan berjalan (kosong jika belum pernah) --}}
+                                                            <td class="whitespace-nowrap">
+                                                                <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                    {{-- Kosong --}}
+                                                    <tr x-show="! barisPengguna(p.id).total"><td colspan="6" class="py-6 text-center text-teks-sekunder">Tidak ada data yang cocok.</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </template>
                                     </div>
                                     {{-- Info + nomor halaman --}}
                                     <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-teks-sekunder">
@@ -370,8 +467,8 @@
                                             {{-- Tabel torch --}}
                                             <div class="geser-samping">
                                                 <table class="w-full min-w-[640px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
-                                                    {{-- Judul kolom --}}
-                                                    <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-2">Nama / user</th><th>IP</th><th>MAC</th><th>Upload (TX)</th><th>Download (RX)</th><th class="text-right">Aksi</th></tr></thead>
+                                                    {{-- Judul kolom (kolom penanda Peringatan Pertama di posisi paling terakhir) --}}
+                                                    <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-2">Nama / user</th><th>IP</th><th>MAC</th><th>Upload (TX)</th><th>Download (RX)</th><th class="text-right">Aksi</th><th>Status peringatan</th></tr></thead>
                                                     {{-- Baris --}}
                                                     <tbody>
                                                         <template x-for="(b, n) in barisTorch(p.id).baris" :key="n">
@@ -393,16 +490,20 @@
                                                                         <button type="button" @click="cekAktivitas(p, b.ip)" class="{{ $tombolIkon }}" title="Cek website"><x-ikon nama="globe" class="size-4" /><span class="sr-only">Cek website</span></button>
                                                                         {{-- Peringatan --}}
                                                                         <button type="button" x-show="izin.tindak" @click="formPeringatan(p, b.ip)" class="{{ $tombolIkon }} text-dikerjakan" title="Kunci layar PC"><x-ikon nama="lonceng" class="size-4" /><span class="sr-only">Kunci layar</span></button>
-                                                                        {{-- Putus --}}
-                                                                        <button type="button" x-show="izin.putus" @click="konfirmasiPutus(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Putus sesi"><x-ikon nama="putus" class="size-4" /><span class="sr-only">Putus sesi</span></button>
+                                                                        {{-- Peringatkan (Peringatan Pertama — menggantikan Putus sesi) --}}
+                                                                        <button type="button" x-show="izin.peringatkan" @click="formPeringatanPertama(p, b.ip)" class="{{ $tombolIkon }} text-antri" title="Peringatkan (Peringatan Pertama)"><x-ikon nama="peringatan" class="size-4" /><span class="sr-only">Peringatkan</span></button>
                                                                         {{-- Blokir --}}
                                                                         <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
                                                                     </div>
                                                                 </td>
+                                                                {{-- Kolom paling terakhir: status Peringatan Pertama bulan berjalan (kosong jika belum pernah) --}}
+                                                                <td class="whitespace-nowrap">
+                                                                    <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
+                                                                </td>
                                                             </tr>
                                                         </template>
                                                         {{-- Kosong --}}
-                                                        <tr x-show="! barisTorch(p.id).total"><td colspan="6" class="py-6 text-center text-teks-sekunder">Tidak ada trafik yang cocok.</td></tr>
+                                                        <tr x-show="! barisTorch(p.id).total"><td colspan="7" class="py-6 text-center text-teks-sekunder">Tidak ada trafik yang cocok.</td></tr>
                                                     </tbody>
                                                 </table>
                                             </div>
@@ -584,25 +685,51 @@
                                 <button type="button" @click="cekAktivitas(modal.p, modal.ip)" class="{{ $tombolKecil }}"><x-ikon nama="muat-ulang" class="size-4" /> Cek ulang</button>
                                 {{-- Peringatan --}}
                                 <button type="button" x-show="izin.tindak" @click="formPeringatan(modal.p, modal.ip)" class="{{ $tombolKecil }}"><x-ikon nama="lonceng" class="size-4" /> Kunci layar</button>
-                                {{-- Putus --}}
-                                <button type="button" x-show="izin.putus" @click="konfirmasiPutus(modal.p, modal.ip)" class="{{ $tombolKecil }} text-antri"><x-ikon nama="putus" class="size-4" /> Putus sesi</button>
+                                {{-- Peringatkan (Peringatan Pertama — menggantikan Putus sesi) --}}
+                                <button type="button" x-show="izin.peringatkan" @click="formPeringatanPertama(modal.p, modal.ip)" class="{{ $tombolKecil }} text-antri"><x-ikon nama="peringatan" class="size-4" /> Peringatkan</button>
                                 {{-- Blokir --}}
                                 <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(modal.p, modal.ip)" class="{{ $tombolKecil }} text-rusak"><x-ikon nama="blokir" class="size-4" /> Blokir</button>
                             </div>
                         </div>
                     </template>
 
-                    {{-- Konfirmasi putus sesi --}}
-                    <template x-if="modal?.jenis === 'putus'">
-                        <div class="space-y-3">
-                            {{-- Pertanyaan --}}
-                            <p>Putuskan sesi aktif IP <strong x-text="modal.ip"></strong> (<span x-text="modal.info.nama"></span>) sebagai peringatan, tanpa blokir permanen?</p>
-                            {{-- Catatan --}}
-                            <p class="rounded-lg bg-antri-latar px-3 py-2 text-antri">Koneksi perangkat langsung terputus. Pengguna masih bisa terhubung lagi kalau login ulang.</p>
-                            {{-- Tombol --}}
+                    {{-- Form Peringatan Pertama (tombol Peringatkan — terpisah total dari Kunci Layar & Penyalahgunaan) --}}
+                    <template x-if="modal?.jenis === 'peringatan_pertama'">
+                        <div class="space-y-4">
+                            {{-- Tujuan --}}
+                            <p class="text-teks-sekunder">Tujuan: <strong class="text-teks" x-text="modal.info.nama"></strong> (<span class="font-mono" x-text="modal.ip"></span>) · MAC <span class="font-mono" x-text="modal.info.mac"></span></p>
+                            {{-- Info jika IP sudah pernah diperingatkan pada bulan berjalan --}}
+                            <p x-show="teksPeringatanBulanIni(modal.ip)" class="rounded-lg bg-antri-latar px-3 py-2 text-[13px] text-antri">
+                                <strong x-text="teksPeringatanBulanIni(modal.ip)"></strong> pada bulan berjalan ini.
+                            </p>
+                            {{-- Pilihan templat dari Pengaturan › Master Data › Master Pengingat (bawaan otomatis terisi Default) --}}
+                            <label class="block"><span class="text-[13px] text-teks-sekunder">Templat Master Pengingat</span>
+                                <select class="mt-1 h-11 w-full rounded-[10px] border-garis-input text-sm" x-model="modal.form.master_pengingat_id" @change="pilihTemplatPengingat($event.target.value)">
+                                    {{-- Pilihan tiap templat aktif (:selected memastikan opsi Default langsung terpilih di Alpine x-for) --}}
+                                    <template x-for="tpl in masterPengingat" :key="tpl.id">
+                                        <option :value="String(tpl.id)" :selected="String(tpl.id) === String(modal.form.master_pengingat_id)" x-text="tpl.judul + ' — ' + tpl.durasi_detik + ' dtk' + (tpl.is_default ? ' (Default)' : '')"></option>
+                                    </template>
+                                </select>
+                            </label>
+                            {{-- Judul & durasi tampil (detik) --}}
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                {{-- Judul header --}}
+                                <label class="block"><span class="text-[13px] text-teks-sekunder">Judul peringatan</span><input type="text" x-model="modal.form.judul" maxlength="150" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
+                                {{-- Durasi dalam detik --}}
+                                <label class="block"><span class="text-[13px] text-teks-sekunder">Durasi tampil (detik)</span><input type="number" x-model.number="modal.form.durasi_detik" min="5" max="3600" step="1" class="mt-1 h-11 w-full rounded-[10px] border-garis-input tabular-nums"></label>
+                            </div>
+                            {{-- Narasi peringatan --}}
+                            <label class="block"><span class="text-[13px] text-teks-sekunder">Narasi peringatan</span><textarea x-model="modal.form.pesan" rows="3" maxlength="2000" class="mt-1 w-full rounded-[10px] border-garis-input text-sm"></textarea></label>
+                            {{-- Temuan URL (terisi otomatis dari Cek website bila sebelumnya dibuka) --}}
+                            <label class="block"><span class="text-[13px] text-teks-sekunder">Temuan (URL / situs yang diakses)</span><input type="text" x-model="modal.form.temuan" maxlength="1000" placeholder="mis. youtube.com, tiktok.com" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
+                            {{-- Catatan perilaku Peringatan Pertama --}}
+                            <p class="rounded-lg bg-aksen-tint px-3 py-2 text-[13px] text-aksen-hover">Layar PC menampilkan <strong>PERINGATAN PERTAMA</strong> (tema CLI hitam-hijau) dengan hitung mundur. Tidak bisa ditutup sebelum waktu habis dan otomatis tertutup saat selesai. Tercatat di <strong>Laporan Peringatan Pertama</strong> (terpisah dari Modul Penyalahgunaan).</p>
+                            {{-- Tombol kirim & batal --}}
                             <div class="flex justify-end gap-2" x-show="! modal.pesan">
+                                {{-- Batal --}}
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
-                                <x-primary-button type="button" @click="putus()" x-bind:disabled="modal.memuat" class="bg-antri hover:bg-antri/90"><span x-text="modal.memuat ? 'Memutus…' : 'Ya, putus sesi'">Ya, putus sesi</span></x-primary-button>
+                                {{-- Kirim peringatan pertama --}}
+                                <x-primary-button type="button" @click="kirimPeringatanPertama()" x-bind:disabled="modal.memuat === true" class="bg-antri hover:bg-antri/90"><x-ikon nama="peringatan" class="size-4" /><span x-text="modal.memuat ? 'Mengirim…' : 'Kirim peringatan pertama'">Kirim peringatan pertama</span></x-primary-button>
                             </div>
                         </div>
                     </template>
@@ -648,13 +775,15 @@
                             <p class="text-teks-sekunder">Tujuan: <strong class="text-teks" x-text="modal.info.nama"></strong> (<span class="font-mono" x-text="modal.ip"></span>) · MAC <span class="font-mono" x-text="modal.info.mac"></span></p>
                             {{-- Sudah terkunci --}}
                             <p x-show="statusIp(modal.ip)?.kunci" class="rounded-lg bg-antri-latar px-3 py-2 text-antri">Layar IP ini sedang terkunci. Buka lewat menu Penyalahgunaan Internet.</p>
-                            {{-- Templat cepat --}}
+                            {{-- Templat cepat (diambil dinamis dari Pengaturan › Master Data › Templat kunci layar) --}}
                             <label class="block"><span class="text-[13px] text-teks-sekunder">Templat cepat</span>
                                 <select class="mt-1 h-11 w-full rounded-[10px] border-garis-input text-sm" @change="if ($event.target.value) modal.form.pesan = $event.target.value">
+                                    {{-- Pilihan kosong --}}
                                     <option value="">— Pilih templat atau ketik manual —</option>
-                                    <option value="Aktivitas browsing tidak wajar terdeteksi di komputer Anda. Harap segera lapor atau telepon Tim IT untuk membuka kembali layar ini.">Browsing tidak wajar</option>
-                                    <option value="Penggunaan bandwidth di komputer Anda terdeteksi sangat tinggi dan mengganggu layanan SIMRS. Harap hubungi Tim IT.">Bandwidth tinggi</option>
-                                    <option value="Komputer Anda sedang dalam pemeriksaan jaringan oleh Tim IT RSBH. Mohon hubungi Ext. IT.">Pemeriksaan jaringan IT</option>
+                                    {{-- Satu pilihan per templat aktif dari Master Data › Templat kunci layar --}}
+                                    @foreach ($templatKunciLayar as $tpl)
+                                        <option value="{{ $tpl['nm_templat'] }}">{{ $tpl['nm_templat'] }}</option>
+                                    @endforeach
                                 </select>
                             </label>
                             {{-- Judul --}}

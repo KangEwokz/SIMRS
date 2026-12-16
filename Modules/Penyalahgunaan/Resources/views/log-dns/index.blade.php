@@ -1,6 +1,6 @@
 {{-- Halaman Log DNS (4 Des 2026): isi file log DNS harian hasil syslog MikroTik (hari ini + kemarin),
-     dibaca langsung dari file tanpa database, dengan filter tanggal, jam awal–akhir, IP, cari domain, hanya berisiko.
-     Variabel: $daftar (paginator baris), $adaBerkas, $terpotong, $penerimaHidup, $pilihanTanggal, $filter --}}
+     dibaca langsung dari file tanpa database, dengan filter tanggal, jam awal–akhir, segmen, nama perangkat, IP, cari domain, hanya berisiko.
+     Variabel: $daftar (paginator baris), $petaPerangkat (IP => nama perangkat), $adaBerkas, $terpotong, $penerimaHidup, $pilihanTanggal, $pilihanSegmen, $pilihanPerangkat, $filter --}}
 <x-app-layout>
     {{-- Judul --}}
     <x-slot name="judul">Log DNS</x-slot>
@@ -38,10 +38,12 @@
                 'pilihanTanggal' => collect($pilihanTanggal)->mapWithKeys(fn ($label, $nilai) => [$nilai => $label.' ('.\Illuminate\Support\Carbon::parse($nilai)->translatedFormat('j M').')'])->all(),
                 // Nilai terpakai
                 'filter' => $filter,
-                // Ada kolom Segmen + IP
+                // Ada kolom Segmen + Nama perangkat + IP
                 'tampilIp' => true,
                 // Pilihan segmen jaringan
                 'pilihanSegmen' => $pilihanSegmen,
+                // Pilihan nama perangkat dari Master IP per Unit
+                'pilihanPerangkat' => $pilihanPerangkat,
                 // Tujuan form = halaman ini
                 'aksi' => route('log-dns.index'),
             ])
@@ -73,6 +75,8 @@
                 <th>Jam</th>
                 {{-- IP --}}
                 <th>IP PC</th>
+                {{-- Nama perangkat (dari Master IP per Unit) --}}
+                <th>Nama perangkat</th>
                 {{-- Domain --}}
                 <th>Domain diminta</th>
                 {{-- Platform --}}
@@ -87,6 +91,16 @@
                     <td class="whitespace-nowrap font-mono tabular-nums">{{ substr($b['waktu'], 11, 8) }}</td>
                     {{-- IP (klik = saring IP ini) --}}
                     <td class="whitespace-nowrap font-mono"><a href="{{ request()->fullUrlWithQuery(['ip' => $b['ip'], 'page' => null]) }}" class="text-aksen hover:underline" title="Saring IP ini">{{ $b['ip'] }}</a></td>
+                    {{-- Nama perangkat dari Master IP per Unit (kosong jika belum terdaftar) --}}
+                    <td class="whitespace-nowrap">
+                        @if (isset($petaPerangkat[$b['ip']]))
+                            {{-- Nama perangkat terdaftar --}}
+                            {{ $petaPerangkat[$b['ip']] }}
+                        @else
+                            {{-- Belum terdaftar di Master IP per Unit --}}
+                            <span class="text-teks-sekunder">—</span>
+                        @endif
+                    </td>
                     {{-- Domain --}}
                     <td class="font-mono text-[13px] break-all">{{ $b['domain'] }}</td>
                     {{-- Platform (badge kalau cocok kamus) --}}
@@ -101,7 +115,7 @@
             @empty
                 {{-- Kosong --}}
                 <tr>
-                    <td colspan="5" class="py-10 text-center text-teks-sekunder">
+                    <td colspan="6" class="py-10 text-center text-teks-sekunder">
                         {{ $adaBerkas ? 'Tidak ada permintaan DNS yang cocok dengan filter ini.' : 'Belum ada file log untuk tanggal ini.' }}
                     </td>
                 </tr>

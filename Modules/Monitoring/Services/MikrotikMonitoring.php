@@ -100,24 +100,26 @@ class MikrotikMonitoring
                 'jumlah_hotspot' => count($hotspot),
                 // Daftar user hotspot
                 'hotspot' => $hotspot,
-                // Jumlah client DHCP
+                // Jumlah client DHCP (tetap disimpan untuk referensi nama IP)
                 'jumlah_dhcp' => count($dhcp),
                 // Daftar client DHCP
                 'dhcp' => $dhcp,
-                // Tabel ARP
+                // Jumlah perangkat LAN dari tabel ARP
+                'jumlah_arp' => count($arp),
+                // Tabel ARP (IP, MAC, interface, comment)
                 'arp' => $arp,
                 // Nama perangkat per IP
                 'label_ip' => (object) $labelIp,
             ],
             // Kalimat untuk orang awam
-            'ringkasan' => $this->ringkasan($cpu, $uptime, $interface, $hotspot, $dhcp),
+            'ringkasan' => $this->ringkasan($cpu, $uptime, $interface, $hotspot, $arp),
             // Keluaran mentah (untuk tombol "Detail teknis")
             'mentah' => $hasil['keluaran'],
         ];
     }
 
     // Kalimat ringkasan kondisi router untuk orang awam
-    protected function ringkasan(int $cpu, string $uptime, array $interface, array $hotspot, array $dhcp): array
+    protected function ringkasan(int $cpu, string $uptime, array $interface, array $hotspot, array $arp): array
     {
         // Kondisi CPU
         $kondisi = $cpu < 50 ? 'sehat & santai' : ($cpu < 80 ? 'cukup sibuk' : 'beban sangat tinggi');
@@ -127,8 +129,8 @@ class MikrotikMonitoring
         $putus = count(array_filter($interface, fn ($i) => ! $i['jalan'] && ! $i['mati']));
         // Kalimat interface
         $teksInterface = "Ada {$jalan} port/jalur jaringan aktif".($putus > 0 ? " dan {$putus} port tidak terhubung kabel." : ' dan berjalan normal.');
-        // Kalimat hotspot
-        $teksHotspot = 'Ada '.count($hotspot).' pengguna Wi-Fi hotspot aktif dan '.count($dhcp).' perangkat LAN (DHCP).';
+        // Kalimat hotspot & perangkat LAN (ARP)
+        $teksHotspot = 'Ada '.count($hotspot).' pengguna Wi-Fi hotspot aktif dan '.count($arp).' perangkat LAN (ARP).';
         // Tambahan: pemakai bandwidth terbesar
         if ($hotspot) {
             // User teratas (daftar sudah urut terbesar)
@@ -345,8 +347,8 @@ class MikrotikMonitoring
         $daftar = [];
         // Per baris
         foreach (preg_split('/\r\n|\r|\n/', trim($teks)) as $baris) {
-            // Pecah kolom
-            $kolom = explode('|', trim($baris));
+            // Pecah maksimal 4 kolom supaya tanda "|" di dalam comment tidak terpotong
+            $kolom = explode('|', trim($baris), 4);
             // Minimal ip + mac
             if (count($kolom) < 2 || trim($kolom[0]) === '' || trim($kolom[1]) === '') {
                 // Lewati

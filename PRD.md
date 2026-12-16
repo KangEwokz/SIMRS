@@ -218,17 +218,18 @@ Supaya tidak rancu, ada dua sudut pandang:
 
 ### 6.2 Monitoring
 
-- Halaman Monitoring MikroTik/Linux: resource (cache 15 detik), ping & cek port bersamaan, log, update, live torch (trafik real-time per IP), tabel pengguna hotspot/DHCP, aktivitas web per PC, putus sesi, blokir IP/MAC, kunci layar.
+- Halaman Monitoring MikroTik/Linux: resource (cache 15 detik), ping & cek port bersamaan, log, update, live torch (trafik real-time per IP), tabel pengguna hotspot & perangkat LAN dari ARP MikroTik (IP Address, MAC Address, Interface, Comment), aktivitas web per PC, **Peringatkan** (Peringatan Pertama — menggantikan tombol Putus sesi), blokir IP/MAC, kunci layar.
 - **Pemeriksaan hanya saat halaman/tombol meminta**, tidak ada monitoring otomatis di latar belakang.
 - Setiap kali data resource baru diambil, performa harian (CPU, RAM, disk) dicatat untuk laporan. Hari tanpa cek tidak punya data.
 - **Aktivitas web** membaca DNS cache router + riwayat DNS PC itu, menelusuri rantai CNAME supaya nama situs asli terbaca (YouTube tidak terbaca google.com). Hasil dari IP CDN bersama ditandai "?" (perlu dicek). Pemakaian DNS terenkripsi (DoH) dikenali.
 - **Kamus platform** (langkah 13.8) diatur Admin di **Master Data › Kamus platform**: nama, kategori, warna (oranye & merah = berisiko), kata kunci domain satu per baris, urutan cocok. Perubahan langsung dipakai di Aktivitas web, Log DNS, dan laporan. Daftar domain yang disembunyikan dan daftar DNS terenkripsi (domain & IP DoH) diatur di **Setting Parameter** kelompok Monitoring.
 - IP yang sedang terkunci / diblokir ditandai.
+- **Kolom penanda Peringatan Pertama**: ditambahkan sebagai **kolom paling terakhir** di 3 tabel Monitoring — **Tab Hotspot**, **Tab LAN (ARP)**, dan **D. Live torch** — agar petugas IT langsung melihat status peringatan tanpa membuka laporan dulu (aturan rincinya di 6.3b).
 
 ### 6.3 Penyalahgunaan Internet
 
 **Alur**
-1. Dari Monitoring (torch / tabel pengguna / cek website), petugas menekan **Kunci layar** dan/atau **Blokir IP/MAC** → otomatis tercatat sebagai kasus (tindakan IP yang sama digabung). Kolom Temuan terisi otomatis dari riwayat DNS (mis. `LK21 / Film ilegal (social.d21.team, 20:55)`). Bukti log DNS 30 menit terakhir diambil otomatis.
+1. Dari Monitoring (torch / tabel pengguna / cek website), petugas menekan **Kunci layar** dan/atau **Blokir IP/MAC** → otomatis tercatat sebagai kasus (tindakan IP yang sama digabung). Pilihan **Templat cepat** pada pop-up Kunci Layar diambil dinamis dari **Pengaturan › Master Data › Templat kunci layar** (tambah, ubah, nonaktifkan/aktifkan tanpa ubah kode). Kolom Temuan terisi otomatis dari riwayat DNS (mis. `LK21 / Film ilegal (social.d21.team, 20:55)`). Bukti log DNS 30 menit terakhir diambil otomatis.
 2. Layar PC tertutup pop-up tanpa tombol tutup.
 3. Petugas mengisi **Form Penyalahgunaan Internet** (wajib): NIK/NIP, nama, unit, keterangan, foto. Foto punya 2 pilihan: **Foto langsung** (kamera) dan **Upload foto**.
 4. Setelah form diisi, tombol **Buka kunci & blokir** aktif → peringatan dihentikan + rule MikroTik dihapus. Kalau hapus di MikroTik gagal, layar tetap terkunci supaya bisa dicoba lagi.
@@ -243,12 +244,37 @@ Supaya tidak rancu, ada dua sudut pandang:
 - Lampiran halaman terpisah: bukti log DNS, bisa disaring (tanggal, jam, cari domain, hanya berisiko); lampiran mencetak hasil saringan yang sama.
 - Surat yang sudah ditandatangani basah di-scan dan **diunggah kembali** (PDF/JPG/PNG ≤ 8 MB; batas ukuran unggahan diatur di Setting Parameter kelompok Unggahan & Foto, lihat SECURITY.md 7.3).
 
-**Rekap** + filter, ekspor Excel & PDF ber-kop. Modul ini **tidak berhubungan** dengan tiket/laporan maintenance.
+**Rekap** + filter, ekspor Excel & PDF ber-kop. Modul ini **tidak berhubungan** dengan tiket/laporan maintenance maupun Peringatan Pertama (6.3b).
+
+### 6.3b Peringatan Pertama (Tombol Peringatkan — kesepakatan 17 Des 2026)
+
+Fitur peringatan sementara sebelum tindakan Kunci Layar, dibangun **terpisah total** dari Modul Penyalahgunaan Internet:
+
+- **Jaminan 0 perubahan pada Kunci Layar & Modul Penyalahgunaan**:
+  - Tabel `peringatan_klien` dan `penyalahgunaan_internet` tidak diubah sama sekali.
+  - Seluruh file di `Modules/Penyalahgunaan/*` tidak disentuh.
+  - **Master Data › Templat kunci layar** serta tombol & modal **Kunci Layar** di halaman Monitoring tidak diubah.
+- **Tombol Peringatkan di Monitoring**:
+  - Menggantikan tombol **Putus sesi** di 4 lokasi: **Tab Hotspot**, **Tab LAN (ARP)**, **D. Live torch**, dan modal **Cek website** (Aktivitas web).
+  - Menulis ke tabel khusus Peringatan Pertama (`pengingat_klien`), tidak membuat kasus di `penyalahgunaan_internet`.
+- **Master Pengingat (Alert Peringatan Pertama)** di **Pengaturan › Master Data › Master Pengingat**:
+  - Gabungan pengaturan tunggal + multi-templat: Admin dapat menyimpan banyak templat (masing-masing punya **Judul**, **Narasi Peringatan**, dan **Durasi detik**) serta menandai **1 templat sebagai Default**.
+  - Saat petugas menekan tombol **Peringatkan** di Monitoring, modal langsung terisi otomatis oleh templat **Default** (tinggal klik Kirim), namun petugas tetap bisa memilih templat lain lewat dropdown atau menyesuaikan narasi & durasinya.
+- **Penanda di 3 tabel Monitoring**:
+  - Ditambahkan **1 kolom baru di posisi paling terakhir** pada: (1) **C. Pengguna & perangkat terhubung › Tab Hotspot**, (2) **C. Pengguna & perangkat terhubung › Tab LAN (ARP)**, dan (3) **D. Live torch**.
+  - Jika IP sudah diperingatkan pada **bulan berjalan** → tampil `"Sudah 1x Diperingatkan"` (atau `"Sudah Nx Diperingatkan"` bila lebih dari 1 kali pada bulan yang sama); jika belum pernah → **dikosongkan**.
+  - Berlaku selama **1 bulan berjalan** dan **otomatis reset setiap akhir bulan (tgl 28/29/30/31) pukul 00:00** (awal bulan berikutnya kembali kosong, sementara data riwayat bulan sebelumnya tetap tersimpan di laporan).
+- **Tampilan & perilaku di Agent PC (`ACJNexusAgent.exe` — tetap 1 `.exe`)**:
+  - **Prioritas ketat**: Kunci Layar (tema Merah) selalu diprioritaskan di atas Peringatan Pertama. Jika user sedang terkena Peringatan Pertama lalu petugas IT menekan **Kunci Layar**, layar langsung beralih ke Kunci Layar tanpa konflik.
+  - **Tema Peringatan Pertama**: warna **Hitam & Hijau bergaya CLI** (kontras dengan Kunci Layar Merah), header **"PERINGATAN PERTAMA"**, narasi peringatan, dan **hitung mundur sisa detik**.
+  - **Ketat selama durasi belum habis**: tetap memblokir Alt+F4 / Alt+Tab, tidak bisa ditutup, selalu di atas jendela lain, tanpa tombol tutup. Otomatis tertutup sendiri saat hitungan mundur habis (`00:00`).
+  - **Cara alternatif (durasi hanya berkurang saat tampil di layar PC)**: walaupun PC dimatikan atau di-restart (misal mati 5 menit), sisa detik tidak berkurang selama PC mati — begitu PC dinyalakan lagi, Peringatan Pertama otomatis muncul kembali melanjutkan sisa detik hingga benar-benar habis ditonton penuh.
+- **Laporan terpisah**: **Laporan Peringatan Pertama Penyalahgunaan Internet** di menu Laporan (lihat 7.3).
 
 ### 6.4 Log DNS
 
 - Menu Jaringan › Log DNS (hak akses tersendiri, awalnya hanya Administrator).
-- Membaca langsung file log harian (tanpa database). Filter: tanggal & jam awal–akhir (bisa melintasi tengah malam, bawaan 1 jam terakhir), segmen /24, IP, cari domain, hanya platform berisiko. 25 baris per halaman.
+- Membaca langsung file log harian (tanpa database). Filter: tanggal & jam awal–akhir (bisa melintasi tengah malam, bawaan 1 jam terakhir), segmen /24, nama perangkat (dari Master Data › IP per unit, tersinkron dengan IP PC), IP, cari domain, hanya platform berisiko. 25 baris per halaman, menampilkan kolom **Nama perangkat** yang dicocokkan dari Master Data › IP per unit.
 - Tanpa unduh/cetak log (bukti per kasus sudah ada di Surat Pernyataan).
 - Tombol **SIMRS-LogDNS** di kanan atas (hanya izin **Ubah** Log DNS = Admin, langkah 13.9) membuka tab baru: unduh SIMRS-LogDNS.exe (penerima log DNS dengan ikon tray), cara pasang, cara menyalakan lagi, cara memperbarui, dan cara uninstall (lewat ikon, kotak Run, atau CMD). Dipasang di PC/server yang menjalankan aplikasi; setelah terpasang file unduhan boleh dihapus.
 - Log mentah hanya disimpan **2 hari** (hari ini + kemarin).
@@ -294,6 +320,7 @@ Supaya tidak rancu, ada dua sudut pandang:
 | **Voucher Hotspot** | Jumlah voucher, permintaan, pasien berbeda, sudah/belum dipakai, per profil, per petugas, tren |
 | **Catatan Backup** | Jumlah, total/rata-rata/terbesar kapasitas, hasil restore + % berhasil, per jenis, kalender hari tanpa backup, per petugas |
 | **Jaringan & Server** | Kasus penyalahgunaan (per unit, per platform, pelaku & PC berulang), inventaris perangkat jaringan, ringkasan voucher |
+| **Peringatan Pertama Penyalahgunaan Internet** | Daftar riwayat Peringatan Pertama (terpisah dari Penyalahgunaan Internet): kolom **No. Urut**, **Nama Perangkat**, **IP Address**, **Tanggal & Jam Diperingati**, **Temuan (URL)**; filter tanggal awal–akhir, pencarian, cetak PDF ber-kop & ekspor Excel |
 | **Platform Internet** | Akses ke platform kamus, permintaan berisiko + %, platform terbanyak per unit, 20 PC berisiko teratas, filter segmen; keterangan "data DNS hari ini sampai jam …" |
 | **Aset** | Sama persis dengan bagian Aset di Rekap IT |
 | **Surat Keluar** | Sama persis dengan bagian Surat Keluar di Rekap IT + kolom Aksi › Tracking |
@@ -445,11 +472,11 @@ Daftar Surat Keluar punya kolom **Tindak lanjut** berisi posisi (Belum dikirim, 
 
 ## 10. Pengaturan
 
-### 10.1 Master data (11 tabel, hanya Administrator)
+### 10.1 Master data (hanya Administrator)
 
-Unit, Titik Lokasi, Petugas (+ centang Wajib pekerjaan rutin), Perangkat, Kategori Perbaikan, Item Checklist, IP per Unit, Jenis Backup, Hari Libur, Jenis Surat, Kelompok SPO. Bisa tambah / ubah / nonaktifkan.
+Unit, Titik Lokasi, Petugas (+ centang Wajib pekerjaan rutin), Perangkat, Kategori Perbaikan, Item Checklist, IP per Unit, Jenis Backup, Hari Libur, Jadwal Morning Check, Profil Voucher, Kamus Platform, Templat Kunci Layar, **Master Pengingat** (Alert Peringatan Pertama: Judul, Narasi, Durasi detik, 1 templat Default), Jenis Surat, Kelompok SPO. Bisa tambah / ubah / nonaktifkan.
 
-**IP per Unit**: satu baris = satu perangkat (unit, nama perangkat, IP, MAC opsional, keterangan). IP & MAC tidak boleh dipakai perangkat aktif lain. Dipakai untuk menebak unit di laporan DNS, Rekap IT, dan Log Audit.
+**IP per Unit**: satu baris = satu perangkat (unit opsional, nama perangkat, IP, MAC opsional, keterangan). IP & MAC tidak boleh dipakai perangkat aktif lain. Mendukung pengurutan **A–Z / Z–A** (IP, Nama perangkat, MAC, Unit) serta filter **Belum ada unit**. Dipakai untuk menebak unit di laporan DNS, Rekap IT, dan Log Audit.
 
 ### 10.2 Pengguna, Grup, Privilege
 
@@ -537,6 +564,6 @@ Aturan global di `resources/css/app.css`:
 | Tabel salinan laporan | Laporan = hitungan langsung dari tabel tiket |
 | Log DNS umum di database | Hanya file 2 hari + ringkasan harian |
 | Pindah otomatis ke HTTPS | Sempat dibuat lalu dihapus karena error kalau server tidak di 0.0.0.0 |
-| API `ack` & `report` agent | Agent tidak memakainya; `ack` tanpa login = jalan pintas membuka layar |
+| API `ack` & `report` untuk Kunci Layar | Agent Kunci Layar tidak memakainya; `ack` tanpa login = jalan pintas membuka layar terkunci. (Khusus Peringatan Pertama memakai endpoint progres terpisah di `pengingat_klien` yang tidak bisa menyentuh Kunci Layar — lihat SECURITY.md 4.1) |
 | Ikon tray agent PC | Supaya user tidak bisa mematikan / mengakali kunci layar |
 | Tombol AI & unggah file ke server di editor | Butuh layanan luar |

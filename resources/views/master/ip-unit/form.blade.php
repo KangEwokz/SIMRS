@@ -14,14 +14,14 @@
             {{-- Mode ubah memakai method PUT --}}
             @if ($ipUnit->exists) @method('PUT') @endif
 
-            {{-- Kolom pilihan unit --}}
+            {{-- Kolom pilihan unit (opsional, boleh dikosongkan dulu) --}}
             <div>
-                {{-- Label + tanda wajib --}}
-                <x-input-label for="unit_id">Unit <span class="text-rusak" aria-hidden="true">*</span></x-input-label>
+                {{-- Label tanpa tanda wajib --}}
+                <x-input-label for="unit_id">Unit <span class="text-xs font-normal text-teks-sekunder">(opsional)</span></x-input-label>
                 {{-- Dropdown unit --}}
-                <x-select id="unit_id" name="unit_id" class="mt-1 block w-full" required autofocus>
-                    {{-- Pilihan kosong sebagai petunjuk --}}
-                    <option value="">— Pilih unit —</option>
+                <x-select id="unit_id" name="unit_id" class="mt-1 block w-full">
+                    {{-- Pilihan kosong --}}
+                    <option value="">— Belum ditentukan —</option>
                     {{-- Satu pilihan per unit --}}
                     @foreach ($daftarUnit as $unit)
                         {{-- Terpilih kalau sama dengan isian lama / data --}}

@@ -62,8 +62,8 @@ return [
         'kontrak' => ['label' => 'Service agreement', 'kelompok' => 'Aset', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
 
         // ===== Jaringan (dari acj_nexus, Tahap 9) =====
-        // Halaman monitoring MikroTik & server Linux. Ubah = putus sesi sementara (kick) di MikroTik
-        'monitoring' => ['label' => 'Monitoring jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'putus sesi sementara']],
+        // Halaman monitoring MikroTik & server Linux. Ubah = kirim Peringatan Pertama (tombol Peringatkan)
+        'monitoring' => ['label' => 'Monitoring jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'kirim peringatan pertama (Peringatkan)']],
         // Data perangkat yang dipantau (IP, user & password SSH)
         'perangkat_jaringan' => ['label' => 'Perangkat jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk uji koneksi SSH', 'hapus' => 'nonaktifkan & hapus']],
         // Penyalahgunaan Internet: tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka kunci/blokir
@@ -90,6 +90,8 @@ return [
         'laporan_backup' => ['label' => 'Laporan catatan backup', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan jaringan & server (langkah 10.9): berisi NIK/nama pelaku penyalahgunaan internet
         'laporan_jaringan' => ['label' => 'Laporan jaringan & server', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+        // Laporan peringatan pertama penyalahgunaan internet (Tahap 14.6): riwayat tombol Peringatkan (terpisah dari Modul Penyalahgunaan)
+        'laporan_peringatan_pertama' => ['label' => 'Laporan peringatan pertama', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan platform internet (langkah 10.10): ringkasan log DNS per unit / per IP
         'laporan_dns' => ['label' => 'Laporan platform internet', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan aset (8 Des 2026): per item + perangkat aktif per unit kerja, sama persis dengan bagian Aset di Rekap IT
@@ -118,6 +120,10 @@ return [
         'master_profil_voucher' => ['label' => 'Profil voucher', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Kamus platform Monitoring: domain → nama aplikasi/website (langkah 13.8)
         'master_platform_monitoring' => ['label' => 'Kamus platform', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Templat kunci layar: daftar pilihan Templat cepat di pop-up Kunci Layar Monitoring (16 Des 2026)
+        'master_templat_kunci_layar' => ['label' => 'Templat kunci layar', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        // Master pengingat (Tahap 14): daftar templat Alert Peringatan Pertama + 1 templat Default untuk tombol Peringatkan
+        'master_pengingat' => ['label' => 'Master pengingat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk jadikan default', 'hapus' => 'nonaktifkan']],
         // Jenis surat keluar: nama, kode nomor surat, template isi (R10 6 Des 2026)
         'master_jenis_surat' => ['label' => 'Jenis surat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         // Kelompok SPO (langkah 12.1), pilihan di form SPO
@@ -160,6 +166,10 @@ return [
         'master.profil-voucher' => ['Profil voucher', 'master_profil_voucher'],
         // Tab kamus platform
         'master.platform-monitoring' => ['Kamus platform', 'master_platform_monitoring'],
+        // Tab templat kunci layar
+        'master.templat-kunci-layar' => ['Templat kunci layar', 'master_templat_kunci_layar'],
+        // Tab master pengingat (Alert Peringatan Pertama, Tahap 14)
+        'master.pengingat' => ['Master pengingat', 'master_pengingat'],
         // Tab jenis surat
         'master.jenis-surat' => ['Jenis surat', 'master_jenis_surat'],
         // Tab kelompok SPO

@@ -54,8 +54,8 @@
             {{-- Tombol unduh --}}
             <div class="mt-4 flex flex-wrap gap-3">
                 @if ($adaAgent)
-                    {{-- Unduh exe --}}
-                    <x-primary-button :href="route('pengaturan-agent.unduh-agent')"><x-ikon nama="terminal" class="size-4" /> ACJNexusAgent.exe</x-primary-button>
+                    {{-- Unduh exe dengan parameter ?v=<waktuBuild> supaya browser tidak pernah memakai salinan cache lama --}}
+                    <x-primary-button :href="route('pengaturan-agent.unduh-agent', ['v' => $waktuBuildAgent])"><x-ikon nama="terminal" class="size-4" /> ACJNexusAgent.exe</x-primary-button>
                 @else
                     {{-- Belum di-build --}}
                     <p class="text-sm text-rusak">File agent belum di-build. Jalankan <code>agent\build.bat</code> di PC pengembang.</p>
@@ -63,6 +63,14 @@
                 {{-- Unduh server.txt --}}
                 <x-secondary-button :href="route('pengaturan-agent.unduh-server')">server.txt</x-secondary-button>
             </div>
+            {{-- Info waktu build & ukuran file .exe saat ini supaya mudah dipastikan versi terbarunya --}}
+            @if ($adaAgent && $waktuBuildAgent)
+                <p class="mt-2 text-xs text-teks-sekunder">Build terakhir: <strong class="text-teks">{{ \App\Support\Format::tanggalJam(\Illuminate\Support\Carbon::createFromTimestamp($waktuBuildAgent, 'Asia/Jakarta')) }} WIB</strong> · {{ $ukuranAgentKb }} KB</p>
+            @endif
+            {{-- Peringatan otomatis jika Program.cs lebih baru dari file .exe --}}
+            @if (! empty($perluBuildUlang))
+                <p class="mt-2 rounded-lg bg-antri-latar px-3 py-2 text-xs text-antri">Kode <code>agent/Program.cs</code> lebih baru dari file <code>.exe</code> saat ini. Jalankan <code>agent\build.bat</code> agar tombol unduh memakai versi terbaru.</p>
+            @endif
             {{-- Catatan jaringan --}}
             <p class="mt-4 rounded-lg bg-aksen-tint px-3 py-2 text-[13px] text-aksen-hover">Tips: kalau aplikasi dijalankan dari PC yang tersambung VPN kantor, pakai alamat IP <strong>VPN</strong> PC itu (bukan IP Wi-Fi rumah), dan buka port aplikasi di Windows Firewall.</p>
 

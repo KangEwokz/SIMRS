@@ -69,4 +69,121 @@ class IpUnit extends Model
         // Sama = satu IP
         return $this->ip_awal === $this->ip_akhir ? $this->ip_awal : $this->ip_awal.' – '.$this->ip_akhir;
     }
+
+    // Rapikan nama perangkat: abaikan nilai kosong, "-", atau stok "IP Kosong" (sama dengan aturan Laporan Platform Internet)
+    public static function namaPerangkatBersih(?string $nama): ?string
+    {
+        // Buang spasi di awal/akhir
+        $bersih = trim((string) $nama);
+        // Kosong, strip, atau penanda stok IP Kosong tidak dianggap nama perangkat
+        if ($bersih === '' || $bersih === '-' || mb_strtolower($bersih) === 'ip kosong') {
+            // Tidak punya nama perangkat
+            return null;
+        }
+
+        // Nama perangkat yang sah
+        return $bersih;
+    }
+
+    // Peta IP → nama perangkat (cadangan nama unit untuk rentang lama) dari Master IP per Unit aktif dalam 1 query.
+    // Dipakai halaman Jaringan › Log DNS untuk menampilkan nama perangkat per baris IP (maks. 25 IP per halaman)
+    public static function petaNamaPerangkat(array $daftarIp): array
+    {
+        // Ambil hanya alamat IPv4 yang sah dan unik
+        $ipValid = array_values(array_unique(array_filter(
+            $daftarIp,
+            fn ($ip) => is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+        )));
+        // Tidak ada IP yang perlu dicari: 0 query
+        if ($ipValid === []) {
+            // Kosong
+            return [];
+        }
+
+        // Ambil baris Master IP per Unit aktif yang memuat salah satu IP (1 query + eager load unit)
+        $baris = self::aktif()
+            // Muat unit sekaligus sebagai cadangan jika nama perangkat kosong (hindari N+1)
+            ->with('unit:id,nama')
+            // Cocokkan setiap IP terhadap rentang ip_awal..ip_akhir (inet PostgreSQL)
+            ->where(function (Builder $q) use ($ipValid) {
+                // Setiap IP unik pada halaman ini
+                foreach ($ipValid as $ip) {
+                    // IP berada di dalam rentang baris ini
+                    $q->orWhereRaw('CAST(? AS inet) BETWEEN ip_awal AND ip_akhir', [$ip]);
+                }
+            })
+            // Kolom minimal yang dibutuhkan
+            ->get(['id', 'unit_id', 'nama_perangkat', 'ip_awal', 'ip_akhir']);
+
+        // Siapkan batas biner setiap baris master supaya pencocokan cepat dan aman di 32/64-bit
+        $daftarMaster = [];
+        // Ubah tiap baris master menjadi batas awal–akhir + label
+        foreach ($baris as $item) {
+            // Utamakan nama perangkat bersih, cadangan nama unit
+            $label = self::namaPerangkatBersih($item->nama_perangkat) ?? $item->unit?->nama;
+            // Lewati baris stok kosong yang juga belum punya unit
+            if ($label === null) {
+                // Lanjut baris berikutnya
+                continue;
+            }
+            // Rapikan akhiran /32 bila ada dari tipe inet PostgreSQL
+            $awal = inet_pton(explode('/', (string) $item->ip_awal)[0]);
+            // Batas akhir rentang
+            $akhir = inet_pton(explode('/', (string) $item->ip_akhir)[0]);
+            // Simpan jika kedua alamat sah
+            if ($awal !== false && $akhir !== false) {
+                // Simpan ke daftar pencocokan
+                $daftarMaster[] = ['awal' => $awal, 'akhir' => $akhir, 'label' => $label];
+            }
+        }
+
+        // Hasil akhir: ['10.10.10.25' => 'PC Kasir 1', ...]
+        $peta = [];
+        // Cocokkan tiap IP unik dengan daftar master
+        foreach ($ipValid as $ip) {
+            // Representasi biner IP
+            $bin = inet_pton($ip);
+            // Lewati jika gagal konversi
+            if ($bin === false) {
+                // Lanjut
+                continue;
+            }
+            // Cari baris master yang memuat IP ini
+            foreach ($daftarMaster as $m) {
+                // IP berada dalam rentang master
+                if ($bin >= $m['awal'] && $bin <= $m['akhir']) {
+                    // Simpan label perangkat
+                    $peta[$ip] = $m['label'];
+                    // Cukup satu kecocokan (rentang aktif tidak bertumpuk)
+                    break;
+                }
+            }
+        }
+
+        // Kembalikan peta IP → nama perangkat
+        return $peta;
+    }
+
+    // Daftar pilihan perangkat aktif (1 IP per perangkat + nama perangkat terisi) untuk dropdown filter Log DNS, urut A–Z
+    public static function daftarPilihanPerangkat(): array
+    {
+        // Ambil baris aktif satu IP yang sudah punya nama perangkat bersih (bukan kosong / "-" / "IP Kosong")
+        return self::aktif()
+            // Hanya baris 1 IP (bukan rentang lama)
+            ->whereColumn('ip_awal', 'ip_akhir')
+            // Wajib punya nama perangkat yang bukan stok kosong
+            ->whereNotNull('nama_perangkat')
+            ->whereRaw("TRIM(nama_perangkat) NOT IN ('', '-') AND LOWER(TRIM(nama_perangkat)) <> 'ip kosong'")
+            // Urut nama perangkat A–Z lalu IP kecil ke besar
+            ->orderByRaw('LOWER(TRIM(nama_perangkat)) ASC, ip_awal ASC')
+            // Ambil alamat IP bersih (tanpa /32) dan nama perangkat bersih
+            ->selectRaw('HOST(ip_awal) AS ip, TRIM(nama_perangkat) AS nama')
+            // Query ringan tanpa hidrasi relasi
+            ->toBase()
+            // Jalankan
+            ->get()
+            // Ubah jadi array sederhana untuk view
+            ->map(fn ($r) => ['ip' => (string) $r->ip, 'nama' => (string) $r->nama])
+            ->all();
+    }
 }

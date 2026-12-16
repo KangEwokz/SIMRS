@@ -94,7 +94,7 @@ return [
         // Isi kelompok
         'item' => [
             // Halaman induk Laporan (langkah 10.3). Daftar modul = semua modul laporan; menu tampil kalau salah satunya boleh dilihat
-            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it']],
+            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_peringatan_pertama', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it']],
         ],
     ],
 
@@ -104,8 +104,8 @@ return [
         'judul' => 'Pengaturan',
         // Isi kelompok
         'item' => [
-            // Master data: tampil kalau salah satu dari 6 tabel master boleh dilihat
-            ['label' => 'Master Data', 'ikon' => 'master', 'route' => 'master.index', 'aktif' => 'master.*', 'modul' => ['master_unit', 'master_titik_lokasi', 'master_petugas', 'master_perangkat', 'master_kategori', 'master_checklist', 'master_ip_unit', 'master_jenis_backup', 'master_hari_libur', 'master_jadwal_morning_check', 'master_profil_voucher', 'master_platform_monitoring', 'master_jenis_surat', 'master_kelompok_spo']],
+            // Master data: tampil kalau salah satu tabel master boleh dilihat
+            ['label' => 'Master Data', 'ikon' => 'master', 'route' => 'master.index', 'aktif' => 'master.*', 'modul' => ['master_unit', 'master_titik_lokasi', 'master_petugas', 'master_perangkat', 'master_kategori', 'master_checklist', 'master_ip_unit', 'master_jenis_backup', 'master_hari_libur', 'master_jadwal_morning_check', 'master_profil_voucher', 'master_platform_monitoring', 'master_templat_kunci_layar', 'master_pengingat', 'master_jenis_surat', 'master_kelompok_spo']],
             // Kelola akun pengguna: pilih grup
             ['label' => 'Pengguna', 'ikon' => 'pengguna', 'route' => 'pengguna.index', 'aktif' => 'pengguna.*', 'modul' => 'pengguna'],
             // Grup hak akses

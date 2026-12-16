@@ -5,6 +5,8 @@ namespace Tests\Feature;
 
 // Model rentang IP per unit
 use App\Models\IpUnit;
+// Model setting parameter (saklar & daftar pengecualian IT)
+use App\Models\SettingParameter;
 // Model akun
 use App\Models\User;
 // Kosongkan database test sebelum setiap test
@@ -254,16 +256,16 @@ class LaporanDnsTest extends TestCase
         // Halaman November
         $this->actingAs($admin)->get('/laporan/dns?bulan=11&tahun=2026')->assertOk()
             // Judul dan isi
-            ->assertSee('Laporan Platform Internet November 2026')->assertSee('Platform terbanyak per unit')->assertSee('LK21 / Film ilegal')->assertSee('10.11.12.9')->assertSee(LaporanDns::TANPA_UNIT);
+            ->assertSee('Laporan Platform Internet November 2026')->assertSee('Platform terbanyak per perangkat')->assertSee('LK21 / Film ilegal')->assertSee('10.11.12.9')->assertSee(LaporanDns::TANPA_UNIT);
 
-        // Excel: 7 sheet
+        // Excel: 6 sheet
         $response = $this->actingAs($admin)->get('/laporan/dns/excel?bulan=11&tahun=2026');
         // Berhasil, nama file
         $response->assertOk()->assertDownload('laporan-platform-internet-2026-11.xlsx');
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->getFile()->getPathname());
         // Nama sheet
-        $this->assertSame(['Ringkasan', 'Per platform', 'Per unit', 'Unit x platform', 'PC berisiko teratas', 'Tren per hari'], $buku->getSheetNames());
+        $this->assertSame(['Ringkasan', 'Per platform', 'Per perangkat', 'Perangkat x platform', 'PC berisiko teratas', 'Tren per hari'], $buku->getSheetNames());
         // Per platform 3 + judul
         $this->assertSame(4, $buku->getSheetByName('Per platform')->getHighestDataRow());
 
@@ -276,6 +278,84 @@ class LaporanDnsTest extends TestCase
 
         // Bulan tanpa data tetap terbuka
         $this->actingAs($admin)->get('/laporan/dns?bulan=3&tahun=2026')->assertOk()->assertSee('Belum ada ringkasan log DNS periode ini.');
+    }
+
+    // Laporan mengambil Nama perangkat dari master IP per Unit walau unit_id kosong; stok "IP Kosong" tetap "Tidak diketahui"
+    public function test_menggunakan_nama_perangkat_dari_ip_per_unit(): void
+    {
+        // Dua perangkat di ip_unit tanpa unit_id + satu stok IP Kosong
+        IpUnit::create(['unit_id' => null, 'nama_perangkat' => 'PC-RADIOLOGI-01', 'ip_awal' => '10.11.12.21', 'ip_akhir' => '10.11.12.21', 'is_active' => true]);
+        IpUnit::create(['unit_id' => null, 'nama_perangkat' => 'PC-FARMASI-02', 'ip_awal' => '10.11.12.22', 'ip_akhir' => '10.11.12.22', 'is_active' => true]);
+        IpUnit::create(['unit_id' => null, 'nama_perangkat' => 'IP Kosong', 'ip_awal' => '10.11.12.23', 'ip_akhir' => '10.11.12.23', 'is_active' => true]);
+        // Ringkasan DNS November untuk ketiga IP tersebut
+        $r = fn ($ip, $platform, $jumlah) => ['tanggal' => '2026-11-19', 'ip' => $ip, 'platform' => $platform, 'jumlah' => $jumlah, 'created_at' => now(), 'updated_at' => now()];
+        DB::table('log_dns_ringkasan')->insert([
+            // PC-RADIOLOGI-01 membuka YouTube (berisiko)
+            $r('10.11.12.21', 'YouTube', 80),
+            // PC-FARMASI-02 membuka TikTok (berisiko)
+            $r('10.11.12.22', 'TikTok', 50),
+            // IP Kosong membuka LK21 (berisiko) → tetap "Tidak diketahui"
+            $r('10.11.12.23', 'LK21 / Film ilegal', 20),
+        ]);
+
+        // Hitung laporan
+        $l = new LaporanDns(2026, 11);
+        // Hanya 1 PC belum terdaftar (10.11.12.23 yang masih "IP Kosong")
+        $this->assertSame(1, $l->ringkasan()['ipTanpaUnit']);
+        // Per perangkat menampilkan nama_perangkat masing-masing, lalu "Tidak diketahui" di akhir
+        $this->assertSame([['PC-RADIOLOGI-01', 80, 1], ['PC-FARMASI-02', 50, 1], [LaporanDns::TANPA_UNIT, 20, 1]], $l->perUnit()->map(fn ($u) => [$u->unit, $u->jumlah, $u->ip])->all());
+        // PC berisiko teratas & platformTidakWajar menampilkan nama_perangkat
+        $this->assertSame(['PC-RADIOLOGI-01', 'PC-FARMASI-02', LaporanDns::TANPA_UNIT], $l->ipTeratas()->pluck('unit')->all());
+        $this->assertSame(['PC-RADIOLOGI-01', 'PC-FARMASI-02', LaporanDns::TANPA_UNIT], $l->platformTidakWajar()->pluck('unit')->all());
+    }
+
+    // Pengecualian berbasis IP & MAC Address lewat Setting Parameter: bisa diaktifkan (Y) & dimatikan (T)
+    public function test_kecualikan_ip_dan_mac_dari_setting_parameter(): void
+    {
+        // Tiga perangkat: .31 akan dikecualikan lewat MAC, .32 tetap dihitung, .50 akan dikecualikan lewat IP langsung
+        IpUnit::create(['unit_id' => null, 'nama_perangkat' => 'PC-IT-01', 'ip_awal' => '10.11.12.31', 'ip_akhir' => '10.11.12.31', 'mac_address' => 'AA:BB:CC:11:22:31', 'is_active' => true]);
+        IpUnit::create(['unit_id' => null, 'nama_perangkat' => 'PC-IGD-01', 'ip_awal' => '10.11.12.32', 'ip_akhir' => '10.11.12.32', 'mac_address' => 'AA:BB:CC:11:22:32', 'is_active' => true]);
+        IpUnit::create(['unit_id' => null, 'nama_perangkat' => 'LAPTOP-RAHMAN', 'ip_awal' => '10.11.12.50', 'ip_akhir' => '10.11.12.50', 'mac_address' => null, 'is_active' => true]);
+        // Ringkasan DNS November untuk ketiga PC
+        $r = fn ($ip, $platform, $jumlah) => ['tanggal' => '2026-11-19', 'ip' => $ip, 'platform' => $platform, 'jumlah' => $jumlah, 'created_at' => now(), 'updated_at' => now()];
+        DB::table('log_dns_ringkasan')->insert([
+            // .31 membuka YouTube (berisiko)
+            $r('10.11.12.31', 'YouTube', 100),
+            // .32 membuka TikTok (berisiko, tetap dihitung)
+            $r('10.11.12.32', 'TikTok', 40),
+            // .50 membuka LK21 (berisiko)
+            $r('10.11.12.50', 'LK21 / Film ilegal', 60),
+        ]);
+
+        // Bawaan (T = nonaktif): semua 3 PC (total 200) ikut terhitung
+        $awal = new LaporanDns(2026, 11);
+        $this->assertFalse($awal->kecualikanAktif());
+        $this->assertSame([200, 3], [$awal->ringkasan()['total'], $awal->ringkasan()['ip']]);
+
+        // Aktifkan pengecualian (Y) dengan MAC .31 (huruf kecil + tanda "-") dan IP langsung .50
+        SettingParameter::where('kode', 'laporan_dns_kecualikan_aktif')->firstOrFail()->update(['value' => 'Y']);
+        SettingParameter::where('kode', 'laporan_dns_kecualikan_ip_mac')->firstOrFail()->update(['value' => "aa-bb-cc-11-22-31\n10.11.12.50"]);
+
+        // Laporan baru: .31 (MAC) & .50 (IP) hilang dari semua bagian, hanya .32 (PC-IGD-01) yang dihitung
+        $aktif = new LaporanDns(2026, 11);
+        $this->assertTrue($aktif->kecualikanAktif());
+        $this->assertSame([40, 40, 1], [$aktif->ringkasan()['total'], $aktif->ringkasan()['berisiko'], $aktif->ringkasan()['ip']]);
+        $this->assertSame(['PC-IGD-01'], $aktif->perUnit()->pluck('unit')->all());
+        $this->assertSame(['10.11.12.32'], $aktif->ipTeratas()->pluck('ip')->all());
+        $this->assertSame(['10.11.12.32'], $aktif->platformTidakWajar()->pluck('ip')->all());
+        $this->assertSame(40, $aktif->tren()->sum('jumlah'));
+
+        // Halaman web menampilkan keterangan pengecualian & tidak menampilkan perangkat yang dikecualikan
+        $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
+        $this->actingAs($admin)->get('/laporan/dns?bulan=11&tahun=2026')->assertOk()
+            ->assertSee('Sebagian IP / MAC Address dikecualikan dari perhitungan laporan ini')
+            ->assertSee('PC-IGD-01')
+            ->assertDontSee('PC-IT-01')
+            ->assertDontSee('LAPTOP-RAHMAN');
+
+        // Matikan kembali (T): semua 3 PC langsung muncul lagi
+        SettingParameter::where('kode', 'laporan_dns_kecualikan_aktif')->firstOrFail()->update(['value' => 'T']);
+        $this->assertSame([200, 3], [(new LaporanDns(2026, 11))->ringkasan()['total'], (new LaporanDns(2026, 11))->ringkasan()['ip']]);
     }
 
     // Staf IT awalnya hanya boleh melihat; tanpa izin lihat semuanya 403

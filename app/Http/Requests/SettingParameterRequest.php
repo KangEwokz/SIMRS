@@ -95,17 +95,29 @@ class SettingParameterRequest extends FormRequest
                     $validator->errors()->add('value', "Server hanya menerima berkas sampai {$server} MB (upload_max_filesize / post_max_size di php.ini). Isi paling besar {$server}, atau naikkan dulu batas di php.ini.");
                 }
             }
-            // Saklar login satu perangkat: Y atau T
-            if ($kode === 'login_satu_perangkat') {
+            // Saklar bertipe Ya / Tidak (Y atau T): login satu perangkat & kecualikan IP/MAC di Laporan Platform Internet
+            if (in_array($kode, ['login_satu_perangkat', 'laporan_dns_kecualikan_aktif'], true)) {
                 // Tipe harus Ya / Tidak
                 if ($tipe !== 'ya_tidak') {
                     // Pesan
-                    $validator->errors()->add('tipe', 'Parameter login_satu_perangkat harus bertipe Ya / Tidak.');
+                    $validator->errors()->add('tipe', "Parameter {$kode} harus bertipe Ya / Tidak.");
                 }
                 // Value wajib Y atau T
                 if (! in_array($value, ['Y', 'T'], true)) {
                     // Pesan
                     $validator->errors()->add('value', 'Isi Y (aktif) atau T (mati).');
+                }
+            }
+            // Daftar IP / MAC Address yang dikecualikan dari Laporan Platform Internet: tiap baris wajib IPv4 atau MAC sah
+            if ($kode === 'laporan_dns_kecualikan_ip_mac') {
+                // Baris yang bukan IPv4 dan bukan MAC Address (AA:BB:CC:DD:EE:FF / AA-BB-... / 12 digit hex)
+                $salah = array_filter(array_map('trim', preg_split('/\R/', $value)), fn ($baris) => $baris !== ''
+                    && ! filter_var($baris, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                    && ! preg_match('/^(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/', $baris));
+                // Ada yang salah
+                if ($salah) {
+                    // Pesan menyebut baris yang salah
+                    $validator->errors()->add('value', 'Isi satu alamat IP (mis. 10.11.12.10) atau MAC Address (mis. AA:BB:CC:DD:EE:FF) per baris. Format salah: '.implode(', ', array_slice($salah, 0, 5)).'.');
                 }
             }
             // IP yang dilindungi Monitoring (langkah 13.5): setiap baris wajib alamat IP yang sah

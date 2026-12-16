@@ -24,6 +24,8 @@ use Modules\Laporan\Http\Controllers\LaporanSuratKeluarController;
 use Modules\Laporan\Http\Controllers\LaporanAsetController;
 // Controller Laporan Jaringan & Server
 use Modules\Laporan\Http\Controllers\LaporanJaringanController;
+// Controller Laporan Peringatan Pertama Penyalahgunaan Internet (Tahap 14.6)
+use Modules\Laporan\Http\Controllers\LaporanPeringatanPertamaController;
 // Controller Laporan Platform Internet (ringkasan DNS)
 use Modules\Laporan\Http\Controllers\LaporanDnsController;
 // Controller Laporan Rekap IT (langkah 10.13)
@@ -91,6 +93,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/jaringan/excel', [LaporanJaringanController::class, 'excel'])->name('laporan.jaringan.excel')->middleware('akses:laporan_jaringan,ekspor');
     // Cetak PDF
     Route::get('/laporan/jaringan/pdf', [LaporanJaringanController::class, 'pdf'])->name('laporan.jaringan.pdf')->middleware('akses:laporan_jaringan,cetak');
+
+    // ===== Laporan Peringatan Pertama Penyalahgunaan Internet (Tahap 14.6) =====
+    // Halaman laporan
+    Route::get('/laporan/peringatan-pertama', [LaporanPeringatanPertamaController::class, 'index'])->name('laporan.peringatan-pertama')->middleware('akses:laporan_peringatan_pertama,lihat');
+    // Ekspor Excel
+    Route::get('/laporan/peringatan-pertama/excel', [LaporanPeringatanPertamaController::class, 'excel'])->name('laporan.peringatan-pertama.excel')->middleware('akses:laporan_peringatan_pertama,ekspor');
+    // Cetak PDF ber-kop
+    Route::get('/laporan/peringatan-pertama/pdf', [LaporanPeringatanPertamaController::class, 'pdf'])->name('laporan.peringatan-pertama.pdf')->middleware('akses:laporan_peringatan_pertama,cetak');
 
     // ===== Laporan Platform Internet / ringkasan DNS (langkah 10.10) =====
     // Halaman laporan

@@ -32,6 +32,17 @@ class PengaturanAgentController extends Controller
     // Halaman pengaturan
     public function edit(Request $request): View
     {
+        // Lokasi lengkap file .exe dan kode sumbernya
+        $pathExe = base_path(self::FILE_AGENT);
+        // Kode sumber C# agent
+        $pathSumber = base_path('agent/Program.cs');
+        // Status ketersediaan file .exe
+        $adaAgent = is_file($pathExe);
+        // Timestamp build terakhir (dipakai sebagai pemecah cache browser ?v=...)
+        $waktuBuild = $adaAgent ? (int) filemtime($pathExe) : null;
+        // Cek apakah kode sumber lebih baru dari hasil build .exe (peringatan untuk IT)
+        $perluBuildUlang = $adaAgent && is_file($pathSumber) && filemtime($pathSumber) > $waktuBuild;
+
         // Tampilkan view
         return view('monitoring::pengaturan-agent.edit', [
             // Alamat tersimpan (kosong = belum diatur)
@@ -41,7 +52,13 @@ class PengaturanAgentController extends Controller
             // Saran alamat: alamat yang sedang dipakai membuka halaman ini
             'saranUrl' => $request->getSchemeAndHttpHost(),
             // File agent tersedia untuk diunduh?
-            'adaAgent' => is_file(base_path(self::FILE_AGENT)),
+            'adaAgent' => $adaAgent,
+            // Cap waktu build terakhir (.exe) untuk tampilan & pemecah cache unduhan
+            'waktuBuildAgent' => $waktuBuild,
+            // Ukuran file .exe dalam KB
+            'ukuranAgentKb' => $adaAgent ? (int) ceil(filesize($pathExe) / 1024) : null,
+            // Tanda apakah Program.cs lebih baru dari dist/ACJNexusAgent.exe
+            'perluBuildUlang' => $perluBuildUlang,
         ]);
     }
 
@@ -97,11 +114,17 @@ class PengaturanAgentController extends Controller
     // Unduh program agent (izin pengaturan_agent,lihat)
     public function unduhAgent(): BinaryFileResponse
     {
+        // Bersihkan cache stat file PHP agar ukuran & isi file terbaru langsung terbaca setelah build.bat
+        clearstatcache(true, base_path(self::FILE_AGENT));
         // File belum di-build
         abort_unless(is_file(base_path(self::FILE_AGENT)), 404, 'File agent belum di-build (jalankan agent\\build.bat).');
 
-        // Unduh
-        return response()->download(base_path(self::FILE_AGENT), 'ACJNexusAgent.exe');
+        // Unduh tanpa cache browser/proxy supaya versi terbaru hasil build selalu terunduh utuh
+        return response()->download(base_path(self::FILE_AGENT), 'ACJNexusAgent.exe', [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
     }
 
     // Unduh server.txt berisi alamat tersimpan (taruh di folder yang sama dengan ACJNexusAgent.exe sebelum dijalankan)

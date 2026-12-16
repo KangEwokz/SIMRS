@@ -28,6 +28,8 @@ return [
         'backup' => ['judul' => 'Laporan Catatan Backup', 'keterangan' => 'Jumlah backup, total kapasitas, hasil test restore.', 'ikon' => 'backup', 'kelompok' => 'modul', 'route' => 'laporan.backup', 'modul' => 'laporan_backup', 'langkah' => '10.8'],
         // Jaringan & server
         'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => 'laporan.jaringan', 'modul' => 'laporan_jaringan', 'langkah' => '10.9'],
+        // Peringatan pertama penyalahgunaan internet (Tahap 14.6, terpisah dari Modul Penyalahgunaan)
+        'peringatan_pertama' => ['judul' => 'Laporan Peringatan Pertama Penyalahgunaan Internet', 'keterangan' => 'Daftar perangkat yang menerima Peringatan Pertama (tombol Peringatkan), tanggal & jam diperingati, serta temuan URL.', 'ikon' => 'peringatan', 'kelompok' => 'modul', 'route' => 'laporan.peringatan-pertama', 'modul' => 'laporan_peringatan_pertama'],
         // Platform internet per unit (ringkasan DNS harian)
         'dns' => ['judul' => 'Laporan Platform Internet', 'keterangan' => 'Platform internet terbanyak per unit dari ringkasan log DNS harian.', 'ikon' => 'monitoring', 'kelompok' => 'modul', 'route' => 'laporan.dns', 'modul' => 'laporan_dns', 'langkah' => '10.10'],
         // Aset (8 Des 2026): per item (Asset IT) + perangkat aktif per unit kerja (Asset per Unit), sama persis dengan bagian Aset di Rekap IT

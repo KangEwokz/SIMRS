@@ -86,12 +86,13 @@ Aturan dari Mas Rahman (9 Des 2026).
 
 ### 2.2 Yang boleh terbuka tanpa login
 
-Hanya lima:
+Hanya enam:
 1. Halaman login.
 2. `login/konfirmasi` — jawaban Ya / Tidak saat akun masih aktif di perangkat lain (bagian dari proses login, lihat 1.6).
 3. `/` (hanya mengalihkan).
 4. `api/client-alert/check` — dipakai agent di PC user (lihat 4.1).
-5. `identitas/logo/{nama}` — logo aplikasi unggahan (langkah 13.1), karena tampil di halaman login & ikon tab sebelum orang login. Pengamannya:
+5. `api/client-alert/peringatan-pertama/progres` — dipakai agent di PC user untuk melaporkan pengurangan detik / selesainya Peringatan Pertama (Tahap 14; dibatasi IP izin & hanya menyentuh `pengingat_klien`, lihat 4.1).
+6. `identitas/logo/{nama}` — logo aplikasi unggahan (langkah 13.1), karena tampil di halaman login & ikon tab sebelum orang login. Pengamannya:
    - Hanya menerima nama berkas buatan sistem `logo-<kode acak>.png`; nama lain = 404 (tidak bisa dipakai membuka berkas lain).
    - Berkas disimpan di `storage/app/private/identitas` (tidak bisa dibuka langsung oleh web server), dan **selalu ditulis ulang** lewat GD (pengolah gambar bawaan PHP) sebagai PNG, sehingga isi asing yang diselipkan di gambar ikut terbuang.
    - SVG ditolak saat unggah (SVG bisa berisi skrip).
@@ -118,7 +119,7 @@ Hanya lima:
 
 ### 3.1 Data pribadi & hak Staf IT
 
-- Laporan Jaringan & Server dan Laporan Platform Internet berisi NIK/nama pelaku dan rincian per IP → Staf IT awalnya **hanya Lihat** (tidak bisa cetak/ekspor).
+- Laporan Jaringan & Server, Laporan Peringatan Pertama Penyalahgunaan Internet, dan Laporan Platform Internet berisi data pelaku/perangkat dan rincian per IP → Staf IT awalnya **hanya Lihat** (tidak bisa cetak/ekspor).
 - Penyalahgunaan Internet: menindak (kunci/blokir) dan membuka hanya Administrator, sampai diatur di Privilege.
 - Log DNS, Log Audit, Setting Parameter, master data, pengguna, grup: hanya Administrator.
 - Pelaku berulang di Rekap IT ditampilkan **tanpa NIK**.
@@ -129,10 +130,11 @@ Hanya lima:
 
 ### 4.1 API agent PC
 
-- `GET /api/client-alert/check` tanpa login (agent di PC user tidak bisa login).
+- `GET /api/client-alert/check` tanpa login (agent di PC user tidak bisa login), dengan **prioritas ketat**: Kunci Layar (`peringatan_klien`) selalu dicek lebih dulu; Peringatan Pertama (`pengingat_klien`) hanya dicek jika PC tidak sedang dikunci.
 - **Hanya menjawab IP yang diizinkan**: `monitoring.agent_ip_izin` / `.env AGENT_IP_IZIN`. Bawaan: jaringan lokal + pool VPN `21.22.23.x`. IP lain dijawab **403**.
 - Jalur API harus **sama persis** dengan acj_nexus (`/api/client-alert/*`) supaya agent tidak perlu dipasang ulang.
-- API `ack` (tanda sudah dibaca) **sengaja tidak dibuat**: tanpa login, ack bisa jadi jalan pintas membuka layar yang terkunci. Layar **hanya** terbuka lewat tombol "Buka kunci" setelah form kasus diisi.
+- API `ack` (tanda sudah dibaca) untuk **Kunci Layar** **sengaja tidak dibuat**: tanpa login, ack bisa jadi jalan pintas membuka layar yang terkunci. Layar terkunci **hanya** terbuka lewat tombol "Buka kunci" setelah form kasus diisi.
+- `POST /api/client-alert/peringatan-pertama/progres` (Tahap 14, cara alternatif Peringatan Pertama) tanpa login tetapi **tetap dibatasi IP `monitoring.agent_ip_izin`**, hanya memproses baris `pengingat_klien` milik IP terkait, membatasi besar pengurangan `sisa_detik` secara wajar terhadap waktu server agar tidak bisa langsung di-bypass jadi 0, dan **sama sekali tidak bisa mengakses atau mengubah `peringatan_klien` (Kunci Layar)**.
 
 ### 4.2 Agent PC (kunci layar)
 

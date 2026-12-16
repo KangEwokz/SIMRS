@@ -5,8 +5,14 @@ namespace Modules\Monitoring\Http\Controllers;
 
 // Controller dasar dari inti aplikasi
 use App\Http\Controllers\Controller;
+// Model master templat kunci layar (pilihan Templat cepat di pop-up Kunci Layar)
+use App\Models\TemplatKunciLayar;
+// Model master pengingat (pilihan & Default untuk modal Peringatkan, Tahap 14)
+use App\Models\MasterPengingat;
 // Model kasus penyalahgunaan (penanda IP yang sedang dikunci / diblokir)
 use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
+// Model antrean & riwayat Peringatan Pertama (penanda bulan berjalan per IP, Tahap 14)
+use Modules\Monitoring\Models\PengingatKlien;
 // Model perangkat jaringan
 use Modules\Monitoring\Models\PerangkatJaringan;
 // Service ping & port
@@ -88,6 +94,12 @@ class MonitoringController extends Controller
             ])->values(),
             // IP yang sedang dikunci / diblokir (kasus belum dibuka), untuk penanda di tabel: ip => {kunci, blokir}
             'kasusAktif' => PenyalahgunaanInternet::petaAktif(),
+            // Pilihan Templat cepat di pop-up Kunci Layar (dari Master Data › Templat kunci layar, dibaca dari cache)
+            'templatKunciLayar' => TemplatKunciLayar::daftarAktif(),
+            // Pilihan templat Peringatan Pertama + Default (dari Master Data › Master pengingat, dibaca dari cache)
+            'masterPengingat' => MasterPengingat::daftarAktif(),
+            // Jumlah Peringatan Pertama pada bulan berjalan per IP (otomatis reset awal bulan 00:00, 1 query GROUP BY)
+            'peringatanBulanIni' => PengingatKlien::jumlahBulanIniPerIp(),
         ]);
     }
 

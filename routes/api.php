@@ -11,5 +11,8 @@ use Modules\Monitoring\Http\Controllers\Api\ClientAlertApiController;
 // Facade untuk mendaftarkan route
 use Illuminate\Support\Facades\Route;
 
-// Cek peringatan aktif untuk IP PC. Tanpa throttle: dipanggil ±20×/menit per PC dan cukup 1 query ber-index
+// Cek peringatan aktif untuk IP PC (prioritas ketat: 1. Kunci Layar, 2. Peringatan Pertama). Tanpa throttle: dipanggil ±20×/menit per PC
 Route::get('client-alert/check', [ClientAlertApiController::class, 'check'])->name('api.client-alert.check');
+// Lapor progres / selesainya Peringatan Pertama (Tahap 14.4, cara alternatif: durasi berkurang hanya saat tampil di layar PC).
+// Dibatasi IP monitoring.agent_ip_izin dan HANYA menyentuh pengingat_klien (sama sekali tidak bisa menyentuh Kunci Layar).
+Route::post('client-alert/peringatan-pertama/progres', [ClientAlertApiController::class, 'progresPeringatanPertama'])->name('api.client-alert.peringatan-pertama.progres');

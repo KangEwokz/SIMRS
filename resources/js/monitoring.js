@@ -5,16 +5,21 @@
 // Daftarkan komponen saat Alpine (dari app.js) mulai
 document.addEventListener('alpine:init', () => {
     // Komponen "monitoringJaringan": daftarPerangkat = data dari server, izin = hak akses tombol,
-    // kasusAktif = IP yang sedang dikunci/diblokir, urlTindakan = alamat kunci layar & blokir (modul Penyalahgunaan)
-    window.Alpine.data('monitoringJaringan', (daftarPerangkat, izin, kasusAktif, urlTindakan) => ({
+    // kasusAktif = IP yang sedang dikunci/diblokir, urlTindakan = alamat Peringatkan + Kunci Layar & Blokir,
+    // masterPengingat = daftar templat Master Pengingat aktif, peringatanBulanIni = hitungan Peringatan Pertama bulan berjalan per IP
+    window.Alpine.data('monitoringJaringan', (daftarPerangkat, izin, kasusAktif, urlTindakan, masterPengingat = [], peringatanBulanIni = {}) => ({
         // Daftar perangkat aktif (id, nama, ip, port, kategori, unit, url)
         perangkat: daftarPerangkat,
-        // Hak akses: putus (putus sesi), tindak (kunci layar & blokir)
+        // Hak akses: peringatkan (kirim Peringatan Pertama), tindak (kunci layar & blokir)
         izin: izin,
         // IP yang sedang ditindak: { ip: { id, kunci, blokir } } (JSON kosong dari PHP bisa berupa [])
         kasusAktif: Array.isArray(kasusAktif) ? {} : (kasusAktif || {}),
-        // Alamat tindakan: { kunci, blokir }
+        // Alamat tindakan: { peringatkan, kunci, blokir }
         urlTindakan: urlTindakan,
+        // Daftar templat aktif dari Master Pengingat (templat Default berada di urutan paling atas)
+        masterPengingat: Array.isArray(masterPengingat) ? masterPengingat : [],
+        // Hitungan Peringatan Pertama bulan berjalan per IP: { ip: jumlah } (otomatis reset awal bulan 00:00)
+        peringatanBulanIni: Array.isArray(peringatanBulanIni) ? {} : (peringatanBulanIni || {}),
         // Temuan situs per IP dari "Cek website" (untuk mengisi otomatis kolom temuan)
         temuanIp: {},
         // Filter tampilan: semua / mikrotik / server_linux
@@ -27,7 +32,7 @@ document.addEventListener('alpine:init', () => {
         hasil: {},
         // Pengunci supaya satu perangkat tidak diambil dua kali bersamaan
         sedangMuat: {},
-        // Status tabel pengguna per perangkat: { tab, hotspot: {hal, per, cari}, dhcp: {...} }
+        // Status tabel pengguna per perangkat: { tab, hotspot: {hal, per, cari}, arp: {hal, per, cari, iface, urut} }
         tabel: {},
         // Status live torch per perangkat
         torch: {},
@@ -40,8 +45,8 @@ document.addEventListener('alpine:init', () => {
         init() {
             // Siapkan status tabel & torch tiap perangkat
             this.perangkat.forEach((p) => {
-                // Tabel hotspot/DHCP: 10 baris per halaman
-                this.tabel[p.id] = { tab: 'hotspot', hotspot: { hal: 1, per: 10, cari: '' }, dhcp: { hal: 1, per: 10, cari: '' } };
+                // Tabel hotspot/LAN (ARP): 10 baris per halaman; LAN (ARP) bawaan urut IP A–Z (kecil ke besar)
+                this.tabel[p.id] = { tab: 'hotspot', hotspot: { hal: 1, per: 10, cari: '' }, arp: { hal: 1, per: 10, cari: '', iface: '', urut: 'ip:asc' } };
                 // Torch: belum dijalankan
                 this.torch[p.id] = { iface: '', item: [], memuat: false, galat: '', ringkasan: '', dimuat: false, hal: 1, per: 10, cari: '' };
             });
@@ -161,8 +166,13 @@ document.addEventListener('alpine:init', () => {
                 } else {
                     // Perangkat online
                     this.hasil[p.id] = { status: 'online', d: m.data, r: m.ringkasan || {}, mentah: m.mentah || '', waktu: json.diambil_pada };
-                    // Isi pilihan interface torch (MikroTik)
-                    if (p.kategori === 'mikrotik') this.isiInterfaceTorch(p.id);
+                    // Isi pilihan interface torch & pastikan filter interface ARP masih ada (MikroTik)
+                    if (p.kategori === 'mikrotik') {
+                        // Pilihan interface torch
+                        this.isiInterfaceTorch(p.id);
+                        // Reset filter interface ARP kalau interface tersebut sudah tidak muncul di tabel ARP
+                        if (this.tabel[p.id].arp.iface && ! this.interfaceArp(p.id).includes(this.tabel[p.id].arp.iface)) this.tabel[p.id].arp.iface = '';
+                    }
                 }
             } catch {
                 // Jaringan ke aplikasi putus
@@ -211,10 +221,10 @@ document.addEventListener('alpine:init', () => {
             return this.mikrotikOnline.reduce((n, x) => n + (x.h.d.jumlah_hotspot || 0), 0);
         },
 
-        // Total client DHCP semua MikroTik
-        get totalDhcp() {
+        // Total perangkat LAN (ARP) semua MikroTik (cadangan hitung array bila cache lama belum punya jumlah_arp)
+        get totalArp() {
             // Jumlahkan
-            return this.mikrotikOnline.reduce((n, x) => n + (x.h.d.jumlah_dhcp || 0), 0);
+            return this.mikrotikOnline.reduce((n, x) => n + (x.h.d.jumlah_arp ?? (x.h.d.arp || []).length), 0);
         },
 
         // CPU MikroTik tertinggi
@@ -272,51 +282,127 @@ document.addEventListener('alpine:init', () => {
             return awalan.length <= 2 ? awalan.join(', ') : `${awalan.slice(0, 2).join(', ')} +${awalan.length - 2}`;
         },
 
-        // Client DHCP dikelompokkan per server DHCP: { dhcp1: [...], dhcp2: [...] }
-        grupDhcp(id) {
-            // Penampung
-            const grup = {};
-            // Setiap client
-            (this.hasil[id]?.d?.dhcp || []).forEach((c) => {
-                // Nama server (kosong = "dhcp")
-                const srv = c.server && c.server !== '-' ? c.server : 'dhcp';
-                // Tambah ke grup
-                (grup[srv] = grup[srv] || []).push(c);
-            });
-
-            // Hasil
-            return grup;
+        // Daftar nama interface unik dari tabel ARP (untuk filter Tab LAN)
+        interfaceArp(id) {
+            // Ambil interface yang terisi lalu urutkan abjad
+            return [...new Set((this.hasil[id]?.d?.arp || []).map((a) => a.interface).filter((v) => v && v !== '-'))].sort();
         },
 
-        // Daftar tab: hotspot + satu tab per server DHCP
+        // Daftar tab: Hotspot + LAN (ARP)
         tabPengguna(id) {
-            // Data
+            // Data router
             const d = this.hasil[id]?.d;
-            // Grup DHCP
-            const grup = this.grupDhcp(id);
+            // Jumlah perangkat ARP (cadangan hitung array bila cache lama belum punya jumlah_arp)
+            const jumlahArp = d?.jumlah_arp ?? (d?.arp || []).length;
 
-            // Tab hotspot lalu DHCP urut nama
+            // Tab hotspot lalu LAN (ARP)
             return [
                 // Hotspot
                 { kunci: 'hotspot', ikon: 'wifi', label: `Hotspot — ${this.segmen(d?.hotspot, 'Hotspot')} (${d?.jumlah_hotspot ?? 0})` },
-                // Setiap server DHCP
-                ...Object.keys(grup).sort().map((srv) => ({ kunci: `dhcp:${srv}`, ikon: 'laptop', label: `LAN ${srv} — ${this.segmen(grup[srv], srv)} (${grup[srv].length})` })),
+                // LAN dari tabel ARP MikroTik
+                { kunci: 'arp', ikon: 'laptop', label: `LAN (ARP) — ${this.segmen(d?.arp, 'ARP')} (${jumlahArp})` },
             ];
         },
 
-        // Baris tabel yang sedang tampil + info halaman (cari & pagination di browser)
+        // Bandingkan dua IPv4 secara angka per oktet (10.10.10.2 di atas 10.10.10.10)
+        bandingIp(a, b) {
+            // Pecah tiap oktet menjadi angka
+            const pa = String(a || '').split('.').map(Number);
+            // Pecah oktet pembanding
+            const pb = String(b || '').split('.').map(Number);
+            // Jika bukan format IPv4 biasa, pakai urutan teks alami
+            if (pa.length !== 4 || pb.length !== 4 || pa.some(Number.isNaN) || pb.some(Number.isNaN)) {
+                // Urutan teks alami
+                return String(a || '').localeCompare(String(b || ''), 'id', { numeric: true, sensitivity: 'base' });
+            }
+            // Bandingkan oktet 1 sampai 4
+            for (let i = 0; i < 4; i++) {
+                // Ada selisih pada oktet ini
+                if (pa[i] !== pb[i]) return pa[i] - pb[i];
+            }
+
+            // IP sama persis
+            return 0;
+        },
+
+        // Urutkan baris LAN (ARP) berdasarkan "kolom:arah" (asc = A–Z, desc = Z–A)
+        urutkanArp(daftar, urut) {
+            // Pisahkan nama kolom dan arah urut
+            const [kolom, arah] = String(urut || 'ip:asc').split(':');
+            // Urutan asli MikroTik: tidak diurutkan ulang
+            if (kolom === 'asli') return daftar;
+            // Pengali arah: 1 untuk A–Z, -1 untuk Z–A
+            const faktor = arah === 'desc' ? -1 : 1;
+
+            // Urutkan hasil saringan (tidak mengubah array sumber d.arp)
+            return daftar.sort((a, b) => {
+                // Kolom IP diurutkan per angka oktet
+                if (kolom === 'ip') return this.bandingIp(a.ip, b.ip) * faktor;
+                // Nilai teks kolom terpilih
+                const va = String(a[kolom] ?? '').trim();
+                // Nilai teks pembanding
+                const vb = String(b[kolom] ?? '').trim();
+                // Nilai kosong / "-" selalu di bagian bawah supaya urutan A–Z dan Z–A tetap rapi
+                const kosongA = ! va || va === '-';
+                // Pembanding kosong / "-"
+                const kosongB = ! vb || vb === '-';
+                // Salah satu kosong: dorong ke bawah
+                if (kosongA !== kosongB) return kosongA ? 1 : -1;
+                // Bandingkan teks secara alami (PC-2 sebelum PC-10, ether2 sebelum ether10)
+                const beda = kosongA ? 0 : va.localeCompare(vb, 'id', { numeric: true, sensitivity: 'base' }) * faktor;
+
+                // Nilai sama: rapikan berdasarkan IP kecil ke besar
+                return beda !== 0 ? beda : this.bandingIp(a.ip, b.ip);
+            });
+        },
+
+        // Klik judul kolom tabel LAN (ARP): balik A–Z ↔ Z–A
+        ubahUrutArp(id, kolom) {
+            // Pengaturan tabel ARP perangkat ini
+            const st = this.tabel[id].arp;
+            // Jika sudah A–Z maka balik ke Z–A, selain itu mulai dari A–Z
+            st.urut = st.urut === `${kolom}:asc` ? `${kolom}:desc` : `${kolom}:asc`;
+            // Kembali ke halaman pertama
+            st.hal = 1;
+        },
+
+        // Penanda panah urut pada judul kolom tabel LAN (ARP)
+        ikonUrutArp(id, kolom) {
+            // Pilihan urut aktif
+            const u = this.tabel[id]?.arp?.urut || '';
+            // Sedang urut A–Z
+            if (u === `${kolom}:asc`) return '↑';
+            // Sedang urut Z–A
+            if (u === `${kolom}:desc`) return '↓';
+
+            // Bisa diklik untuk mengurutkan
+            return '↕';
+        },
+
+        // Baris tabel yang sedang tampil + info halaman (cari, filter interface, urut, & pagination di browser)
         barisPengguna(id) {
             // Status tabel
             const t = this.tabel[id];
             // Tab hotspot?
             const hotspot = t.tab === 'hotspot';
             // Pengaturan cari/halaman
-            const st = hotspot ? t.hotspot : t.dhcp;
-            // Sumber baris
-            const sumber = hotspot ? (this.hasil[id]?.d?.hotspot || []) : (this.grupDhcp(id)[t.tab.slice(5)] || []);
+            const st = hotspot ? t.hotspot : t.arp;
+            // Sumber baris (Hotspot atau ARP)
+            const sumber = hotspot ? (this.hasil[id]?.d?.hotspot || []) : (this.hasil[id]?.d?.arp || []);
+            // Saring sesuai tab: hotspot cari user/IP/MAC; LAN (ARP) filter interface + cari + urutkan
+            const tersaring = hotspot
+                // Saring baris hotspot
+                ? sumber.filter((b) => this.cocok(st.cari, [b.user, b.ip, b.mac]))
+                // Saring baris ARP (interface + kata kunci), lalu urutkan A–Z / Z–A
+                : this.urutkanArp(
+                    // Hasil saringan baru
+                    sumber.filter((b) => (! st.iface || b.interface === st.iface) && this.cocok(st.cari, [b.ip, b.mac, b.interface, b.komentar])),
+                    // Pilihan urut aktif
+                    st.urut,
+                );
 
-            // Saring + potong halaman
-            return this.halaman(sumber.filter((b) => this.cocok(st.cari, [b.user, b.nama, b.ip, b.mac])), st);
+            // Potong halaman
+            return this.halaman(tersaring, st);
         },
 
         // Cocokkan kata kunci ke beberapa nilai (tanpa beda huruf)
@@ -351,17 +437,19 @@ document.addEventListener('alpine:init', () => {
         gantiTab(id, kunci) {
             // Simpan tab
             this.tabel[id].tab = kunci;
-            // Halaman pertama
-            this.tabel[id].dhcp.hal = 1;
+            // Kembali ke halaman pertama tab tujuan
+            if (kunci === 'hotspot') this.tabel[id].hotspot.hal = 1;
+            // Halaman pertama tab LAN (ARP)
+            else this.tabel[id].arp.hal = 1;
         },
 
         // Pengaturan cari/halaman tabel yang sedang aktif
         stTabel(id) {
-            // Hotspot atau DHCP
-            return this.tabel[id].tab === 'hotspot' ? this.tabel[id].hotspot : this.tabel[id].dhcp;
+            // Hotspot atau LAN (ARP)
+            return this.tabel[id].tab === 'hotspot' ? this.tabel[id].hotspot : this.tabel[id].arp;
         },
 
-        // Nama & MAC sebuah IP dari data router (address-list, hotspot, DHCP, ARP)
+        // Nama & MAC sebuah IP dari data router (address-list, hotspot, ARP, DHCP)
         infoIp(id, ip) {
             // Data router
             const d = this.hasil[id]?.d;
@@ -373,16 +461,18 @@ document.addEventListener('alpine:init', () => {
             const label = isi(d.label_ip?.[ip]);
             // User hotspot
             const hs = (d.hotspot || []).find((u) => u.ip === ip);
-            // Ada di hotspot
-            if (hs) return { nama: label || isi(hs.user) || 'User hotspot', mac: isi(hs.mac) || '-' };
-            // Client DHCP
-            const dh = (d.dhcp || []).find((c) => c.ip === ip);
-            // Ada di DHCP
-            if (dh) return { nama: label || isi(dh.nama) || 'Client DHCP', mac: isi(dh.mac) || '-' };
-            // Tabel ARP
+            // Baris ARP
             const arp = (d.arp || []).find((a) => a.ip === ip);
-            // Ada di ARP
-            if (arp) return { nama: label || isi(arp.komentar) || 'Client LAN (statis)', mac: isi(arp.mac) || '-' };
+            // Client DHCP (cadangan nama host bila comment ARP kosong)
+            const dh = (d.dhcp || []).find((c) => c.ip === ip);
+            // Nama host DHCP yang bermakna
+            const namaDhcp = dh && dh.nama !== 'Perangkat tanpa nama' ? isi(dh.nama) : '';
+            // Ada di hotspot
+            if (hs) return { nama: label || isi(hs.user) || isi(arp?.komentar) || 'User hotspot', mac: isi(hs.mac) || isi(arp?.mac) || '-' };
+            // Ada di tabel ARP
+            if (arp) return { nama: label || isi(arp.komentar) || namaDhcp || 'Perangkat LAN', mac: isi(arp.mac) || isi(dh?.mac) || '-' };
+            // Ada di DHCP
+            if (dh) return { nama: label || namaDhcp || 'Client DHCP', mac: isi(dh.mac) || '-' };
 
             // Tidak dikenal
             return { nama: label || '-', mac: '-' };
@@ -541,24 +631,141 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        // Konfirmasi putus sesi
-        konfirmasiPutus(p, ip) {
-            // Buka pop-up konfirmasi
-            this.bukaModal({ jenis: 'putus', judul: 'Putus sesi sementara', p, ip, info: this.infoIp(p.id, ip) });
+        // ===== Peringatan Pertama (tombol Peringatkan — terpisah total dari Kunci Layar & Penyalahgunaan) =====
+
+        // Teks penanda kolom paling terakhir di 3 tabel Monitoring: kosong jika belum pernah bulan ini, "Sudah 1x Diperingatkan" jika sudah
+        teksPeringatanBulanIni(ip) {
+            // Jumlah peringatan bulan berjalan untuk IP ini
+            const jumlah = Number(this.peringatanBulanIni?.[ip] || 0);
+            // Kosongkan kolom bila belum pernah diperingatkan bulan ini
+            if (jumlah <= 0) return '';
+
+            // Tampilkan jumlah peringatan bulan berjalan
+            return `Sudah ${jumlah}x Diperingatkan`;
         },
 
-        // Jalankan putus sesi
-        async putus() {
-            // Data pop-up
+        // Ambil templat Default dari daftar Master Pengingat aktif (cadangan templat pertama bila belum ada tanda Default)
+        templatPengingatDefault() {
+            // Cari yang bertanda Default, jika tidak ada pakai item pertama
+            return this.masterPengingat.find((t) => t.is_default) || this.masterPengingat[0] || null;
+        },
+
+        // Buka pop-up Peringatan Pertama: langsung terisi otomatis oleh templat Default (tinggal klik Kirim)
+        formPeringatanPertama(p, ip) {
+            // Nama & MAC dari data router
+            const info = this.infoIp(p.id, ip);
+            // Templat Default aktif
+            const def = this.templatPengingatDefault();
+            // Buka pop-up dengan isian bawaan Default
+            this.bukaModal({
+                // Jenis pop-up khusus Peringatan Pertama
+                jenis: 'peringatan_pertama',
+                // Judul pop-up
+                judul: `Peringatkan (Peringatan Pertama) — ${ip}`,
+                // Perangkat MikroTik
+                p,
+                // IP tujuan
+                ip,
+                // Nama & MAC
+                info,
+                // Isian form terisi otomatis dari templat Default + temuan hasil Cek website (jika ada)
+                form: {
+                    // ID templat Master Pengingat terpilih (string agar sinkron dengan <select>)
+                    master_pengingat_id: def ? String(def.id) : '',
+                    // Judul peringatan
+                    judul: def?.judul || 'PERINGATAN PERTAMA',
+                    // Narasi peringatan
+                    pesan: def?.narasi || '',
+                    // Durasi tampil dalam detik
+                    durasi_detik: Number(def?.durasi_detik || 60),
+                    // Temuan URL dari Cek website
+                    temuan: this.temuanIp[ip] || '',
+                },
+            });
+        },
+
+        // Saat dropdown templat Master Pengingat diganti di pop-up: isi ulang judul, narasi, dan durasi
+        pilihTemplatPengingat(id) {
+            // Cari templat sesuai ID
+            const tpl = this.masterPengingat.find((t) => String(t.id) === String(id));
+            // Jika ketemu dan modal sedang terbuka, salin nilainya ke form
+            if (tpl && this.modal?.form) {
+                // Salin judul
+                this.modal.form.judul = tpl.judul;
+                // Salin narasi
+                this.modal.form.pesan = tpl.narasi;
+                // Salin durasi (detik)
+                this.modal.form.durasi_detik = Number(tpl.durasi_detik);
+            }
+        },
+
+        // Kirim Peringatan Pertama ke server (hanya menulis ke pengingat_klien, 0 perubahan pada Kunci Layar)
+        async kirimPeringatanPertama() {
+            // Data pop-up aktif
             const m = this.modal;
-            // Memuat
+            // Validasi ringan di browser sebelum kirim
+            if (! String(m.form.judul || '').trim()) {
+                // Pesan error judul kosong
+                m.galat = 'Judul peringatan tidak boleh kosong.';
+
+                // Berhenti
+                return;
+            }
+            // Narasi wajib diisi
+            if (! String(m.form.pesan || '').trim()) {
+                // Pesan error narasi kosong
+                m.galat = 'Narasi peringatan tidak boleh kosong.';
+
+                // Berhenti
+                return;
+            }
+            // Durasi wajib dalam rentang aman (5–3600 detik)
+            const durasi = Number(m.form.durasi_detik);
+            if (! Number.isInteger(durasi) || durasi < 5 || durasi > 3600) {
+                // Pesan error durasi tidak valid
+                m.galat = 'Durasi tampil harus antara 5 sampai 3600 detik.';
+
+                // Berhenti
+                return;
+            }
+            // Mulai memuat
             m.memuat = true;
-            // Panggil endpoint
-            const json = await this.ambilJson(m.p.url.putus, { method: 'POST', body: { ip: m.ip } });
-            // Selesai
-            Object.assign(m, { memuat: false, galat: json.ok ? '' : json.galat, pesan: json.ok ? json.pesan : '' });
-            // Berhasil: segarkan data perangkat
-            if (json.ok) this.muat(m.p, true);
+            // Bersihkan galat lama
+            m.galat = '';
+            // Panggil endpoint POST /monitoring/peringatkan
+            const json = await this.ambilJson(this.urlTindakan.peringatkan, {
+                // Metode POST
+                method: 'POST',
+                // Data kiriman JSON
+                body: {
+                    // Alamat IP tujuan
+                    alamat_ip: m.ip,
+                    // ID perangkat MikroTik asal
+                    perangkat_jaringan_id: m.p.id,
+                    // ID templat Master Pengingat asal (atau null)
+                    master_pengingat_id: m.form.master_pengingat_id ? Number(m.form.master_pengingat_id) : null,
+                    // Nama perangkat dari Monitoring
+                    nama_perangkat: m.info.nama !== '-' ? m.info.nama : '',
+                    // Judul peringatan
+                    judul: m.form.judul,
+                    // Narasi peringatan
+                    pesan: m.form.pesan,
+                    // Durasi tampil (detik)
+                    durasi_detik: durasi,
+                    // Temuan URL
+                    temuan: m.form.temuan,
+                },
+            });
+            // Selesai memuat
+            m.memuat = false;
+            // Tampilkan pesan error atau sukses
+            m.galat = json.ok ? '' : json.galat;
+            m.pesan = json.ok ? json.pesan : '';
+            // Perbarui peta penanda bulan berjalan secara langsung di ketiga tabel Monitoring
+            if (json.ok && json.peringatan_bulan_ini) {
+                // Ganti peta dengan hasil terbaru dari server
+                this.peringatanBulanIni = Array.isArray(json.peringatan_bulan_ini) ? {} : json.peringatan_bulan_ini;
+            }
         },
 
         // ===== Tindakan penyalahgunaan (tercatat di menu Penyalahgunaan Internet) =====

@@ -48,12 +48,12 @@
             <td><div class="kecil">Platform berisiko</div><div class="angka">{{ $n($ringkasan['berisiko']) }}</div><div class="kecil">{{ $ringkasan['persenBerisiko'] }}% dari semua</div></td>
             {{-- PC --}}
             <td><div class="kecil">PC (IP) berbeda</div><div class="angka">{{ $ringkasan['ip'] }}</div><div class="kecil">{{ $ringkasan['ipBerisiko'] }} PC membuka platform berisiko</div></td>
-            {{-- Tanpa unit --}}
-            <td><div class="kecil">PC tanpa unit</div><div class="angka">{{ $ringkasan['ipTanpaUnit'] }}</div><div class="kecil">di luar master IP per unit</div></td>
+            {{-- Belum terdaftar --}}
+            <td><div class="kecil">PC belum terdaftar</div><div class="angka">{{ $ringkasan['ipTanpaUnit'] }}</div><div class="kecil">di luar master IP per unit</div></td>
         </tr>
     </table>
     {{-- Keterangan sumber --}}
-    <p class="kecil">Jumlah permintaan DNS per PC ke platform di kamus Monitoring (domain di luar kamus tidak dihitung). Berisiko = streaming, media sosial, game, film ilegal.@if ($hariIni = $laporan->keteranganHariIni()) {{ $hariIni }}@endif</p>
+    <p class="kecil">Jumlah permintaan DNS per PC ke platform di kamus Monitoring (domain di luar kamus tidak dihitung). Berisiko = streaming, media sosial, game, film ilegal.@if ($laporan->kecualikanAktif()) Sebagian IP / MAC Address dikecualikan sesuai Setting Parameter.@endif @if ($hariIni = $laporan->keteranganHariIni()) {{ $hariIni }}@endif</p>
 
     {{-- Tren per hari / minggu / bulan (bagian merah = berisiko) --}}
     @include('laporan::pdf._tren', ['tren' => $tren, 'nilai' => 'jumlah', 'berisiko' => 'berisiko', 'judul' => 'Permintaan '.$laporan->periode->judulTren()])
@@ -78,11 +78,11 @@
         </tr>
     </table>
 
-    {{-- Per unit --}}
-    <h2>Platform terbanyak per unit</h2>
+    {{-- Per perangkat --}}
+    <h2>Platform terbanyak per perangkat</h2>
     <table class="data rapat">
         {{-- Judul kolom --}}
-        <tr><th>Unit</th><th>Platform teratas</th><th class="kanan">Berisiko</th><th class="kanan">Semua</th><th class="kanan">PC</th></tr>
+        <tr><th>Nama perangkat</th><th>Platform teratas</th><th class="kanan">Berisiko</th><th class="kanan">Semua</th><th class="kanan">PC</th></tr>
         {{-- Satu baris per unit --}}
         @forelse ($perUnit as $u)
             <tr>
@@ -106,7 +106,7 @@
     <h2>PC dengan platform berisiko terbanyak (maks. 20)</h2>
     <table class="data rapat">
         {{-- Judul kolom --}}
-        <tr><th>No</th><th>IP</th><th>Unit</th><th>Platform berisiko teratas</th><th class="kanan">Berisiko</th><th class="kanan">Semua</th></tr>
+        <tr><th>No</th><th>IP</th><th>Nama perangkat</th><th>Platform berisiko teratas</th><th class="kanan">Berisiko</th><th class="kanan">Semua</th></tr>
         {{-- Satu baris per IP --}}
         @forelse ($ipTeratas as $p)
             <tr><td>{{ $loop->iteration }}</td><td>{{ $p->ip }}</td><td>{{ $p->unit }}</td><td>{{ $p->platform }}</td><td class="kanan">{{ $n($p->berisiko) }}</td><td class="kanan">{{ $n($p->jumlah) }}</td></tr>
@@ -122,14 +122,14 @@
     <div class="halaman-baru">
         {{-- Judul lampiran --}}
         <h1>LAMPIRAN</h1>
-        <div class="subjudul">Rincian platform per unit {{ $laporan->namaPeriode() }}</div>
+        <div class="subjudul">Rincian platform per perangkat {{ $laporan->namaPeriode() }}</div>
         @if ($unitPlatform->isEmpty())
             {{-- Tidak ada --}}
             <p class="kecil">Belum ada ringkasan log DNS periode ini.</p>
         @else
             <table class="data rapat">
                 {{-- Judul kolom --}}
-                <tr><th>Unit</th><th>Platform</th><th>Kategori</th><th class="kanan">Permintaan</th><th class="kanan">PC</th></tr>
+                <tr><th>Nama perangkat</th><th>Platform</th><th>Kategori</th><th class="kanan">Permintaan</th><th class="kanan">PC</th></tr>
                 {{-- Satu baris per unit + platform --}}
                 @foreach ($unitPlatform as $p)
                     <tr><td>{{ $p->unit }}</td><td class="{{ ($kamus[$p->platform]['berisiko'] ?? false) ? 'berisiko' : '' }}">{{ $p->platform }}</td><td>{{ $kamus[$p->platform]['kategori'] ?? '–' }}</td><td class="kanan">{{ $n($p->jumlah) }}</td><td class="kanan">{{ $p->ip }}</td></tr>

@@ -24,10 +24,14 @@
     {{-- Isi halaman disusun ke bawah --}}
     <div class="flex flex-col gap-6">
         {{-- Keterangan sumber data --}}
-        <p class="text-[13px] text-teks-sekunder">Sumber: ringkasan log DNS harian (jumlah permintaan DNS per PC ke platform di kamus Monitoring). Domain di luar kamus tidak dihitung. Unit dicari dari Master data › IP per unit; PC di luar rentang = "{{ LaporanDns::TANPA_UNIT }}". Ringkasan dibuat otomatis oleh penerima log DNS: hari ini tiap 1 jam, lengkap setelah lewat 00.00.</p>
+        <p class="text-[13px] text-teks-sekunder">Sumber: ringkasan log DNS harian (jumlah permintaan DNS per PC ke platform di kamus Monitoring). Domain di luar kamus tidak dihitung. Nama perangkat dicari dari Master data › IP per unit (cadangan nama unit); PC yang belum terdaftar = "{{ LaporanDns::TANPA_UNIT }}". Ringkasan dibuat otomatis oleh penerima log DNS: hari ini tiap 1 jam, lengkap setelah lewat 00.00.</p>
         {{-- Segmen terpilih --}}
         @if ($laporan->namaSegmen())
             <p class="-mt-3 text-[13px] font-semibold text-aksen">Hanya segmen {{ $laporan->namaSegmen() }}.</p>
+        @endif
+        {{-- Keterangan pengecualian IP / MAC (jika aktif di Pengaturan › Setting Parameter) --}}
+        @if ($laporan->kecualikanAktif())
+            <p class="-mt-3 text-[13px] font-semibold text-aksen">Sebagian IP / MAC Address dikecualikan dari perhitungan laporan ini (atur di Pengaturan › Setting Parameter).</p>
         @endif
         {{-- Kelengkapan data hari ini (langkah 10.12), hanya kalau periode memuat hari ini --}}
         @if ($hariIni = $laporan->keteranganHariIni())
@@ -42,8 +46,8 @@
             <x-kpi label="Platform berisiko" :keterangan="$ringkasan['persenBerisiko'].'% dari semua permintaan'"><span class="{{ $ringkasan['berisiko'] ? 'text-rusak' : '' }}">{{ number_format($ringkasan['berisiko'], 0, ',', '.') }}</span></x-kpi>
             {{-- PC --}}
             <x-kpi label="PC (IP) berbeda" :keterangan="$ringkasan['ipBerisiko'].' PC membuka platform berisiko'">{{ $ringkasan['ip'] }}</x-kpi>
-            {{-- PC tanpa unit --}}
-            <x-kpi label="PC tanpa unit" keterangan="di luar Master data › IP per unit"><span class="{{ $ringkasan['ipTanpaUnit'] ? 'text-antri' : '' }}">{{ $ringkasan['ipTanpaUnit'] }}</span></x-kpi>
+            {{-- PC belum terdaftar --}}
+            <x-kpi label="PC belum terdaftar" keterangan="di luar Master data › IP per unit"><span class="{{ $ringkasan['ipTanpaUnit'] ? 'text-antri' : '' }}">{{ $ringkasan['ipTanpaUnit'] }}</span></x-kpi>
         </section>
 
         {{-- Per platform + per unit --}}
@@ -73,16 +77,16 @@
                 </div>
             </x-kartu>
 
-            {{-- Per unit --}}
+            {{-- Per perangkat --}}
             <x-kartu :padding="false" class="xl:col-span-3">
                 {{-- Judul --}}
-                <h2 class="px-5 pt-5 text-base font-bold">Platform terbanyak per unit</h2>
+                <h2 class="px-5 pt-5 text-base font-bold">Platform terbanyak per perangkat</h2>
                 {{-- Tabel --}}
                 <x-tabel>
                     {{-- Judul kolom --}}
                     <x-slot name="kepala">
-                        {{-- Unit --}}
-                        <th>Unit</th>
+                        {{-- Nama perangkat --}}
+                        <th>Nama perangkat</th>
                         {{-- 3 teratas --}}
                         <th>Platform teratas</th>
                         {{-- Berisiko --}}
@@ -130,8 +134,8 @@
                     <th class="w-12">No</th>
                     {{-- IP --}}
                     <th>IP</th>
-                    {{-- Unit --}}
-                    <th>Unit</th>
+                    {{-- Nama perangkat --}}
+                    <th>Nama perangkat</th>
                     {{-- Platform --}}
                     <th>Platform berisiko teratas</th>
                     {{-- Berisiko --}}

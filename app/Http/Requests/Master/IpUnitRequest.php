@@ -28,6 +28,8 @@ class IpUnitRequest extends FormRequest
 
         // Simpan isian yang sudah dirapikan
         $this->merge([
+            // Unit opsional (string kosong diubah jadi null)
+            'unit_id' => $this->filled('unit_id') ? $this->input('unit_id') : null,
             // Satu IP: awal = akhir
             'ip_awal' => $ip, 'ip_akhir' => $ip,
             // MAC rapi kalau 12 digit, selain itu isian asli (akan ditolak aturan format)
@@ -43,8 +45,8 @@ class IpUnitRequest extends FormRequest
     {
         // Daftar aturan per kolom
         return [
-            // Unit wajib dan harus ada (belum dihapus)
-            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->whereNull('deleted_at')],
+            // Unit opsional; kalau diisi harus ada di tabel units (belum dihapus)
+            'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')->whereNull('deleted_at')],
             // Nama perangkat wajib, mis. PC-LOKET-01
             'nama_perangkat' => ['required', 'string', 'max:100'],
             // IP wajib, satu alamat IPv4
@@ -90,8 +92,10 @@ class IpUnitRequest extends FormRequest
                     ->with('unit:id,nama')->first();
                 // Ada
                 if ($sama) {
+                    // Nama unit pemakai MAC (aman jika unit masih kosong)
+                    $namaUnit = $sama->unit?->nama ?? 'Tanpa unit';
                     // Pesan error menyebut perangkat & unit
-                    $validator->errors()->add('mac_address', 'MAC address ini sudah dipakai '.($sama->nama_perangkat ?: $sama->rentang).' ('.$sama->unit->nama.').');
+                    $validator->errors()->add('mac_address', 'MAC address ini sudah dipakai '.($sama->nama_perangkat ?: $sama->rentang).' ('.$namaUnit.').');
                 }
             }
 
@@ -105,8 +109,10 @@ class IpUnitRequest extends FormRequest
                 ->first();
             // Ada yang bertumpuk
             if ($tumpuk) {
+                // Nama unit pemakai IP (aman jika unit masih kosong)
+                $namaUnit = $tumpuk->unit?->nama ?? 'Tanpa unit';
                 // Pesan error menyebut perangkat / rentang & unit yang bentrok
-                $validator->errors()->add('ip_awal', 'IP ini sudah dipakai '.($tumpuk->nama_perangkat ? $tumpuk->nama_perangkat.' – '.$tumpuk->rentang : $tumpuk->rentang).' ('.$tumpuk->unit->nama.').');
+                $validator->errors()->add('ip_awal', 'IP ini sudah dipakai '.($tumpuk->nama_perangkat ? $tumpuk->nama_perangkat.' – '.$tumpuk->rentang : $tumpuk->rentang).' ('.$namaUnit.').');
             }
         }];
     }

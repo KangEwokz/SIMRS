@@ -30,7 +30,7 @@ Sudah dikerjakan di langkah ini (9 Des 2026), menunggu pengecekan Mas Rahman:
 
 ### 2.1 Menuju go-live (urutan wajib)
 
-Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **setiap halaman < 500 ms**. Urutan: Tahap 9 → Tahap 10 → **Tahap 13 (lihat 2.2)** → 8.1–8.4 → R8.
+Go-live dilakukan **paling akhir**, setelah semua selesai, **tanpa bug**, dan **setiap halaman < 500 ms**. Urutan: Tahap 9 → Tahap 10 → **Tahap 13 (lihat 2.2)** → **Tahap 14 (lihat 2.2b)** → 8.1–8.4 → R8.
 
 - [ ] **Review gabungan Tahap 2–7** (R2–R7 digabung, lihat 3.3)
 - [ ] **8.0** Pindah ke PostgreSQL — sudah dibuat 29 Nov 2026, menunggu persetujuan
@@ -91,6 +91,22 @@ Keputusan Mas Rahman (9 Des 2026):
 - [x] Tahap 13 dikerjakan **sebelum** deploy 8.3
 
 **Sengaja TIDAK dijadikan parameter** (tetap di `.env` / kode, alasan di ARCHITECTURE.md 11.3): password & kunci rahasia, kredensial MikroTik/database, folder & port penerima log DNS, alur status tiket, rumus rekap, pola penomoran, logika hak akses, deteksi serangan, tata letak PDF.
+
+### 2.2b Tahap 14 — Modul Peringatan Pertama / Tombol Peringatkan (disepakati 17 Des 2026)
+
+> **Jaminan mutlak (0 perubahan):** Tabel `peringatan_klien` & `penyalahgunaan_internet`, seluruh file di `Modules/Penyalahgunaan/*`, Master Data › Templat kunci layar, serta tombol & modal Kunci Layar di Monitoring **tidak diubah sama sekali**.
+
+Rincian konsep lengkap dicatat di **PRD.md (6.2, 6.3b, 7.3, 10.1)**, **ARCHITECTURE.md (4.3, 4.11, 5.3, 8.3–8.5)**, dan **SECURITY.md (2.2, 3.1, 4.1)**.
+
+Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
+
+- [x] **14.1 Migration & Model `master_pengingat` dan `pengingat_klien`** — *disetujui Mas Rahman 17 Des 2026*: tabel baru `master_pengingat` (`judul`, `narasi`, `durasi_detik`, `is_default`, `is_active`, softDeletes) + data awal default; tabel baru `pengingat_klien` (`master_pengingat_id`, `perangkat_jaringan_id`, `alamat_ip`, `nama_perangkat`, `judul`, `pesan`, `temuan`, `durasi_detik`, `sisa_detik`, `status`, `dibuat_oleh`, `diperingati_at`, `mulai_tampil_at`, `terakhir_lapor_at`, `selesai_at`, softDeletes, index).
+- [x] **14.2 Pengaturan › Master Data › Master Pengingat (Alert Peringatan Pertama)** — *disetujui Mas Rahman 17 Des 2026*: CRUD lengkap (Judul, Narasi Peringatan, Durasi detik, penanda 1 templat Default, aktif/nonaktif), cache file + memori per request, hak akses `master_pengingat` di `config/akses.php` & tab Master Data.
+- [x] **14.3 Tombol Peringatkan & Kolom Penanda di Halaman Monitoring** — *disetujui Mas Rahman 17 Des 2026*: ganti tombol **Putus sesi** menjadi **Peringatkan** di Tab Hotspot, Tab LAN (ARP), D. Live torch, dan modal Cek website (modal auto-terisi templat Default + dropdown pilih templat lain, menulis ke `pengingat_klien`); tambah **kolom baru paling terakhir** di 3 tabel (Hotspot, LAN ARP, Live Torch) berisi `"Sudah 1x Diperingatkan"` untuk bulan berjalan (kosong jika belum, otomatis reset setiap akhir bulan tgl 28/29/30/31 pukul 00:00).
+- [x] **14.4 API Agent Prioritas Ketat & Progres Peringatan Pertama** — *disetujui Mas Rahman 17 Des 2026*: perbarui `GET /api/client-alert/check` (Cek 1: `peringatan_klien` Kunci Layar persis seperti sekarang; Cek 2: `pengingat_klien` aktif `sisa_detik > 0` hanya jika tidak dikunci) + endpoint `POST /api/client-alert/peringatan-pertama/progres` (cara alternatif, dibatasi IP izin, tidak bisa menyentuh `peringatan_klien`) + test otomatis.
+- [x] **14.5 Agent PC (`agent/Program.cs` & build `ACJNexusAgent.exe`)** — *disetujui Mas Rahman 17 Des 2026*: tetap 1 `.exe` (`v2.0`); alur Kunci Layar (tema Merah) dipertahankan utuh sebagai default; tambah cabang Peringatan Pertama tema **Hitam & Hijau bergaya CLI**, header `"PERINGATAN PERTAMA"`, hitung mundur `sisa_detik`, blokir Alt+F4/Alt+Tab + `FormClosing` ditolak + `EnforceTopLock()` 800 ms, lapor progres berkala ke server (durasi hanya berkurang saat tampil di layar — tahan PC dimatikan/restart), tutup otomatis saat `00:00`, langsung beralih ke Kunci Layar jika IT mengunci layar; unduhan di Pengaturan Agent dilengkapi pemecah cache `?v=<waktuBuild>` + info waktu build terakhir.
+- [x] **14.6 Laporan Peringatan Pertama Penyalahgunaan Internet** — *disetujui Mas Rahman 17 Des 2026*: kartu baru di menu Laporan, hak akses `laporan_peringatan_pertama`, kolom (**No. Urut**, **Nama Perangkat**, **IP Address**, **Tanggal & Jam Diperingati**, **Temuan (URL)**), filter tanggal awal–akhir + pencarian, cetak PDF ber-kop + TTD & ekspor Excel.
+- [x] **R14** Review Modul Peringatan Pertama oleh Mas Rahman — *disetujui 17 Des 2026 (diuji langsung di PC target `10.11.12.204`)*
 
 ### 2.3 Lain-lain
 

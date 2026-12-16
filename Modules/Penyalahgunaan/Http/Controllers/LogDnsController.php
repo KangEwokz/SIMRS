@@ -5,6 +5,8 @@ namespace Modules\Penyalahgunaan\Http\Controllers;
 
 // Controller dasar dari inti aplikasi
 use App\Http\Controllers\Controller;
+// Model master IP per Unit (nama perangkat per IP & pilihan perangkat filter)
+use App\Models\IpUnit;
 // Service file log DNS harian (syslog MikroTik)
 use Modules\Monitoring\Services\LogDnsBerkas;
 // Validasi filter
@@ -63,11 +65,17 @@ class LogDnsController extends Controller
         $hasil = $berkas->cariRentang($tanggalAwal, $jamAwal, $tanggalAkhir, $jamAkhir, $data['ip'] ?? null, $data['cari'] ?? null, (bool) ($data['berisiko'] ?? false), ($halaman - 1) * self::PER_HALAMAN, self::PER_HALAMAN, segmen: $data['segmen'] ?? null);
         // Paginator manual (link halaman membawa filter)
         $daftar = new LengthAwarePaginator($hasil['baris'], $hasil['total'], self::PER_HALAMAN, $halaman, ['path' => $request->url(), 'query' => $request->query()]);
+        // Peta IP → nama perangkat untuk baris yang tampil di halaman ini (maks. 25 IP, 1 query)
+        $petaPerangkat = IpUnit::petaNamaPerangkat(array_column($hasil['baris'], 'ip'));
+        // Pilihan perangkat aktif yang sudah tersedia di Master IP per Unit untuk dropdown filter
+        $pilihanPerangkat = IpUnit::daftarPilihanPerangkat();
 
         // Tampilkan
         return view('penyalahgunaan::log-dns.index', [
             // Baris halaman ini
             'daftar' => $daftar,
+            // Peta IP → nama perangkat (dari Master IP per Unit)
+            'petaPerangkat' => $petaPerangkat,
             // File tanggal itu ada
             'adaBerkas' => $hasil['ada'],
             // Hasil dibatasi
@@ -78,6 +86,8 @@ class LogDnsController extends Controller
             'pilihanTanggal' => $pilihanTanggal,
             // Pilihan segmen jaringan (config)
             'pilihanSegmen' => config('monitoring.segmen_log_dns', []),
+            // Pilihan nama perangkat yang sudah tersedia di Master IP per Unit
+            'pilihanPerangkat' => $pilihanPerangkat,
             // Nilai filter terpakai (untuk mengisi ulang form)
             'filter' => ['tanggal_awal' => $tanggalAwal, 'tanggal_akhir' => $tanggalAkhir, 'jam_awal' => $jamAwal, 'jam_akhir' => $jamAkhir, 'ip' => $data['ip'] ?? '', 'segmen' => $data['segmen'] ?? '', 'cari' => $data['cari'] ?? '', 'berisiko' => (bool) ($data['berisiko'] ?? false)],
         ]);

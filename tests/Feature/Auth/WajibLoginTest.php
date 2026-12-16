@@ -21,6 +21,8 @@ class WajibLoginTest extends TestCase
         '/',
         // API agent PC user (dipanggil tanpa login, sesuai rancangan Tahap 9)
         'api/client-alert/check',
+        // API progres Peringatan Pertama dari agent PC (Tahap 14.4, dibatasi IP izin & hanya menyentuh pengingat_klien)
+        'api/client-alert/peringatan-pertama/progres',
         // Logo aplikasi unggahan (langkah 13.1): tampil di halaman login & ikon tab, hanya nama berkas buatan sistem
         'identitas/logo/{nama}',
     ];

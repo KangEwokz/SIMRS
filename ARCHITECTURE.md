@@ -184,12 +184,20 @@ Modules/<Modul>/
 - `nama` (unik), `kategori`, `warna` (selesai / dikerjakan / antri / rusak / netral; antri & rusak = berisiko), `kata_kunci` (teks, satu per baris; huruf kecil, angka, titik, strip; tanpa titik minimal 3 huruf; tidak boleh dobel dengan platform aktif lain), `urutan` (dicek dari terkecil), `is_active`, softDeletes
 - Isi awal: 20 platform dari config lama (urutan 10, 20, …). Dibaca lewat `PlatformMonitoring::kamus()` (bentuk sama dengan config lama) dari **cache file berisi array** + salinan memori per request, dibuang otomatis saat disimpan. Dipakai Aktivitas web, Log DNS, Laporan DNS, Laporan Jaringan
 
+**templat_kunci_layar** (migration `2026_12_16_000004`, model `app/Models/TemplatKunciLayar.php` — pengganti 3 opsi statis Templat cepat di pop-up Kunci Layar Monitoring; **0 perubahan** pada fitur Peringatan Pertama)
+- `id_templat_kunci_layar` (kunci utama auto-increment), `nm_templat` (teks templat, wajib, unik tanpa beda huruf, maks. 2.000 karakter), `is_active`, softDeletes
+- Isi awal: 3 templat bawaan (browsing tidak wajar, bandwidth tinggi, pemeriksaan jaringan IT). Dibaca lewat `TemplatKunciLayar::daftarAktif()` dari **cache file berisi array** + salinan memori per request, dibuang otomatis saat disimpan/dihapus. Dipakai dropdown **Templat cepat** di pop-up Kunci Layar halaman Monitoring
+
+**master_pengingat** (Tahap 14, model `app/Models/MasterPengingat.php` — Master Pengingat / Alert Peringatan Pertama, terpisah dari `templat_kunci_layar`)
+- `judul` (wajib, maks. 150 karakter, mis. `PERINGATAN PERTAMA`), `narasi` (teks isi peringatan, wajib, maks. 2.000 karakter), `durasi_detik` (bilangan bulat positif dalam detik), `is_default` (boolean — tepat 1 templat aktif ditandai sebagai Default), `is_active`, `timestamps()`, `softDeletes()`
+- Dibaca lewat `MasterPengingat::daftarAktif()` & `MasterPengingat::bawaan()` dari **cache file berisi array** + salinan memori per request, dibuang otomatis saat disimpan/dihapus. Dipakai modal **Peringatkan** di Monitoring (terisi otomatis dari templat Default, bisa ganti templat lewat dropdown)
+
 **hari_libur** (migration `2026_12_07_000001`, model `app/Models/HariLibur.php`)
 - `tanggal` (unik), `keterangan`, `is_active`, softDeletes
 - Tanggal merah / cuti bersama. Hari **Minggu otomatis libur** (tidak perlu dicatat)
 
-**ip_unit** — Master IP per Unit (migration `2026_12_05_000002`, revisi `2026_12_07_000010`)
-- Satu baris = satu perangkat: `unit_id` → units (restrict), `nama_perangkat` (wajib), `ip_awal` (tipe `inet` = alamat IP), `ip_akhir` (otomatis sama dengan IP), `mac_address` (boleh kosong, otomatis dirapikan jadi `AA:BB:CC:DD:EE:FF`), `keterangan`, `is_active`, softDeletes
+**ip_unit** — Master IP per Unit (migration `2026_12_05_000002`, revisi `2026_12_07_000010`, `2026_12_16_000001`)
+- Satu baris = satu perangkat: `unit_id` → units (boleh kosong / opsional, restrict), `nama_perangkat` (wajib), `ip_awal` (tipe `inet` = alamat IP), `ip_akhir` (otomatis sama dengan IP), `mac_address` (boleh kosong, otomatis dirapikan jadi `AA:BB:CC:DD:EE:FF`), `keterangan`, `is_active`, softDeletes
 - IP & MAC tidak boleh dipakai perangkat aktif lain
 - Fungsi `IpUnit::memuat($ip)` = mencari baris yang memuat IP tertentu (dipakai laporan DNS, Rekap IT, Log Audit)
 
@@ -205,7 +213,7 @@ Modules/<Modul>/
 
 **setting_parameter** (migration `2026_12_07_000003`)
 - `kode` (unik tanpa beda huruf; hanya huruf, angka, garis bawah), `value`, `tipe` (string / angka / ya_tidak), `kelompok` (langkah 13.2, enum `KelompokParameter`: identitas / login / surat / unggahan / monitoring / umum; bawaan umum, ber-index), `keterangan`, `is_sistem`, `diubah_oleh`, softDeletes
-- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `login_batas_gagal`, `login_blokir_menit`, `login_konfirmasi_menit`, `log_audit_simpan_bulan`, `kontrak_ingatkan_hari`, `pernyataan_tujuan`, `pernyataan_tembusan` (langkah 13.3), `unggah_scan_mb`, `unggah_lampiran_mb`, `unggah_dokumen_mb`, `unggah_foto_mb`, `foto_lebar_px`, `foto_kualitas` (langkah 13.4, dibaca lewat `App\Support\Unggahan` & `FotoKompres`), `monitoring_cache_resource_detik`, `monitoring_cek_update_menit`, `monitoring_riwayat_dns_menit`, `monitoring_penerima_mati_detik`, `monitoring_ip_dilindungi` (langkah 13.5), `monitoring_abaikan_domain`, `monitoring_doh_domain`, `monitoring_doh_ip` (langkah 13.8, daftar satu butir per baris), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
+- Parameter sistem: `direktur_rsbh2pwk`, `jabatan_direktur`, `kanit_it`, `jabatan_kanit_it`, `kop_nama_rs`, `kop_kota`, `kop_unit`, `kop_alamat`, `kop_telepon`, `kop_fax`, `surat_kode_instansi` (= `SIMRS/RSBH-II`), `spo_kebijakan`, `login_satu_perangkat` (Y/T), `sesi_menit` (lama sesi login, menit), `login_batas_gagal`, `login_blokir_menit`, `login_konfirmasi_menit`, `log_audit_simpan_bulan`, `kontrak_ingatkan_hari`, `pernyataan_tujuan`, `pernyataan_tembusan` (langkah 13.3), `unggah_scan_mb`, `unggah_lampiran_mb`, `unggah_dokumen_mb`, `unggah_foto_mb`, `foto_lebar_px`, `foto_kualitas` (langkah 13.4, dibaca lewat `App\Support\Unggahan` & `FotoKompres`), `monitoring_cache_resource_detik`, `monitoring_cek_update_menit`, `monitoring_riwayat_dns_menit`, `monitoring_penerima_mati_detik`, `monitoring_ip_dilindungi` (langkah 13.5), `monitoring_abaikan_domain`, `monitoring_doh_domain`, `monitoring_doh_ip` (langkah 13.8, daftar satu butir per baris), `laporan_dns_kecualikan_aktif` (Y/T), `laporan_dns_kecualikan_ip_mac` (daftar IP & MAC Address yang dikecualikan dari Laporan Platform Internet), `nama_aplikasi`, `nama_rs_singkat`, `logo_aplikasi` (nama berkas logo; kosong = bawaan) — tiga terakhir diubah lewat Pengaturan › Identitas Aplikasi (langkah 13.1), dibaca lewat `App\Support\Identitas`
 - Dibaca lewat `App\Support\Parameter::ambil('<kode>', $bawaan)` (disimpan di cache file, dibuang otomatis saat disimpan/dihapus). Dalam satu request, cache file hanya dibaca **sekali** lalu disalin di memori (`SettingParameter::semua()`), jadi memanggil parameter berkali-kali di satu halaman tidak menambah beban. Fungsi bantu: `kop()`, `namaRs()`, `kontak()`, `pejabat()`
 
 **pengaturan** (migration `2026_11_30_000003`, model `App\Models\Pengaturan`)
@@ -308,13 +316,22 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 **peringatan_klien** (pengganti `client_alerts`)
 - mode sekali/terus, status aktif/dibaca/dihentikan. API mengirim nilai lama (once/persistent, active/read/stopped) lewat `PeringatanKlien::untukAgent()` supaya agent lama tetap paham
 
-**penyalahgunaan_internet** (migration `2026_11_30_000001`) — satu baris = satu kasus
+**penyalahgunaan_internet** (migration `2026_11_30_000001`) — satu baris = satu kasus (**0 perubahan** untuk fitur Peringatan Pertama)
 - Pelaku: `ip`, `mac`, `nama_perangkat`, `temuan`
 - Tindakan: `peringatan_klien_id`, `blokir_jenis` (ip/mac), `blokir_daftar`, `blokir_komentar` (comment rule MikroTik), `blokir_batas_waktu`, `ditindak_oleh`, `ditindak_at`
 - Status: `aktif` → `terverifikasi` (form diisi) → `dibuka`
 - Form: `nik`, `nama`, `unit_id`, `keterangan`, `foto`, `diverifikasi_oleh/at`, `dibuka_oleh/at`
 - `log_dns` (migration `2026_12_03_000001`): bukti log DNS asli 30 menit terakhir
 - Surat Pernyataan (migration `2026_12_01_000001`): `nomor_surat_urut`, `nomor_surat_at`, `file_surat`, `surat_oleh`, `surat_at`
+
+**pengingat_klien** (Tahap 14, model `Modules\Monitoring\Models\PengingatKlien` — tabel khusus antrean & riwayat **Peringatan Pertama**, terpisah total dari `peringatan_klien` & `penyalahgunaan_internet`)
+- `master_pengingat_id` → `master_pengingat` (boleh kosong, restrict), `perangkat_jaringan_id` → `perangkat_jaringan` (boleh kosong, restrict)
+- Target: `alamat_ip` (string 45), `nama_perangkat` (salinan nama perangkat dari Master IP per Unit / Monitoring saat dikirim)
+- Konten (disalin saat dikirim agar perubahan master tidak mengubah riwayat): `judul`, `pesan`, `temuan` (berisikan temuan URL, boleh kosong)
+- Durasi (cara alternatif — hanya berkurang saat benar-benar tampil di layar PC): `durasi_detik` (total durasi awal), `sisa_detik` (sisa detik yang belum ditonton, turun lewat laporan agent), `status` (`aktif` / `selesai`)
+- Waktu & petugas: `dibuat_oleh` → `users` (restrict), `diperingati_at` (waktu pengiriman, dipakai untuk laporan & hitungan bulan berjalan), `mulai_tampil_at` (boleh kosong), `terakhir_lapor_at` (boleh kosong — waktu terakhir laporan progres agent untuk pengaman batas wajar waktu server), `selesai_at` (boleh kosong), `timestamps()`, `softDeletes()`
+- Index: `(alamat_ip, status)`, `diperingati_at`, `(alamat_ip, diperingati_at)`
+- Penanda di 3 tabel Monitoring (Hotspot, LAN ARP, Live Torch) menghitung baris per `alamat_ip` pada **bulan berjalan** (`diperingati_at >= awal bulan 00:00`), sehingga otomatis reset setiap pergantian bulan (tgl 28/29/30/31 pukul 00:00) tanpa menghapus riwayat laporan
 
 **performa_harian** (migration `2026_12_05_000012`)
 - `perangkat_jaringan_id` (restrict), `tanggal`, `sampel`, `cpu_jumlah`, `cpu_maks`, `ram_persen_jumlah`, `disk_persen_jumlah`, kapasitas & pemakaian RAM/disk, `terakhir_at`; unik (perangkat, tanggal)
@@ -393,7 +410,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -423,9 +440,9 @@ dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, 
 | Asset per unit | Lihat |
 | Asset care | Lihat, Tambah, Ubah |
 | Service agreement | Lihat |
-| Laporan (semua laporan modul, Rekap IT, Aset, Surat Keluar) | Lihat, Cetak, Export — kecuali Laporan Jaringan & Platform Internet: **hanya Lihat** (berisi data pribadi) |
+| Laporan (semua laporan modul, Rekap IT, Aset, Surat Keluar) | Lihat, Cetak, Export — kecuali Laporan Jaringan, Laporan Peringatan Pertama, & Platform Internet: **hanya Lihat** (berisi data perangkat/aktivitas pribadi) |
 | Catatan backup | Lihat, Tambah, Ubah |
-| Monitoring | Lihat |
+| Monitoring | Lihat (izin Ubah = kirim Peringatan Pertama / tombol Peringatkan) |
 | Voucher | Lihat, Tambah, Cetak |
 | Penyalahgunaan Internet | Lihat (menindak & membuka hanya Administrator) |
 | Pengaturan Agent | Lihat |
@@ -497,22 +514,27 @@ Perintah `php artisan salin:nexus` menyalin perangkat dari database acj_nexus (a
 
 ### 8.3 Komponen modul Monitoring
 
-- Model: `PerangkatJaringan`, `PeringatanKlien`
+- Model: `PerangkatJaringan`, `PeringatanKlien`, `PengingatKlien` (Tahap 14 — Peringatan Pertama; seluruh `Modules/Penyalahgunaan/*` tetap **0 perubahan**)
 - Service: `SshConnector`, `MikrotikMonitoring`, `LinuxMonitoring`, `JaringanMonitoring`, `PencatatPerforma`, `LogDnsBerkas`
 - Config `monitoring.php`: port, segmen log DNS, buffer & penerima log DNS, IP izin agent. **IP dilindungi, lama cache resource, lama cek update, rentang Riwayat DNS, dan batas penerima log dianggap mati pindah ke Setting Parameter kelompok Monitoring** (langkah 13.5). **Kamus platform pindah ke tabel `platform_monitoring`; domain diabaikan, domain DoH, dan IP DoH pindah ke Setting Parameter** `monitoring_abaikan_domain`, `monitoring_doh_domain`, `monitoring_doh_ip` (langkah 13.8)
 - Test memakai `Tests\Support\SshTiruan` (tanpa perangkat sungguhan)
 
 ### 8.4 API untuk agent PC
 
-- `GET /api/client-alert/check?ip=` — format JSON sama persis dengan acj_nexus, 1 query, ±2 ms, tanpa login (dibatasi IP, lihat SECURITY.md).
+- `GET /api/client-alert/check?ip=` — tetap 1 endpoint polling tanpa login (dibatasi IP, lihat SECURITY.md), dengan **prioritas ketat**:
+  1. **Cek 1 (Prioritas Utama)**: Cek `peringatan_klien` (Kunci Layar) dengan query & format JSON **persis sama** dengan acj_nexus. Jika ada, langsung kirim Kunci Layar.
+  2. **Cek 2 (Hanya jika tidak sedang dikunci)**: Baru cek `pengingat_klien` (Peringatan Pertama) berstatus `aktif` dengan `sisa_detik > 0`. Jika ada, kirim dengan penanda tipe Peringatan Pertama (`tipe: 'peringatan_pertama'`) beserta `sisa_detik` & `durasi_detik`.
 - Ditambah kunci `"agent": {server_url, interval_detik}` dari Pengaturan Agent (agent lama mengabaikannya).
-- `ack` & `report` tidak dibuat (agent tidak memakainya).
+- `POST /api/client-alert/peringatan-pertama/progres` (Tahap 14) — khusus **cara alternatif** Peringatan Pertama: agent melapor detik yang sudah benar-benar tampil di layar PC untuk mengurangi `sisa_detik` di `pengingat_klien` dan menandai `selesai` saat habis (`0`). Dibatasi IP `monitoring.agent_ip_izin` dan **tidak pernah menyentuh `peringatan_klien`**.
+- `ack` & `report` untuk Kunci Layar tetap tidak dibuat (Kunci Layar hanya dibuka petugas IT setelah form penyalahgunaan diisi).
 
 ### 8.5 Agent PC (`agent/Program.cs`)
 
-- Build: `agent\build.bat` → `agent/dist/ACJNexusAgent.exe` (ikut di-commit, bisa diunduh dari halaman Pengaturan Agent bersama `server.txt`).
+- Build: `agent\build.bat` → `agent/dist/ACJNexusAgent.exe` (tetap **1 `.exe`**, `v2.0`, ikut di-commit, bisa diunduh dari halaman Pengaturan Agent bersama `server.txt` lengkap dengan pemecah cache `?v=<waktuBuild>` & info waktu build terakhir).
 - Membaca alamat server dari `%LocalAppData%\ACJNexusAgent\server.txt` (baris 1 aktif, baris 2 cadangan). Pindah otomatis kalau server mengirim alamat baru; kalau alamat baru gagal ±1 menit → kembali ke cadangan.
-- Cek setiap 3 detik. Selama ada peringatan aktif, layar tertutup pop-up **tanpa tombol tutup**.
+- Cek setiap 3 detik. Mendukung **2 tema dalam 1 agent**:
+  - **Kunci Layar (default — alur lama dipertahankan utuh)**: tema Merah, teks wajib konfirmasi IT, blokir Alt+F4 / Alt+Tab, tanpa tombol tutup, hanya tertutup saat server mengirim `alert: null`.
+  - **Peringatan Pertama (Tahap 14)**: tema **Hitam & Hijau bergaya CLI**, header **"PERINGATAN PERTAMA"**, hitung mundur `sisa_detik`, tetap blokir Alt+F4 / Alt+Tab + `FormClosing` ditolak + `EnforceTopLock()` tiap 800 ms, melapor progres detik ke server selama tampil di layar (tahan PC dimatikan/restart), dan tertutup otomatis saat hitungan mundur mencapai `00:00`. Jika di tengah Peringatan Pertama server mengirim Kunci Layar (prioritas 1), langsung beralih ke layar Kunci Layar Merah tanpa konflik.
 - Berjalan **diam tanpa ikon tray**. Uninstall hanya oleh IT: `"%LocalAppData%\ACJNexusAgent\ACJNexusAgent.exe" --uninstall`.
 
 ### 8.6 Penerima log DNS

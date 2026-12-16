@@ -91,6 +91,10 @@ Route::middleware('auth')->group(function () {
             'profil-voucher' => [\App\Http\Controllers\Master\ProfilVoucherController::class, 'profil_voucher', 'master_profil_voucher'],
             // /master/platform-monitoring (langkah 13.8, pengganti config monitoring.platform)
             'platform-monitoring' => [\App\Http\Controllers\Master\PlatformMonitoringController::class, 'platform_monitoring', 'master_platform_monitoring'],
+            // /master/templat-kunci-layar (16 Des 2026, pengganti opsi statis Templat cepat Kunci Layar)
+            'templat-kunci-layar' => [\App\Http\Controllers\Master\TemplatKunciLayarController::class, 'templat_kunci_layar', 'master_templat_kunci_layar'],
+            // /master/pengingat (Tahap 14.2: Master Pengingat / Alert Peringatan Pertama, terpisah dari Kunci Layar)
+            'pengingat' => [\App\Http\Controllers\Master\MasterPengingatController::class, 'master_pengingat', 'master_pengingat'],
             // /master/jenis-surat (modul Surat Keluar, R10 6 Des 2026)
             'jenis-surat' => [\App\Http\Controllers\Master\JenisSuratController::class, 'jenis_surat', 'master_jenis_surat'],
             // /master/kelompok-spo (modul SPO, langkah 12.1)
@@ -110,6 +114,11 @@ Route::middleware('auth')->group(function () {
             // PATCH /master/<alamat>/<id>/status: nonaktifkan / aktifkan kembali (= hapus)
             Route::patch("{$alamat}/{{$parameter}}/status", [$controller, 'status'])->name("{$alamat}.status")->middleware("akses:{$modul},hapus");
         }
+
+        // PATCH /master/pengingat/{master_pengingat}/default: jadikan 1 templat aktif sebagai templat Default (= ubah)
+        Route::patch('pengingat/{master_pengingat}/default', [\App\Http\Controllers\Master\MasterPengingatController::class, 'jadikanDefault'])
+            ->name('pengingat.default')
+            ->middleware('akses:master_pengingat,ubah');
     });
 
     // ===== Setting Parameter (R10 6 Des 2026): parameter rujukan kode → value, mis. direktur_rsbh2pwk =====

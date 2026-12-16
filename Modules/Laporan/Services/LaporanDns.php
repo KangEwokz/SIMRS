@@ -3,6 +3,10 @@
 // Lokasi class layanan laporan
 namespace Modules\Laporan\Services;
 
+// Model master IP per unit (pencocokan nama perangkat/unit IT yang dikecualikan)
+use App\Models\IpUnit;
+// Pembaca Setting Parameter (saklar & daftar pengecualian IT)
+use App\Support\Parameter;
 // Periode laporan + jalan pintas awal/akhir
 use Modules\Laporan\Services\Concerns\PunyaPeriode;
 // Periode laporan (rentang tanggal)
@@ -16,8 +20,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 // Rekap Laporan Platform Internet untuk rentang tanggal awal – akhir (langkah 10.10, rentang 10.11). Sumber HANYA tabel kecil log_dns_ringkasan (bukan file log),
-// jadi halaman cepat. Unit dicari saat laporan dibuka dari master ip_unit (rentang aktif, tidak terhapus), sehingga
-// perubahan master langsung berlaku; IP yang tidak masuk rentang mana pun = "Tidak diketahui".
+// jadi halaman cepat. Nama perangkat dicari saat laporan dibuka dari master ip_unit (utamakan nama_perangkat, cadangan nama unit),
+// sehingga perubahan master langsung berlaku; IP yang belum terdaftar / masih "IP Kosong" = "Tidak diketahui".
 // Supaya join rentang IP ringan, ringkasan periode ini dijumlahkan dulu per IP + platform, baru dicocokkan dengan ip_unit.
 class LaporanDns
 {
@@ -88,40 +92,119 @@ class LaporanDns
         return $this->segmen ? config('monitoring.segmen_log_dns')[$this->segmen] : null;
     }
 
-    // Query dasar semua rekap: ringkasan dalam periode + (opsional) hanya IP di segmen /24 terpilih (operator inet <<)
+    // Apakah pengecualian IP / MAC Address sedang aktif di Pengaturan › Setting Parameter?
+    public function kecualikanAktif(): bool
+    {
+        // Aktif jika saklar = Y dan daftar IP/MAC tidak kosong
+        return strtoupper(Parameter::ambil('laporan_dns_kecualikan_aktif', 'T')) === 'Y'
+            && Parameter::daftar('laporan_dns_kecualikan_ip_mac') !== [];
+    }
+
+    // Daftar IP tunggal & rentang IP yang dikecualikan (dari IP langsung + MAC Address lewat Master IP per Unit),
+    // dihitung sekali per laporan (0 query jika nonaktif atau hanya berisi IP langsung)
+    private function kecualikan(): array
+    {
+        // Simpan di cache objek laporan
+        return $this->simpan['kecuali'] ??= (function () {
+            // Nonaktif: tidak ada yang dikecualikan
+            if (! $this->kecualikanAktif()) {
+                // Kosong
+                return ['ip' => [], 'rentang' => []];
+            }
+            // Pisahkan entri alamat IPv4 langsung vs MAC Address
+            $ipKecuali = [];
+            $macKecuali = [];
+            foreach (Parameter::daftar('laporan_dns_kecualikan_ip_mac') as $butir) {
+                // Alamat IPv4 langsung
+                if (filter_var($butir, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                    // Simpan IP
+                    $ipKecuali[] = $butir;
+                } elseif (preg_match('/^(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/', $butir) === 1) {
+                    // Rapikan MAC menjadi AA:BB:CC:DD:EE:FF huruf besar
+                    $hex = strtoupper((string) preg_replace('/[^0-9A-Fa-f]/', '', $butir));
+                    $macKecuali[] = implode(':', str_split($hex, 2));
+                }
+            }
+
+            // Penampung rentang lama (jika ada baris ip_unit dengan ip_awal != ip_akhir)
+            $rentangKecuali = [];
+            // Cocokkan MAC Address ke Master IP per Unit aktif untuk mendapatkan IP-nya (1 query ber-index)
+            if ($macKecuali !== []) {
+                // Ambil hanya baris ip_unit yang MAC-nya masuk daftar pengecualian
+                foreach (IpUnit::aktif()->whereIn(DB::raw('UPPER(mac_address)'), array_values(array_unique($macKecuali)))->get(['ip_awal', 'ip_akhir']) as $row) {
+                    // Rapikan akhiran /32 bila ada dari tipe inet PostgreSQL
+                    $awal = explode('/', (string) $row->ip_awal)[0];
+                    $akhir = explode('/', (string) $row->ip_akhir)[0];
+                    // Baris 1 IP vs rentang
+                    if ($awal === $akhir) {
+                        // Tambah IP tunggal
+                        $ipKecuali[] = $awal;
+                    } else {
+                        // Tambah rentang
+                        $rentangKecuali[] = [$awal, $akhir];
+                    }
+                }
+            }
+
+            // Hasil unik
+            return ['ip' => array_values(array_unique($ipKecuali)), 'rentang' => $rentangKecuali];
+        })();
+    }
+
+    // Query dasar semua rekap: ringkasan dalam periode + (opsional) segmen /24 + (opsional) kecualikan IP/MAC tertentu
     private function dasar()
     {
+        // Daftar IP & rentang yang dikecualikan (kosong jika parameter nonaktif)
+        $kecuali = $this->kecualikan();
+
         // Ringkasan dalam rentang tanggal
         return DB::table('log_dns_ringkasan')->whereBetween('tanggal', $this->periode->teks())
             // Segmen: ip termuat di jaringan x.y.z.0/24
-            ->when($this->segmen, fn ($q) => $q->whereRaw('ip << CAST(? AS inet)', [$this->segmen.'.0/24']));
+            ->when($this->segmen, fn ($q) => $q->whereRaw('ip << CAST(? AS inet)', [$this->segmen.'.0/24']))
+            // Kecualikan IP tunggal
+            ->when($kecuali['ip'], fn ($q, $daftarIp) => $q->whereNotIn('ip', $daftarIp))
+            // Kecualikan rentang IP lama
+            ->when($kecuali['rentang'], fn ($q, $daftarRentang) => $q->where(function ($w) use ($daftarRentang) {
+                // Setiap rentang yang dikecualikan
+                foreach ($daftarRentang as [$awal, $akhir]) {
+                    // IP tidak berada dalam rentang ini
+                    $w->whereRaw('NOT (ip BETWEEN CAST(? AS inet) AND CAST(? AS inet))', [$awal, $akhir]);
+                }
+            }));
     }
 
-    // Subquery: ringkasan periode ini dijumlahkan per IP + platform, lengkap dengan unit dari master ip_unit (alias a).
-    // Kolom: ip, platform, jumlah, unit_id, unit
+    // Ekspresi SQL PostgreSQL untuk label perangkat dari ip_unit: utamakan nama_perangkat (selain kosong, "-", atau "IP Kosong"), cadangan nama unit
+    private function sqlLabelPerangkat(): string
+    {
+        // Kembalikan nama perangkat bersih atau nama unit (NULL jika belum terdaftar / stok IP Kosong)
+        return "COALESCE(CASE WHEN iu.nama_perangkat IS NOT NULL AND TRIM(iu.nama_perangkat) NOT IN ('', '-') AND LOWER(TRIM(iu.nama_perangkat)) <> 'ip kosong' THEN TRIM(iu.nama_perangkat) END, u.nama)";
+    }
+
+    // Subquery: ringkasan periode ini dijumlahkan per IP + platform, lengkap dengan nama perangkat dari master ip_unit (alias a).
+    // Kolom: ip, platform, jumlah, unit (berisi nama_perangkat, cadangan nama unit, atau NULL bila belum terdaftar)
     private function queryIpPlatform()
     {
-        // Jumlah per IP + platform dalam bulan
+        // Jumlah per IP + platform dalam periode
         $dasar = $this->dasar()
             // Kolom
             ->selectRaw('ip, platform, SUM(jumlah) AS jumlah')
             // Per IP + platform
             ->groupBy('ip', 'platform');
 
-        // Cocokkan dengan rentang IP per unit (aktif, tidak terhapus; rentang aktif tidak bertumpuk, jadi maks. satu)
+        // Cocokkan dengan master IP per unit (aktif, tidak terhapus; rentang aktif tidak bertumpuk, jadi maks. satu)
         return DB::query()->fromSub($dasar, 'd')
-            // Rentang IP
+            // Master IP per unit
             ->leftJoin('ip_unit AS iu', fn ($j) => $j->whereRaw('d.ip BETWEEN iu.ip_awal AND iu.ip_akhir')->where('iu.is_active', true)->whereNull('iu.deleted_at'))
-            // Nama unit
+            // Cadangan nama unit (jika nama_perangkat kosong pada data rentang lama)
             ->leftJoin('units AS u', 'u.id', '=', 'iu.unit_id')
-            // Kolom hasil
-            ->selectRaw('d.ip, d.platform, d.jumlah, iu.unit_id, u.nama AS unit');
+            // Kolom hasil (alias "unit" dipertahankan supaya kompatibel dengan Laporan Rekap IT)
+            ->selectRaw('d.ip, d.platform, d.jumlah, '.$this->sqlLabelPerangkat().' AS unit');
     }
 
     // Semua tingkat rekap dalam SATU query GROUPING SETS dari subquery per IP + platform (dihitung sekali per laporan):
-    // 'up' = unit × platform, 'u' = unit, 'p' = platform, 'i' = IP (+ unitnya), 't' = total. Hasil: [tingkat => Collection baris].
-    // Baris subquery unik per IP + platform, jadi COUNT(*) di tingkat platform / unit × platform = jumlah PC berbeda
-    // (tanpa COUNT DISTINCT yang memaksa pengurutan). PC berbeda per unit & total dihitung dari tingkat IP (1 IP = 1 unit).
+    // 'up' = perangkat × platform, 'u' = perangkat, 'p' = platform, 'i' = IP (+ nama perangkatnya), 't' = total. Hasil: [tingkat => Collection baris].
+    // Baris subquery unik per IP + platform, jadi COUNT(*) di tingkat platform / perangkat × platform = jumlah PC berbeda
+    // (tanpa COUNT DISTINCT yang memaksa pengurutan). PC berbeda per perangkat & total dihitung dari tingkat IP.
     // Uji beban 124 ribu baris ringkasan sebulan (500 PC): dari ±3 dtk (query per bagian) jadi satu query.
     private function tingkat(): array
     {
@@ -129,14 +212,14 @@ class LaporanDns
         return $this->simpan['tingkat'] ??= (function () {
             // Potongan berisiko
             [$sql, $ikat] = $this->sqlBerisiko('a.platform');
-            // Penanda tingkat dari GROUPING(unit_id, platform, ip): bit 1 = kolom itu TIDAK dikelompokkan
+            // Penanda tingkat dari GROUPING(unit, platform, ip): bit 1 = kolom itu TIDAK dikelompokkan
             $peta = [1 => 'up', 3 => 'u', 5 => 'p', 2 => 'i', 7 => 't'];
             // Query
             $baris = DB::query()->fromSub($this->queryIpPlatform(), 'a')
-                // Tingkat, kunci kelompok, jumlah, berisiko, banyak baris (= PC berbeda di tingkat platform)
-                ->selectRaw("GROUPING(a.unit_id, a.platform, a.ip) AS g, a.unit_id, COALESCE(a.unit, ?) AS unit, a.platform, HOST(a.ip) AS ip, SUM(a.jumlah) AS jumlah, COALESCE(SUM(a.jumlah) FILTER (WHERE {$sql}), 0) AS berisiko, COUNT(*) AS baris", [self::TANPA_UNIT, ...$ikat])
-                // Lima tingkat sekaligus (IP menentukan unit, jadi tingkat IP ikut membawa unitnya)
-                ->groupByRaw('GROUPING SETS ((a.unit_id, a.unit, a.platform), (a.unit_id, a.unit), (a.platform), (a.ip, a.unit_id, a.unit), ())')
+                // Tingkat, tanda terdaftar (unit_id = 1 / null), nama perangkat, platform, IP, jumlah, berisiko, banyak baris
+                ->selectRaw("GROUPING(a.unit, a.platform, a.ip) AS g, CASE WHEN a.unit IS NOT NULL THEN 1 ELSE NULL END AS unit_id, COALESCE(a.unit, ?) AS unit, a.platform, HOST(a.ip) AS ip, SUM(a.jumlah) AS jumlah, COALESCE(SUM(a.jumlah) FILTER (WHERE {$sql}), 0) AS berisiko, COUNT(*) AS baris", [self::TANPA_UNIT, ...$ikat])
+                // Lima tingkat sekaligus (IP menentukan nama perangkat, jadi tingkat IP ikut membawanya)
+                ->groupByRaw('GROUPING SETS ((a.unit, a.platform), (a.unit), (a.platform), (a.ip, a.unit), ())')
                 // Ambil
                 ->get();
 
@@ -145,11 +228,18 @@ class LaporanDns
         })();
     }
 
-    // Banyak PC per unit (dari tingkat IP): [unit_id atau 0 => [PC, PC berisiko]]
+    // Kunci kelompok unik untuk satu baris perangkat (membedakan perangkat terdaftar vs "Tidak diketahui")
+    private function kunciPerangkat(object $baris): string
+    {
+        // Null = tidak terdaftar di master IP per unit
+        return $baris->unit_id === null ? '__tanpa__' : (string) $baris->unit;
+    }
+
+    // Banyak PC per perangkat (dari tingkat IP): [kunci => [PC, PC berisiko]]
     private function pcPerUnit(): Collection
     {
         // Disimpan sekali
-        return $this->simpan['pcPerUnit'] ??= $this->tingkat()['i']->groupBy(fn ($r) => $r->unit_id ?? 0)
+        return $this->simpan['pcPerUnit'] ??= $this->tingkat()['i']->groupBy(fn ($r) => $this->kunciPerangkat($r))
             // Hitung
             ->map(fn ($g) => [$g->count(), $g->filter(fn ($r) => (int) $r->berisiko > 0)->count()]);
     }
@@ -245,30 +335,36 @@ class LaporanDns
             ->sortBy([fn ($a, $b) => ($a->unit_id === null) <=> ($b->unit_id === null), fn ($a, $b) => strcasecmp($a->unit, $b->unit), fn ($a, $b) => $b->jumlah <=> $a->jumlah])->values();
     }
 
-    // Per unit: total, permintaan berisiko, IP berbeda, 3 platform teratas. Urut permintaan berisiko terbanyak
+    // Per perangkat: total, permintaan berisiko, IP berbeda, 3 platform teratas. Urut permintaan berisiko terbanyak
     public function perUnit(): Collection
     {
         // Kamus
         $kamus = self::kamus();
-        // Platform per unit (urut terbanyak), dikelompokkan per unit
-        $platform = $this->tingkat()['up']->groupBy(fn ($p) => $p->unit_id ?? 0);
+        // Platform per perangkat (urut terbanyak), dikelompokkan per kunci perangkat
+        $platform = $this->tingkat()['up']->groupBy(fn ($p) => $this->kunciPerangkat($p));
 
-        // Tingkat unit
-        return $this->tingkat()['u']->map(fn ($u) => (object) [
-            // Id unit (null = tidak diketahui)
-            'unit_id' => $u->unit_id,
-            // Nama
-            'unit' => $u->unit,
-            // Total
-            'jumlah' => (int) $u->jumlah,
-            // Berisiko
-            'berisiko' => (int) $u->berisiko,
-            // IP berbeda
-            'ip' => $this->pcPerUnit()->get($u->unit_id ?? 0, [0, 0])[0],
-            // 3 platform teratas: [['platform', 'jumlah', 'berisiko'], ...]
-            'teratas' => $platform->get($u->unit_id ?? 0, collect())->take(3)->map(fn ($p) => ['platform' => $p->platform, 'jumlah' => (int) $p->jumlah, 'berisiko' => $kamus[$p->platform]['berisiko'] ?? false])->values()->all(),
+        // Tingkat perangkat
+        return $this->tingkat()['u']->map(function ($u) use ($kamus, $platform) {
+            // Kunci kelompok perangkat
+            $kunci = $this->kunciPerangkat($u);
+
+            // Satu baris rekap
+            return (object) [
+                // Penanda terdaftar (1 = terdaftar di IP per unit, null = tidak diketahui)
+                'unit_id' => $u->unit_id,
+                // Nama perangkat (cadangan nama unit, atau "Tidak diketahui")
+                'unit' => $u->unit,
+                // Total
+                'jumlah' => (int) $u->jumlah,
+                // Berisiko
+                'berisiko' => (int) $u->berisiko,
+                // IP berbeda
+                'ip' => $this->pcPerUnit()->get($kunci, [0, 0])[0],
+                // 3 platform teratas: [['platform', 'jumlah', 'berisiko'], ...]
+                'teratas' => $platform->get($kunci, collect())->take(3)->map(fn ($p) => ['platform' => $p->platform, 'jumlah' => (int) $p->jumlah, 'berisiko' => $kamus[$p->platform]['berisiko'] ?? false])->values()->all(),
+            ];
         // Berisiko terbanyak dulu, "Tidak diketahui" tetap di akhir
-        ])->sortBy([fn ($a, $b) => ($a->unit_id === null) <=> ($b->unit_id === null), fn ($a, $b) => $b->berisiko <=> $a->berisiko, fn ($a, $b) => $b->jumlah <=> $a->jumlah])->values();
+        })->sortBy([fn ($a, $b) => ($a->unit_id === null) <=> ($b->unit_id === null), fn ($a, $b) => $b->berisiko <=> $a->berisiko, fn ($a, $b) => $b->jumlah <=> $a->jumlah])->values();
     }
 
     // Per hari dalam periode: total + berisiko (hari tanpa ringkasan = 0, belum waktunya ditandai)
@@ -348,14 +444,14 @@ class LaporanDns
                 // Paling sering dulu (seri: IP supaya urutan tetap)
                 ->orderByDesc('jumlah')->orderBy('p.ip')->limit($batas);
 
-            // Tambah unit dari rentang IP aktif
+            // Tambah nama perangkat dari master IP per unit (cadangan nama unit)
             return DB::query()->fromSub($perIp, 'd')
-                // Rentang IP
+                // Master IP per unit
                 ->leftJoin('ip_unit AS iu', fn ($j) => $j->whereRaw('d.ip BETWEEN iu.ip_awal AND iu.ip_akhir')->where('iu.is_active', true)->whereNull('iu.deleted_at'))
-                // Nama unit
+                // Cadangan nama unit
                 ->leftJoin('units AS u', 'u.id', '=', 'iu.unit_id')
-                // Kolom hasil
-                ->selectRaw('HOST(d.ip) AS ip, COALESCE(u.nama, ?) AS unit, d.platform, d.banyak, d.jumlah', [self::TANPA_UNIT])
+                // Kolom hasil (utamakan nama_perangkat)
+                ->selectRaw('HOST(d.ip) AS ip, COALESCE('.$this->sqlLabelPerangkat().', ?) AS unit, d.platform, d.banyak, d.jumlah', [self::TANPA_UNIT])
                 // Urutan sama dengan subquery
                 ->orderByDesc('d.jumlah')->orderBy('d.ip')
                 // Angka jadi bilangan bulat

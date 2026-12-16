@@ -69,8 +69,10 @@ class ParameterMonitoringTest extends TestCase
         $this->assertSame([15, 60, 120, 180], array_map(fn ($k) => Parameter::angka($k), ['monitoring_cache_resource_detik', 'monitoring_cek_update_menit', 'monitoring_riwayat_dns_menit', 'monitoring_penerima_mati_detik']));
         // IP dilindungi
         $this->assertSame(['10.11.12.1', '10.10.10.1'], Parameter::daftar('monitoring_ip_dilindungi'));
-        // Kelompok Monitoring berisi 8 parameter sistem (5 dari 13.5 + 3 daftar domain dari 13.8)
-        $this->assertSame(8, SettingParameter::where('kelompok', 'monitoring')->where('is_sistem', true)->count());
+        // Kelompok Monitoring berisi 10 parameter sistem (5 dari 13.5 + 3 daftar domain dari 13.8 + 2 pengecualian IP/MAC Laporan DNS)
+        $this->assertSame(10, SettingParameter::where('kelompok', 'monitoring')->where('is_sistem', true)->count());
+        // Saklar pengecualian IP/MAC bawaan mati (T) dengan daftar awal kosong
+        $this->assertSame(['T', []], [Parameter::ambil('laporan_dns_kecualikan_aktif'), Parameter::daftar('laporan_dns_kecualikan_ip_mac')]);
         // Kunci lama sudah tidak ada di config (satu sumber saja)
         $this->assertNull(config('monitoring.ip_dilindungi'));
     }
@@ -133,6 +135,18 @@ class ParameterMonitoringTest extends TestCase
             // Ditolak
             $this->actingAs($this->admin)->from('/setting-parameter')->put("/setting-parameter/{$p->id}", ['tipe' => 'angka', 'value' => $salah])->assertSessionHasErrors('value');
         }
+
+        // Saklar pengecualian IP/MAC: hanya menerima Y atau T dengan tipe ya_tidak
+        $saklar = SettingParameter::where('kode', 'laporan_dns_kecualikan_aktif')->firstOrFail();
+        $this->actingAs($this->admin)->from('/setting-parameter')->put("/setting-parameter/{$saklar->id}", ['tipe' => 'ya_tidak', 'value' => 'YA'])->assertSessionHasErrors('value');
+        $this->actingAs($this->admin)->put("/setting-parameter/{$saklar->id}", ['tipe' => 'ya_tidak', 'value' => 'Y'])->assertSessionHasNoErrors();
+        $this->assertSame('Y', Parameter::ambil('laporan_dns_kecualikan_aktif'));
+
+        // Daftar pengecualian IP/MAC: hanya menerima alamat IPv4 atau MAC Address per baris
+        $daftar = SettingParameter::where('kode', 'laporan_dns_kecualikan_ip_mac')->firstOrFail();
+        $this->actingAs($this->admin)->from('/setting-parameter')->put("/setting-parameter/{$daftar->id}", ['tipe' => 'string', 'value' => "10.11.12.10\nbukan-ip-atau-mac"])->assertSessionHasErrors('value');
+        $this->actingAs($this->admin)->put("/setting-parameter/{$daftar->id}", ['tipe' => 'string', 'value' => "10.11.12.10\naa-bb-cc-dd-ee-ff"])->assertSessionHasNoErrors();
+        $this->assertSame(['10.11.12.10', 'aa-bb-cc-dd-ee-ff'], Parameter::daftar('laporan_dns_kecualikan_ip_mac'));
     }
 
     // Halaman ubah parameter berisi daftar panjang tampil, kotak isian membesar (maks 14 baris)

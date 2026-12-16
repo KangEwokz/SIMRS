@@ -106,10 +106,10 @@ class DashboardController extends Controller
             'inventaris' => $inventaris,
             // Total per item (Asset IT)
             'totalItem' => $totalItem,
-            // 3 kontrak yang belum berakhir, paling cepat berakhir di atas
-            'kontrak' => Kontrak::whereDate('tgl_berakhir', '>=', today())->orderBy('tgl_berakhir')->limit(3)->get(),
-            // 3 agenda terjadwal terdekat
-            'agenda' => Agenda::where('status', 'terjadwal')->whereDate('tanggal', '>=', today())->orderBy('tanggal')->orderBy('jam')->limit(3)->get(),
+            // 5 kontrak yang belum berakhir, paling cepat berakhir di atas
+            'kontrak' => Kontrak::whereDate('tgl_berakhir', '>=', today())->orderBy('tgl_berakhir')->limit(5)->get(),
+            // 5 agenda terjadwal terdekat
+            'agenda' => Agenda::where('status', 'terjadwal')->whereDate('tanggal', '>=', today())->orderBy('tanggal')->orderBy('jam')->limit(5)->get(),
             // Program kerja tahun ini beserta kegiatan (untuk progres tertimbang) dan PIC
             'program' => ProgramKerja::with(['pic:id,nama', 'kegiatan:id,program_kerja_id,bobot,progres'])->where('tahun', now()->year)->orderBy('tgl_mulai')->get(),
         ]);

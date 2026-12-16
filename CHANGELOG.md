@@ -6,6 +6,50 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
+## 17 Des 2026 — Tahap 14: Modul Peringatan Pertama (Tombol Peringatkan, Master Pengingat, Agent CLI, & Laporan Peringatan Pertama)
+
+- **Jaminan isolasi total (0 perubahan pada Kunci Layar & Modul Penyalahgunaan)**:
+  - Tabel `peringatan_klien` & `penyalahgunaan_internet`, seluruh file di `Modules/Penyalahgunaan/*`, **Master Data › Templat kunci layar**, serta tombol & modal **Kunci Layar** di Monitoring tidak diubah sama sekali.
+- **14.1 Tabel & Model terpisah** (migration `2026_12_17_000001` & `2026_12_17_000002`):
+  - `master_pengingat` (`App\Models\MasterPengingat`): menyimpan banyak templat (Judul, Narasi, Durasi detik, 1 templat Default, aktif/nonaktif) dengan cache file + memori per request. Langsung terisi 2 templat awal (1 Default).
+  - `pengingat_klien` (`Modules\Monitoring\Models\PengingatKlien`): antrean & riwayat Peringatan Pertama dengan dukungan cara alternatif (`durasi_detik`, `sisa_detik`, `mulai_tampil_at`, `terakhir_lapor_at`, `selesai_at`) serta hitungan bulan berjalan per IP (`GROUP BY`) yang otomatis reset tepat pukul `00:00` saat berganti bulan tanpa menghapus riwayat.
+- **14.2 Pengaturan › Master Data › Master pengingat** (`master_pengingat`):
+  - CRUD lengkap (Judul, Durasi detik 5–3600, Narasi, centang Default + tombol cepat **Jadikan Default** di tabel), menjaga otomatis minimal 1 templat aktif dan tepat 1 templat Default.
+- **14.3 Tombol Peringatkan & Kolom Penanda di Halaman Monitoring**:
+  - Tombol **Putus sesi** diganti menjadi **Peringatkan** di 4 lokasi (Tab Hotspot, Tab LAN ARP, D. Live torch, modal Cek website). Modal langsung terisi otomatis templat **Default** + dropdown pilih templat lain + temuan URL dari Cek website, dan menulis hanya ke `pengingat_klien` (`POST /monitoring/peringatkan`, izin `monitoring,ubah`).
+  - Ditambahkan kolom paling terakhir **Status peringatan** di 3 tabel Monitoring (Tab Hotspot, Tab LAN ARP, D. Live torch): menampilkan `"Sudah 1x Diperingatkan"` selama 1 bulan berjalan (kosong jika belum pernah, otomatis reset setiap akhir bulan pukul 00:00, langsung terbarui real-time setelah kirim).
+- **14.4 API Agent Prioritas Ketat & Progres Peringatan Pertama**:
+  - `GET /api/client-alert/check` menerapkan prioritas ketat: Cek 1 tetap `peringatan_klien` (Kunci Layar, format kunci `"alert"` identik); Cek 2 (`"peringatan_pertama"`) hanya dicek jika tidak sedang dikunci (aman untuk transisi rollout agent versi lama).
+  - `POST /api/client-alert/peringatan-pertama/progres` (cara alternatif): dibatasi IP `monitoring.agent_ip_izin`, transaksi + `lockForUpdate()`, pengurangan detik dibatasi terhadap waktu server (anti-spam/bypass), dan sama sekali tidak bisa menyentuh `peringatan_klien`.
+- **14.5 Agent PC (`agent/Program.cs` → tetap 1 `.exe`: `ACJNexusAgent.exe` v2.0)** & **Pengaturan Agent**:
+  - Alur Kunci Layar Merah (`AlertLockForm`) dipertahankan 100% utuh sebagai prioritas 1.
+  - Cabang baru Peringatan Pertama (`FirstWarningCliForm`): tema **Hitam & Hijau bergaya CLI**, header **"PERINGATAN PERTAMA"**, hitung mundur `MM:SS` + bilah progres ASCII, blokir Alt+F4/Alt+Tab + `FormClosing` ditolak + `EnforceTopLock()` 800 ms, melapor progres tiap 3 detik (tahan PC dimatikan/restart), tertutup otomatis saat `00:00`, dan langsung beralih ke Kunci Layar Merah jika IT mengunci layar di tengah durasi.
+  - Dilengkapi label versi `v2.0` di pop-up instalasi, file log ringkas `%LocalAppData%\ACJNexusAgent\status.log` untuk diagnostik IT, serta pemecah cache (`?v=<waktuBuild>`, header `no-store`/`clearstatcache`) dan keterangan **Build terakhir** (+ peringatan otomatis bila `Program.cs` lebih baru dari `.exe`) pada halaman **Jaringan › Pengaturan Agent**.
+- **14.6 Laporan Peringatan Pertama Penyalahgunaan Internet** (`laporan_peringatan_pertama`):
+  - Kartu baru di halaman induk **Laporan** (`/laporan/peringatan-pertama`) dengan 5 kolom wajib (**No. Urut**, **Nama Perangkat**, **IP Address**, **Tanggal & Jam Diperingati**, **Temuan**), ringkasan KPI, filter rentang tanggal standar + pencarian (`ilike`), ekspor **Excel**, dan cetak **PDF ber-kop + TTD**.
+
+## 16 Des 2026 — Master Templat Kunci Layar, Perapian Dashboard, Nama Perangkat di Log DNS, Monitoring Tab LAN (ARP), & Master IP per Unit
+
+- **Pengaturan › Master Data › Templat kunci layar** (migration `2026_12_16_000004`):
+  - Tabel baru `templat_kunci_layar` (`id_templat_kunci_layar`, `nm_templat`, `is_active`, `softDeletes`) menggantikan 3 pilihan statis **Templat cepat** di pop-up Kunci Layar halaman Monitoring.
+  - Isi awal otomatis memuat 3 templat bawaan (browsing tidak wajar, bandwidth tinggi, pemeriksaan jaringan IT). Admin dapat menambah, mengubah, dan menonaktifkan/mengaktifkan kembali templat kapan saja tanpa mengubah kode.
+  - Daftar templat aktif dibaca lewat `TemplatKunciLayar::daftarAktif()` dari cache file + memori per request (dibuang otomatis saat berubah) sehingga tidak menambah beban halaman Monitoring. Hak akses: `master_templat_kunci_layar` (Lihat, Tambah, Ubah, Hapus/Nonaktifkan).
+- **Dashboard**:
+  - Tata letak baris **Tiket terbaru** dan **Checklist** disejajarkan (`xl:grid-cols-[minmax(0,1fr)_380px]`) dengan kepala kartu seragam agar tidak lagi menyisakan ruang kosong di bawah Tiket terbaru.
+  - **Kontrak segera berakhir** dan **Agenda terdekat** dipindahkan dari kolom kanan yang sebelumnya menggantung menjadi baris tersendiri **2 kolom sejajar (`lg:grid-cols-2`)** dalam bentuk tabel rapi (dilengkapi tautan **Lihat semua**, info vendor/layanan pada kontrak, kotak tanggal + hari & jam pada agenda, dan menampilkan hingga 5 data terdekat).
+- **Jaringan › Log DNS**:
+  - Ditambahkan kolom **Nama perangkat** di tabel Log DNS (mengambil dari **Master Data › IP per unit** aktif; utamakan `nama_perangkat` bersih, cadangan nama unit untuk rentang lama, stok `IP Kosong` / belum terdaftar tampil `—`). Pencocokan hanya untuk IP unik di halaman aktif (maks. 25 baris) dalam 1 query lewat `IpUnit::petaNamaPerangkat()`.
+  - Ditambahkan dropdown filter **Nama perangkat** (bisa ketik untuk mencari) berisi daftar perangkat aktif yang sudah tersedia di Master IP per unit (`IpUnit::daftarPilihanPerangkat()`), tersinkron dua arah dengan kotak **IP PC**.
+- **Pengaturan › Master Data › IP per unit**:
+  - Kolom **Unit** (`ip_unit.unit_id`, migration `2026_12_16_000001`) diubah menjadi **opsional** (boleh kosong dulu) supaya data perangkat / stok IP bisa diisi terlebih dahulu lalu dilengkapi unitnya menyusul. Laporan DNS, Sesi Tunggal, dan Log Audit sudah aman menangani baris tanpa unit.
+  - Ditambahkan **Sort A–Z / Z–A** di server (PostgreSQL) lewat dropdown **Urutkan** atau klik judul kolom (**Nama perangkat**, **IP address**, **MAC address**, **Unit**), filter **Belum ada unit**, serta tampilan **IP Kosong** / **MAC Kosong** untuk baris stok kosong.
+- **Laporan › Platform Internet** (+ bagian Platform Internet di Laporan Rekap IT):
+  - Kolom yang sebelumnya hanya membaca nama unit kini mengutamakan **Nama perangkat** dari **Master Data › IP per unit** (dengan cadangan nama unit untuk data rentang lama), sehingga perangkat yang sudah terisi namanya di IP per unit tetap tampil jelas meski kolom Unit masih kosong. Stok `IP Kosong` tetap dihitung sebagai `Tidak diketahui` / `PC belum terdaftar`.
+  - Ditambahkan pengecualian berbasis **IP Address & MAC Address** yang bisa diaktifkan atau dinonaktifkan kapan saja lewat **Pengaturan › Setting Parameter** kelompok **Monitoring** (migration `2026_12_16_000002` & `2026_12_16_000003`): `laporan_dns_kecualikan_aktif` (`Y`/`T`, bawaan `T`) dan `laporan_dns_kecualikan_ip_mac` (satu IPv4 atau MAC Address per baris, mis. `10.11.12.10` atau `AA:BB:CC:DD:EE:FF`; MAC dicocokkan lewat Master IP per Unit). Saat aktif, IP/MAC tersebut tidak masuk ke seluruh perhitungan Laporan Platform Internet (ringkasan, per platform, per perangkat, PC berisiko teratas, tren, PDF, Excel, dan Rekap IT).
+- **Jaringan › Monitoring › C. Pengguna & perangkat terhubung**: Tab **LAN** kini mengambil data dari tabel **ARP MikroTik** (`/ip arp`) alih-alih DHCP Server Leases, sehingga perangkat ber-IP statis (PC, printer, server) ikut terpantau.
+- Kolom Tab **LAN (ARP)** disamakan dengan MikroTik: **IP Address**, **MAC Address**, **Interface**, **Comment**, dan tombol **Aksi** (Cek website, Kunci layar, Putus sesi, Blokir), dilengkapi filter **Interface**, pencarian IP/MAC/interface/comment, serta pengurutan **A–Z / Z–A** (bawaan urut IP Address kecil ke besar; bisa lewat dropdown **Urutkan** atau klik judul kolom).
+- **Tanpa beban tambahan**: perintah `/ip arp` sudah ikut diambil dalam satu koneksi SSH yang sama bersama data resource lainnya (tidak menambah perintah SSH maupun koneksi baru). Durasi tetap sesuai aturan: cache resource bawaan **15 detik** (Setting Parameter `monitoring_cache_resource_detik`), batas waktu SSH **5 detik**, dan penyegaran otomatis halaman **30 detik** (hanya saat tab aktif).
+
 ## 10 Des 2026 — 13.11 Master Formulir & Arsip Formulir
 
 - **Menu baru Master Formulir** (kelompok Pekerjaan): wadah formulir kosong milik IT dengan kode `FORM-n` (identitas `…/FORM-n/SIMRS/RSBH-II/…/20…`). Tombol **Unduh** untuk memberikan formulir ke user dan **+ Arsipkan** untuk langsung mengarsipkan formulir terisi jenis itu. Staf IT boleh melihat & mengunduh; tambah, ubah, nonaktifkan hanya Administrator. Kode terkunci setelah formulir punya arsip (supaya nomor arsip lama tetap cocok).

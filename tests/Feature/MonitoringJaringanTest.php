@@ -130,10 +130,14 @@ class MonitoringJaringanTest extends TestCase
         $this->assertSame('PC-IGD', $json['data']['dhcp'][0]['nama']);
         $this->assertSame('FARMASI', $json['data']['dhcp'][1]['nama']);
         $this->assertSame('dhcp2', $json['data']['dhcp'][1]['server']);
+        // ARP (sumber Tab LAN): IP, MAC, interface, comment sesuai MikroTik
+        $this->assertSame(1, $json['data']['jumlah_arp']);
+        $this->assertSame(['ip' => '10.10.10.99', 'mac' => 'AA:BB:CC:00:00:99', 'interface' => 'ether2', 'komentar' => 'PRINTER'], $json['data']['arp'][0]);
         // Kamus nama dari address-list
         $this->assertSame('RADIOLOGI 1', $json['data']['label_ip']['10.10.10.20']);
-        // Ringkasan bahasa awam
+        // Ringkasan bahasa awam (router + pengguna hotspot & LAN ARP)
         $this->assertStringContainsString('sehat & santai', $json['ringkasan']['router']);
+        $this->assertStringContainsString('1 perangkat LAN (ARP)', $json['ringkasan']['hotspot']);
         // Status tersimpan online
         $this->assertSame('online', $this->mikrotik->fresh()->status);
 

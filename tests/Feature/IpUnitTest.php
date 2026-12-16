@@ -130,4 +130,44 @@ class IpUnitTest extends TestCase
         // Tambah 403
         $this->actingAs($staf)->post('/master/ip-unit', ['unit_id' => $this->unit('FO'), 'ip_awal' => '10.10.10.1'])->assertForbidden();
     }
+
+    // Unit opsional (boleh kosong): tambah, tampil, ubah, cek dobel IP/MAC, nonaktifkan/aktifkan, filter "kosong", dan urut A–Z / Z–A
+    public function test_unit_kosong_dan_urut_az_za(): void
+    {
+        // Akun admin
+        $admin = $this->admin();
+
+        // Tambah perangkat tanpa unit (unit_id kosong) → berhasil
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => '', 'nama_perangkat' => 'PC-BETA', 'ip_awal' => '10.11.12.3', 'mac_address' => 'AA:BB:CC:00:00:02'])
+            ->assertRedirect('/master/ip-unit')->assertSessionHasNoErrors();
+        // Tambah stok IP Kosong tanpa unit & tanpa MAC → berhasil
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => '', 'nama_perangkat' => 'IP Kosong', 'ip_awal' => '10.11.12.4', 'mac_address' => ''])
+            ->assertRedirect('/master/ip-unit')->assertSessionHasNoErrors();
+        // Tambah perangkat ber-unit
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => $this->unit('FO'), 'nama_perangkat' => 'PC-ALFA', 'ip_awal' => '10.11.12.10', 'mac_address' => 'AA:BB:CC:00:00:01'])
+            ->assertRedirect('/master/ip-unit')->assertSessionHasNoErrors();
+
+        // Cek dobel IP & MAC terhadap baris tanpa unit tidak error null
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => '', 'nama_perangkat' => 'PC-LAIN', 'ip_awal' => '10.11.12.3'])
+            ->assertSessionHasErrors(['ip_awal' => 'IP ini sudah dipakai PC-BETA – 10.11.12.3 (Tanpa unit).']);
+        $this->actingAs($admin)->post('/master/ip-unit', ['unit_id' => '', 'nama_perangkat' => 'PC-LAIN', 'ip_awal' => '10.11.12.9', 'mac_address' => 'AA:BB:CC:00:00:02'])
+            ->assertSessionHasErrors(['mac_address' => 'MAC address ini sudah dipakai PC-BETA (Tanpa unit).']);
+
+        // Form edit perangkat tanpa unit tampil normal
+        $kosong = IpUnit::memuat('10.11.12.4')->firstOrFail();
+        $this->assertNull($kosong->unit_id);
+        $this->actingAs($admin)->get('/master/ip-unit/'.$kosong->id.'/edit')->assertOk();
+
+        // Urut IP A–Z (.3, .4, .10) & Z–A (.10, .4, .3)
+        $this->actingAs($admin)->get('/master/ip-unit?urut=ip_asc')->assertOk()->assertSeeInOrder(['10.11.12.3', '10.11.12.4', '10.11.12.10']);
+        $this->actingAs($admin)->get('/master/ip-unit?urut=ip_desc')->assertOk()->assertSeeInOrder(['10.11.12.10', '10.11.12.4', '10.11.12.3']);
+        // Urut Nama A–Z & Z–A (IP Kosong selalu di paling bawah)
+        $this->actingAs($admin)->get('/master/ip-unit?urut=nama_asc')->assertOk()->assertSeeInOrder(['PC-ALFA', 'PC-BETA', 'IP Kosong']);
+        $this->actingAs($admin)->get('/master/ip-unit?urut=nama_desc')->assertOk()->assertSeeInOrder(['PC-BETA', 'PC-ALFA', 'IP Kosong']);
+        // Urut Unit A–Z (Front Office di atas baris tanpa unit)
+        $this->actingAs($admin)->get('/master/ip-unit?urut=unit_asc')->assertOk()->assertSeeInOrder(['Front Office', '10.11.12.3']);
+        // Filter "Belum ada unit" & cari "MAC Kosong"
+        $this->actingAs($admin)->get('/master/ip-unit?unit_id=kosong')->assertOk()->assertSee('PC-BETA')->assertSee('IP Kosong')->assertDontSee('PC-ALFA');
+        $this->actingAs($admin)->get('/master/ip-unit?cari=MAC+Kosong')->assertOk()->assertSee('10.11.12.4')->assertSee('MAC Kosong')->assertDontSee('PC-ALFA');
+    }
 }

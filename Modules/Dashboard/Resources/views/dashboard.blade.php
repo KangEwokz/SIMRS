@@ -118,10 +118,10 @@
             </p>
         </section>
 
-        {{-- Tiket terbaru (kiri) dan kolom samping (kanan) --}}
-        <div class="flex flex-wrap items-start gap-6">
+        {{-- Baris Tiket terbaru (kiri) dan Checklist jadwal berjalan (kanan) dengan tinggi sejajar --}}
+        <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
             {{-- Kartu tiket terbaru --}}
-            <section class="kartu-3d min-w-0 flex-[999_1_560px] rounded-xl border border-garis bg-white">
+            <section class="kartu-3d flex flex-col rounded-xl border border-garis bg-white">
                 {{-- Kepala kartu --}}
                 <div class="flex items-center justify-between border-b border-garis px-5 py-[18px]">
                     {{-- Judul --}}
@@ -170,17 +170,17 @@
                 </x-tabel>
             </section>
 
-            {{-- Kolom samping --}}
-            <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
-                {{-- Checklist jadwal berjalan --}}
-                <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
-                    {{-- Judul + tautan --}}
-                    <div class="mb-3 flex items-center justify-between">
-                        {{-- Judul --}}
-                        <h2 class="text-base font-bold">Checklist {{ $jadwal ? strtolower($jadwal->label()) : '' }}</h2>
-                        {{-- Ke halaman checklist --}}
-                        <a href="{{ route('rutin.index') }}" class="text-sm font-semibold text-aksen hover:underline">Buka</a>
-                    </div>
+            {{-- Checklist jadwal berjalan (sejajar dengan Tiket terbaru, tanpa kartu lain menggantung di bawahnya) --}}
+            <section class="kartu-3d flex flex-col rounded-xl border border-garis bg-white">
+                {{-- Kepala kartu (sejajar dengan Tiket terbaru) --}}
+                <div class="flex items-center justify-between border-b border-garis px-5 py-[18px]">
+                    {{-- Judul --}}
+                    <h2 class="text-base font-bold">Checklist {{ $jadwal ? strtolower($jadwal->label()) : '' }}</h2>
+                    {{-- Ke halaman checklist --}}
+                    <a href="{{ route('rutin.index') }}" class="text-sm font-semibold text-aksen hover:underline">Buka</a>
+                </div>
+                {{-- Daftar item checklist --}}
+                <div class="px-5 py-2">
                     {{-- Satu baris per item --}}
                     @forelse ($items as $item)
                         @php
@@ -189,7 +189,7 @@
                             // Sudah dicentang?
                             $selesai = $c && $c->status === 'selesai';
                         @endphp
-                        <div class="flex items-start gap-3 border-t border-garis-tipis py-2.5">
+                        <div @class(['flex items-start gap-3 py-2.5', 'border-t border-garis-tipis' => ! $loop->first])>
                             {{-- Ikon centang / lingkaran --}}
                             @if ($selesai)
                                 <svg class="size-[22px] shrink-0" viewBox="0 0 24 24" role="img" aria-label="Selesai"><circle cx="12" cy="12" r="11" fill="#1F7A3D"></circle><path d="M7 12.5l3.2 3L17 9" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
@@ -197,7 +197,7 @@
                                 <svg class="size-[22px] shrink-0" viewBox="0 0 24 24" role="img" aria-label="Belum"><circle cx="12" cy="12" r="10" fill="none" stroke="#9AA8B1" stroke-width="2"></circle></svg>
                             @endif
                             {{-- Nama item + keterangan --}}
-                            <div>
+                            <div class="min-w-0">
                                 {{-- Nama item --}}
                                 <p class="text-sm">{{ $item->nama }}</p>
                                 {{-- Jam + petugas, atau belum dicek --}}
@@ -206,61 +206,127 @@
                         </div>
                     @empty
                         {{-- Belum ada item --}}
-                        <p class="text-sm text-teks-sekunder">Belum ada item checklist.</p>
+                        <p class="py-6 text-center text-sm text-teks-sekunder">Belum ada item checklist.</p>
                     @endforelse
-                </section>
+                </div>
+            </section>
+        </div>
 
-                {{-- Kontrak segera berakhir --}}
-                <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
+        {{-- Baris Kontrak segera berakhir (kiri) dan Agenda terdekat (kanan): sejajar 2 kolom, bentuk tabel rapi --}}
+        <div class="grid gap-6 lg:grid-cols-2">
+            {{-- Tabel kontrak segera berakhir --}}
+            <section class="kartu-3d flex flex-col rounded-xl border border-garis bg-white">
+                {{-- Kepala kartu --}}
+                <div class="flex items-center justify-between gap-3 border-b border-garis px-5 py-[18px]">
                     {{-- Judul --}}
-                    <h2 class="mb-3 text-base font-bold">Kontrak segera berakhir</h2>
-                    {{-- Satu baris per kontrak --}}
-                    @forelse ($kontrak as $k)
-                        <a href="{{ route('kontrak.show', $k) }}" class="flex justify-between gap-3 border-t border-garis-tipis py-2.5">
-                            {{-- Nama + tanggal berakhir --}}
-                            <div>
-                                {{-- Nama --}}
-                                <p class="text-sm font-semibold">{{ $k->nama }}</p>
-                                {{-- Tanggal --}}
-                                <p class="mt-0.5 text-xs text-teks-sekunder">Berakhir {{ Format::tanggal($k->tgl_berakhir) }}</p>
-                            </div>
-                            {{-- Sisa hari: oranye kalau dalam masa pengingat, abu kalau masih jauh --}}
-                            <x-badge :warna="$k->status === 'segera_habis' ? 'antri' : 'netral'" class="self-center">{{ $k->sisa_hari }} hari lagi</x-badge>
-                        </a>
-                    @empty
-                        {{-- Tidak ada kontrak --}}
-                        <p class="text-sm text-teks-sekunder">Tidak ada kontrak aktif.</p>
-                    @endforelse
-                </section>
+                    <h2 class="text-base font-bold">Kontrak segera berakhir</h2>
+                    {{-- Ke daftar service agreement --}}
+                    <a href="{{ route('kontrak.index') }}" class="text-sm font-semibold text-aksen hover:underline">Lihat semua</a>
+                </div>
+                {{-- Wadah tabel (gulir samping otomatis di layar sempit, tanpa min-w besar agar pas di kartu 2 kolom) --}}
+                <div class="overflow-x-auto">
+                    {{-- Tabel ringkasan kontrak --}}
+                    <table class="w-full border-collapse text-sm [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold [&_th:first-child]:pl-5 [&_th:last-child]:pr-5 [&_td]:px-4 [&_td]:py-3.5 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tbody_tr]:border-t [&_tbody_tr]:border-garis-tipis">
+                        {{-- Judul kolom --}}
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-[0.04em] text-teks-sekunder">
+                                {{-- Nama kontrak & vendor --}}
+                                <th>Kontrak</th>
+                                {{-- Tanggal berakhir --}}
+                                <th>Berakhir</th>
+                                {{-- Sisa hari --}}
+                                <th class="text-right">Sisa</th>
+                            </tr>
+                        </thead>
+                        {{-- Satu baris per kontrak --}}
+                        <tbody>
+                            @forelse ($kontrak as $k)
+                                <tr class="transition-colors hover:bg-latar">
+                                    {{-- Nama kontrak (tautan ke detail) + vendor / layanan --}}
+                                    <td>
+                                        {{-- Nama kontrak --}}
+                                        <a href="{{ route('kontrak.show', $k) }}" class="font-semibold hover:text-aksen hover:underline">{{ $k->nama }}</a>
+                                        {{-- Vendor atau layanan jika terisi --}}
+                                        @if ($k->vendor || $k->layanan)
+                                            <p class="mt-0.5 text-xs text-teks-sekunder">{{ collect([$k->vendor, $k->layanan])->filter()->implode(' · ') }}</p>
+                                        @endif
+                                    </td>
+                                    {{-- Tanggal berakhir --}}
+                                    <td class="whitespace-nowrap tabular-nums text-teks-sekunder">{{ Format::tanggal($k->tgl_berakhir) }}</td>
+                                    {{-- Sisa hari: oranye kalau dalam masa pengingat, abu kalau masih jauh --}}
+                                    <td class="whitespace-nowrap text-right">
+                                        <x-badge :warna="$k->status === 'segera_habis' ? 'antri' : 'netral'">{{ $k->sisa_hari === 0 ? 'Hari ini' : $k->sisa_hari.' hari lagi' }}</x-badge>
+                                    </td>
+                                </tr>
+                            @empty
+                                {{-- Tidak ada kontrak --}}
+                                <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada kontrak aktif.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-                {{-- Agenda terdekat --}}
-                <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
+            {{-- Tabel agenda terdekat --}}
+            <section class="kartu-3d flex flex-col rounded-xl border border-garis bg-white">
+                {{-- Kepala kartu --}}
+                <div class="flex items-center justify-between gap-3 border-b border-garis px-5 py-[18px]">
                     {{-- Judul --}}
-                    <h2 class="mb-3 text-base font-bold">Agenda terdekat</h2>
-                    {{-- Satu baris per agenda --}}
-                    @forelse ($agenda as $a)
-                        <a href="{{ route('agenda.show', $a) }}" class="flex gap-3.5 border-t border-garis-tipis py-2.5">
-                            {{-- Kotak tanggal tosca 3D (ubin-3d: gradien + pantulan + bayangan) --}}
-                            <div class="ubin-3d w-12 shrink-0 rounded-lg py-1.5 text-center">
-                                {{-- Bulan --}}
-                                <p class="text-[11px] font-semibold uppercase">{{ $a->tanggal->translatedFormat('M') }}</p>
+                    <h2 class="text-base font-bold">Agenda terdekat</h2>
+                    {{-- Ke daftar agenda rapat --}}
+                    <a href="{{ route('agenda.index') }}" class="text-sm font-semibold text-aksen hover:underline">Lihat semua</a>
+                </div>
+                {{-- Wadah tabel (gulir samping otomatis di layar sempit, tanpa min-w besar agar pas di kartu 2 kolom) --}}
+                <div class="overflow-x-auto">
+                    {{-- Tabel ringkasan agenda --}}
+                    <table class="w-full border-collapse text-sm [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold [&_th:first-child]:pl-5 [&_th:last-child]:pr-5 [&_td]:px-4 [&_td]:py-3.5 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tbody_tr]:border-t [&_tbody_tr]:border-garis-tipis">
+                        {{-- Judul kolom --}}
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-[0.04em] text-teks-sekunder">
                                 {{-- Tanggal --}}
-                                <p class="text-lg font-bold">{{ $a->tanggal->format('j') }}</p>
-                            </div>
-                            {{-- Judul + waktu + tempat --}}
-                            <div>
-                                {{-- Judul --}}
-                                <p class="text-sm font-semibold">{{ $a->judul }}</p>
-                                {{-- Hari, jam, tempat --}}
-                                <p class="mt-0.5 text-xs text-teks-sekunder">{{ $a->tanggal->translatedFormat('l') }}, {{ $a->jam_pendek }} · {{ $a->tempat }}</p>
-                            </div>
-                        </a>
-                    @empty
-                        {{-- Tidak ada agenda --}}
-                        <p class="text-sm text-teks-sekunder">Tidak ada agenda terjadwal.</p>
-                    @endforelse
-                </section>
-            </div>
+                                <th class="w-16">Tanggal</th>
+                                {{-- Judul & tempat --}}
+                                <th>Agenda</th>
+                                {{-- Hari & jam --}}
+                                <th class="text-right">Waktu</th>
+                            </tr>
+                        </thead>
+                        {{-- Satu baris per agenda --}}
+                        <tbody>
+                            @forelse ($agenda as $a)
+                                <tr class="transition-colors hover:bg-latar">
+                                    {{-- Kotak tanggal tosca 3D --}}
+                                    <td class="w-16 whitespace-nowrap">
+                                        <div class="ubin-3d w-12 rounded-lg py-1.5 text-center">
+                                            {{-- Bulan --}}
+                                            <p class="text-[11px] font-semibold uppercase leading-tight">{{ $a->tanggal->translatedFormat('M') }}</p>
+                                            {{-- Tanggal --}}
+                                            <p class="text-lg font-bold leading-tight tabular-nums">{{ $a->tanggal->format('j') }}</p>
+                                        </div>
+                                    </td>
+                                    {{-- Judul agenda (tautan ke detail) + tempat --}}
+                                    <td>
+                                        {{-- Judul --}}
+                                        <a href="{{ route('agenda.show', $a) }}" class="font-semibold hover:text-aksen hover:underline">{{ $a->judul }}</a>
+                                        {{-- Tempat pelaksanaan --}}
+                                        <p class="mt-0.5 text-xs text-teks-sekunder">{{ $a->tempat ?: '—' }}</p>
+                                    </td>
+                                    {{-- Hari + jam pelaksanaan --}}
+                                    <td class="whitespace-nowrap text-right">
+                                        {{-- Nama hari --}}
+                                        <p class="font-medium">{{ $a->tanggal->translatedFormat('l') }}</p>
+                                        {{-- Jam --}}
+                                        <p class="mt-0.5 text-xs tabular-nums text-teks-sekunder">{{ $a->jam_pendek }} WIB</p>
+                                    </td>
+                                </tr>
+                            @empty
+                                {{-- Tidak ada agenda --}}
+                                <tr><td colspan="3" class="py-8 text-center text-teks-sekunder">Tidak ada agenda terjadwal.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         {{-- Progres program kerja tahun ini --}}

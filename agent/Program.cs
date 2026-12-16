@@ -7,9 +7,17 @@
 //   - Setiap cek, server mengirim "agent": {server_url, interval_detik} dari menu Pengaturan Agent;
 //     agent otomatis pindah alamat & mengatur jeda cek.
 //   - Pengaman: alamat baru yang tidak bisa dihubungi 1 menit → kembali ke alamat cadangan.
+// Perubahan 17 Des 2026 (Tahap 14.5):
+//   - Tetap 1 .exe (ACJNexusAgent.exe) dengan 2 tema:
+//     1) Kunci Layar (prioritas utama, default, alur lama 100% utuh): tema Merah, tanpa hitung mundur.
+//     2) Peringatan Pertama (prioritas 2, kunci JSON "peringatan_pertama"): tema Hitam & Hijau bergaya CLI,
+//        header "PERINGATAN PERTAMA", hitung mundur sisa detik, blokir Alt+F4/Alt+Tab + EnforceTopLock 800ms,
+//        melapor progres detik ke server selama tampil di layar (cara alternatif: tahan PC dimatikan/restart),
+//        otomatis tutup saat 00:00. Jika IT klik Kunci Layar di tengah jalan, Kunci Layar langsung menggantikan.
 // Build: agent\build.bat (csc .NET Framework 4, C# 5).
 // ============================================================================
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -17,6 +25,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -140,6 +149,21 @@ namespace ACJNexusAgent
                 }
                 // Tulis 2 baris
                 File.WriteAllLines(ServerFilePath, new[] { NormalizeServerUrl(aktif), NormalizeServerUrl(cadangan) });
+            }
+            catch { }
+        }
+
+        // Tulis ringkasan singkat hasil cek terakhir (1 file kecil tertimpa, untuk bantu diagnostik IT)
+        internal static void WriteStatusLog(string text)
+        {
+            // Abaikan jika gagal menulis agar tidak mengganggu operasi agent
+            try
+            {
+                if (!Directory.Exists(InstallDir))
+                {
+                    Directory.CreateDirectory(InstallDir);
+                }
+                File.WriteAllText(Path.Combine(InstallDir, "status.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | " + (text ?? ""));
             }
             catch { }
         }
@@ -290,9 +314,9 @@ namespace ACJNexusAgent
                 // Pesan pemasangan hanya untuk IT yang memasang (agent setelah ini berjalan diam tanpa ikon).
                 // Uninstall dilakukan IT dengan menjalankan exe di folder instalasi memakai argumen --uninstall.
                 MessageBox.Show(
-                    "ACJ Nexus Client Agent terpasang dan berjalan di latar belakang (tanpa ikon).\n\nServer: " + ReadServerConfig()[0]
+                    "ACJ Nexus Client Agent v2.0 (Kunci Layar + Peringatan Pertama CLI) terpasang dan berjalan di latar belakang (tanpa ikon).\n\nServer: " + ReadServerConfig()[0]
                         + "\n\nCara menghapus (khusus IT):\n\"" + InstalledExePath + "\" --uninstall",
-                    "ACJ Nexus Agent",
+                    "ACJ Nexus Agent v2.0",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information
                 );
@@ -418,6 +442,29 @@ namespace ACJNexusAgent
         }
     }
 
+    // Data Peringatan Pertama (cabang baru Tahap 14.5, terpisah dari AlertItem Kunci Layar)
+    internal sealed class FirstWarningItem
+    {
+        // ID baris pengingat_klien di server (untuk melapor progres sisa detik)
+        public string Id { get; set; }
+        // Alamat IP target
+        public string TargetIp { get; set; }
+        // Nama perangkat target
+        public string DeviceName { get; set; }
+        // Judul peringatan
+        public string Title { get; set; }
+        // Isi narasi peringatan
+        public string Message { get; set; }
+        // Total durasi awal (detik)
+        public int DurasiDetik { get; set; }
+        // Sisa durasi yang belum ditonton (detik)
+        public int SisaDetik { get; set; }
+        // Status dari server (aktif / selesai)
+        public string Status { get; set; }
+        // Waktu dikirim (teks WIB)
+        public string CreatedAt { get; set; }
+    }
+
     internal sealed class TrayAgentContext : ApplicationContext
     {
         // Alamat server aktif (bisa berubah dari menu Pengaturan Agent)
@@ -431,6 +478,10 @@ namespace ACJNexusAgent
         private readonly System.Windows.Forms.Timer _pollTimer;
         private AlertLockForm _activeForm;
         private bool _allowFormClose;
+        // Jendela Peringatan Pertama (tema CLI hitam-hijau, terpisah dari Kunci Layar Merah)
+        private FirstWarningCliForm _firstWarningForm;
+        // Izin tutup jendela Peringatan Pertama (hanya true saat 00:00 selesai, terganti Kunci Layar, atau uninstall)
+        private bool _allowFirstWarningClose;
         private bool _isChecking;
 
         public TrayAgentContext()
@@ -493,23 +544,61 @@ namespace ACJNexusAgent
                 // Berhasil: alamat ini jadi cadangan, terapkan pengaturan dari server
                 HandleSuccess(body);
 
+                // PRIORITAS 1 (Kunci Layar Merah — alur lama dipertahankan utuh sebagai default)
                 AlertItem alert = ParseActiveAlert(body);
-                if (alert == null || string.IsNullOrWhiteSpace(alert.Id))
+                if (alert != null && !string.IsNullOrWhiteSpace(alert.Id))
                 {
-                    CloseAlertWindow();
+                    Program.WriteStatusLog("OK v2.0 | IP=" + localIp + " | url=" + _baseUrl + " | alert=ID:" + alert.Id);
+                    // Jika sedang tampil Peringatan Pertama, tutup segera agar Kunci Layar langsung menang tanpa konflik
+                    CloseFirstWarningWindow();
+
+                    if (_activeForm != null && !_activeForm.IsDisposed)
+                    {
+                        _activeForm.UpdateAlert(alert);
+                        _activeForm.EnforceTopLock();
+                        return;
+                    }
+
+                    ShowAlertWindow(alert);
                     return;
                 }
 
-                if (_activeForm != null && !_activeForm.IsDisposed)
+                // Tidak sedang dikunci Kunci Layar → tutup Kunci Layar bila sebelumnya terbuka
+                CloseAlertWindow();
+
+                // PRIORITAS 2 (Hanya jika tidak sedang dikunci): cek Peringatan Pertama (tema CLI hitam-hijau)
+                FirstWarningItem warning = ParseFirstWarning(body);
+                if (warning == null || string.IsNullOrWhiteSpace(warning.Id) || warning.SisaDetik <= 0)
                 {
-                    _activeForm.UpdateAlert(alert);
-                    _activeForm.EnforceTopLock();
+                    Program.WriteStatusLog("OK v2.0 | IP=" + localIp + " | url=" + _baseUrl + " | alert=null | pp=null");
+                    // Tidak ada Peringatan Pertama aktif → pastikan jendela Peringatan Pertama tertutup
+                    CloseFirstWarningWindow();
                     return;
                 }
 
-                ShowAlertWindow(alert);
+                Program.WriteStatusLog("OK v2.0 | IP=" + localIp + " | url=" + _baseUrl + " | alert=null | pp=ID:" + warning.Id + " sisa=" + warning.SisaDetik);
+
+                // Jika jendela Peringatan Pertama sudah terbuka
+                if (_firstWarningForm != null && !_firstWarningForm.IsDisposed)
+                {
+                    // ID sama: pertahankan hitung mundur berjalan dan jaga tetap di posisi paling atas
+                    if (string.Equals(_firstWarningForm.WarningId, warning.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _firstWarningForm.EnforceTopLock();
+                        return;
+                    }
+                    // ID berbeda (peringatan baru): tutup yang lama dulu
+                    CloseFirstWarningWindow();
+                }
+
+                // Tampilkan jendela Peringatan Pertama tema CLI hitam-hijau
+                ShowFirstWarningWindow(warning, localIp);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // Catat galat terakhir supaya mudah dilacak IT bila ada kendala
+                Program.WriteStatusLog("ERR v2.0 | " + ex.GetType().Name + ": " + ex.Message);
+            }
             finally
             {
                 _isChecking = false;
@@ -643,6 +732,155 @@ namespace ACJNexusAgent
             }
         }
 
+        // Tampilkan jendela Peringatan Pertama (tema CLI hitam-hijau + hitung mundur + lapor progres ke server)
+        private void ShowFirstWarningWindow(FirstWarningItem warning, string localIp)
+        {
+            // Kunci penutupan paksa selama durasi belum habis
+            _allowFirstWarningClose = false;
+            // Buat form CLI hitam-hijau dengan callback lapor progres (cara alternatif) & callback selesai
+            _firstWarningForm = new FirstWarningCliForm(
+                warning,
+                localIp,
+                ReportFirstWarningProgress,
+                CloseFirstWarningWindow
+            );
+            // Tolak segala upaya menutup jendela sebelum waktu habis (Alt+F4 / close message)
+            _firstWarningForm.FormClosing += (s, e) =>
+            {
+                // Hanya boleh tutup jika diizinkan sistem (00:00 selesai / terganti Kunci Layar / uninstall)
+                if (!_allowFirstWarningClose)
+                {
+                    // Batalkan penutupan
+                    e.Cancel = true;
+                    // Paksa kembali ke atas layar
+                    _firstWarningForm.EnforceTopLock();
+                }
+            };
+            // Bersihkan referensi saat form benar-benar tertutup
+            _firstWarningForm.FormClosed += (s, e) =>
+            {
+                // Lepas resource form
+                if (_firstWarningForm != null)
+                {
+                    _firstWarningForm.Dispose();
+                    _firstWarningForm = null;
+                }
+            };
+            // Tampilkan layar penuh dan paksa paling depan
+            _firstWarningForm.Show();
+            _firstWarningForm.EnforceTopLock();
+        }
+
+        // Tutup jendela Peringatan Pertama secara sah (setelah 00:00 habis, terganti Kunci Layar, atau keluar)
+        private void CloseFirstWarningWindow()
+        {
+            // Pastikan form masih ada dan belum dibuang
+            if (_firstWarningForm != null && !_firstWarningForm.IsDisposed)
+            {
+                // Izinkan FormClosing
+                _allowFirstWarningClose = true;
+                // Tutup form
+                _firstWarningForm.Close();
+                // Kosongkan referensi
+                _firstWarningForm = null;
+            }
+        }
+
+        // Kirim laporan progres Peringatan Pertama ke server (dipanggil di thread latar belakang dari form CLI).
+        // Mengembalikan sisa_detik terbaru dari server (>= 0), atau -1 jika jaringan gagal.
+        private int ReportFirstWarningProgress(string warningId, string localIp, int detikTampil)
+        {
+            // Parse ID menjadi angka bulat
+            int parsedId;
+            if (!int.TryParse(warningId, out parsedId) || parsedId <= 0)
+            {
+                // ID tidak valid
+                return -1;
+            }
+
+            // Susun alamat endpoint progres Peringatan Pertama
+            string url = _baseUrl + "/api/client-alert/peringatan-pertama/progres";
+            // Susun objek JSON kiriman
+            var payload = new Dictionary<string, object>();
+            // ID pengingat_klien
+            payload["id"] = parsedId;
+            // IP lokal PC
+            payload["ip"] = localIp ?? "";
+            // Jumlah detik yang baru saja benar-benar tampil di layar
+            payload["detik_tampil"] = detikTampil;
+
+            try
+            {
+                // Ubah ke teks JSON
+                string jsonBody = new JavaScriptSerializer().Serialize(payload);
+                // Kirim HTTP POST ke server
+                string resp = PostJson(url, jsonBody);
+                // Jika kosong dianggap gagal
+                if (string.IsNullOrWhiteSpace(resp))
+                {
+                    return -1;
+                }
+                // Parse jawaban JSON server
+                var root = new JavaScriptSerializer().DeserializeObject(resp) as IDictionary<string, object>;
+                if (root == null)
+                {
+                    return -1;
+                }
+                // Jika status sudah selesai → kembalikan 0
+                string status = GetStringValue(root, "status");
+                if (string.Equals(status, "selesai", StringComparison.OrdinalIgnoreCase))
+                {
+                    return 0;
+                }
+                // Ambil sisa_detik terbaru dari server
+                int sisaServer;
+                if (int.TryParse(GetStringValue(root, "sisa_detik"), out sisaServer))
+                {
+                    return Math.Max(0, sisaServer);
+                }
+            }
+            catch
+            {
+                // Gagal hubungi server → coba lagi pada siklus berikutnya
+            }
+
+            // Tandai gagal menghubungi server
+            return -1;
+        }
+
+        // Kirim HTTP POST JSON sederhana (timeout 3 detik) untuk melapor progres Peringatan Pertama
+        private static string PostJson(string url, string jsonBody)
+        {
+            // Buat permintaan HTTP POST
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            // Metode POST
+            request.Method = "POST";
+            // Batas tunggu koneksi 3 detik
+            request.Timeout = 3000;
+            // Batas tunggu baca/tulis 3 detik
+            request.ReadWriteTimeout = 3000;
+            // Format kirim & terima JSON
+            request.ContentType = "application/json";
+            request.Accept = "application/json";
+
+            // Ubah body JSON menjadi byte UTF-8
+            byte[] bytes = Encoding.UTF8.GetBytes(jsonBody ?? "{}");
+            // Panjang isi
+            request.ContentLength = bytes.Length;
+            // Tulis ke stream permintaan
+            using (Stream reqStream = request.GetRequestStream())
+            {
+                reqStream.Write(bytes, 0, bytes.Length);
+            }
+
+            // Baca jawaban server
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (var reader = new StreamReader(response.GetResponseStream()))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+
         private static string FetchJson(string url)
         {
             var request = (HttpWebRequest)WebRequest.Create(url);
@@ -701,6 +939,74 @@ namespace ACJNexusAgent
                 Status = status,
                 CreatedAt = GetStringValue(alertObj, "created_at")
             };
+        }
+
+        // Baca kunci "peringatan_pertama" dari jawaban /api/client-alert/check (Tahap 14.5)
+        private static FirstWarningItem ParseFirstWarning(string json)
+        {
+            try
+            {
+                // Parse objek JSON akar
+                var serializer = new JavaScriptSerializer();
+                var root = serializer.DeserializeObject(json) as IDictionary<string, object>;
+                // Tidak ada kunci peringatan_pertama atau nilainya null
+                if (root == null || !root.ContainsKey("peringatan_pertama") || root["peringatan_pertama"] == null)
+                {
+                    return null;
+                }
+
+                // Ambil objek peringatan_pertama
+                var obj = root["peringatan_pertama"] as IDictionary<string, object>;
+                if (obj == null)
+                {
+                    return null;
+                }
+
+                // Hanya proses yang berstatus aktif
+                string status = GetStringValue(obj, "status");
+                if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "aktif", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                // ID wajib ada
+                string id = GetStringValue(obj, "id");
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    return null;
+                }
+
+                // Parse durasi awal & sisa detik
+                int durasi;
+                if (!int.TryParse(GetStringValue(obj, "durasi_detik"), out durasi) || durasi <= 0)
+                {
+                    durasi = 60;
+                }
+                int sisa;
+                if (!int.TryParse(GetStringValue(obj, "sisa_detik"), out sisa) || sisa <= 0)
+                {
+                    return null;
+                }
+
+                // Kembalikan item Peringatan Pertama yang siap ditampilkan
+                return new FirstWarningItem
+                {
+                    Id = id,
+                    TargetIp = GetStringValue(obj, "target_ip"),
+                    DeviceName = GetStringValue(obj, "device_name"),
+                    Title = GetStringValue(obj, "title"),
+                    Message = GetStringValue(obj, "message"),
+                    DurasiDetik = durasi,
+                    SisaDetik = sisa,
+                    Status = status,
+                    CreatedAt = GetStringValue(obj, "created_at")
+                };
+            }
+            catch
+            {
+                // Jika JSON tidak terbaca, abaikan dengan aman
+                return null;
+            }
         }
 
         private static string GetStringValue(System.Collections.Generic.IDictionary<string, object> dict, string key)
@@ -765,10 +1071,11 @@ namespace ACJNexusAgent
 
         private void ExitApplication()
         {
-            // Hentikan timer cek + tutup pop-up kunci kalau ada, lalu keluar dari message loop
+            // Hentikan timer cek + tutup pop-up kunci / peringatan pertama kalau ada, lalu keluar dari message loop
             _pollTimer.Stop();
             _pollTimer.Dispose();
             CloseAlertWindow();
+            CloseFirstWarningWindow();
             Application.ExitThread();
         }
     }
@@ -1014,6 +1321,500 @@ namespace ACJNexusAgent
             }
 
             _lblSent.Text = infoLine;
+        }
+    }
+
+    // Jendela Peringatan Pertama (Tahap 14.5): tema Hitam & Hijau bergaya CLI (kontras total dengan Kunci Layar Merah).
+    // Ketat selama durasi belum habis: blokir Alt+F4/Alt+Tab, FormClosing ditolak, EnforceTopLock tiap 800ms, tanpa tombol tutup.
+    // Cara alternatif: melapor pengurangan detik ke server selama tampil di layar PC (tahan PC dimatikan/restart),
+    // lalu otomatis tertutup sendiri saat hitungan mundur habis (00:00) dan server mengonfirmasi selesai.
+    internal sealed class FirstWarningCliForm : Form
+    {
+        // ID baris pengingat_klien yang sedang ditampilkan
+        private readonly string _warningId;
+        // IP lokal PC ini
+        private readonly string _localIp;
+        // Total durasi awal (untuk tampilan bilah progres CLI)
+        private readonly int _durasiAwal;
+        // Callback pengiriman progres ke server: (id, ip, detikTampil) => sisaDetikServer (-1 jika gagal)
+        private readonly Func<string, string, int, int> _reportProgress;
+        // Callback penutupan sah setelah durasi habis
+        private readonly Action _onFinished;
+        // Sisa detik di layar saat ini
+        private int _sisaDetik;
+        // Akumulasi detik tampil yang belum dilaporkan ke server
+        private int _pendingDetik;
+        // Pengunci agar tidak mengirim 2 HTTP POST progres secara bersamaan (volatile aman lintas thread)
+        private volatile bool _isReporting;
+        // Panel bingkai terminal utama
+        private readonly Panel _containerPanel;
+        // Panel kepala CLI
+        private readonly Panel _headerPanel;
+        // Baris prompt CLI atas
+        private readonly Label _lblPrompt;
+        // Header besar "PERINGATAN PERTAMA"
+        private readonly Label _lblHeader;
+        // Sub-judul templat dari Master Pengingat
+        private readonly Label _lblSubTitle;
+        // Penampil hitung mundur besar (MM:SS)
+        private readonly Label _lblCountdown;
+        // Bilah progres ASCII bergaya CLI
+        private readonly Label _lblProgressBar;
+        // Judul bagian pesan
+        private readonly Label _lblSection;
+        // Kotak terminal isi narasi peringatan
+        private readonly Panel _messageCard;
+        // Teks narasi peringatan (read-only)
+        private readonly RichTextBox _txtMessage;
+        // Keterangan kaki sistem CLI
+        private readonly Label _lblFooterNotice;
+        // Info target IP, perangkat, dan waktu kirim
+        private readonly Label _lblSent;
+        // Pewaktu pengunci layar paling atas (800ms, sama ketatnya dengan Kunci Layar)
+        private readonly System.Windows.Forms.Timer _lockTimer;
+        // Pewaktu hitung mundur 1 detik & pemicu lapor progres tiap 3 detik
+        private readonly System.Windows.Forms.Timer _countdownTimer;
+
+        // Properti ID peringatan untuk pemeriksaan di PollServer
+        public string WarningId
+        {
+            // Kembalikan ID pengingat_klien
+            get { return _warningId; }
+        }
+
+        // Bangun jendela Peringatan Pertama tema CLI Hitam & Hijau
+        public FirstWarningCliForm(
+            FirstWarningItem warning,
+            string localIp,
+            Func<string, string, int, int> reportProgress,
+            Action onFinished)
+        {
+            // Simpan identitas & callback
+            _warningId = warning.Id ?? "";
+            _localIp = localIp ?? "";
+            _durasiAwal = Math.Max(1, warning.DurasiDetik);
+            _sisaDetik = Math.Max(1, warning.SisaDetik);
+            _pendingDetik = 0;
+            _isReporting = false;
+            _reportProgress = reportProgress;
+            _onFinished = onFinished;
+
+            // Pengaturan jendela layar penuh tanpa bingkai & selalu di atas (sama ketat dengan Kunci Layar)
+            Text = "PERINGATAN PERTAMA - IT MONITORING RSBH";
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = Screen.PrimaryScreen.Bounds;
+            TopMost = true;
+            ShowInTaskbar = false;
+            KeyPreview = true;
+            // Latar belakang hitam pekat khas terminal CLI
+            BackColor = Color.FromArgb(6, 10, 8);
+            Font = new Font("Consolas", 11F);
+
+            // Bingkai terminal utama
+            _containerPanel = new Panel
+            {
+                BackColor = Color.FromArgb(10, 16, 12),
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            Controls.Add(_containerPanel);
+
+            // Kepala terminal hijau gelap
+            _headerPanel = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 190,
+                BackColor = Color.FromArgb(12, 36, 20)
+            };
+            _containerPanel.Controls.Add(_headerPanel);
+
+            // Garis aksen hijau neon di sisi kiri kepala
+            var stripe = new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = 14,
+                BackColor = Color.FromArgb(34, 197, 94)
+            };
+            _headerPanel.Controls.Add(stripe);
+
+            // Baris prompt bergaya CLI
+            _lblPrompt = new Label
+            {
+                Text = "C:\\RSBH\\IT-MONITORING> PERINGATAN_PERTAMA --STATUS=AKTIF --AUTO_CLOSE=00:00",
+                ForeColor = Color.FromArgb(74, 222, 128),
+                Font = new Font("Consolas", 11F, FontStyle.Bold),
+                Location = new Point(36, 18),
+                AutoSize = true
+            };
+            _headerPanel.Controls.Add(_lblPrompt);
+
+            // Header utama wajib: PERINGATAN PERTAMA
+            _lblHeader = new Label
+            {
+                Text = "PERINGATAN PERTAMA",
+                ForeColor = Color.FromArgb(34, 197, 94),
+                Font = new Font("Consolas", 30F, FontStyle.Bold),
+                Location = new Point(34, 48),
+                AutoEllipsis = true,
+                UseMnemonic = false
+            };
+            _headerPanel.Controls.Add(_lblHeader);
+
+            // Sub-judul dari Master Pengingat (bila judul khusus berbeda dari PERINGATAN PERTAMA)
+            string subJudul = string.IsNullOrWhiteSpace(warning.Title)
+                ? "PERINGATAN SEMENTARA PENGGUNAAN JARINGAN RS BHAKTI HUSADA II"
+                : warning.Title.ToUpperInvariant();
+            _lblSubTitle = new Label
+            {
+                Text = "> " + subJudul,
+                ForeColor = Color.FromArgb(134, 239, 172),
+                Font = new Font("Consolas", 12F, FontStyle.Bold),
+                Location = new Point(36, 114),
+                AutoEllipsis = true,
+                UseMnemonic = false
+            };
+            _headerPanel.Controls.Add(_lblSubTitle);
+
+            // Hitung mundur besar + bilah progres ASCII di bagian bawah kepala
+            _lblCountdown = new Label
+            {
+                ForeColor = Color.FromArgb(187, 247, 208),
+                Font = new Font("Consolas", 16F, FontStyle.Bold),
+                Location = new Point(36, 148),
+                AutoSize = true
+            };
+            _headerPanel.Controls.Add(_lblCountdown);
+
+            // Bilah progres ASCII CLI
+            _lblProgressBar = new Label
+            {
+                ForeColor = Color.FromArgb(34, 197, 94),
+                Font = new Font("Consolas", 13F, FontStyle.Bold),
+                Location = new Point(330, 151),
+                AutoSize = true
+            };
+            _headerPanel.Controls.Add(_lblProgressBar);
+
+            // Judul seksi isi pesan CLI
+            _lblSection = new Label
+            {
+                Text = "[PESAN DARI TIM IT RSBH]",
+                ForeColor = Color.FromArgb(74, 222, 128),
+                Font = new Font("Consolas", 12F, FontStyle.Bold),
+                Location = new Point(36, 212),
+                AutoSize = true
+            };
+            _containerPanel.Controls.Add(_lblSection);
+
+            // Kotak terminal hitam pekat untuk narasi peringatan
+            _messageCard = new Panel
+            {
+                BackColor = Color.FromArgb(4, 8, 6),
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            _containerPanel.Controls.Add(_messageCard);
+
+            // Kotak teks narasi peringatan (font monospace hijau terang)
+            _txtMessage = new RichTextBox
+            {
+                ReadOnly = true,
+                BorderStyle = BorderStyle.None,
+                BackColor = Color.FromArgb(4, 8, 6),
+                ForeColor = Color.FromArgb(187, 247, 208),
+                Font = new Font("Consolas", 20F, FontStyle.Bold),
+                ScrollBars = RichTextBoxScrollBars.Vertical,
+                DetectUrls = false,
+                TabStop = false,
+                Text = "> " + (warning.Message ?? "")
+            };
+            // Cegah kursor teks berkedip di dalam RichTextBox
+            _txtMessage.Enter += (s, e) => _containerPanel.Focus();
+            _messageCard.Controls.Add(_txtMessage);
+
+            // Keterangan kaki: tidak bisa ditutup sebelum waktu habis
+            _lblFooterNotice = new Label
+            {
+                Text = "[SYSTEM] Jendela tertutup otomatis saat hitungan mundur mencapai 00:00. Jika pelanggaran berlanjut, layar akan dikunci penuh oleh Tim IT.",
+                ForeColor = Color.FromArgb(74, 222, 128),
+                Font = new Font("Consolas", 11F, FontStyle.Bold),
+                AutoEllipsis = true
+            };
+            _containerPanel.Controls.Add(_lblFooterNotice);
+
+            // Info target IP, nama perangkat, dan waktu kirim
+            string infoLine = !string.IsNullOrWhiteSpace(warning.DeviceName)
+                ? "TARGET: " + warning.DeviceName + " (" + warning.TargetIp + ")"
+                : "TARGET IP: " + warning.TargetIp;
+            if (!string.IsNullOrWhiteSpace(warning.CreatedAt))
+            {
+                infoLine += "  |  WAKTU: " + warning.CreatedAt;
+            }
+            _lblSent = new Label
+            {
+                Text = infoLine,
+                ForeColor = Color.FromArgb(110, 165, 130),
+                Font = new Font("Consolas", 10.5F)
+            };
+            _containerPanel.Controls.Add(_lblSent);
+
+            // Susun ukuran dan posisi semua kontrol mengikuti resolusi layar
+            LayoutControls();
+            // Tampilkan angka hitung mundur & bilah progres awal
+            UpdateCountdownDisplay();
+
+            // Pewaktu 800ms untuk menjaga layar tetap fullscreen paling depan (persis Kunci Layar)
+            _lockTimer = new System.Windows.Forms.Timer
+            {
+                Interval = 800
+            };
+            _lockTimer.Tick += (s, e) => EnforceTopLock();
+            _lockTimer.Start();
+
+            // Pewaktu 1 detik untuk hitung mundur & laporan progres berkala tiap 3 detik
+            _countdownTimer = new System.Windows.Forms.Timer
+            {
+                Interval = 1000
+            };
+            _countdownTimer.Tick += (s, e) => OnCountdownTick();
+            _countdownTimer.Start();
+        }
+
+        // Saat jendela pertama kali benar-benar tampil di layar: lapor 0 detik ke server untuk mencatat mulai_tampil_at
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            SendProgressAsync(0, false);
+        }
+
+        // Atur posisi & ukuran kontrol secara responsif terhadap resolusi monitor
+        private void LayoutControls()
+        {
+            // Ukuran layar utama
+            Rectangle screenBounds = Screen.PrimaryScreen.Bounds;
+            Bounds = screenBounds;
+
+            // Margin luar terminal
+            int marginX = Math.Max(40, screenBounds.Width / 14);
+            int marginY = Math.Max(36, screenBounds.Height / 14);
+
+            // Posisi & ukuran panel utama
+            _containerPanel.Location = new Point(marginX, marginY);
+            _containerPanel.Size = new Size(
+                Math.Max(600, screenBounds.Width - (marginX * 2)),
+                Math.Max(420, screenBounds.Height - (marginY * 2))
+            );
+
+            // Ukuran area dalam panel utama
+            int innerWidth = _containerPanel.ClientSize.Width;
+            int innerHeight = _containerPanel.ClientSize.Height;
+
+            // Lebar judul & subjudul mengikuti panel
+            _lblHeader.Size = new Size(Math.Max(200, innerWidth - 72), 58);
+            _lblSubTitle.Size = new Size(Math.Max(200, innerWidth - 72), 28);
+
+            // Ukuran kotak pesan terminal
+            int cardTop = _headerPanel.Height + 52;
+            int footerHeight = 76;
+            int cardHeight = Math.Max(140, innerHeight - cardTop - footerHeight - 24);
+
+            _messageCard.Location = new Point(36, cardTop);
+            _messageCard.Size = new Size(Math.Max(200, innerWidth - 72), cardHeight);
+
+            // Area teks di dalam kotak pesan
+            _txtMessage.Location = new Point(24, 20);
+            _txtMessage.Size = new Size(
+                Math.Max(160, _messageCard.ClientSize.Width - 48),
+                Math.Max(100, _messageCard.ClientSize.Height - 40)
+            );
+
+            // Area keterangan bawah
+            int footerTop = _messageCard.Bottom + 18;
+            _lblFooterNotice.Location = new Point(36, footerTop);
+            _lblFooterNotice.Size = new Size(Math.Max(200, innerWidth - 72), 30);
+
+            _lblSent.Location = new Point(36, footerTop + 32);
+            _lblSent.Size = new Size(Math.Max(200, innerWidth - 72), 26);
+        }
+
+        // Perbarui tampilan hitung mundur MM:SS dan bilah progres ASCII CLI
+        private void UpdateCountdownDisplay()
+        {
+            // Hitung menit & detik tersisa
+            int sisa = Math.Max(0, _sisaDetik);
+            int menit = sisa / 60;
+            int detik = sisa % 60;
+            // Format teks SISA WAKTU: MM:SS
+            _lblCountdown.Text = "SISA WAKTU: " + menit.ToString("00") + ":" + detik.ToString("00");
+
+            // Hitung persentase yang sudah ditonton
+            int ditonton = Math.Max(0, _durasiAwal - sisa);
+            int persen = Math.Min(100, (int)Math.Round((ditonton * 100.0) / Math.Max(1, _durasiAwal)));
+            // Susun bilah progres ASCII 20 karakter
+            int terisi = Math.Min(20, (persen * 20) / 100);
+            string bar = "[" + new string('#', terisi) + new string('-', 20 - terisi) + "] " + persen + "%";
+            // Tampilkan bilah progres di sebelah hitung mundur
+            _lblProgressBar.Text = bar;
+            _lblProgressBar.Location = new Point(_lblCountdown.Right + 24, 151);
+        }
+
+        // Dipanggil setiap 1 detik saat jendela Peringatan Pertama tampil di layar
+        private void OnCountdownTick()
+        {
+            // Lewati bila form sudah dibuang
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            // Kurangi sisa detik lokal & tambah hitungan detik yang sudah ditonton
+            if (_sisaDetik > 0)
+            {
+                _sisaDetik--;
+                _pendingDetik++;
+                UpdateCountdownDisplay();
+            }
+
+            // Jika sisa detik mencapai 00:00 → segera lapor penyelesaian ke server
+            if (_sisaDetik <= 0)
+            {
+                // Kirim sisa detik tampil terakhir (minimal 1 jika masih ada yang belum terkirim)
+                int kirim = _pendingDetik > 0 ? _pendingDetik : 1;
+                SendProgressAsync(kirim, true);
+                return;
+            }
+
+            // Selama belum habis, lapor progres setiap 3 detik ke server agar tahan restart / mati lampu
+            if (_pendingDetik >= 3)
+            {
+                SendProgressAsync(_pendingDetik, false);
+            }
+        }
+
+        // Kirim laporan progres ke server di thread latar belakang supaya UI hitung mundur tetap mulus
+        private void SendProgressAsync(int detikKirim, bool cekSelesai)
+        {
+            // Jangan tumpuk dua pengiriman bersamaan
+            if (_isReporting || _reportProgress == null)
+            {
+                return;
+            }
+
+            // Kunci status kirim dan kurangi penampung pending
+            _isReporting = true;
+            int dikurangi = Math.Min(_pendingDetik, Math.Max(0, detikKirim));
+            _pendingDetik -= dikurangi;
+
+            // Jalankan HTTP POST di ThreadPool
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                // Panggil endpoint progres server
+                int sisaServer = _reportProgress(_warningId, _localIp, detikKirim);
+
+                // Kembali ke UI thread untuk menyelaraskan tampilan / menutup form saat selesai
+                try
+                {
+                    if (!IsDisposed && IsHandleCreated)
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            // Buka kunci kirim
+                            _isReporting = false;
+                            if (IsDisposed)
+                            {
+                                return;
+                            }
+
+                            // Jika gagal hubungi server: kembalikan detik yang belum terlaporkan (maks 15) untuk dicoba lagi
+                            if (sisaServer < 0)
+                            {
+                                _pendingDetik = Math.Min(15, _pendingDetik + dikurangi);
+                                return;
+                            }
+
+                            // Server mengonfirmasi selesai (0 detik) → tutup otomatis jendela Peringatan Pertama
+                            if (sisaServer == 0)
+                            {
+                                _sisaDetik = 0;
+                                UpdateCountdownDisplay();
+                                if (_onFinished != null)
+                                {
+                                    _onFinished();
+                                }
+                                return;
+                            }
+
+                            // Jika lokal sudah 00:00 tetapi server masih menyisakan detik (selisih clock/jitter), lanjutkan sisa server
+                            if (cekSelesai && sisaServer > 0)
+                            {
+                                _sisaDetik = sisaServer;
+                                UpdateCountdownDisplay();
+                            }
+                        });
+                    }
+                    else
+                    {
+                        _isReporting = false;
+                    }
+                }
+                catch
+                {
+                    _isReporting = false;
+                }
+            });
+        }
+
+        // Paksa jendela tetap fullscreen dan paling depan (identik dengan Kunci Layar)
+        public void EnforceTopLock()
+        {
+            // Abaikan bila sudah dibuang
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            // Pastikan ukuran selalu menutupi seluruh layar utama
+            Rectangle screenBounds = Screen.PrimaryScreen.Bounds;
+            if (Bounds != screenBounds)
+            {
+                Bounds = screenBounds;
+                LayoutControls();
+            }
+
+            // Paksa selalu di atas semua aplikasi
+            TopMost = true;
+            BringToFront();
+            Activate();
+        }
+
+        // Blokir Alt+F4 dan Alt+Tab selama durasi Peringatan Pertama belum habis
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            // Tolak kombinasi Alt+F4 dan Alt+Tab
+            if (e.Alt && (e.KeyCode == Keys.F4 || e.KeyCode == Keys.Tab))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        // Hentikan & buang kedua pewaktu saat jendela ditutup
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            // Hentikan pewaktu pengunci 800ms
+            if (_lockTimer != null)
+            {
+                _lockTimer.Stop();
+                _lockTimer.Dispose();
+            }
+            // Hentikan pewaktu hitung mundur 1 detik
+            if (_countdownTimer != null)
+            {
+                _countdownTimer.Stop();
+                _countdownTimer.Dispose();
+            }
+            base.OnFormClosed(e);
         }
     }
 }

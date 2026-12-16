@@ -9,6 +9,8 @@
 use Modules\Monitoring\Http\Controllers\PerangkatJaringanController;
 // Controller halaman monitoring + endpoint JSON
 use Modules\Monitoring\Http\Controllers\MonitoringController;
+// Controller pengiriman Peringatan Pertama (tombol Peringatkan, Tahap 14.3)
+use Modules\Monitoring\Http\Controllers\PeringatanPertamaController;
 // Controller pengaturan agent PC user
 use Modules\Monitoring\Http\Controllers\PengaturanAgentController;
 // Facade untuk mendaftarkan route
@@ -61,6 +63,8 @@ Route::middleware('auth')->group(function () {
         Route::get('{perangkat}/torch', [MonitoringController::class, 'torch'])->name('torch')->middleware('akses:monitoring,lihat');
         // Website yang dibuka satu IP (JSON)
         Route::get('{perangkat}/aktivitas', [MonitoringController::class, 'aktivitas'])->name('aktivitas')->middleware('akses:monitoring,lihat');
+        // Kirim Peringatan Pertama dari tombol Peringatkan (= ubah). Terpisah total dari Kunci Layar & Penyalahgunaan
+        Route::post('peringatkan', [PeringatanPertamaController::class, 'kirim'])->name('peringatkan')->middleware('akses:monitoring,ubah');
         // Putus sesi IP sementara (= ubah). Kunci layar & blokir ada di modul Penyalahgunaan (routes/web/penyalahgunaan.php)
         Route::post('{perangkat}/putus', [MonitoringController::class, 'putus'])->name('putus')->middleware('akses:monitoring,ubah');
     });
