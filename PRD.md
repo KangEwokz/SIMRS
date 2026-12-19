@@ -29,7 +29,7 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 | No. | Modul | Isi singkat |
 | --- | --- | --- |
 | 1 | Maintenance | Tiket perbaikan dari unit |
-| 2 | Pekerjaan Rutin | Checklist per jadwal morning check + temuan |
+| 2 | Pekerjaan Rutin & Rekapitulasi Jadwal Kerja | Checklist per jadwal morning check + temuan; serta pencatatan & laporan Rekapitulasi Jadwal Kerja (Sakit, Cuti, Izin, Alpa per SDM) |
 | 3 | Asset IT | Daftar semua barang IT |
 | 4 | Asset per Unit | Barang per titik lokasi di setiap unit |
 | 5 | Asset Care | Perawatan berkala + persetujuan |
@@ -86,6 +86,7 @@ Menampilkan (sesuai hak akses):
 - Checklist jadwal morning check yang sedang berjalan.
 - Kontrak yang habis ≤ 30 hari.
 - Agenda terdekat.
+- **Rekapitulasi per SDM** akumulasi tahun berjalan (Jan–Des `now()->year`, otomatis reset ke 0 tiap ganti tahun tanpa filter; Sakit, Cuti, Izin, Alpa, Total untuk seluruh SDM aktif + Agung Cipta Jaya & Bayu Kuswara) tepat di bawah Kontrak segera berakhir & Agenda terdekat.
 - Progres program kerja.
 - **Inventory Assets Overview**: jumlah perangkat kondisi baik per jenis (dari Asset per Unit) + baris total per item (dari Asset IT). Kotak bisa diklik ke Asset IT dengan filter kategori.
 - **Perangkat jaringan**: online/offline dari hasil cek terakhir (tanpa SSH saat dashboard dibuka).
@@ -145,6 +146,12 @@ Ekspor:
   - Hari kerja = hari dalam periode s/d kemarin (hari ini hanya kalau sudah mengisi), mulai tanggal masuk, tanpa Minggu & tanggal merah. Hari libur yang tetap diisi ikut dihitung.
   - **Tidak melakukan = hari kerja − hari mengisi**, ditampilkan beserta daftar tanggalnya (mis. "2, 7, 9 Nov 2026").
   - Lengkap/sebagian tidak dipermasalahkan di sini.
+
+### 4.3b Rekapitulasi Jadwal Kerja
+
+- Menu **Pekerjaan › Rekapitulasi Jadwal Kerja** (sidebar normal).
+- Isian: **No. Urut** (otomatis naik, bisa diedit), **Nama SDM** (Master Data › Petugas aktif + **Agung Cipta Jaya** dan **Bayu Kuswara**), **Jenis** (pilihan tetap: **Sakit**, **Cuti**, **Izin**, **Alpa**), dan **Tanggal**.
+- Dilengkapi filter SDM, jenis, bulan, dan tahun, serta tautan langsung ke **Laporan Rekapitulasi Jadwal Kerja**.
 
 ### 4.4 Catatan Backup
 
@@ -313,6 +320,7 @@ Fitur peringatan sementara sebelum tindakan Kunci Layar, dibangun **terpisah tot
 
 | Laporan | Isi utama |
 | --- | --- |
+| **Rekapitulasi Jadwal Kerja** | Rekap 4 jenis (**Sakit, Cuti, Izin, Alpa** — selalu tampil semua walau 0), matriks per SDM (semua SDM aktif + Agung Cipta Jaya & Bayu Kuswara), grafik tren, dan rincian catatan (**No. Urut, Nama SDM, Jenis, Tanggal**) |
 | **Maintenance** | Lihat 4.2 |
 | **Pekerjaan Rutin** | Kepatuhan %, per SDM (tidak melakukan + tanggal), grid jadwal × tanggal (kalau per hari), per item checklist, temuan per unit + yang jadi tiket, jadwal terlewat |
 | **Mutasi Asset** | Jumlah mutasi, daftar mutasi (dari → ke), per unit (masuk/keluar), aset rusak baru, kondisi aset saat ini |
@@ -337,18 +345,19 @@ Pengganti Laporan Bulanan + Tahunan (keputusan 5 Des 2026). Isinya rekap + grafi
 
 | No. | Bagian | Isi |
 | --- | --- | --- |
-| 1 | Maintenance | Total perbaikan, grafik per unit pemanggil / perangkat / kategori (batang mendatar, semua baris), 10 aset paling sering diperbaiki |
-| 2 | Pekerjaan Rutin | Pekerjaan rutin per SDM (paling atas), kepatuhan %, per item checklist |
-| 3 | Asset Care | Perangkat dirawat vs total per unit, perangkat belum dirawat |
-| 4 | Aset | A. Per item dari Asset IT (jenis × Baik / Rusak / Cadangan + Total); B. Perangkat kondisi baik per unit kerja dari Asset per Unit. Keadaan saat laporan dibuat |
-| 5 | Mutasi | Grafik jumlah item dimutasi + tabel dari mana → ke mana |
-| 6 | Catatan Backup | Total, kapasitas, per jenis |
-| 7 | Jaringan (Networking RSBH2PWK) | **A. Monitoring** (CPU rata-rata, CPU tertinggi, RAM, storage per MikroTik); **B. Penyalahgunaan Internet** (grafik kasus, rekap blok per unit, tabel platform yang diakses, pelaku berulang tanpa NIK); **C. Platform Internet** (akses per platform, unit terbanyak, 20 besar IP per segmen); **D. Voucher Hotspot** (order per profil, semua profil tampil walau 0) |
-| 8 | Server | Jumlah & nama server, kapasitas & % RAM/disk terpakai, performa CPU/RAM |
-| 9 | Program Kerja | Progres %, kegiatan selesai/berjalan/berisiko |
-| 10 | Agenda Rapat | Rapat/kegiatan, tindak lanjut selesai vs belum, lewat tenggat |
-| 11 | Service Agreement | Kotak status + tabel kontrak (layanan, vendor, no., mulai, berakhir, sisa hari, status) |
-| 12 | Surat Keluar | Total + per jenis, grafik per jenis dari bulan ke bulan, daftar surat + scan TTD + kondisi Tindak Lanjut SPA |
+| 1 | Rekapitulasi Jadwal Kerja | Posisi paling atas: 4 kotak jenis (**Sakit, Cuti, Izin, Alpa** selalu tampil semua), grafik bulanan 4 jenis, dan tabel ringkas **Nama SDM \| Sakit \| Cuti \| Izin \| Alpa** (**tanpa kolom tanggal & tanpa kolom Total**; rincian lengkap ada di Laporan Rekapitulasi Jadwal Kerja) |
+| 2 | Maintenance | Total perbaikan, grafik per unit pemanggil / perangkat / kategori (batang mendatar, semua baris), 10 aset paling sering diperbaiki |
+| 3 | Pekerjaan Rutin | Pekerjaan rutin per SDM (paling atas; kolom **Tanggal tidak submit** hanya tampil untuk filter periode ≤ 1 bulan / ≤ 31 hari dan otomatis disembunyikan bila rentang > 1 bulan), kepatuhan %, per item checklist |
+| 4 | Asset Care | Perangkat dirawat vs total per unit, perangkat belum dirawat |
+| 5 | Aset | A. Per item dari Asset IT (jenis × Baik / Rusak / Cadangan + Total); B. Perangkat kondisi baik per unit kerja dari Asset per Unit. Keadaan saat laporan dibuat |
+| 6 | Mutasi | Grafik jumlah item dimutasi + tabel dari mana → ke mana |
+| 7 | Catatan Backup | Total, kapasitas, per jenis |
+| 8 | Jaringan (Networking RSBH2PWK) | **A. Monitoring** (CPU rata-rata, CPU tertinggi, RAM, storage per MikroTik); **B. Penyalahgunaan Internet** (grafik kasus, rekap blok per unit, tabel platform yang diakses, pelaku berulang tanpa NIK); **C. Platform Internet** (akses per platform, unit terbanyak, 20 besar IP per segmen); **D. Voucher Hotspot** (order per profil, semua profil tampil walau 0) |
+| 9 | Server | Jumlah & nama server, kapasitas & % RAM/disk terpakai, performa CPU/RAM |
+| 10 | Program Kerja | Progres %, kegiatan selesai/berjalan/berisiko |
+| 11 | Agenda Rapat | Rapat/kegiatan, tindak lanjut selesai vs belum, lewat tenggat |
+| 12 | Service Agreement | Kotak status + tabel kontrak (layanan, vendor, no., mulai, berakhir, sisa hari, status) |
+| 13 | Surat Keluar | Total + per jenis, grafik per jenis dari bulan ke bulan, daftar surat + scan TTD + kondisi Tindak Lanjut SPA |
 
 ### 7.5 Yang sengaja tidak ada di laporan
 

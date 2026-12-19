@@ -87,6 +87,7 @@ Modules/<Modul>/
 | `Modules/Maintenance` | `maintenance::` | Tiket maintenance, foto, PDF bukti | `routes/web/maintenance.php` |
 | `Modules/Laporan` | `laporan::` | Semua laporan, Rekap IT, ekspor | `routes/web/laporan.php` |
 | `Modules/Rutin` | `rutin::` | Pekerjaan rutin (checklist), temuan, `KepatuhanRutin` | `routes/web/rutin.php` |
+| `Modules/JadwalKerja` | `jadwal-kerja::` | Rekapitulasi Jadwal Kerja (Sakit, Cuti, Izin, Alpa per SDM) | `routes/web/jadwal-kerja.php` |
 | `Modules/Asset` | `asset::` | Asset IT, Asset per Unit, mutasi, label, `RekapAset` | `routes/web/asset.php` |
 | `Modules/AssetCare` | `asset-care::` | Asset care | `routes/web/asset-care.php` |
 | `Modules/Kontrak` | `kontrak::` | Service agreement | `routes/web/kontrak.php` |
@@ -349,6 +350,10 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 **catatan_backup** (migration `2026_12_05_000001`)
 - `nama_file`, `tanggal`, `jam`, `ukuran_mb`, `jenis_backup_id` (wajib, restrict), `hasil_restore` (`berhasil` / `tidak` / `belum_diuji`), `petugas_id`, `created_by`, softDeletes
 
+### 4.12b Rekapitulasi jadwal kerja (migration `2026_12_20_000004`)
+
+**rekapitulasi_jadwal_kerja**: `no_urut`, `petugas_id` → `petugas` (restrict; daftar SDM diambil dari Master Petugas aktif + Agung Cipta Jaya & Bayu Kuswara), `jenis` (enum `Modules\JadwalKerja\Enums\JenisJadwalKerja`: `sakit` / `cuti` / `izin` / `alpa`), `tanggal` (`date`), `created_by` → `users` (restrict), softDeletes. Index: `no_urut`, `tanggal`, `(petugas_id, tanggal)`, `(jenis, tanggal)`. Dilaporkan lewat `LaporanJadwalKerja` dan dimasukkan di posisi paling atas `LaporanRekapIt::bagian()`.
+
 ### 4.13 Surat keluar
 
 **surat_keluar** (migration `2026_12_07_000004`, `000009`)
@@ -430,7 +435,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_masuk, surat_keluar, spo, uraian_tugas, pedoman, sk, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, jadwal_kerja, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan_jadwal_kerja, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_masuk, surat_keluar, spo, uraian_tugas, pedoman, sk, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -453,7 +458,7 @@ dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, 
 | --- | --- |
 | Dashboard | Lihat |
 | Maintenance | Lihat, Tambah, Ubah, Cetak (tanpa Hapus, tanpa ubah waktu panggil) |
-| Pekerjaan rutin | Lihat, Tambah, Ubah |
+| Pekerjaan rutin & Rekapitulasi jadwal kerja | Lihat, Tambah, Ubah |
 | Program kerja | Lihat + Progres kegiatan (Ubah) |
 | Agenda rapat | Lihat, Tambah, Ubah, Cetak |
 | Asset IT | Lihat, Tambah, Ubah, Cetak |

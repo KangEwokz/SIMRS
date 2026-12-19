@@ -22,6 +22,8 @@ use Modules\Maintenance\Providers\MaintenanceServiceProvider;
 use Modules\ProgramKerja\Providers\ProgramKerjaServiceProvider;
 // Provider modul Pekerjaan rutin (Modules/Rutin)
 use Modules\Rutin\Providers\RutinServiceProvider;
+// Provider modul Rekapitulasi Jadwal Kerja (Modules/JadwalKerja)
+use Modules\JadwalKerja\Providers\JadwalKerjaServiceProvider;
 // Provider modul Monitoring jaringan (Modules/Monitoring, dari acj_nexus)
 use Modules\Monitoring\Providers\MonitoringServiceProvider;
 // Provider modul Voucher hotspot (Modules/Voucher, dari acj_nexus)
@@ -57,6 +59,8 @@ return [
     LaporanServiceProvider::class,
     // Modul Pekerjaan rutin
     RutinServiceProvider::class,
+    // Modul Rekapitulasi Jadwal Kerja
+    JadwalKerjaServiceProvider::class,
     // Modul Asset IT + asset per unit
     AssetServiceProvider::class,
     // Modul Asset care

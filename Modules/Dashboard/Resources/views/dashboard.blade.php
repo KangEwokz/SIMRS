@@ -329,6 +329,60 @@
             </section>
         </div>
 
+        {{-- Tabel Rekapitulasi Jadwal Kerja per SDM akumulasi tahun berjalan (di bawah Kontrak segera berakhir & Agenda terdekat; otomatis reset tiap ganti tahun) --}}
+        <section class="kartu-3d flex flex-col rounded-xl border border-garis bg-white">
+            {{-- Kepala kartu --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-5 py-[18px]">
+                <h2 class="text-base font-bold">
+                    Rekapitulasi per SDM
+                    <span class="ml-1 text-sm font-normal text-teks-sekunder">Tahun {{ now()->year }}</span>
+                </h2>
+                <div class="inline-flex items-center gap-4">
+                    @akses('jadwal_kerja', 'lihat')
+                        <a href="{{ route('jadwal-kerja.index') }}" class="text-sm font-semibold text-aksen hover:underline">Kelola data</a>
+                    @endakses
+                    @akses('laporan_jadwal_kerja', 'lihat')
+                        <a href="{{ route('laporan.jadwal-kerja', ['awal' => now()->startOfYear()->toDateString(), 'akhir' => now()->endOfYear()->toDateString()]) }}" class="text-sm font-semibold text-aksen hover:underline">Lihat laporan</a>
+                    @endakses
+                </div>
+            </div>
+            {{-- Tabel rekapitulasi per SDM (semua 4 jenis: Sakit, Cuti, Izin, Alpa langsung tampil) --}}
+            <x-tabel>
+                <x-slot name="kepala">
+                    <th class="w-12">No.</th>
+                    <th>Nama SDM</th>
+                    <th class="text-right">Sakit</th>
+                    <th class="text-right">Cuti</th>
+                    <th class="text-right">Izin</th>
+                    <th class="text-right">Alpa</th>
+                    <th class="text-right">Total</th>
+                </x-slot>
+                @forelse ($rekapJadwalSdm as $s)
+                    <tr>
+                        <td class="tabular-nums text-teks-sekunder">{{ $loop->iteration }}</td>
+                        <td class="font-semibold text-teks">{{ $s->nama }}</td>
+                        <td class="text-right tabular-nums {{ $s->sakit ? 'font-semibold text-antri' : 'text-teks-sekunder' }}">{{ $s->sakit }}</td>
+                        <td class="text-right tabular-nums {{ $s->cuti ? 'font-semibold text-dikerjakan' : 'text-teks-sekunder' }}">{{ $s->cuti }}</td>
+                        <td class="text-right tabular-nums {{ $s->izin ? 'font-semibold text-aksen' : 'text-teks-sekunder' }}">{{ $s->izin }}</td>
+                        <td class="text-right tabular-nums {{ $s->alpa ? 'font-semibold text-rusak' : 'text-teks-sekunder' }}">{{ $s->alpa }}</td>
+                        <td class="text-right font-bold tabular-nums text-teks">{{ $s->total }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7" class="py-8 text-center text-teks-sekunder">Belum ada data SDM di Master Petugas.</td></tr>
+                @endforelse
+                @if ($rekapJadwalSdm->isNotEmpty())
+                    <tr class="bg-latar font-bold">
+                        <td colspan="2">Total</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanJadwal['sakit'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanJadwal['cuti'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanJadwal['izin'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanJadwal['alpa'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanJadwal['total'] }}</td>
+                    </tr>
+                @endif
+            </x-tabel>
+        </section>
+
         {{-- Progres program kerja tahun ini --}}
         <section class="kartu-3d rounded-xl border border-garis bg-white px-5 py-[18px]">
             {{-- Judul + tautan --}}

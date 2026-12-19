@@ -69,8 +69,8 @@ class LaporanRekapItTest extends TestCase
     {
         // Rekap Oktober
         $l = new LaporanRekapIt(Periode::bulan(2026, 10));
-        // 11 bagian urut
-        $this->assertSame(['maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'program_kerja', 'agenda', 'kontrak', 'surat_keluar'], array_column($l->bagian(), 'kunci'));
+        // 13 bagian urut (Rekapitulasi Jadwal Kerja paling atas)
+        $this->assertSame(['jadwal_kerja', 'maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'program_kerja', 'agenda', 'kontrak', 'surat_keluar'], array_column($l->bagian(), 'kunci'));
 
         // Maintenance: tiket Oktober & September sama dengan Laporan Maintenance
         $m = $this->bagian($l, 'maintenance');
@@ -116,6 +116,11 @@ class LaporanRekapItTest extends TestCase
         $rutin = $this->bagian($l, 'rutin');
         // Urutan tabel
         $this->assertSame(['Pekerjaan rutin per SDM', 'Per item checklist'], array_column($rutin['tabel'], 'judul'));
+        // Rentang 1 bulan (Oktober, 31 hari): kolom "Tanggal tidak submit" tampil
+        $this->assertSame(['SDM', 'Hari kerja', 'Submit', 'Tidak melakukan (kali)', 'Tanggal tidak submit'], $rutin['tabel'][0]['kolom']);
+        // Rentang > 1 bulan (mis. Okt–Nov): kolom "Tanggal tidak submit" tidak dimunculkan
+        $rutinDuaBulan = $this->bagian(new LaporanRekapIt(Periode::rentang('2026-10-01', '2026-11-30')), 'rutin');
+        $this->assertSame(['SDM', 'Hari kerja', 'Submit', 'Tidak melakukan (kali)'], $rutinDuaBulan['tabel'][0]['kolom']);
         // Kotak "Tidak melakukan" = jumlah kolom tidak melakukan per SDM
         $this->assertSame((int) (new LaporanRutin(Periode::bulan(2026, 10)))->perSdm()->sum('tidak'), $rutin['angka'][0]['nilai']);
 
@@ -293,8 +298,8 @@ class LaporanRekapItTest extends TestCase
         $this->actingAs($staf)->get('/laporan/rekap-it')->assertOk()
             // Judul
             ->assertSee('Laporan Rekap IT 8 Nov 2026')
-            // Bagian urut
-            ->assertSeeInOrder(['Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
+            // Bagian urut (Rekapitulasi Jadwal Kerja paling atas)
+            ->assertSeeInOrder(['Rekapitulasi Jadwal Kerja', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
             // Tombol keluaran
             ->assertSee('Print out')->assertSee(route('laporan.rekap-it.ppt', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))->assertSee(route('laporan.rekap-it.excel', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))
             // Tautan detail ke laporan modul dengan rentang yang sama
@@ -316,10 +321,10 @@ class LaporanRekapItTest extends TestCase
         $excel->assertOk()->assertDownload('laporan-rekap-it-2026.xlsx');
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel->getFile()->getPathname());
-        // Ringkasan + satu sheet per bagian
-        $this->assertSame(['Ringkasan', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement', 'Surat Keluar'], $buku->getSheetNames());
-        // Baris ringkasan maintenance (baris 5: judul, periode, pembanding, kosong): tiket setahun sama dengan Laporan Maintenance
-        $this->assertSame((new LaporanMaintenance(Periode::tahun(2026)))->ringkasan()['total'], (int) $buku->getSheetByName('Ringkasan')->getCell('C5')->getValue());
+        // Ringkasan + satu sheet per bagian (Rekapitulasi Jadwal Kerja paling atas)
+        $this->assertSame(['Ringkasan', 'Rekapitulasi Jadwal Kerja', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement', 'Surat Keluar'], $buku->getSheetNames());
+        // Baris ringkasan maintenance (baris 6: judul, periode, pembanding, kosong, jadwal kerja): tiket setahun sama dengan Laporan Maintenance
+        $this->assertSame((new LaporanMaintenance(Periode::tahun(2026)))->ringkasan()['total'], (int) $buku->getSheetByName('Ringkasan')->getCell('C6')->getValue());
     }
 
     // Export PPT (langkah 10.14): file .pptx berisi sampul + ringkasan + slide per bagian, grafik asli + data tertanam (bisa diedit)
@@ -350,8 +355,8 @@ class LaporanRekapItTest extends TestCase
         $this->assertStringContainsString('Periode Oktober 2026', $sampul);
         // Slide bagian Maintenance memuat jumlah tiket yang sama dengan Laporan Maintenance
         $total = (string) (new LaporanMaintenance(2026, 10))->ringkasan()['total'];
-        // Cari slide berjudul "1. Maintenance"
-        $slide = $isi->filter(fn ($n) => preg_match('#^ppt/slides/slide\d+\.xml$#', $n))->map(fn ($n) => $zip->getFromName($n))->first(fn ($x) => str_contains($x, '1. Maintenance'));
+        // Cari slide berjudul "2. Maintenance" (bagian 1 = Rekapitulasi Jadwal Kerja)
+        $slide = $isi->filter(fn ($n) => preg_match('#^ppt/slides/slide\d+\.xml$#', $n))->map(fn ($n) => $zip->getFromName($n))->first(fn ($x) => str_contains($x, '2. Maintenance'));
         // Ada, dan angka tiket tertulis
         $this->assertNotNull($slide);
         // Angka tiket

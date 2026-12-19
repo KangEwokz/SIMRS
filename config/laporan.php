@@ -14,6 +14,8 @@ return [
 
     // Urutan kartu = urutan tampil
     'kartu' => [
+        // Rekapitulasi jadwal kerja (Sakit, Cuti, Izin, Alpa per SDM — tampil paling atas)
+        'jadwal_kerja' => ['judul' => 'Laporan Rekapitulasi Jadwal Kerja', 'keterangan' => 'Rekap Sakit, Cuti, Izin, dan Alpa per SDM (semua jenis selalu tampil) beserta rincian tanggal.', 'ikon' => 'agenda', 'kelompok' => 'modul', 'route' => 'laporan.jadwal-kerja', 'modul' => 'laporan_jadwal_kerja'],
         // Laporan maintenance (laporan bulanan lama, bagian 7)
         'maintenance' => ['judul' => 'Laporan Maintenance', 'keterangan' => 'Rekap tiket per unit, perangkat, kategori, status, petugas, waktu respon & penyelesaian, top 10 aset.', 'ikon' => 'tiket', 'kelompok' => 'modul', 'route' => 'laporan.maintenance', 'modul' => 'laporan'],
         // Pekerjaan rutin

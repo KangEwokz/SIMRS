@@ -44,6 +44,8 @@ class LaporanRekapIt
     {
         // Hitung sekali
         return $this->simpan['bagian'] ??= [
+            // Rekapitulasi jadwal kerja (posisi paling atas: Nama SDM & jumlah 4 jenis tanpa rincian tanggal)
+            $this->jadwalKerja(),
             // Maintenance
             $this->maintenance(),
             // Pekerjaan rutin
@@ -138,7 +140,75 @@ class LaporanRekapIt
         };
     }
 
-    // ===== Bagian per modul (susunan revisi 5 Des 2026, bagian 14 CLAUDE.md) =====
+    // ===== Bagian per modul (susunan revisi 5 Des 2026 + Rekapitulasi Jadwal Kerja paling atas 20 Des 2026) =====
+
+    // Rekapitulasi Jadwal Kerja (posisi paling atas): 4 jenis (Sakit, Cuti, Izin, Alpa) selalu tampil semua,
+    // tabel cukup Nama SDM & jumlah masing-masing jenis (tanpa rincian tanggal; rincian tanggal ada di Laporan Rekapitulasi Jadwal Kerja)
+    private function jadwalKerja(): array
+    {
+        $l = new LaporanJadwalKerja($this->periode);
+        $r = $l->ringkasan();
+        $sebelum = (new LaporanJadwalKerja($this->periode->sebelumnya()))->ringkasan()['total'];
+        $perSdm = $l->perSdm();
+
+        // Baris tabel (khusus Rekap IT): Nama SDM | Sakit | Cuti | Izin | Alpa (tanpa kolom Total & tanpa kolom tanggal)
+        $barisSdm = $perSdm->map(fn ($s) => [
+            $s->nama,
+            $s->sakit,
+            $s->cuti,
+            $s->izin,
+            $s->alpa,
+        ]);
+
+        // Grafik pembuka bulanan: 4 deret (Sakit, Cuti, Izin, Alpa) dari bulan ke bulan
+        $trenBulanan = (new LaporanJadwalKerja($this->bulanan()))->tren();
+        $grafikBulanan = null;
+        if ((int) $trenBulanan->sum('jumlah') > 0) {
+            $grafikBulanan = [
+                'judul' => $this->judulBulanan('Rekapitulasi jadwal kerja per jenis'),
+                'nama1' => 'Sakit',
+                'nama2' => null,
+                'merah' => false,
+                'arah' => 'tegak',
+                'seri' => [
+                    ['nama' => 'Sakit', 'kunci' => 'nilai'],
+                    ['nama' => 'Cuti', 'kunci' => 'nilai2'],
+                    ['nama' => 'Izin', 'kunci' => 'nilai3'],
+                    ['nama' => 'Alpa', 'kunci' => 'nilai4'],
+                ],
+                'baris' => $trenBulanan->map(fn ($k) => [
+                    'nama' => $k['nama'],
+                    'nilai' => (int) $k['sakit'],
+                    'nilai2' => (int) $k['cuti'],
+                    'nilai3' => (int) $k['izin'],
+                    'nilai4' => (int) $k['alpa'],
+                ])->values()->all(),
+            ];
+        }
+
+        return $this->susun('jadwal_kerja', 'Rekapitulasi Jadwal Kerja', 'laporan.jadwal-kerja', 'laporan_jadwal_kerja', [
+            // 4 kotak angka — semua 4 jenis langsung muncul
+            ['label' => 'Sakit', 'nilai' => $r['sakit'], 'keterangan' => 'total kejadian dalam periode', 'warna' => $r['sakit'] ? 'antri' : null],
+            ['label' => 'Cuti', 'nilai' => $r['cuti'], 'keterangan' => 'total kejadian dalam periode'],
+            ['label' => 'Izin', 'nilai' => $r['izin'], 'keterangan' => 'total kejadian dalam periode'],
+            ['label' => 'Alpa', 'nilai' => $r['alpa'], 'keterangan' => 'total kejadian dalam periode', 'warna' => $r['alpa'] ? 'rusak' : null],
+        ],
+            // Pembanding: total ketidakhadiran naik bukan hal baik
+            utama: ['label' => 'Total jadwal kerja (Sakit/Cuti/Izin/Alpa)', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
+            // Grafik pembuka bulanan 4 jenis
+            tren: $grafikBulanan,
+            // Tabel ringkas per SDM (khusus Rekap IT: Nama SDM | Sakit | Cuti | Izin | Alpa)
+            tabel: [
+                $this->tabel(
+                    'Rekapitulasi jadwal kerja per SDM',
+                    ['Nama SDM', 'Sakit', 'Cuti', 'Izin', 'Alpa'],
+                    $barisSdm,
+                    'Belum ada data SDM di Master Petugas'
+                ),
+            ],
+            catatan: 'Menampilkan seluruh jenis (Sakit, Cuti, Izin, Alpa) untuk SDM aktif (termasuk Agung Cipta Jaya & Bayu Kuswara) sesuai periode laporan. Rincian tanggal tersedia di Laporan Rekapitulasi Jadwal Kerja.',
+        );
+    }
 
     // Maintenance: total perbaikan, per unit pemanggil, per perangkat, per kategori perbaikan, top 10 aset paling sering diperbaiki
     private function maintenance(): array
@@ -206,10 +276,19 @@ class LaporanRekapIt
         // Persen jadwal sebagian dari jadwal yang sudah lewat
         $persenSebagian = $r['jadwalSelesai'] ? (int) round($r['sebagian'] / $r['jadwalSelesai'] * 100) : 0;
 
-        // Pekerjaan rutin per SDM (patokan teguran, R10 6 Des 2026)
+        // Pekerjaan rutin per SDM (patokan teguran, R10 6 Des 2026).
+        // Kolom "Tanggal tidak submit" hanya tampil bila rentang filter ≤ 1 bulan (≤ 31 hari); lebih dari 1 bulan disembunyikan agar tabel tetap ringkas.
         $sdm = $l->perSdm();
         // Total hari tidak melakukan semua SDM
         $tidak = (int) $sdm->sum('tidak');
+        // Tampilkan kolom tanggal tidak submit hanya untuk periode ≤ 1 bulan
+        $tampilTanggalLewat = $this->periode->jumlahHari() <= 31;
+        $kolomSdm = $tampilTanggalLewat
+            ? ['SDM', 'Hari kerja', 'Submit', 'Tidak melakukan (kali)', 'Tanggal tidak submit']
+            : ['SDM', 'Hari kerja', 'Submit', 'Tidak melakukan (kali)'];
+        $barisSdm = $sdm->map(fn ($s) => $tampilTanggalLewat
+            ? [$s->nama, $s->wajib, $s->submit, $s->tidak, LaporanRutin::teksTanggal($s->tanggalLewat)]
+            : [$s->nama, $s->wajib, $s->submit, $s->tidak]);
 
         // Susun bagian
         return $this->susun('rutin', 'Pekerjaan Rutin', 'laporan.rutin', 'laporan_rutin', [
@@ -229,7 +308,7 @@ class LaporanRekapIt
             // Tabel rekap
             tabel: [
                 // Pekerjaan rutin per SDM (paling atas)
-                $this->tabel('Pekerjaan rutin per SDM', ['SDM', 'Hari kerja', 'Submit', 'Tidak melakukan (kali)', 'Tanggal tidak submit'], $sdm->map(fn ($s) => [$s->nama, $s->wajib, $s->submit, $s->tidak, LaporanRutin::teksTanggal($s->tanggalLewat)]), 'Belum ada SDM bertanda "Wajib pekerjaan rutin" di Master Data › Petugas'),
+                $this->tabel('Pekerjaan rutin per SDM', $kolomSdm, $barisSdm, 'Belum ada SDM bertanda "Wajib pekerjaan rutin" di Master Data › Petugas'),
                 // Per item checklist
                 $this->tabel('Per item checklist', ['Item', 'Dicentang', 'Seharusnya', 'Kepatuhan'], $l->perItem()->map(fn ($i) => [$i->nama, (int) $i->jumlah, (int) $i->seharusnya, $i->persen.'%'])),
             ],

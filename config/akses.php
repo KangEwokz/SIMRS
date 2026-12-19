@@ -40,6 +40,8 @@ return [
         // Sub-fungsi: mengisi tanggal + jam panggil manual (tanpa ini: otomatis real time & terkunci)
         'tiket_waktu' => ['label' => '└ Ubah waktu panggil', 'kelompok' => 'Pekerjaan', 'aksi' => ['ubah'], 'catatan' => ['ubah' => 'isi tanggal/jam panggil manual']],
         'rutin' => ['label' => 'Pekerjaan rutin', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah'], 'catatan' => ['tambah' => 'centang & catat temuan', 'ubah' => 'batalkan centang']],
+        // Rekapitulasi jadwal kerja: catatan Sakit, Cuti, Izin, Alpa per SDM
+        'jadwal_kerja' => ['label' => 'Rekapitulasi jadwal kerja', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
         'program_kerja' => ['label' => 'Program kerja', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk kegiatan']],
         // Sub-fungsi: update progres kegiatan + persetujuan program
         'progres_kegiatan' => ['label' => '└ Progres kegiatan', 'kelompok' => 'Pekerjaan', 'aksi' => ['ubah'], 'catatan' => ['ubah' => 'update progres & persetujuan']],
@@ -85,6 +87,8 @@ return [
         'voucher' => ['label' => 'Voucher hotspot', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'hapus', 'cetak'], 'catatan' => ['tambah' => 'buat di MikroTik', 'hapus' => 'hapus dari MikroTik', 'cetak' => 'kartu voucher PDF']],
 
         // ===== Laporan =====
+        // Laporan rekapitulasi jadwal kerja (Sakit, Cuti, Izin, Alpa per SDM)
+        'laporan_jadwal_kerja' => ['label' => 'Laporan rekapitulasi jadwal kerja', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         'laporan' => ['label' => 'Laporan maintenance', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan pekerjaan rutin (langkah 10.4)
         'laporan_rutin' => ['label' => 'Laporan pekerjaan rutin', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],

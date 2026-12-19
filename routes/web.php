@@ -197,6 +197,8 @@ require __DIR__.'/web/asset-care.php';
 require __DIR__.'/web/kontrak.php';
 // Pekerjaan rutin
 require __DIR__.'/web/rutin.php';
+// Rekapitulasi Jadwal Kerja
+require __DIR__.'/web/jadwal-kerja.php';
 // Program kerja
 require __DIR__.'/web/program-kerja.php';
 // Agenda rapat

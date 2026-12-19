@@ -6,7 +6,7 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
-## 19–20 Des 2026 — Pengembangan Uraian Tugas / Jobdesk (Multi-SDM & Berkas TTD Cap Basah), Sorotan Sidebar Prioritas, serta Modul Pedoman, SK, dan Surat Masuk
+## 19–20 Des 2026 — Pengembangan Uraian Tugas / Jobdesk (Multi-SDM & Berkas TTD Cap Basah), Sorotan Sidebar Prioritas, Modul Pedoman, SK, Surat Masuk, Rekapitulasi Jadwal Kerja, Rekap IT, & Dashboard
 
 - **Pekerjaan › Uraian Tugas / Jobdesk (`Modules/UraianTugas`)**:
   - **Konsep 1 Dokumen Master → Banyak SDM Pemegang** (migration `2026_12_19_000002`): tabel baru `uraian_tugas_pemegang` memisahkan isi dokumen jobdesk (1 nomor dokumen bersama `###/JOBDESK/SIMRS/<romawi>/<tahun>`) dari daftar pemegang jabatan. Satu jobdesk kini bisa dimiliki oleh lebih dari 1 SDM sekaligus — baik **Staff IT (Master Petugas)**, **Kepala Unit / Pejabat (Setting Parameter)**, maupun input manual — tanpa perlu membuat ulang dokumen. Data pemegang lama di `ttd_penerima_*` otomatis dimigrasikan.
@@ -21,6 +21,12 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
   - Modul penampung unggahan **khusus file PDF** (`mimes:pdf`, batas `unggah_dokumen_mb`) berisi **No. Urut**, **Kode SK** (free text), **Nama SK**, **Tanggal Terbit**, **Tanggal Exp** (opsional), status masa berlaku otomatis, filter status & pencarian, **Lihat PDF**, **Unduh**, **Ubah**, dan soft delete. Folder `sk` didaftarkan di `config/berkas.php`; privilege awal disalin dari `spo`.
 - **Pekerjaan › Surat Masuk (`Modules/SuratMasuk`, migration `2026_12_20_000003`)**:
   - Modul penampung unggahan **khusus file PDF** (`mimes:pdf`, batas `unggah_dokumen_mb`) berisi **No. Urut**, **Tanggal & Waktu Surat Masuk**, **Kode Surat / Dokumen** (free text), **Nama Surat / Dokumen**, **Nama Penanggung Jawab**, dan **Nama Penerima**, dilengkapi pencarian lintas kolom, filter tahun, **Lihat PDF**, **Unduh**, **Ubah**, dan soft delete. Menu sidebar tampil normal seperti menu lainnya. Folder `surat-masuk` didaftarkan di `config/berkas.php`; privilege awal disalin dari `surat_keluar`.
+- **Pekerjaan › Rekapitulasi Jadwal Kerja (`Modules/JadwalKerja`, migration `2026_12_20_000004`) + Laporan + Integrasi Paling Atas Rekap IT**:
+  - Modul pencatatan **No. Urut**, **Nama SDM** (diambil dari Master Petugas aktif + **Agung Cipta Jaya** dan **Bayu Kuswara**), **Jenis** (enum tetap: **Sakit**, **Cuti**, **Izin**, **Alpa**), dan **Tanggal**, dilengkapi filter SDM, jenis, bulan, dan tahun.
+  - **Laporan Rekapitulasi Jadwal Kerja** (`/laporan/jadwal-kerja`, izin `laporan_jadwal_kerja`): menampilkan seluruh 4 jenis (**Sakit, Cuti, Izin, Alpa**) secara langsung walau bernilai 0, matriks rekap per SDM, grafik tren 4 jenis, rincian catatan (No. Urut, Nama SDM, Jenis, Tanggal), ekspor **Excel** (4 sheet), dan cetak **PDF ber-kop + TTD**.
+  - **Integrasi ke Laporan Rekap IT (Posisi Paling Atas / Bagian 1)**: ditambahkan di urutan paling atas (`LaporanRekapIt::bagian()[0]`) pada tampilan Web, Print out, PDF, Excel, dan PPT — menampilkan 4 kotak angka jenis (**Sakit, Cuti, Izin, Alpa**), grafik tren bulanan 4 jenis, dan tabel ringkas **`Nama SDM | Sakit | Cuti | Izin | Alpa`** (tanpa kolom tanggal & tanpa kolom Total; rincian lengkap lewat tautan *Lihat detail*).
+  - **Laporan Rekap IT › Pekerjaan Rutin per SDM**: kolom **Tanggal tidak submit** kini hanya ditampilkan bila rentang filter ≤ 1 bulan (≤ 31 hari) dan otomatis disembunyikan bila rentang filter lebih dari 1 bulan agar tampilan tetap ringkas (Web, Print out, PDF, Excel, PPT).
+  - **Dashboard**: menambahkan tabel **Rekapitulasi per SDM** akumulasi tahun berjalan (`Periode::tahun(now()->year)`, tanpa filter dan otomatis reset ke 0 tiap ganti tahun; kolom `Sakit, Cuti, Izin, Alpa, Total`) tepat di bawah baris **Kontrak segera berakhir** & **Agenda terdekat**.
 
 ## 17 Des 2026 — Tahap 14: Modul Peringatan Pertama (Tombol Peringatkan, Master Pengingat, Agent CLI, & Laporan Peringatan Pertama)
 

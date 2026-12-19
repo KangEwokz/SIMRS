@@ -54,7 +54,7 @@ class LaporanIndukTest extends TestCase
         $admin = User::whereRelation('grup', 'is_sistem', true)->firstOrFail();
         // Kartu rencana tampil dengan nomor langkah, urut rekap dulu lalu modul
         $this->actingAs($admin)->get('/laporan')->assertOk()
-            ->assertSeeInOrder(['Laporan rekap', 'Laporan Rekap IT', 'Laporan per modul', 'Laporan Maintenance', 'Laporan Pekerjaan Rutin'])
+            ->assertSeeInOrder(['Laporan rekap', 'Laporan Rekap IT', 'Laporan per modul', 'Laporan Rekapitulasi Jadwal Kerja', 'Laporan Maintenance', 'Laporan Pekerjaan Rutin'])
             ->assertSee(route('laporan.rekap-it'), false)->assertDontSee('Langkah 10.');
     }
 
@@ -71,7 +71,7 @@ class LaporanIndukTest extends TestCase
     public function test_tanpa_izin_laporan(): void
     {
         // Cabut izin laporan Staf IT
-        DB::table('grup_privilege')->whereIn('modul', ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it'])->delete();
+        DB::table('grup_privilege')->whereIn('modul', ['laporan_jadwal_kerja', 'laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_peringatan_pertama', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it'])->delete();
         // Akun dimuat ulang
         $staf = $this->staf();
         // Halaman induk 403

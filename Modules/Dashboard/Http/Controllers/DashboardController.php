@@ -23,7 +23,10 @@ use Modules\Monitoring\Models\PerangkatJaringan;
 // Model kasus penyalahgunaan internet (ringkasan jaringan di dashboard)
 use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Layanan rekap laporan (angka bulan ini)
+use Modules\Laporan\Services\LaporanJadwalKerja;
 use Modules\Laporan\Services\LaporanMaintenance;
+// Periode bulan berjalan untuk rekap jadwal kerja
+use Modules\Laporan\Support\Periode;
 // Tipe response halaman view
 use Illuminate\View\View;
 
@@ -77,6 +80,9 @@ class DashboardController extends Controller
             ? PenyalahgunaanInternet::query()->toBase()->whereNull('deleted_at')->whereIn('status', ['aktif', 'terverifikasi'])->selectRaw('status, COUNT(*) AS jumlah')->groupBy('status')->pluck('jumlah', 'status')
             : null;
 
+        // Rekapitulasi jadwal kerja per SDM akumulasi tahun berjalan (1 Jan – 31 Des, otomatis reset saat berganti tahun)
+        $laporanJadwal = new LaporanJadwalKerja(Periode::tahun(now()->year));
+
         // Tampilkan view
         return view('dashboard::dashboard', [
             // Ringkasan jaringan (null = tidak boleh melihat, kartu disembunyikan)
@@ -110,6 +116,9 @@ class DashboardController extends Controller
             'kontrak' => Kontrak::whereDate('tgl_berakhir', '>=', today())->orderBy('tgl_berakhir')->limit(5)->get(),
             // 5 agenda terjadwal terdekat
             'agenda' => Agenda::where('status', 'terjadwal')->whereDate('tanggal', '>=', today())->orderBy('tanggal')->orderBy('jam')->limit(5)->get(),
+            // Rekapitulasi jadwal kerja per SDM bulan ini (semua 4 jenis tampil)
+            'rekapJadwalSdm' => $laporanJadwal->perSdm(),
+            'ringkasanJadwal' => $laporanJadwal->ringkasan(),
             // Program kerja tahun ini beserta kegiatan (untuk progres tertimbang) dan PIC
             'program' => ProgramKerja::with(['pic:id,nama', 'kegiatan:id,program_kerja_id,bobot,progres'])->where('tahun', now()->year)->orderBy('tgl_mulai')->get(),
         ]);

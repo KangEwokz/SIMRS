@@ -33,6 +33,8 @@ return [
             ['label' => 'Maintenance', 'ikon' => 'tiket', 'route' => 'tiket.index', 'aktif' => 'tiket.*', 'modul' => 'tiket'],
             // Checklist per jadwal morning check + temuan (Tahap 5)
             ['label' => 'Pekerjaan Rutin', 'ikon' => 'rutin', 'route' => 'rutin.index', 'aktif' => 'rutin.*', 'modul' => 'rutin'],
+            // Rekapitulasi jadwal kerja (Sakit, Cuti, Izin, Alpa per SDM) — tampilan sidebar normal
+            ['label' => 'Rekapitulasi Jadwal Kerja', 'ikon' => 'agenda', 'route' => 'jadwal-kerja.index', 'aktif' => 'jadwal-kerja.*', 'modul' => 'jadwal_kerja'],
             // Program kerja tahunan (Tahap 7)
             ['label' => 'Program Kerja', 'ikon' => 'program', 'route' => 'program-kerja.index', 'aktif' => 'program-kerja.*', 'modul' => 'program_kerja'],
             // Agenda rapat (Tahap 6)
@@ -103,7 +105,7 @@ return [
         // Isi kelompok
         'item' => [
             // Halaman induk Laporan (langkah 10.3). Daftar modul = semua modul laporan; menu tampil kalau salah satunya boleh dilihat
-            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_peringatan_pertama', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it']],
+            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan_jadwal_kerja', 'laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_peringatan_pertama', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it']],
         ],
     ],
 

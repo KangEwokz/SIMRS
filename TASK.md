@@ -211,10 +211,12 @@ Urutan pengerjaan (satu langkah = satu commit, lapor, tunggu persetujuan):
 ### 3.7 Tahap 12 — SPO & Formulir (selesai, diuji Mas Rahman)
 - [x] 12.1 SPO + Formulir + salin 14 SPO Word ke sistem
 
-### 3.8 Tahap 15 — Uraian Tugas / Jobdesk (Multi-SDM & Berkas TTD), Sorotan Sidebar, Pedoman, SK, & Surat Masuk (19–20 Des 2026)
+### 3.8 Tahap 15 — Uraian Tugas (Multi-SDM & Berkas TTD), Sorotan Sidebar, Pedoman, SK, Surat Masuk, & Rekapitulasi Jadwal Kerja (19–20 Des 2026)
 - [x] 15.1 Modul Uraian Tugas / Jobdesk: pengembangan 1 dokumen master (1 nomor bersama, 4 kolom TTD tetap) untuk banyak SDM pemegang (termasuk Kepala Unit), tab Per Jobdesk & Per SDM, tambah/hapus cepat SDM di Detail, cetak PDF & Word per SDM
 - [x] 15.2 Upload Berkas Copy TTD & Cap Basah per SDM di Uraian Tugas / Jobdesk (tersedia langsung di Detail per SDM, Form Tambah/Ubah, Form Tambah Cepat SDM, serta progres & tautan cepat di Daftar)
 - [x] 15.3 Efek aktif kontras & berkedip halus (GPU-composited, ringan) di sidebar khusus menu SPO, Uraian Tugas / Jobdesk, Pedoman, dan SK
 - [x] 15.4 Modul Pedoman (penampung upload khusus PDF: No Urut, Kode Pedoman free text, Nama Pedoman, Tanggal Terbit, Tanggal Exp + status berlaku)
 - [x] 15.5 Modul SK (penampung upload khusus PDF: No Urut, Kode SK free text, Nama SK, Tanggal Terbit, Tanggal Exp + status berlaku)
 - [x] 15.6 Modul Surat Masuk (penampung upload khusus PDF: No Urut, Tanggal & Waktu Surat Masuk, Kode Surat/Dokumen, Nama Surat/Dokumen, Nama Penanggung Jawab, Nama Penerima; tampilan sidebar normal)
+- [x] 15.7 Modul Rekapitulasi Jadwal Kerja (No Urut, Nama SDM dari Master Petugas aktif + Agung Cipta Jaya & Bayu Kuswara, Jenis Sakit/Cuti/Izin/Alpa, Tanggal) + Laporan Rekapitulasi Jadwal Kerja (web, Excel, PDF; semua 4 jenis langsung muncul) + integrasi posisi paling atas Laporan Rekap IT (`Nama SDM | Sakit | Cuti | Izin | Alpa` tanpa Total & tanpa Tanggal)
+- [x] 15.8 Penyesuaian Laporan Rekap IT › Pekerjaan Rutin per SDM (kolom `Tanggal tidak submit` hanya tampil untuk filter ≤ 1 bulan) & Dashboard (tabel Rekapitulasi per SDM akumulasi tahun berjalan tanpa filter, otomatis reset tiap ganti tahun, tepat di bawah Kontrak & Agenda)

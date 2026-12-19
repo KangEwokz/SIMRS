@@ -8,6 +8,8 @@
 use Modules\Laporan\Http\Controllers\LaporanController;
 // Controller halaman induk menu Laporan
 use Modules\Laporan\Http\Controllers\LaporanIndukController;
+// Controller Laporan Rekapitulasi Jadwal Kerja
+use Modules\Laporan\Http\Controllers\LaporanJadwalKerjaController;
 // Controller Laporan Pekerjaan Rutin
 use Modules\Laporan\Http\Controllers\LaporanRutinController;
 // Controller Laporan Mutasi Asset
@@ -37,6 +39,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->group(function () {
     // Halaman induk Laporan (langkah 10.3): kartu sesuai hak akses, 403 kalau tidak ada laporan yang boleh dibuka (dicek di controller)
     Route::get('/laporan', [LaporanIndukController::class, 'index'])->name('laporan.index');
+
+    // ===== Laporan Rekapitulasi Jadwal Kerja =====
+    Route::get('/laporan/jadwal-kerja', [LaporanJadwalKerjaController::class, 'index'])->name('laporan.jadwal-kerja')->middleware('akses:laporan_jadwal_kerja,lihat');
+    Route::get('/laporan/jadwal-kerja/excel', [LaporanJadwalKerjaController::class, 'excel'])->name('laporan.jadwal-kerja.excel')->middleware('akses:laporan_jadwal_kerja,ekspor');
+    Route::get('/laporan/jadwal-kerja/pdf', [LaporanJadwalKerjaController::class, 'pdf'])->name('laporan.jadwal-kerja.pdf')->middleware('akses:laporan_jadwal_kerja,cetak');
 
     // ===== Laporan Maintenance (bagian 7) =====
     // Rekap bulanan maintenance
