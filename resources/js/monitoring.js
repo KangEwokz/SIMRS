@@ -14,7 +14,7 @@ document.addEventListener('alpine:init', () => {
         izin: izin,
         // IP yang sedang ditindak: { ip: { id, kunci, blokir } } (JSON kosong dari PHP bisa berupa [])
         kasusAktif: Array.isArray(kasusAktif) ? {} : (kasusAktif || {}),
-        // Alamat tindakan: { peringatkan, kunci, blokir }
+        // Alamat tindakan: { peringatkan, temuanDns, kunci, blokir }
         urlTindakan: urlTindakan,
         // Daftar templat aktif dari Master Pengingat (templat Default berada di urutan paling atas)
         masterPengingat: Array.isArray(masterPengingat) ? masterPengingat : [],
@@ -633,7 +633,7 @@ document.addEventListener('alpine:init', () => {
 
         // ===== Peringatan Pertama (tombol Peringatkan — terpisah total dari Kunci Layar & Penyalahgunaan) =====
 
-        // Teks penanda kolom paling terakhir di 3 tabel Monitoring: kosong jika belum pernah bulan ini, "Sudah 1x Diperingatkan" jika sudah
+        // Teks penanda kolom Status peringatan di 3 tabel Monitoring: kosong jika belum pernah bulan ini, "Sudah 1x Diperingatkan" jika sudah
         teksPeringatanBulanIni(ip) {
             // Jumlah peringatan bulan berjalan untuk IP ini
             const jumlah = Number(this.peringatanBulanIni?.[ip] || 0);
@@ -650,13 +650,13 @@ document.addEventListener('alpine:init', () => {
             return this.masterPengingat.find((t) => t.is_default) || this.masterPengingat[0] || null;
         },
 
-        // Buka pop-up Peringatan Pertama: langsung terisi otomatis oleh templat Default (tinggal klik Kirim)
-        formPeringatanPertama(p, ip) {
+        // Buka pop-up Peringatan Pertama: langsung terisi otomatis oleh templat Default + temuan Log DNS (1 jam terakhir, hanya platform berisiko)
+        async formPeringatanPertama(p, ip) {
             // Nama & MAC dari data router
             const info = this.infoIp(p.id, ip);
             // Templat Default aktif
             const def = this.templatPengingatDefault();
-            // Buka pop-up dengan isian bawaan Default
+            // Buka pop-up dengan isian bawaan Default; temuan diambil langsung dari Log DNS
             this.bukaModal({
                 // Jenis pop-up khusus Peringatan Pertama
                 jenis: 'peringatan_pertama',
@@ -668,7 +668,13 @@ document.addEventListener('alpine:init', () => {
                 ip,
                 // Nama & MAC
                 info,
-                // Isian form terisi otomatis dari templat Default + temuan hasil Cek website (jika ada)
+                // Penanda sedang mengambil temuan dari Log DNS
+                memuatTemuan: Boolean(this.urlTindakan?.temuanDns),
+                // Keterangan hasil pengambilan Log DNS
+                infoTemuan: '',
+                // Penanda apakah petugas sudah mengubah kolom Temuan secara manual
+                temuanDiubah: false,
+                // Isian form terisi otomatis dari templat Default
                 form: {
                     // ID templat Master Pengingat terpilih (string agar sinkron dengan <select>)
                     master_pengingat_id: def ? String(def.id) : '',
@@ -678,10 +684,35 @@ document.addEventListener('alpine:init', () => {
                     pesan: def?.narasi || '',
                     // Durasi tampil dalam detik
                     durasi_detik: Number(def?.durasi_detik || 60),
-                    // Temuan URL dari Cek website
-                    temuan: this.temuanIp[ip] || '',
+                    // Temuan URL diisi otomatis dari Log DNS (minimal 1 jam terakhir, hanya platform berisiko)
+                    temuan: '',
                 },
             });
+            // Ambil temuan akurat langsung dari Log DNS (minimal 1 jam ke belakang sampai real-time, hanya platform berisiko)
+            if (! this.urlTindakan?.temuanDns) return;
+            const json = await this.ambilJson(`${this.urlTindakan.temuanDns}?ip=${encodeURIComponent(ip)}`);
+            // Pastikan pop-up masih terbuka untuk IP yang sama
+            if (this.modal?.jenis !== 'peringatan_pertama' || this.modal.ip !== ip) return;
+            // Selesai memuat temuan
+            this.modal.memuatTemuan = false;
+            // Gagal mengambil data dari server
+            if (! json.ok || ! json.berhasil) {
+                this.modal.infoTemuan = json.galat || 'Gagal mengambil temuan dari Log DNS.';
+
+                return;
+            }
+            // Isi otomatis kolom Temuan jika petugas belum mengetik manual
+            if (! this.modal.temuanDiubah && json.temuan) {
+                this.modal.form.temuan = json.temuan;
+            }
+            // Keterangan sumber & rentang waktu Log DNS
+            if (! json.ada_berkas) {
+                this.modal.infoTemuan = 'File Log DNS belum tersedia — isi temuan secara manual jika perlu.';
+            } else if (json.temuan) {
+                this.modal.infoTemuan = `Diambil dari Log DNS (${json.dari}–${json.sampai} WIB, hanya platform berisiko).`;
+            } else {
+                this.modal.infoTemuan = `Tidak ada URL platform berisiko di Log DNS (${json.dari}–${json.sampai} WIB).`;
+            }
         },
 
         // Saat dropdown templat Master Pengingat diganti di pop-up: isi ulang judul, narasi, dan durasi

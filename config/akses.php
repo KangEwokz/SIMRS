@@ -46,10 +46,18 @@ return [
         'agenda' => ['label' => 'Agenda rapat', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak'], 'catatan' => ['cetak' => 'notulen PDF', 'ubah' => 'termasuk notulen & tindak lanjut']],
         // Catatan backup (langkah 10.1): nama file, tanggal, waktu, kapasitas, hasil test restore, petugas
         'backup' => ['label' => 'Catatan backup', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk isi hasil test restore']],
+        // Surat masuk: arsip file PDF surat / dokumen masuk
+        'surat_masuk' => ['label' => 'Surat masuk', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['lihat' => 'termasuk buka & unduh PDF']],
         // Surat keluar (R10 6 Des 2026): pengajuan anggaran, undangan, pemberitahuan; nomor otomatis per jenis per tahun
         'surat_keluar' => ['label' => 'Surat keluar', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['ubah' => 'termasuk unggah scan TTD & lampiran', 'cetak' => 'PDF', 'ekspor' => 'Word (.docx)']],
         // SPO (langkah 12.1): register SPO, buat SPO baru lewat editor atau unggah SPO lama, revisi + riwayat
         'spo' => ['label' => 'SPO', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['ubah' => 'termasuk revisi & unggah scan TTD', 'cetak' => 'PDF', 'ekspor' => 'Word (.docx) & Excel register']],
+        // Uraian Tugas / JOBDESK: dokumen uraian tugas, tanggung jawab, wewenang + 4 TTD, multi-SDM, scan TTD & cap basah, cetak PDF & Word
+        'uraian_tugas' => ['label' => 'Uraian tugas / Jobdesk', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['ubah' => 'termasuk kelola pemegang & unggah scan TTD', 'cetak' => 'PDF', 'ekspor' => 'Word (.docx)']],
+        // Pedoman: arsip file PDF Pedoman (No Urut, Kode Pedoman, Nama Pedoman, Tanggal Terbit, Tanggal Exp)
+        'pedoman' => ['label' => 'Pedoman', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['lihat' => 'termasuk buka & unduh PDF']],
+        // SK: arsip file PDF Surat Keputusan (No Urut, Kode SK, Nama SK, Tanggal Terbit, Tanggal Exp)
+        'sk' => ['label' => 'SK', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['lihat' => 'termasuk buka & unduh PDF']],
         // Master Formulir (langkah 13.11): formulir kosong milik IT untuk diunduh
         'master_formulir' => ['label' => 'Master formulir', 'kelompok' => 'Pekerjaan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['lihat' => 'termasuk unduh formulir kosong', 'hapus' => 'nonaktifkan']],
         // Formulir (langkah 12.1, jadi arsip sejak 13.11): formulir yang sudah diisi & di-TTD user (scan)

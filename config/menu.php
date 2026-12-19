@@ -8,6 +8,7 @@
 //   'ikon'  = nama ikon di resources/views/components/ikon.blade.php
 //   'modul' = modul hak akses (config/akses.php). Menu tampil kalau grup boleh "lihat" modul ini.
 //             Boleh berupa daftar: menu tampil kalau salah satunya boleh dilihat (mis. Master Data)
+//   'sorot' = (opsional, true) efek aktif kontras & berkedip halus agar SDM selalu ingat menu ini (mis. SPO & Jobdesk)
 // Kelompok yang semua itemnya tersembunyi ikut disembunyikan.
 return [
 
@@ -38,10 +39,18 @@ return [
             ['label' => 'Agenda Rapat', 'ikon' => 'agenda', 'route' => 'agenda.index', 'aktif' => 'agenda.*', 'modul' => 'agenda'],
             // Catatan backup + hasil test restore (langkah 10.1)
             ['label' => 'Catatan Backup', 'ikon' => 'backup', 'route' => 'catatan-backup.index', 'aktif' => 'catatan-backup.*', 'modul' => 'backup'],
+            // Surat masuk: arsip file PDF surat / dokumen masuk (tampilan sidebar normal)
+            ['label' => 'Surat Masuk', 'ikon' => 'surat-masuk', 'route' => 'surat-masuk.index', 'aktif' => 'surat-masuk.*', 'modul' => 'surat_masuk'],
             // Surat keluar: pengajuan anggaran, undangan, pemberitahuan (R10 6 Des 2026)
             ['label' => 'Surat Keluar', 'ikon' => 'surat', 'route' => 'surat-keluar.index', 'aktif' => 'surat-keluar.*', 'modul' => 'surat_keluar'],
-            // SPO: register Standar Prosedur Operasional (langkah 12.1)
-            ['label' => 'SPO', 'ikon' => 'spo', 'route' => 'spo.index', 'aktif' => 'spo.*', 'modul' => 'spo'],
+            // SPO: register Standar Prosedur Operasional (langkah 12.1) — disorot agar SDM selalu ingat SPO berlaku
+            ['label' => 'SPO', 'ikon' => 'spo', 'route' => 'spo.index', 'aktif' => 'spo.*', 'modul' => 'spo', 'sorot' => true],
+            // Uraian Tugas / JOBDESK: dokumen jobdesk per jabatan, cetak PDF & Word — disorot agar SDM selalu ingat Jobdesk berlaku
+            ['label' => 'Uraian Tugas / Jobdesk', 'ikon' => 'spo', 'route' => 'uraian-tugas.index', 'aktif' => 'uraian-tugas.*', 'modul' => 'uraian_tugas', 'sorot' => true],
+            // Pedoman: arsip dokumen PDF Pedoman — disorot sama seperti SPO & Jobdesk
+            ['label' => 'Pedoman', 'ikon' => 'pedoman', 'route' => 'pedoman.index', 'aktif' => 'pedoman.*', 'modul' => 'pedoman', 'sorot' => true],
+            // SK: arsip dokumen PDF Surat Keputusan — disorot sama seperti SPO & Jobdesk
+            ['label' => 'SK', 'ikon' => 'sk', 'route' => 'sk.index', 'aktif' => 'sk.*', 'modul' => 'sk', 'sorot' => true],
             // Master Formulir: formulir kosong milik IT untuk diunduh (langkah 13.11)
             ['label' => 'Master Formulir', 'ikon' => 'formulir', 'route' => 'master-formulir.index', 'aktif' => 'master-formulir.*', 'modul' => 'master_formulir'],
             // Arsip Formulir: arsip formulir yang sudah diisi & di-TTD user (langkah 12.1, jadi arsip sejak 13.11)

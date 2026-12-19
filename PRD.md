@@ -38,8 +38,8 @@ Aplikasi ini **dibangun ulang** dari aplikasi lama (Laravel 10, database `acjbui
 | 8 | Agenda Rapat | Peserta, notulen, tindak lanjut |
 | 9 | Catatan Backup | Catatan backup harian + hasil test restore |
 | 10 | Jaringan | Monitoring MikroTik/server, Penyalahgunaan Internet, Log DNS, Voucher Hotspot, Pengaturan Agent |
-| 11 | Surat Keluar | Pengajuan anggaran, undangan, pemberitahuan, berita acara |
-| 12 | SPO & Formulir | Register SPO (buat di sistem / unggah lama) + revisi; Master Formulir (formulir kosong IT, siap unduh) + arsip formulir yang sudah diisi & ditandatangani |
+| 11 | Surat Masuk & Surat Keluar | Arsip PDF surat/dokumen masuk (No Urut, waktu masuk, kode, nama, penanggung jawab, penerima); serta surat keluar (pengajuan anggaran, undangan, pemberitahuan, berita acara) |
+| 12 | SPO, Jobdesk, Pedoman, SK & Formulir | Register SPO + revisi; Uraian Tugas / Jobdesk (1 dokumen multi-SDM + berkas copy TTD & cap basah per SDM); arsip PDF Pedoman & SK dengan status masa berlaku; Master Formulir & Arsip Formulir |
 | 13 | Laporan | Laporan per modul + Laporan Rekap IT |
 | 14 | Dashboard | Ringkasan semua modul |
 | 15 | Pengaturan | Master data, pengguna, grup, privilege, Identitas Aplikasi, Setting Parameter, Log Audit |
@@ -419,6 +419,13 @@ Hanya untuk jenis SPA. **Hanya tahap aktif yang bisa diisi, dan tahap yang disim
 
 Daftar Surat Keluar punya kolom **Tindak lanjut** berisi posisi (Belum dikirim, Di Logistik Umum, Di Keuangan, Di PT, Proses menunggu realisasi, Realisasi · menunggu pencairan, Dana cair · belum dibelanjakan, Menunggu data kembalian, Menunggu serah terima kembalian, Selesai, Selesai · Tidak realisasi, Selesai · Menggantung).
 
+### 8.7 Surat Masuk
+
+- Menu **Pekerjaan › Surat Masuk** (tampilan sidebar normal, sejajar dengan Surat Keluar).
+- Sifat modul: **penampung file PDF unggahan saja** (`mimes:pdf`, batas ukuran = parameter `unggah_dokumen_mb`).
+- Isian: **No. Urut** (bawaan otomatis naik, bisa disesuaikan), **Tanggal & Waktu Surat Masuk** (`datetime-local`), **Kode Surat / Dokumen** (free text), **Nama Surat / Dokumen**, **Nama Penanggung Jawab**, **Nama Penerima**, dan **File PDF** (wajib saat tambah, opsional saat ubah untuk mengganti berkas lama).
+- Daftar: pencarian no. urut / kode / nama / penanggung jawab / penerima, filter tahun, aksi **Lihat PDF** (inline tab baru), **Unduh**, **Ubah**, dan **Hapus** (soft delete).
+
 ---
 
 ## 9. SPO & Formulir
@@ -468,6 +475,29 @@ Daftar Surat Keluar punya kolom **Tindak lanjut** berisi posisi (Belum dikirim, 
 - Isian: Jenis formulir (dari Master Formulir), Tanggal pembuatan (tidak boleh setelah hari ini), Unit pemohon, Nama pemohon, Perihal (pilihan tetap: Penambahan Akun Baru / Pembaruan Data / Mutasi / Penonaktifan / Cabut Akses), Nomor (kosong = otomatis), Scan wajib (PDF/JPG/PNG, batas = parameter `unggah_scan_mb`).
 - Daftar: cari nomor / pemohon, filter jenis, perihal, unit, tahun; View scan, Ubah, Hapus; ekspor Excel.
 
+### 9.8 Uraian Tugas / Jobdesk
+
+- Menu **Pekerjaan › Uraian Tugas / Jobdesk** (disorot di sidebar bersama SPO, Pedoman, dan SK).
+- **Konsep 1 Dokumen Master → Banyak SDM**: 1 dokumen Jobdesk (1 nomor otomatis `001/JOBDESK/SIMRS/<bulan Romawi>/<tahun>`, reset tiap 1 Januari) berisi Judul, Lokasi Perusahaan, Nama Jabatan/Jobdesk, dan 3 bagian editor Jodit (Uraian Tugas, Tanggung Jawab, Wewenang), serta dapat dimiliki oleh **lebih dari 1 SDM** sekaligus — baik **Staff IT (Master Petugas)**, **Kepala Unit / Pejabat (Setting Parameter)**, maupun ketik manual.
+- **Struktur 4 kolom TTD tetap** (Kiri → Kanan): Disetujui / Direktur | Mengetahui / HRD | Mengetahui / Kepala Unit | Yang Menerima / Pemegang Jabatan. Saat dicetak PDF atau diekspor Word per SDM, nomor dokumen tetap sama dan kolom ke-4 otomatis terisi nama & jabatan SDM tersebut (tersedia juga cetak Template Kosong).
+- **Daftar 2 Tab**: tab **Per Jobdesk** (menampilkan jumlah & nama SDM + progres kelengkapan berkas TTD) dan tab **Per SDM** (melihat semua jobdesk yang dipegang tiap SDM termasuk Kepala Unit, lengkap dengan tautan Lihat/Upload Berkas, PDF, dan Word).
+- **Pengelolaan SDM simpel**: tambah cepat SDM maupun hapus SDM langsung dari halaman Detail (opsi simpel: SDM yang pindah tugas/resign dihapus dari daftar pemegang).
+- **File Copy Berkas TTD & Cap Basah per SDM**: masing-masing SDM memiliki berkas copy hasil TTD & cap basah tersendiri (`PDF / JPG / PNG`, batas = parameter `unggah_scan_mb`). Kotak upload langsung tampil pada tiap SDM di halaman Detail, juga tersedia opsional di form Tambah/Ubah Jobdesk & Tambah Cepat SDM, lengkap dengan aksi **Lihat Berkas**, **Ganti Berkas**, dan **Hapus Berkas**.
+
+### 9.9 Pedoman
+
+- Menu **Pekerjaan › Pedoman** (disorot di sidebar sama seperti SPO & Jobdesk).
+- Sifat modul: **penampung file PDF unggahan saja** (`mimes:pdf`, batas = parameter `unggah_dokumen_mb`).
+- Isian: **No. Urut** (bawaan otomatis naik, bisa disesuaikan), **Kode Pedoman** (free text), **Nama Pedoman**, **Tanggal Terbit**, **Tanggal Exp** (opsional), dan **File PDF**.
+- Status masa berlaku dihitung otomatis dari `tanggal_exp`: **Berlaku** (hijau), **Segera Exp** ≤ 30 hari (oranye), atau **Expired** (merah). Daftar mendukung pencarian, filter status, **Lihat PDF** (tab baru), **Unduh**, **Ubah**, dan **Hapus**.
+
+### 9.10 SK (Surat Keputusan)
+
+- Menu **Pekerjaan › SK** (disorot di sidebar sama seperti SPO & Jobdesk).
+- Sifat modul: **penampung file PDF unggahan saja** (`mimes:pdf`, batas = parameter `unggah_dokumen_mb`).
+- Isian: **No. Urut** (bawaan otomatis naik, bisa disesuaikan), **Kode SK** (free text), **Nama SK**, **Tanggal Terbit**, **Tanggal Exp** (opsional), dan **File PDF**.
+- Status masa berlaku otomatis (`Berlaku` / `Segera Exp` ≤ 30 hari / `Expired`), filter status & pencarian, **Lihat PDF**, **Unduh**, **Ubah**, dan **Hapus**.
+
 ---
 
 ## 10. Pengaturan
@@ -512,7 +542,7 @@ Lihat SECURITY.md bagian 5.
 ### 11.1 Gaya umum (ikuti mockup)
 
 - Font **Plus Jakarta Sans**, angka rata (tabular-nums).
-- Sidebar putih 240 px (logo + menu berkelompok: Utama, Pekerjaan, Aset, Jaringan, Laporan, Pengaturan) dan header putih (breadcrumb, judul, aksi, user).
+- Sidebar putih 240 px (logo + menu berkelompok: Utama, Pekerjaan, Aset, Jaringan, Laporan, Pengaturan) dan header putih (breadcrumb, judul, aksi, user). Khusus 4 menu dokumen acuan utama (**SPO**, **Uraian Tugas / Jobdesk**, **Pedoman**, dan **SK**) diberi efek sorot aktif kontras & berkedip halus di sidebar (`'sorot' => true` pada `config/menu.php`) agar SDM selalu ingat aturan & jobdesk yang berlaku; menu lain (termasuk **Surat Masuk**) tampil normal.
 - Latar konten `#F5F7F8`, kartu putih dengan garis `#E3E8EC` dan sudut membulat 12 px.
 - Tombol utama: tinggi 44 px, sudut 10 px, warna tosca. Tombol sekunder: putih dengan garis.
 

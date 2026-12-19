@@ -32,8 +32,16 @@ use Modules\Penyalahgunaan\Providers\PenyalahgunaanServiceProvider;
 use Modules\Backup\Providers\BackupServiceProvider;
 // Provider modul Surat Keluar (Modules/SuratKeluar)
 use Modules\SuratKeluar\Providers\SuratKeluarServiceProvider;
+// Provider modul Surat Masuk (Modules/SuratMasuk)
+use Modules\SuratMasuk\Providers\SuratMasukServiceProvider;
 // Provider modul SPO & Formulir (Modules/Spo)
 use Modules\Spo\Providers\SpoServiceProvider;
+// Provider modul Uraian Tugas / JOBDESK (Modules/UraianTugas)
+use Modules\UraianTugas\Providers\UraianTugasServiceProvider;
+// Provider modul Pedoman (Modules/Pedoman)
+use Modules\Pedoman\Providers\PedomanServiceProvider;
+// Provider modul SK (Modules/Sk)
+use Modules\Sk\Providers\SkServiceProvider;
 
 // Daftar provider yang dimuat Laravel saat aplikasi berjalan
 return [
@@ -69,6 +77,14 @@ return [
     BackupServiceProvider::class,
     // Modul Surat Keluar
     SuratKeluarServiceProvider::class,
+    // Modul Surat Masuk
+    SuratMasukServiceProvider::class,
     // Modul SPO & Formulir
     SpoServiceProvider::class,
+    // Modul Uraian Tugas / JOBDESK
+    UraianTugasServiceProvider::class,
+    // Modul Pedoman
+    PedomanServiceProvider::class,
+    // Modul SK
+    SkServiceProvider::class,
 ];

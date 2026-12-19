@@ -21,10 +21,18 @@ return [
         'program_kerja' => ['program_kerja'],
         // Foto pelaku + scan Surat Pernyataan penyalahgunaan internet (data pribadi)
         'penyalahgunaan' => ['penyalahgunaan'],
+        // Dokumen PDF Modul Surat Masuk
+        'surat-masuk' => ['surat_masuk'],
         // Scan surat, lampiran, bukti tindak lanjut SPA
         'surat-keluar' => ['surat_keluar'],
         // Dokumen SPO lama + scan SPO ber-TTD
         'spo' => ['spo'],
+        // Scan Uraian Tugas / Jobdesk ber-TTD & cap basah per SDM
+        'uraian-tugas' => ['uraian_tugas'],
+        // Dokumen PDF Modul Pedoman
+        'pedoman' => ['pedoman'],
+        // Dokumen PDF Modul SK
+        'sk' => ['sk'],
         // Scan arsip formulir yang sudah diisi (data pemohon)
         'formulir' => ['formulir'],
         // Berkas master formulir (formulir kosong, langkah 13.11)

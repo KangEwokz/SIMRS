@@ -58,22 +58,30 @@
                         $adaRoute = Route::has($item['route']);
                         // Menu disorot kalau halaman yang sedang dibuka cocok dengan pola 'aktif'
                         $aktif = $adaRoute && request()->routeIs($item['aktif']);
+                        // Menu prioritas (SPO & Uraian Tugas / Jobdesk): efek kontras & berkedip halus agar SDM selalu ingat
+                        $sorot = ! empty($item['sorot']);
                     @endphp
-                    <li>
+                    <li @class(['my-0.5' => $sorot])>
                         {{-- Tautan menu setinggi 44px (mudah disentuh jari). Aktif: latar tosca muda + garis aksen kecil di kiri --}}
                         <a href="{{ $adaRoute ? route($item['route']) : '#' }}"
                            @if ($aktif) aria-current="page" @endif
                            @class([
                                'group relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm transition-colors duration-150',
-                               'bg-aksen-tint text-aksen font-semibold' => $aktif,
-                               'text-teks-menu font-medium hover:bg-latar hover:text-teks' => ! $aktif,
+                               'menu-sorot' => $sorot,
+                               'menu-sorot-aktif' => $sorot && $aktif,
+                               'bg-aksen-tint text-aksen font-semibold' => $aktif && ! $sorot,
+                               'text-teks-menu font-medium hover:bg-latar hover:text-teks' => ! $aktif && ! $sorot,
                            ])>
                             {{-- Garis aksen pendek di kiri untuk menu yang sedang dibuka --}}
                             @if ($aktif)<span class="absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r-full bg-aksen lg:-left-4" aria-hidden="true"></span>@endif
-                            {{-- Ikon menu; abu untuk menu biasa (gelap saat disentuh kursor), tosca untuk menu aktif --}}
-                            <x-ikon :nama="$item['ikon'] ?? ''" :class="Arr::toCssClasses(['size-[18px]', 'text-teks-sekunder group-hover:text-teks' => ! $aktif])" />
+                            {{-- Ikon menu; putih untuk menu sorot, tosca untuk menu aktif, abu untuk menu biasa --}}
+                            <x-ikon :nama="$item['ikon'] ?? ''" :class="Arr::toCssClasses(['size-[18px] shrink-0', 'text-white' => $sorot, 'text-teks-sekunder group-hover:text-teks' => ! $aktif && ! $sorot])" />
                             {{-- Teks menu --}}
-                            <span>{{ $item['label'] }}</span>
+                            <span class="flex-1 leading-snug">{{ $item['label'] }}</span>
+                            {{-- Titik indikator berkedip halus di kanan khusus menu prioritas (SPO & Jobdesk) --}}
+                            @if ($sorot)
+                                <span class="menu-sorot-titik" aria-hidden="true"></span>
+                            @endif
                         </a>
                     </li>
                 @endforeach
@@ -81,3 +89,71 @@
         @endforeach
     </nav>
 </aside>
+
+{{-- CSS ringan (pure GPU opacity & transform) untuk sorotan menu SPO & Uraian Tugas / Jobdesk agar langsung aktif tanpa menunggu rebuild Vite --}}
+@once
+<style>
+    .menu-sorot {
+        position: relative;
+        color: #FFFFFF;
+        font-weight: 600;
+        background-image: linear-gradient(135deg, #0F6E66 0%, #0A4F49 100%);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 3px 10px -4px rgb(10 79 73 / 0.55);
+    }
+    .menu-sorot:hover {
+        background-image: linear-gradient(135deg, #13857B 0%, #0C5E57 100%);
+        color: #FFFFFF;
+    }
+    .menu-sorot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-image: linear-gradient(135deg, rgb(255 255 255 / 0.24) 0%, rgb(251 191 36 / 0.16) 100%);
+        pointer-events: none;
+        animation: menu-sorot-kedip 2.2s ease-in-out infinite;
+    }
+    .menu-sorot-aktif {
+        background-image: linear-gradient(135deg, #0A4F49 0%, #073B36 100%);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 2px rgb(15 110 102 / 0.28), 0 4px 12px -4px rgb(10 79 73 / 0.65);
+    }
+    .menu-sorot-titik {
+        position: relative;
+        display: inline-flex;
+        width: 8px;
+        height: 8px;
+        flex-shrink: 0;
+    }
+    .menu-sorot-titik::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        background-color: #FDE68A;
+        animation: menu-sorot-denyut 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    .menu-sorot-titik::after {
+        content: '';
+        position: relative;
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background-color: #FBBF24;
+        box-shadow: 0 0 0 2px rgb(255 255 255 / 0.22);
+    }
+    @keyframes menu-sorot-kedip {
+        0%, 100% { opacity: 0.08; }
+        50% { opacity: 1; }
+    }
+    @keyframes menu-sorot-denyut {
+        0% { transform: scale(1); opacity: 0.85; }
+        75%, 100% { transform: scale(2.3); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .menu-sorot::after,
+        .menu-sorot-titik::before {
+            animation: none;
+        }
+    }
+</style>
+@endonce

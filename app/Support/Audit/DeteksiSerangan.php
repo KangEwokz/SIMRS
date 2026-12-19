@@ -21,6 +21,8 @@ class DeteksiSerangan
         'isi', 'template', 'notulen',
         // Lima bagian SPO
         'pengertian', 'tujuan', 'kebijakan', 'prosedur', 'unit_terkait',
+        // Tiga bagian Uraian Tugas / JOBDESK
+        'uraian_tugas', 'tanggung_jawab', 'wewenang',
     ];
 
     // Panjang isian yang diperiksa (sisanya diabaikan supaya cepat)

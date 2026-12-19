@@ -202,7 +202,7 @@ Permintaan Mas Rahman 9 Des 2026. Menu Pengaturan › Log Audit (`/log-audit`), 
 - Pola SQL injection yang dikenali: UNION SELECT, tautologi (mis. `1=1`), komentar SQL setelah kutip, perintah bertumpuk, `pg_sleep`, tabel sistem.
 - Pola XSS: tag `script`, atribut `on*=`, `javascript:`, `iframe`/`svg`.
 - Hasil: ditolak **403** + tercatat di Log Audit (kolom, isian, pola).
-- **Dilewati**: kolom password dan isi editor HTML (isi surat, template, notulen, 5 bagian SPO) — editor sudah disaring `HtmlAman`.
+- **Dilewati**: kolom password dan isi editor HTML (isi surat, template, notulen, 5 bagian SPO, serta 3 bagian Uraian Tugas / Jobdesk: `uraian_tugas`, `tanggung_jawab`, `wewenang`) — editor sudah disaring `HtmlAman`.
 - **Aturan wajib**: isian editor HTML baru **harus ditambahkan ke `DeteksiSerangan::LEWATI`**.
 
 ### 6.2 Penyaring isi editor
@@ -235,7 +235,7 @@ Aturan keamanan 9 Des 2026.
 - Link berkas = `Storage::disk('public')->url()` → `/berkas/<path>`, dilayani `BerkasController`.
 - Syarat membuka: **sudah login + punya izin Lihat** modul pemilik folder (daftar di `config/berkas.php`).
 - Gambar & PDF tampil di browser, jenis lain diunduh.
-- **Folder unggahan baru wajib didaftarkan di `config/berkas.php`** — folder yang tidak terdaftar = 404.
+- **Folder unggahan baru wajib didaftarkan di `config/berkas.php`** — folder yang tidak terdaftar = 404. Termasuk folder modul dokumen terbaru: `uraian-tugas`, `pedoman`, `sk`, dan `surat-masuk`.
 
 ### 7.3 Batas ukuran unggahan
 
@@ -243,9 +243,9 @@ Batas ukuran diatur di **Setting Parameter, kelompok Unggahan & Foto** (langkah 
 
 | Jenis (parameter) | Berkas | Jenis file | Bawaan | Batas aman |
 | --- | --- | --- | --- | --- |
-| Scan (`unggah_scan_mb`) | Scan surat / Surat Pernyataan / scan SPO / arsip formulir, bukti tindak lanjut & follow-up | PDF, JPG, PNG | 8 MB | 1–20 MB |
+| Scan (`unggah_scan_mb`) | Scan surat / Surat Pernyataan / scan SPO / arsip formulir / berkas copy TTD & cap basah per SDM (Uraian Tugas), bukti tindak lanjut & follow-up | PDF, JPG, PNG | 8 MB | 1–20 MB |
 | Lampiran (`unggah_lampiran_mb`) | Dokumen kontrak, lampiran surat keluar (maks. 10 sekali unggah), bukti progres program kerja | PDF, gambar, Word, Excel | 10 MB | 1–20 MB |
-| Dokumen (`unggah_dokumen_mb`) | SPO lama, Master Formulir | PDF, Word (+ Excel untuk Master Formulir) | 20 MB | 1–40 MB |
+| Dokumen (`unggah_dokumen_mb`) | SPO lama, Master Formulir, Pedoman, SK, Surat Masuk | PDF, Word (+ Excel untuk Master Formulir); khusus PDF (`mimes:pdf`) untuk Pedoman, SK, dan Surat Masuk | 20 MB | 1–40 MB |
 | Foto (`unggah_foto_mb`) | Foto tiket, pekerjaan rutin, asset care, pas foto penyalahgunaan (sebelum dikompres) | JPG, PNG, WebP | 10 MB | 1–20 MB |
 
 - Nilai batas unggahan **tidak bisa disimpan melebihi batas server PHP** (`upload_max_filesize` / `post_max_size` di php.ini, nilai terkecil). Berkas yang lebih besar dari batas server sudah ditolak server sebelum sampai aplikasi.

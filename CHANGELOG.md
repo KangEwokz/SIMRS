@@ -6,6 +6,22 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
+## 19–20 Des 2026 — Pengembangan Uraian Tugas / Jobdesk (Multi-SDM & Berkas TTD Cap Basah), Sorotan Sidebar Prioritas, serta Modul Pedoman, SK, dan Surat Masuk
+
+- **Pekerjaan › Uraian Tugas / Jobdesk (`Modules/UraianTugas`)**:
+  - **Konsep 1 Dokumen Master → Banyak SDM Pemegang** (migration `2026_12_19_000002`): tabel baru `uraian_tugas_pemegang` memisahkan isi dokumen jobdesk (1 nomor dokumen bersama `###/JOBDESK/SIMRS/<romawi>/<tahun>`) dari daftar pemegang jabatan. Satu jobdesk kini bisa dimiliki oleh lebih dari 1 SDM sekaligus — baik **Staff IT (Master Petugas)**, **Kepala Unit / Pejabat (Setting Parameter)**, maupun input manual — tanpa perlu membuat ulang dokumen. Data pemegang lama di `ttd_penerima_*` otomatis dimigrasikan.
+  - **Struktur 4 Kolom TTD tetap utuh** (Kiri → Kanan: Disetujui / Direktur, Mengetahui / HRD, Mengetahui / Kepala Unit, Yang Menerima / Pemegang Jabatan): 3 kolom pengesah disimpan di dokumen master, sedangkan kolom ke-4 otomatis diisi nama & jabatan SDM saat mencetak PDF atau mengunduh Word per SDM (`?pemegang=<id>`, plus `?kosong=1` untuk template kosong).
+  - **Pengelolaan SDM cepat & Tab Per SDM**: tersedia tambah cepat SDM & hapus simpel langsung di halaman Detail tanpa membuka editor Jodit, serta 2 tab di halaman daftar (**Per Jobdesk** dan **Per SDM**) agar mudah mengecek jobdesk yang dipegang tiap SDM termasuk Kepala Unit.
+  - **Upload Berkas Copy TTD & Cap Basah per SDM** (migration `2026_12_20_000001`): penambahan kolom `file_scan`, `scan_oleh`, `scan_at` pada `uraian_tugas_pemegang` sehingga tiap SDM memiliki file copy ber-TTD & cap basah masing-masing (`PDF / JPG / PNG`, batas dari parameter `unggah_scan_mb`). Kotak upload langsung tampil di halaman Detail per SDM, juga tersedia opsional saat Tambah/Ubah Jobdesk & Tambah Cepat SDM, plus kolom progres **Berkas TTD & Cap Basah** (`X/Y`) & tautan **Upload Berkas / Lihat Berkas** di halaman Daftar. Folder `uraian-tugas` didaftarkan di `config/berkas.php`.
+- **Sorotan Sidebar Menu Prioritas (`config/menu.php`, `sidebar.blade.php`, `app.css`)**:
+  - Ditambahkan properti opsional `'sorot' => true` pada menu **SPO**, **Uraian Tugas / Jobdesk**, **Pedoman**, dan **SK** agar tampil kontras (gradien tosca `#0F6E66 → #0A4F49` teks putih) dengan efek berkedip/denyut halus (`opacity` & `transform` murni di GPU compositor — tanpa JavaScript, ringan, dan menghormati `prefers-reduced-motion: reduce`), sehingga SDM selalu ingat pada dokumen pedoman, SK, SPO, dan jobdesk yang berlaku.
+- **Pekerjaan › Pedoman (`Modules/Pedoman`, migration `2026_12_20_000002`)**:
+  - Modul penampung unggahan **khusus file PDF** (`mimes:pdf`, batas `unggah_dokumen_mb`) berisi **No. Urut** (otomatis naik, bisa diedit), **Kode Pedoman** (free text), **Nama Pedoman**, **Tanggal Terbit**, **Tanggal Exp** (opsional), status masa berlaku otomatis (`Berlaku` / `Segera Exp` ≤ 30 hari / `Expired`), filter status & pencarian, **Lihat PDF** (tab baru), **Unduh**, **Ubah** (file lama otomatis dibersihkan saat diganti), dan soft delete. Folder `pedoman` didaftarkan di `config/berkas.php`; privilege awal disalin dari `spo`.
+- **Pekerjaan › SK (`Modules/Sk`, migration `2026_12_20_000002`)**:
+  - Modul penampung unggahan **khusus file PDF** (`mimes:pdf`, batas `unggah_dokumen_mb`) berisi **No. Urut**, **Kode SK** (free text), **Nama SK**, **Tanggal Terbit**, **Tanggal Exp** (opsional), status masa berlaku otomatis, filter status & pencarian, **Lihat PDF**, **Unduh**, **Ubah**, dan soft delete. Folder `sk` didaftarkan di `config/berkas.php`; privilege awal disalin dari `spo`.
+- **Pekerjaan › Surat Masuk (`Modules/SuratMasuk`, migration `2026_12_20_000003`)**:
+  - Modul penampung unggahan **khusus file PDF** (`mimes:pdf`, batas `unggah_dokumen_mb`) berisi **No. Urut**, **Tanggal & Waktu Surat Masuk**, **Kode Surat / Dokumen** (free text), **Nama Surat / Dokumen**, **Nama Penanggung Jawab**, dan **Nama Penerima**, dilengkapi pencarian lintas kolom, filter tahun, **Lihat PDF**, **Unduh**, **Ubah**, dan soft delete. Menu sidebar tampil normal seperti menu lainnya. Folder `surat-masuk` didaftarkan di `config/berkas.php`; privilege awal disalin dari `surat_keluar`.
+
 ## 17 Des 2026 — Tahap 14: Modul Peringatan Pertama (Tombol Peringatkan, Master Pengingat, Agent CLI, & Laporan Peringatan Pertama)
 
 - **Jaminan isolasi total (0 perubahan pada Kunci Layar & Modul Penyalahgunaan)**:

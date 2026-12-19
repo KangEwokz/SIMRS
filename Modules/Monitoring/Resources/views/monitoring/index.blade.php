@@ -11,9 +11,10 @@
         // Kunci layar & blokir (penyalahgunaan,tambah) — tercatat di menu Penyalahgunaan Internet
         'tindak' => auth()->user()->boleh('penyalahgunaan', 'tambah'),
     ];
-    // Alamat tindakan Monitoring (Peringatkan) & modul Penyalahgunaan (Kunci layar & Blokir — 0 perubahan)
+    // Alamat tindakan Monitoring (Peringatkan + Temuan Log DNS) & modul Penyalahgunaan (Kunci layar & Blokir — 0 perubahan)
     $urlTindakan = [
         'peringatkan' => route('monitoring.peringatkan'),
+        'temuanDns' => route('monitoring.peringatkan.temuan-dns'),
         'kunci' => route('penyalahgunaan.kunci'),
         'blokir' => route('penyalahgunaan.blokir'),
     ];
@@ -318,9 +319,9 @@
                                         {{-- Tabel Hotspot aktif --}}
                                         <template x-if="tabel[p.id].tab === 'hotspot'">
                                             <table class="w-full min-w-[720px] text-[13px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
-                                                {{-- Judul kolom Hotspot (kolom penanda Peringatan Pertama di posisi paling terakhir) --}}
+                                                {{-- Judul kolom Hotspot (kolom Status peringatan sebelum kolom Aksi) --}}
                                                 <thead class="text-left text-xs uppercase text-teks-sekunder">
-                                                    <tr><th class="py-2">User</th><th>IP</th><th>MAC</th><th>Uptime</th><th>Upload</th><th>Download</th><th>Total</th><th class="text-right">Aksi</th><th>Status peringatan</th></tr>
+                                                    <tr><th class="py-2">User</th><th>IP</th><th>MAC</th><th>Uptime</th><th>Upload</th><th>Download</th><th>Total</th><th>Status peringatan</th><th class="text-right">Aksi</th></tr>
                                                 </thead>
                                                 {{-- Baris Hotspot --}}
                                                 <tbody>
@@ -340,6 +341,10 @@
                                                             <td class="font-mono text-selesai" x-text="b.download"></td>
                                                             {{-- Total --}}
                                                             <td class="font-mono font-bold" x-text="b.total"></td>
+                                                            {{-- Status Peringatan Pertama bulan berjalan (sebelum kolom Aksi; kosong jika belum pernah) --}}
+                                                            <td class="whitespace-nowrap">
+                                                                <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
+                                                            </td>
                                                             {{-- Aksi --}}
                                                             <td class="whitespace-nowrap text-right">
                                                                 <div class="inline-flex gap-1.5">
@@ -352,10 +357,6 @@
                                                                     {{-- Blokir --}}
                                                                     <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
                                                                 </div>
-                                                            </td>
-                                                            {{-- Kolom paling terakhir: status Peringatan Pertama bulan berjalan (kosong jika belum pernah) --}}
-                                                            <td class="whitespace-nowrap">
-                                                                <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
                                                             </td>
                                                         </tr>
                                                     </template>
@@ -378,10 +379,10 @@
                                                         <th><button type="button" @click="ubahUrutArp(p.id, 'interface')" class="inline-flex items-center gap-1 uppercase hover:text-teks" title="Urutkan Interface A–Z / Z–A"><span>Interface</span><span class="font-mono" x-text="ikonUrutArp(p.id, 'interface')"></span></button></th>
                                                         {{-- Urut Comment --}}
                                                         <th><button type="button" @click="ubahUrutArp(p.id, 'komentar')" class="inline-flex items-center gap-1 uppercase hover:text-teks" title="Urutkan Comment A–Z / Z–A"><span>Comment</span><span class="font-mono" x-text="ikonUrutArp(p.id, 'komentar')"></span></button></th>
+                                                        {{-- Kolom Status peringatan: penanda Peringatan Pertama bulan berjalan (sebelum kolom Aksi) --}}
+                                                        <th>Status peringatan</th>
                                                         {{-- Kolom aksi --}}
                                                         <th class="text-right">Aksi</th>
-                                                        {{-- Kolom paling terakhir: penanda Peringatan Pertama bulan berjalan --}}
-                                                        <th>Status peringatan</th>
                                                     </tr>
                                                 </thead>
                                                 {{-- Baris ARP --}}
@@ -396,6 +397,10 @@
                                                             <td class="font-mono text-teks-sekunder" x-text="b.interface"></td>
                                                             {{-- Comment --}}
                                                             <td class="max-w-[240px] truncate" :class="b.komentar !== '-' ? 'font-semibold text-teks' : 'text-teks-sekunder'" :title="b.komentar" x-text="b.komentar"></td>
+                                                            {{-- Status Peringatan Pertama bulan berjalan (sebelum kolom Aksi; kosong jika belum pernah) --}}
+                                                            <td class="whitespace-nowrap">
+                                                                <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
+                                                            </td>
                                                             {{-- Aksi --}}
                                                             <td class="whitespace-nowrap text-right">
                                                                 <div class="inline-flex gap-1.5">
@@ -408,10 +413,6 @@
                                                                     {{-- Blokir --}}
                                                                     <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir IP / MAC"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
                                                                 </div>
-                                                            </td>
-                                                            {{-- Kolom paling terakhir: status Peringatan Pertama bulan berjalan (kosong jika belum pernah) --}}
-                                                            <td class="whitespace-nowrap">
-                                                                <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
                                                             </td>
                                                         </tr>
                                                     </template>
@@ -467,8 +468,8 @@
                                             {{-- Tabel torch --}}
                                             <div class="geser-samping">
                                                 <table class="w-full min-w-[640px] [&_th]:px-3 [&_td]:px-3 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_td]:whitespace-nowrap">
-                                                    {{-- Judul kolom (kolom penanda Peringatan Pertama di posisi paling terakhir) --}}
-                                                    <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-2">Nama / user</th><th>IP</th><th>MAC</th><th>Upload (TX)</th><th>Download (RX)</th><th class="text-right">Aksi</th><th>Status peringatan</th></tr></thead>
+                                                    {{-- Judul kolom (kolom Status peringatan sebelum kolom Aksi) --}}
+                                                    <thead class="text-left text-xs uppercase text-teks-sekunder"><tr><th class="py-2">Nama / user</th><th>IP</th><th>MAC</th><th>Upload (TX)</th><th>Download (RX)</th><th>Status peringatan</th><th class="text-right">Aksi</th></tr></thead>
                                                     {{-- Baris --}}
                                                     <tbody>
                                                         <template x-for="(b, n) in barisTorch(p.id).baris" :key="n">
@@ -483,6 +484,10 @@
                                                                 <td class="font-mono text-dikerjakan" x-text="b.tx"></td>
                                                                 {{-- RX --}}
                                                                 <td class="font-mono text-selesai" x-text="b.rx"></td>
+                                                                {{-- Status Peringatan Pertama bulan berjalan (sebelum kolom Aksi; kosong jika belum pernah) --}}
+                                                                <td class="whitespace-nowrap">
+                                                                    <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
+                                                                </td>
                                                                 {{-- Aksi --}}
                                                                 <td class="whitespace-nowrap text-right">
                                                                     <div class="inline-flex gap-1.5">
@@ -495,10 +500,6 @@
                                                                         {{-- Blokir --}}
                                                                         <button type="button" x-show="izin.tindak" @click="konfirmasiBlokir(p, b.ip)" class="{{ $tombolIkon }} text-rusak" title="Blokir"><x-ikon nama="blokir" class="size-4" /><span class="sr-only">Blokir</span></button>
                                                                     </div>
-                                                                </td>
-                                                                {{-- Kolom paling terakhir: status Peringatan Pertama bulan berjalan (kosong jika belum pernah) --}}
-                                                                <td class="whitespace-nowrap">
-                                                                    <span x-show="teksPeringatanBulanIni(b.ip)" class="inline-block rounded-full bg-antri-latar px-2.5 py-0.5 text-xs font-semibold text-antri" x-text="teksPeringatanBulanIni(b.ip)"></span>
                                                                 </td>
                                                             </tr>
                                                         </template>
@@ -720,8 +721,14 @@
                             </div>
                             {{-- Narasi peringatan --}}
                             <label class="block"><span class="text-[13px] text-teks-sekunder">Narasi peringatan</span><textarea x-model="modal.form.pesan" rows="3" maxlength="2000" class="mt-1 w-full rounded-[10px] border-garis-input text-sm"></textarea></label>
-                            {{-- Temuan URL (terisi otomatis dari Cek website bila sebelumnya dibuka) --}}
-                            <label class="block"><span class="text-[13px] text-teks-sekunder">Temuan (URL / situs yang diakses)</span><input type="text" x-model="modal.form.temuan" maxlength="1000" placeholder="mis. youtube.com, tiktok.com" class="mt-1 h-11 w-full rounded-[10px] border-garis-input"></label>
+                            {{-- Temuan URL (otomatis diambil dari Log DNS minimal 1 jam terakhir, khusus platform berisiko) --}}
+                            <label class="block">
+                                <span class="text-[13px] text-teks-sekunder">Temuan (URL / situs yang diakses)</span>
+                                <input type="text" x-model="modal.form.temuan" @input="modal.temuanDiubah = true" maxlength="1000" placeholder="mis. youtube.com, tiktok.com" class="mt-1 h-11 w-full rounded-[10px] border-garis-input">
+                                {{-- Keterangan pengambilan otomatis dari Log DNS --}}
+                                <span x-show="modal.memuatTemuan" class="mt-1 block text-xs text-teks-sekunder">Mengambil temuan dari Log DNS (1 jam terakhir, hanya platform berisiko)…</span>
+                                <span x-show="! modal.memuatTemuan && modal.infoTemuan" class="mt-1 block text-xs text-teks-sekunder" x-text="modal.infoTemuan"></span>
+                            </label>
                             {{-- Catatan perilaku Peringatan Pertama --}}
                             <p class="rounded-lg bg-aksen-tint px-3 py-2 text-[13px] text-aksen-hover">Layar PC menampilkan <strong>PERINGATAN PERTAMA</strong> (tema CLI hitam-hijau) dengan hitung mundur. Tidak bisa ditutup sebelum waktu habis dan otomatis tertutup saat selesai. Tercatat di <strong>Laporan Peringatan Pertama</strong> (terpisah dari Modul Penyalahgunaan).</p>
                             {{-- Tombol kirim & batal --}}
@@ -729,7 +736,7 @@
                                 {{-- Batal --}}
                                 <x-secondary-button @click="tutupModal()">Batal</x-secondary-button>
                                 {{-- Kirim peringatan pertama --}}
-                                <x-primary-button type="button" @click="kirimPeringatanPertama()" x-bind:disabled="modal.memuat === true" class="bg-antri hover:bg-antri/90"><x-ikon nama="peringatan" class="size-4" /><span x-text="modal.memuat ? 'Mengirim…' : 'Kirim peringatan pertama'">Kirim peringatan pertama</span></x-primary-button>
+                                <x-primary-button type="button" @click="kirimPeringatanPertama()" x-bind:disabled="modal.memuat === true || modal.memuatTemuan === true" class="bg-antri hover:bg-antri/90"><x-ikon nama="peringatan" class="size-4" /><span x-text="modal.memuat ? 'Mengirim…' : 'Kirim peringatan pertama'">Kirim peringatan pertama</span></x-primary-button>
                             </div>
                         </div>
                     </template>

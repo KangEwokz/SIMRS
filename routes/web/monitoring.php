@@ -63,6 +63,8 @@ Route::middleware('auth')->group(function () {
         Route::get('{perangkat}/torch', [MonitoringController::class, 'torch'])->name('torch')->middleware('akses:monitoring,lihat');
         // Website yang dibuka satu IP (JSON)
         Route::get('{perangkat}/aktivitas', [MonitoringController::class, 'aktivitas'])->name('aktivitas')->middleware('akses:monitoring,lihat');
+        // Ambil temuan URL platform berisiko dari Log DNS (minimal 1 jam terakhir) untuk pop-up Peringatkan (= ubah)
+        Route::get('peringatkan/temuan-dns', [PeringatanPertamaController::class, 'temuanDns'])->name('peringatkan.temuan-dns')->middleware('akses:monitoring,ubah');
         // Kirim Peringatan Pertama dari tombol Peringatkan (= ubah). Terpisah total dari Kunci Layar & Penyalahgunaan
         Route::post('peringatkan', [PeringatanPertamaController::class, 'kirim'])->name('peringatkan')->middleware('akses:monitoring,ubah');
         // Putus sesi IP sementara (= ubah). Kunci layar & blokir ada di modul Penyalahgunaan (routes/web/penyalahgunaan.php)

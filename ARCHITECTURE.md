@@ -24,8 +24,8 @@ File ini menjelaskan **bagaimana aplikasi dibangun**: teknologi yang dipakai, su
 | Ekspor Excel | `maatwebsite/excel` | |
 | Ekspor PDF | `barryvdh/laravel-dompdf` | dompdf lambat untuk tabel panjang, jadi lampiran PDF dipecah per 20–30 baris |
 | Ekspor PowerPoint | `phpoffice/phppresentation` 1.2.0 | Grafiknya grafik asli PowerPoint yang bisa diedit |
-| Ekspor Word | `phpoffice/phpword` 1.4 | Untuk surat keluar dan SPO |
-| Editor teks kaya | **Jodit 4.21** (npm) | Editor seperti Word di browser, dipakai di surat keluar, jenis surat, dan SPO |
+| Ekspor Word | `phpoffice/phpword` 1.4 | Untuk surat keluar, SPO, dan Uraian Tugas / Jobdesk |
+| Editor teks kaya | **Jodit 4.21** (npm) | Editor seperti Word di browser, dipakai di surat keluar, jenis surat, SPO, dan Uraian Tugas / Jobdesk |
 | Penyaring HTML | HTMLPurifier 4.19 | Membuang kode berbahaya dari isi editor (lihat SECURITY.md) |
 | Koneksi SSH | `phpseclib/phpseclib` ^4 | Untuk memeriksa MikroTik dan server Linux |
 
@@ -96,8 +96,12 @@ Modules/<Modul>/
 | `Modules/Penyalahgunaan` | `penyalahgunaan::` | Penyalahgunaan Internet, Surat Pernyataan, Log DNS | `routes/web/penyalahgunaan.php` |
 | `Modules/Voucher` | `voucher::` | Voucher hotspot | `routes/web/voucher.php` |
 | `Modules/Backup` | `backup::` | Catatan backup | `routes/web/backup.php` |
+| `Modules/SuratMasuk` | `surat-masuk::` | Surat masuk (arsip PDF) | `routes/web/surat-masuk.php` |
 | `Modules/SuratKeluar` | `surat-keluar::` | Surat keluar, tindak lanjut SPA, berita acara | `routes/web/surat-keluar.php` |
 | `Modules/Spo` | `spo::` | SPO & formulir | `routes/web/spo.php` |
+| `Modules/UraianTugas` | `uraian-tugas::` | Uraian Tugas / Jobdesk (multi-SDM, cetak PDF/Word per SDM, berkas TTD cap basah per SDM) | `routes/web/uraian-tugas.php` |
+| `Modules/Pedoman` | `pedoman::` | Pedoman (arsip PDF + status masa berlaku) | `routes/web/pedoman.php` |
+| `Modules/Sk` | `sk::` | SK / Surat Keputusan (arsip PDF + status masa berlaku) | `routes/web/sk.php` |
 
 ### 2.4 Cara membuat modul baru
 
@@ -111,8 +115,8 @@ Modules/<Modul>/
 
 - `resources/js/app.js` — JS utama (komponen `kerangka` untuk laci menu HP).
 - `resources/js/monitoring.js` — JS halaman Monitoring, dimuat **sebelum** app.js lewat `@push('skrip-awal')`.
-- `resources/js/editor-surat.js` + `resources/css/editor-surat.css` — editor Jodit (surat keluar, jenis surat, SPO).
-- `resources/css/app.css` — aturan tampilan global, termasuk aturan responsif (lihat PRD.md bagian Tampilan).
+- `resources/js/editor-surat.js` + `resources/css/editor-surat.css` — editor Jodit (surat keluar, jenis surat, SPO, Uraian Tugas / Jobdesk).
+- `resources/css/app.css` — aturan tampilan global, termasuk aturan responsif (lihat PRD.md bagian Tampilan) dan efek sorot ringan GPU-composited `.menu-sorot` untuk menu prioritas sidebar (`SPO`, `Uraian Tugas / Jobdesk`, `Pedoman`, `SK`).
 
 ---
 
@@ -365,6 +369,10 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 
 **surat_keluar_tindak_lanjut_follow_up** (migration `2026_12_07_000007`): `ke`, `follow_up_at`, `bukti`, `hasil`, `estimasi_lama`, `estimasi_baru`, `keterangan`, `created_by`
 
+### 4.13b Surat masuk (migration `2026_12_20_000003`)
+
+**surat_masuk**: `no_urut`, `waktu_masuk` (`timestamp`), `kode_surat` (free text), `nama_surat`, `nama_penanggung_jawab`, `nama_penerima`, `file_pdf` (folder `surat-masuk/YYYY-MM/`), `nama_file`, `created_by` → `users` (restrict), softDeletes. Index: `no_urut`, `waktu_masuk`.
+
 ### 4.14 SPO & formulir (migration `2026_12_08_000003`)
 
 **spo**: `kelompok_spo_id`, `tahun`, `nomor_urut`, `nomor` (unik di antara yang belum dihapus, tanpa beda huruf), `judul`, `tanggal_terbit` (kosong = konsep), `revisi`, `sumber` (`sistem`/`unggah`), 5 kolom isi (`pengertian`, `tujuan`, `kebijakan`, `prosedur`, `unit_terkait`), `ditetapkan_nama/jabatan`, `jumlah_halaman`, `file_dokumen`, `nama_file_dokumen`, `file_scan`, `scan_oleh`, `scan_at`, `created_by`, softDeletes
@@ -376,6 +384,18 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 **spo_formulir**: penghubung SPO ↔ master_formulir (Form Terkait), unik (`spo_id`, `master_formulir_id`)
 
 **spo_revisi**: `spo_id`, `revisi`, `data` (salinan versi lama, JSON), berkas & scan versi itu, `catatan` (alasan revisi), `created_by`
+
+### 4.14b Uraian Tugas / Jobdesk (migration `2026_12_19_000001`, `2026_12_19_000002`, `2026_12_20_000001`)
+
+**uraian_tugas**: `tahun`, `nomor_urut`, `nomor` (unik tanpa beda huruf untuk baris aktif; format `001/JOBDESK/SIMRS/<romawi>/<tahun>`, reset per tahun lewat trait `PunyaNomorTahunan`), `judul`, `lokasi_perusahaan`, `nama_jabatan`, 3 kolom isi HTML (`uraian_tugas`, `tanggung_jawab`, `wewenang` — disaring `HtmlAman`), salinan 3 pengesah TTD (`ttd_direktur_*`, `ttd_hrd_*`, `ttd_kanit_*` + kolom warisan `ttd_penerima_*`), `jumlah_halaman`, `created_by` → `users` (restrict), softDeletes.
+
+**uraian_tugas_pemegang** (relasi 1 Jobdesk → banyak SDM, termasuk Staff IT & Kepala Unit): `uraian_tugas_id` (cascade), `petugas_id` → `petugas` (nullable, nullOnDelete), `kode` (`petugas:<id>`, kode Setting Parameter seperti `kanit_it`, atau null untuk manual), `nama`, `jabatan` (bawaan `'Pemegang Jabatan'`), `urutan`, berkas copy TTD & cap basah per SDM (`file_scan` di folder `uraian-tugas/scan/YYYY-MM/`, `scan_oleh` → `users` nullOnDelete, `scan_at`). Index: `(uraian_tugas_id, urutan)`, `petugas_id`, `nama`.
+
+### 4.14c Pedoman & SK (migration `2026_12_20_000002`)
+
+**pedoman**: `no_urut`, `kode_pedoman` (free text), `nama_pedoman`, `tanggal_terbit` (`date`), `tanggal_exp` (`date`, nullable), `file_pdf` (folder `pedoman/YYYY-MM/`), `nama_file`, `created_by` → `users` (restrict), softDeletes. Status masa berlaku (`tanpa_batas` / `berlaku` / `segera_habis` ≤ 30 hari / `kedaluwarsa`) dihitung dinamis di model & query PostgreSQL. Index: `no_urut`, `tanggal_terbit`, `tanggal_exp`.
+
+**sk**: `no_urut`, `kode_sk` (free text), `nama_sk`, `tanggal_terbit` (`date`), `tanggal_exp` (`date`, nullable), `file_pdf` (folder `sk/YYYY-MM/`), `nama_file`, `created_by` → `users` (restrict), softDeletes. Status masa berlaku dihitung dinamis seperti `pedoman`. Index: `no_urut`, `tanggal_terbit`, `tanggal_exp`.
 
 ### 4.15 Log audit
 
@@ -410,7 +430,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_keluar, spo, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_masuk, surat_keluar, spo, uraian_tugas, pedoman, sk, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -446,7 +466,7 @@ dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, program_kerja, 
 | Voucher | Lihat, Tambah, Cetak |
 | Penyalahgunaan Internet | Lihat (menindak & membuka hanya Administrator) |
 | Pengaturan Agent | Lihat |
-| Surat keluar, SPO, Formulir (arsip) | Semua kecuali Hapus |
+| Surat masuk, Surat keluar, SPO, Uraian tugas / Jobdesk, Pedoman, SK, Formulir (arsip) | Semua kecuali Hapus (disalin dari privilege awal `spo` / `surat_keluar` saat migration) |
 | Master Formulir | Lihat (termasuk unduh formulir kosong) |
 | Master data, Pengguna, Grup & Privilege, Setting Parameter, Log DNS, Log Audit | — (hanya Administrator) |
 

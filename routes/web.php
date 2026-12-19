@@ -203,10 +203,18 @@ require __DIR__.'/web/program-kerja.php';
 require __DIR__.'/web/agenda.php';
 // Catatan backup (langkah 10.1)
 require __DIR__.'/web/backup.php';
+// Modul Surat Masuk (arsip PDF)
+require __DIR__.'/web/surat-masuk.php';
 // Modul Surat Keluar (R10 6 Des 2026)
 require __DIR__.'/web/surat-keluar.php';
 // Modul SPO & Formulir (langkah 12.1)
 require __DIR__.'/web/spo.php';
+// Modul Uraian Tugas / JOBDESK
+require __DIR__.'/web/uraian-tugas.php';
+// Modul Pedoman (arsip PDF)
+require __DIR__.'/web/pedoman.php';
+// Modul SK (arsip PDF)
+require __DIR__.'/web/sk.php';
 // Laporan bulanan
 require __DIR__.'/web/laporan.php';
 // Monitoring jaringan, perangkat jaringan, peringatan layar (dari acj_nexus)

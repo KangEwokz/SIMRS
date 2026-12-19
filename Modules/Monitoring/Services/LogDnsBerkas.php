@@ -502,6 +502,123 @@ class LogDnsBerkas
         return $gabung;
     }
 
+    // Ringkas temuan URL / situs platform BERISIKO satu IP dari file Log DNS minimal $menit terakhir sampai waktu real-time.
+    // Memakai aturan filter yang sama persis dengan halaman Log DNS ("Hanya platform berisiko": warna rusak / antri).
+    // Hasil: ['ada_berkas' => bool, 'dari' => 'HH:MM', 'sampai' => 'HH:MM', 'temuan' => string, 'daftar' => [...]]
+    public function temuanBerisiko(string $ip, int $menit = 60): array
+    {
+        // Minimal 1 jam (60 menit) ke belakang sampai waktu saat ini
+        $menit = max(60, $menit);
+        // Waktu sekarang (real-time)
+        $sekarang = now();
+        // Batas awal minimal 1 jam ke belakang
+        $awal = $sekarang->copy()->subMinutes($menit);
+        // Label jam awal & akhir untuk informasi di UI
+        $dariLabel = $awal->format('H:i');
+        $sampaiLabel = $sekarang->format('H:i');
+
+        // Ambil baris Log DNS khusus IP ini & HANYA platform berisiko (sama dengan filter Log DNS)
+        $hasil = $this->cariRentang(
+            $awal->toDateString(),
+            $dariLabel,
+            $sekarang->toDateString(),
+            $sampaiLabel,
+            $ip,
+            null,
+            true,
+            0,
+            10000,
+            10000,
+        );
+
+        // Kelompokkan per platform berisiko agar tidak dipenuhi subdomain CDN, sambil memilih URL paling representatif
+        $perPlatform = [];
+        foreach ($hasil['baris'] as $baris) {
+            // Data platform hasil klasifikasi LogDnsBerkas::cari()
+            $platform = $baris['platform'] ?? null;
+            // Pastikan benar-benar platform berisiko (warna kamus rusak / antri)
+            if (! $this->berisiko($platform)) {
+                continue;
+            }
+            // Nama platform & domain asli dari Log DNS
+            $nama = (string) ($platform['nama'] ?? '');
+            $domainAsli = (string) ($baris['domain'] ?? '');
+            if ($nama === '' || $domainAsli === '') {
+                continue;
+            }
+            // Rapikan awalan "www." agar URL lebih ringkas & mudah dibaca
+            $domainBersih = preg_replace('/^www\./', '', $domainAsli) ?: $domainAsli;
+            // Hitung prioritas kata kunci kamus (indeks kecil = domain utama platform, bukan domain CDN)
+            $prioritas = PHP_INT_MAX;
+            foreach ($platform['kata'] ?? [] as $idx => $kata) {
+                if (MikrotikMonitoring::cocokKata($domainAsli, (string) $kata)) {
+                    $prioritas = $idx;
+                    break;
+                }
+            }
+            // Jam akses singkat HH:MM dari "YYYY-MM-DD HH:MM:SS"
+            $waktu = (string) ($baris['waktu'] ?? '');
+            $jam = substr($waktu, 11, 5);
+
+            // Jika platform belum tercatat, atau domain baru lebih representatif (prioritas lebih tinggi / lebih pendek)
+            $lama = $perPlatform[$nama] ?? null;
+            $domainTerpilih = $lama['domain'] ?? $domainBersih;
+            $prioritasTerpilih = $lama['prioritas'] ?? $prioritas;
+            if ($lama !== null && ($prioritas < $prioritasTerpilih || ($prioritas === $prioritasTerpilih && strlen($domainBersih) < strlen($domainTerpilih)))) {
+                $domainTerpilih = $domainBersih;
+                $prioritasTerpilih = $prioritas;
+            }
+
+            // Perbarui catatan platform (waktu terbaru selalu menimpa karena baris urut lama → baru)
+            $perPlatform[$nama] = [
+                'platform' => $nama,
+                'warna' => (string) ($platform['warna'] ?? ''),
+                'domain' => $domainTerpilih,
+                'prioritas' => $prioritasTerpilih,
+                'waktu' => $waktu,
+                'jam' => $jam,
+            ];
+        }
+
+        // Urutkan dari akses paling baru (real-time di depan)
+        usort($perPlatform, fn (array $a, array $b) => strcmp($b['waktu'], $a['waktu']));
+
+        // Susun teks temuan maksimal 1000 karakter tanpa memotong di tengah item
+        $bagian = [];
+        $panjang = 0;
+        foreach ($perPlatform as $item) {
+            // Format konsisten dengan Monitoring: "YouTube (youtube.com, 18:31)"
+            $teks = "{$item['platform']} ({$item['domain']}, {$item['jam']})";
+            $tambahan = ($bagian === [] ? 0 : 2) + mb_strlen($teks);
+            if ($panjang + $tambahan > 1000) {
+                if ($bagian === []) {
+                    $bagian[] = mb_substr($teks, 0, 1000);
+                }
+                break;
+            }
+            $bagian[] = $teks;
+            $panjang += $tambahan;
+        }
+
+        // Daftar ringkas tanpa kolom bantu prioritas
+        $daftar = array_map(fn (array $item) => [
+            'platform' => $item['platform'],
+            'warna' => $item['warna'],
+            'domain' => $item['domain'],
+            'waktu' => $item['waktu'],
+            'jam' => $item['jam'],
+        ], $perPlatform);
+
+        // Kembalikan hasil lengkap
+        return [
+            'ada_berkas' => (bool) $hasil['ada'],
+            'dari' => $dariLabel,
+            'sampai' => $sampaiLabel,
+            'temuan' => implode(', ', $bagian),
+            'daftar' => $daftar,
+        ];
+    }
+
     // Hapus file lama (opsi B): yang disimpan hanya HARI INI dan KEMARIN, file 2 hari lalu dan sebelumnya dihapus.
     // $hariIni bisa diisi untuk uji ("pura-pura" sudah tanggal lain). Hasil: daftar nama file yang dihapus
     public function bersihkan(?Carbon $hariIni = null): array

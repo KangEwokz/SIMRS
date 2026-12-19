@@ -54,10 +54,16 @@
         'server' => '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
         // Backup: tabung database
         'backup' => '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+        // Surat masuk: baki kotak masuk dengan panah masuk
+        'surat-masuk' => '<path d="M4 13V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7"/><path d="M4 13h4.5l1.5 2h4l1.5-2H20v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z"/><path d="M12 7v5m-2.5-2.5L12 12l2.5-2.5"/>',
         // Surat keluar: amplop
         'surat' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
         // SPO: dokumen dengan daftar langkah
         'spo' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/>',
+        // Pedoman: buku terbuka
+        'pedoman' => '<path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v15a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 21V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v15a1.5 1.5 0 0 1 1.5-1.5h6A2.5 2.5 0 0 1 22 21V5.5z"/>',
+        // SK: dokumen piagam / surat keputusan bertanda segel
+        'sk' => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/><path d="M14 3v5h5M8 10h6M8 14h4"/><circle cx="17" cy="15" r="3"/><path d="M15.5 17.5 15 22l2-1.2L19 22l-.5-4.5"/>',
         // Formulir: papan klip
         'formulir' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
         // Mini PC: kotak kecil pipih
