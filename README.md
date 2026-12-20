@@ -39,3 +39,47 @@ Pelaporan & Pengaturan Sistem
     Backup & Restore DB: Perintah standar pg_dump dan pg_restore.
     Deploy & Lingkungan Server: Checklist deploy produksi, catatan konfigurasi XAMPP OPcache, serta penggunaan Env::disablePutenv().
     Referensi Developer: Cheatsheet perintah Artisan dan panduan Git multi-remote (origin & tools_it).
+
+Catatan Panduan Deploy Linux (PuTTY) — Tools_IT
+1. Perbedaan SSH PuTTY vs URL SSH Git
+
+    Menjelaskan perbedaan antara SSH PuTTY (akses remote ke server Linux) dan URL SSH Git (autentikasi penarikan kode dari GitHub) agar tidak tertukar saat konfigurasi.
+
+2. Langkah Setup Pertama Kali di Server Linux (via PuTTY)
+
+    Buat SSH Key: Jalankan ssh-keygen di server Linux.
+
+    Pasang Deploy Key: Tambahkan public key sebagai Deploy Key (read-only) di repositori GitHub.
+
+    Uji Koneksi GitHub: Jalankan ssh -T git@github.com.
+
+    Clone Repository: Jalankan git clone git@github.com:AgungCJ/Tools_IT.git (atau gunakan URL HTTPS jika repositori bersifat Public).
+
+    Setup Lingkungan: Konfigurasi file .env.
+
+    Build Aset: Jalankan npm run build di server atau unggah hasil folder public/build.
+
+    Atur Permission: Pastikan hak akses tulis untuk folder storage dan bootstrap/cache sudah benar.
+
+3. Alur Update Rutin
+
+Jalankan perintah berikut secara berurutan setiap kali menarik pembaruan ke server:
+git pull
+composer install --no-dev
+php artisan migrate --force
+npm run build
+php artisan optimize
+
+4. Penyesuaian Checklist Deploy Linux
+
+    Background Service: Konfigurasi service menggunakan systemd atau Supervisor untuk menjalankan log-dns:terima.
+
+    Jaringan & Port: Catatan khusus mengenai penanganan dan izin port UDP 514 di sistem operasi Linux.
+
+5. Push Perubahan ke Repo Baru
+
+Jika seluruh dokumentasi sudah dicek dan cocok, kirim pembaruan dengan perintah:
+
+git add README.md
+git commit -m "docs: perbarui README PostgreSQL dan panduan deploy Linux via PuTTY"
+git push tools_it main
