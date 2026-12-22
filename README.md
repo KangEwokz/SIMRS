@@ -121,7 +121,7 @@ Semua laporan mendukung filter tanggal awal–akhir (maks. 1 tahun, pintasan Har
 
 ## 4. Arsitektur & Catatan Teknis Penting
 
-- **Struktur Modular (`Modules/`):** Kode inti (login, RBAC, master data, pengaturan, layout, helper) ada di `app/` & `resources/views`, sedangkan 20 modul fitur berada di `Modules/<NamaModul>/` (provider didaftarkan di `bootstrap/providers.php`, route di `routes/web/<nama>.php` dan `routes/api.php`).
+- **Struktur Modular (`Modules/`):** Kode inti (login, RBAC, master data, pengaturan, layout, helper) ada di `app/` & `resources/views`, sedangkan 21 modul fitur berada di `Modules/<NamaModul>/` (provider didaftarkan di `bootstrap/providers.php`, route di `routes/web/<nama>.php` dan `routes/api.php`).
 - **Satu Sumber Data & Performa (< 500 ms):**
   - Input dan laporan memakai tabel sumber yang sama tanpa tabel salinan.
   - Rekap dihitung di database (`GROUP BY`), semua daftar memakai `paginate(25)` (kecuali Tiket Maintenance punya pilihan Tampilkan), relasi wajib eager loading `with([...])` (dijaga `Model::preventLazyLoading()`).
