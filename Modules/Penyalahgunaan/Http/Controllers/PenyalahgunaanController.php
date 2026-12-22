@@ -17,8 +17,12 @@ use Modules\Laporan\Exports\Sheets\TabelSheet;
 use Modules\Penyalahgunaan\Http\Requests\VerifikasiRequest;
 // Validasi unggah surat TTD basah
 use Modules\Penyalahgunaan\Http\Requests\SuratRequest;
+// Facade database (transaksi saat hapus kasus)
+use Illuminate\Support\Facades\DB;
 // Facade penyimpanan file (surat TTD)
 use Illuminate\Support\Facades\Storage;
+// Model peringatan layar (hentikan kunci layar aktif bila kasus dihapus)
+use Modules\Monitoring\Models\PeringatanKlien;
 // Model kasus
 use Modules\Penyalahgunaan\Models\PenyalahgunaanInternet;
 // Validasi filter Bukti log DNS
@@ -246,6 +250,36 @@ class PenyalahgunaanController extends Controller
 
         // Kembali ke detail
         return redirect()->route('penyalahgunaan.show', $kasus)->with('sukses', 'Surat Pernyataan (TTD basah) tersimpan sebagai bukti fisik kasus ini.');
+    }
+
+    // Hapus kasus Penyalahgunaan Internet (soft delete; izin hapus). Berkas foto/surat tetap aman.
+    // Jika kasus masih memiliki kunci layar aktif, peringatan layar dihentikan supaya PC tidak terkunci selamanya.
+    public function destroy(PenyalahgunaanInternet $kasus): RedirectResponse
+    {
+        // Simpan info untuk pesan hasil
+        $ip = $kasus->alamat_ip;
+        // Cek apakah kasus masih punya blokir MikroTik yang belum dibuka
+        $masihDiblokir = $kasus->status !== 'dibuka' && (bool) $kasus->blokir_jenis;
+
+        // Jalankan dalam satu transaksi
+        DB::transaction(function () use ($kasus) {
+            // Hentikan kunci layar yang masih aktif (kalau ada) agar PC tidak terkunci permanen
+            if ($kasus->peringatan_klien_id) {
+                // Tandai dihentikan
+                PeringatanKlien::whereKey($kasus->peringatan_klien_id)
+                    ->where('status', '!=', 'dihentikan')
+                    ->update(['status' => 'dihentikan', 'dihentikan_at' => now(), 'updated_at' => now()]);
+            }
+            // Soft delete kasus
+            $kasus->delete();
+        });
+
+        // Pesan sukses (+ pengingat jika rule blokir MikroTik sebelumnya belum dibuka)
+        $pesan = "Kasus {$ip} berhasil dihapus."
+            .($masihDiblokir ? ' Catatan: pastikan rule blokir di MikroTik sudah tidak aktif.' : '');
+
+        // Kembali ke tampilan utama daftar kasus
+        return redirect()->route('penyalahgunaan.index')->with('sukses', $pesan);
     }
 
     // Query kasus sesuai filter (dipakai daftar, Excel, PDF supaya hasilnya selalu sama)

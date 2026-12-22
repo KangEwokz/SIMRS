@@ -69,8 +69,8 @@ class LaporanRekapItTest extends TestCase
     {
         // Rekap Oktober
         $l = new LaporanRekapIt(Periode::bulan(2026, 10));
-        // 13 bagian urut (Rekapitulasi Jadwal Kerja paling atas)
-        $this->assertSame(['jadwal_kerja', 'maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'program_kerja', 'agenda', 'kontrak', 'surat_keluar'], array_column($l->bagian(), 'kunci'));
+        // 14 bagian urut (Rekapitulasi Jadwal Kerja paling atas + Server Visitor setelah Server)
+        $this->assertSame(['jadwal_kerja', 'maintenance', 'rutin', 'asset_care', 'aset', 'mutasi', 'backup', 'jaringan', 'server', 'server_visitor', 'program_kerja', 'agenda', 'kontrak', 'surat_keluar'], array_column($l->bagian(), 'kunci'));
 
         // Maintenance: tiket Oktober & September sama dengan Laporan Maintenance
         $m = $this->bagian($l, 'maintenance');
@@ -299,7 +299,7 @@ class LaporanRekapItTest extends TestCase
             // Judul
             ->assertSee('Laporan Rekap IT 8 Nov 2026')
             // Bagian urut (Rekapitulasi Jadwal Kerja paling atas)
-            ->assertSeeInOrder(['Rekapitulasi Jadwal Kerja', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
+            ->assertSeeInOrder(['Rekapitulasi Jadwal Kerja', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Server Visitor', 'Program Kerja', 'Agenda Rapat', 'Service Agreement'], false)
             // Tombol keluaran
             ->assertSee('Print out')->assertSee(route('laporan.rekap-it.ppt', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))->assertSee(route('laporan.rekap-it.excel', ['awal' => '2026-11-08', 'akhir' => '2026-11-08']))
             // Tautan detail ke laporan modul dengan rentang yang sama
@@ -321,8 +321,8 @@ class LaporanRekapItTest extends TestCase
         $excel->assertOk()->assertDownload('laporan-rekap-it-2026.xlsx');
         // Buka file
         $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel->getFile()->getPathname());
-        // Ringkasan + satu sheet per bagian (Rekapitulasi Jadwal Kerja paling atas)
-        $this->assertSame(['Ringkasan', 'Rekapitulasi Jadwal Kerja', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Program Kerja', 'Agenda Rapat', 'Service Agreement', 'Surat Keluar'], $buku->getSheetNames());
+        // Ringkasan + satu sheet per bagian (Rekapitulasi Jadwal Kerja paling atas + Server Visitor setelah Server)
+        $this->assertSame(['Ringkasan', 'Rekapitulasi Jadwal Kerja', 'Maintenance', 'Pekerjaan Rutin', 'Asset Care', 'Aset', 'Mutasi', 'Catatan Backup', 'Jaringan (Networking RSBH2PWK)', 'Server', 'Server Visitor', 'Program Kerja', 'Agenda Rapat', 'Service Agreement', 'Surat Keluar'], $buku->getSheetNames());
         // Baris ringkasan maintenance (baris 6: judul, periode, pembanding, kosong, jadwal kerja): tiket setahun sama dengan Laporan Maintenance
         $this->assertSame((new LaporanMaintenance(Periode::tahun(2026)))->ringkasan()['total'], (int) $buku->getSheetByName('Ringkasan')->getCell('C6')->getValue());
     }

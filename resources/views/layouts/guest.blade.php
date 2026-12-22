@@ -28,6 +28,11 @@
                 {{-- Isi form dari halaman (login, dll.) --}}
                 {{ $slot }}
             </div>
+
+            {{-- Footer hak cipta: 1 baris tipis di bawah kartu login (tahun otomatis mulai 2026) --}}
+            <footer class="mt-6 text-center text-xs text-teks-sekunder tabular-nums">
+                &copy; {{ now()->year > 2026 ? '2026–'.now()->year : '2026' }} Worklog-IT v2.0 &middot; RS Bhakti Husada II Purwakarta
+            </footer>
         </div>
     </body>
 </html>

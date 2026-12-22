@@ -70,6 +70,8 @@ class LaporanJadwalKerjaController extends Controller
             'ringkasan' => $laporan->ringkasan(),
             'perJenis' => $laporan->perJenis(),
             'perSdm' => $laporan->perSdm(),
+            'ringkasanPerSdm' => $laporan->ringkasanPerSdm(),
+            'tahunPerSdm' => $laporan->tahunPerSdm(),
             'tren' => $laporan->tren(),
         ];
     }

@@ -62,6 +62,8 @@ class LaporanRekapIt
             $this->jaringan(),
             // Server
             $this->server(),
+            // Server Visitor (kunjungan ruang server)
+            $this->serverVisitor(),
             // Program kerja
             $this->programKerja(),
             // Agenda rapat
@@ -143,13 +145,14 @@ class LaporanRekapIt
     // ===== Bagian per modul (susunan revisi 5 Des 2026 + Rekapitulasi Jadwal Kerja paling atas 20 Des 2026) =====
 
     // Rekapitulasi Jadwal Kerja (posisi paling atas): 4 jenis (Sakit, Cuti, Izin, Alpa) selalu tampil semua,
-    // tabel cukup Nama SDM & jumlah masing-masing jenis (tanpa rincian tanggal; rincian tanggal ada di Laporan Rekapitulasi Jadwal Kerja)
+    // tabel cukup Nama SDM & jumlah masing-masing jenis dengan akumulasi 1 tahun penuh (tanpa rincian tanggal; rincian bulanan/tanggal ada di Laporan Rekapitulasi Jadwal Kerja)
     private function jadwalKerja(): array
     {
         $l = new LaporanJadwalKerja($this->periode);
         $r = $l->ringkasan();
         $sebelum = (new LaporanJadwalKerja($this->periode->sebelumnya()))->ringkasan()['total'];
         $perSdm = $l->perSdm();
+        $tahunSdm = $l->tahunPerSdm();
 
         // Baris tabel (khusus Rekap IT): Nama SDM | Sakit | Cuti | Izin | Alpa (tanpa kolom Total & tanpa kolom tanggal)
         $barisSdm = $perSdm->map(fn ($s) => [
@@ -197,16 +200,16 @@ class LaporanRekapIt
             utama: ['label' => 'Total jadwal kerja (Sakit/Cuti/Izin/Alpa)', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => false],
             // Grafik pembuka bulanan 4 jenis
             tren: $grafikBulanan,
-            // Tabel ringkas per SDM (khusus Rekap IT: Nama SDM | Sakit | Cuti | Izin | Alpa)
+            // Tabel ringkas per SDM (khusus Rekap IT: Nama SDM | Sakit | Cuti | Izin | Alpa; akumulasi 1 tahun penuh)
             tabel: [
                 $this->tabel(
-                    'Rekapitulasi jadwal kerja per SDM',
+                    'Rekapitulasi jadwal kerja per SDM (Akumulasi Tahun '.$tahunSdm.')',
                     ['Nama SDM', 'Sakit', 'Cuti', 'Izin', 'Alpa'],
                     $barisSdm,
                     'Belum ada data SDM di Master Petugas'
                 ),
             ],
-            catatan: 'Menampilkan seluruh jenis (Sakit, Cuti, Izin, Alpa) untuk SDM aktif (termasuk Agung Cipta Jaya & Bayu Kuswara) sesuai periode laporan. Rincian tanggal tersedia di Laporan Rekapitulasi Jadwal Kerja.',
+            catatan: 'Kotak angka mengikuti periode laporan; tabel per SDM menampilkan akumulasi 1 tahun penuh (Jan – Des '.$tahunSdm.') untuk seluruh SDM aktif (termasuk Agung Cipta Jaya & Bayu Kuswara). Rincian tanggal tersedia di Laporan Rekapitulasi Jadwal Kerja.',
         );
     }
 
@@ -670,6 +673,69 @@ class LaporanRekapIt
             catatan: 'Kapasitas & persen terpakai dari cek terakhir sampai tanggal akhir periode; CPU & RAM rata-rata dari semua cek tombol / halaman Monitoring dalam periode (tanpa monitoring otomatis). Disk = jumlah semua partisi server.',
             // Tautan detail: halaman Monitoring (tanpa rentang)
             parameter: [],
+        );
+    }
+
+    // Server Visitor (kunjungan ruang server): total kunjungan, Internal vs Eksternal, tren bulanan, per pendamping IT, & daftar kunjungan
+    private function serverVisitor(): array
+    {
+        $l = new LaporanServerVisitor($this->periode);
+        $r = $l->ringkasan();
+        $sebelum = (new LaporanServerVisitor($this->periode->sebelumnya()))->ringkasan()['total'];
+        $pendamping = $l->perPendamping();
+        $daftar = $l->queryDaftar()->get();
+
+        // Grafik pembuka bulanan: 2 deret (Internal & Eksternal) dari bulan ke bulan
+        $trenBulanan = (new LaporanServerVisitor($this->bulanan()))->tren();
+        $grafikBulanan = null;
+        if ((int) $trenBulanan->sum('jumlah') > 0) {
+            $grafikBulanan = [
+                'judul' => $this->judulBulanan('Total kunjungan ruang server'),
+                'nama1' => 'Internal',
+                'nama2' => 'Eksternal',
+                'merah' => false,
+                'arah' => 'tegak',
+                'baris' => $trenBulanan->map(fn ($k) => [
+                    'nama' => $k['nama'],
+                    'nilai' => (int) $k['internal'],
+                    'nilai2' => (int) $k['eksternal'],
+                ])->values()->all(),
+            ];
+        }
+
+        $persen = fn (int $n) => $r['total'] > 0 ? round($n / $r['total'] * 100).'% dari total' : 'belum ada kunjungan';
+
+        return $this->susun('server_visitor', 'Server Visitor', 'laporan.server-visitor', 'laporan_server_visitor', [
+            ['label' => 'Total kunjungan', 'nilai' => $r['total'], 'keterangan' => $r['selesai'].' selesai · '.$r['diRuang'].' di ruang server'],
+            ['label' => 'Internal', 'nilai' => $r['internal'], 'keterangan' => $persen($r['internal'])],
+            ['label' => 'Eksternal', 'nilai' => $r['eksternal'], 'keterangan' => $persen($r['eksternal']), 'warna' => $r['eksternal'] ? 'antri' : null],
+            ['label' => 'Pendamping IT', 'nilai' => $r['pendampingTercatat'], 'keterangan' => 'petugas mendampingi'],
+        ],
+            utama: ['label' => 'Total kunjungan ruang server', 'nilai' => $r['total'], 'sebelumnya' => $sebelum, 'naikBaik' => null],
+            tren: $grafikBulanan,
+            tabel: [
+                $this->tabel(
+                    'Kunjungan ruang server per pendamping IT',
+                    ['Pendamping (Petugas IT)', 'Internal', 'Eksternal', 'Total'],
+                    $pendamping->map(fn ($p) => [$p->nama, $p->internal, $p->eksternal, $p->total]),
+                    'Belum ada kunjungan ruang server dalam periode ini'
+                ),
+                $this->tabel(
+                    'Daftar kunjungan ruang server',
+                    ['Nama Pengunjung', 'Kategori', 'Instansi / Unit', 'Keperluan', 'Masuk (WIB)', 'Keluar (WIB)', 'Pendamping IT'],
+                    $daftar->map(fn ($v) => [
+                        $v->nama_pengunjung,
+                        $v->kategori->label(),
+                        $v->instansi_unit,
+                        $v->keperluan,
+                        Format::tanggal($v->tanggal_in).' '.$v->pukul_in_tampil,
+                        $v->sudah_keluar ? Format::tanggal($v->tanggal_out).' '.$v->pukul_out_tampil : 'Di ruang server',
+                        $v->pendamping?->nama ?? '—',
+                    ]),
+                    'Belum ada kunjungan ruang server dalam periode ini'
+                ),
+            ],
+            catatan: 'Periode = tanggal masuk (Tanggal In). Rincian lengkap (termasuk No. HP & No. KTP/NIP) tersedia di Laporan Server Visitor.',
         );
     }
 

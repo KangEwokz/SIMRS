@@ -94,6 +94,7 @@ Modules/<Modul>/
 | `Modules/Agenda` | `agenda::` | Agenda rapat, peserta, tindak lanjut, PDF notulen | `routes/web/agenda.php` |
 | `Modules/ProgramKerja` | `program-kerja::` | Program kerja, kegiatan, riwayat progres | `routes/web/program-kerja.php` |
 | `Modules/Monitoring` | `monitoring::` | Perangkat jaringan, halaman Monitoring, API agent, Pengaturan Agent | `routes/web/monitoring.php`, `routes/api.php` |
+| `Modules/ServerVisitor` | `server-visitor::` | Server Visitor (buku tamu ruang server: Internal/Eksternal, waktu In/Out WIB, pendamping IT) | `routes/web/server-visitor.php` |
 | `Modules/Penyalahgunaan` | `penyalahgunaan::` | Penyalahgunaan Internet, Surat Pernyataan, Log DNS | `routes/web/penyalahgunaan.php` |
 | `Modules/Voucher` | `voucher::` | Voucher hotspot | `routes/web/voucher.php` |
 | `Modules/Backup` | `backup::` | Catatan backup | `routes/web/backup.php` |
@@ -352,7 +353,11 @@ Progres program = rata-rata progres kegiatan yang ditimbang dengan bobot.
 
 ### 4.12b Rekapitulasi jadwal kerja (migration `2026_12_20_000004`)
 
-**rekapitulasi_jadwal_kerja**: `no_urut`, `petugas_id` → `petugas` (restrict; daftar SDM diambil dari Master Petugas aktif + Agung Cipta Jaya & Bayu Kuswara), `jenis` (enum `Modules\JadwalKerja\Enums\JenisJadwalKerja`: `sakit` / `cuti` / `izin` / `alpa`), `tanggal` (`date`), `created_by` → `users` (restrict), softDeletes. Index: `no_urut`, `tanggal`, `(petugas_id, tanggal)`, `(jenis, tanggal)`. Dilaporkan lewat `LaporanJadwalKerja` dan dimasukkan di posisi paling atas `LaporanRekapIt::bagian()`.
+**rekapitulasi_jadwal_kerja**: `no_urut`, `petugas_id` → `petugas` (restrict; daftar SDM diambil dari Master Petugas aktif + Agung Cipta Jaya & Bayu Kuswara), `jenis` (enum `Modules\JadwalKerja\Enums\JenisJadwalKerja`: `sakit` / `cuti` / `izin` / `alpa`), `tanggal` (`date`), `created_by` → `users` (restrict), softDeletes. Index: `no_urut`, `tanggal`, `(petugas_id, tanggal)`, `(jenis, tanggal)`. Dilaporkan lewat `LaporanJadwalKerja` (khusus tabel *Rekapitulasi per SDM* selalu akumulasi 1 tahun penuh `1 Jan – 31 Des` sesuai tahun filter, sementara KPI & *Rincian Catatan Jadwal Kerja* mengikuti periode filter) dan dimasukkan di posisi paling atas `LaporanRekapIt::bagian()`.
+
+### 4.12c Server visitor (migration `2026_12_23_000001`)
+
+**server_visitor**: `nama_pengunjung`, `kategori` (enum `Modules\ServerVisitor\Enums\KategoriVisitor`: `internal` / `eksternal`), `instansi_unit`, `keperluan`, `tanggal_in`, `pukul_in` (WIB), `tanggal_out` (nullable), `pukul_out` (nullable, WIB), `no_hp`, `no_identitas` (No. KTP / NIP), `petugas_id` → `petugas` (restrict, pendamping IT), `created_by` → `users` (restrict), softDeletes. Index: `tanggal_in`, `kategori`, `petugas_id`, `(tanggal_in, kategori)`. Dilaporkan lewat `LaporanServerVisitor` (Web, Excel, PDF A4 lanskap, Print out) dan terintegrasi pada `LaporanRekapIt::bagian()` setelah bagian Server.
 
 ### 4.13 Surat keluar
 
@@ -435,7 +440,7 @@ Daftar modul dan fungsi ditulis di `config/akses.php` (bukan di tabel). Pembatas
 
 ### 5.3 Daftar modul hak akses
 
-dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, jadwal_kerja, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan_jadwal_kerja, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_masuk, surat_keluar, spo, uraian_tugas, pedoman, sk, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
+dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, jadwal_kerja, program_kerja, progres_kegiatan (update progres + persetujuan program), agenda, asset, asset_unit, asset_care, kontrak, laporan_jadwal_kerja, laporan, laporan_rutin, laporan_mutasi, laporan_asset_care, laporan_voucher, laporan_backup, laporan_jaringan, laporan_server_visitor, laporan_peringatan_pertama, laporan_dns, laporan_rekap_it, laporan_aset, laporan_surat_keluar, backup, monitoring, perangkat_jaringan, server_visitor, penyalahgunaan, voucher, log_dns, pengaturan_agent, master_unit, master_titik_lokasi, master_petugas, master_perangkat, master_kategori, master_checklist, master_ip_unit, master_jenis_backup, master_hari_libur, master_jadwal_morning_check, master_profil_voucher, master_platform_monitoring, master_templat_kunci_layar, master_pengingat, master_jenis_surat, master_kelompok_spo, surat_masuk, surat_keluar, spo, uraian_tugas, pedoman, sk, master_formulir, formulir, identitas_aplikasi, setting_parameter, pengguna, grup, log_audit.
 
 ### 5.4 Fungsi khusus ikut fungsi utama
 
@@ -466,7 +471,7 @@ dashboard, tiket, tiket_waktu (isi waktu panggil manual), rutin, jadwal_kerja, p
 | Asset care | Lihat, Tambah, Ubah |
 | Service agreement | Lihat |
 | Laporan (semua laporan modul, Rekap IT, Aset, Surat Keluar) | Lihat, Cetak, Export — kecuali Laporan Jaringan, Laporan Peringatan Pertama, & Platform Internet: **hanya Lihat** (berisi data perangkat/aktivitas pribadi) |
-| Catatan backup | Lihat, Tambah, Ubah |
+| Catatan backup & Server visitor | Lihat, Tambah, Ubah |
 | Monitoring | Lihat (izin Ubah = kirim Peringatan Pertama / tombol Peringatkan) |
 | Voucher | Lihat, Tambah, Cetak |
 | Penyalahgunaan Internet | Lihat (menindak & membuka hanya Administrator) |
@@ -656,6 +661,9 @@ Salin 3 folder `foto_progres/`, `morning_check/`, `asset_care/` dari `storage/ap
 | `php artisan log-dns:bersihkan` | Hapus file log DNS lama (otomatis tiap 00.00) |
 | `php artisan log-dns:ringkas [--tanggal=YYYY-MM-DD] [--jika-belum]` | Ringkas log DNS ke tabel (otomatis) |
 | `php artisan log-audit:bersihkan` | Hapus log audit yang melewati lama simpan `log_audit_simpan_bulan` (cadangan manual) |
+| `php artisan jaringan:isi-dummy-tahunan [--tahun=2026] [--dry-run]` | Isi data dummy 1 tahun performa MikroTik, Server, & Platform Internet dari referensi data real (tanpa menimpa data asli) |
+| `php artisan backup:isi-tahunan [--tahun=2026] [--dry-run]` | Isi data dummy Catatan Backup akhir bulan (Database, Jan–Nov) dengan anti-duplikat |
+| `php artisan server-visitor:isi-tahunan [--tahun=2026] [--perbarui-pendamping] [--dry-run]` | Isi data dummy Server Visitor 1 tahun (Maintenance AC triwulanan + Monitoring Direktur) dengan anti-duplikat |
 | `composer audit` | Cek celah keamanan paket |
 | `php artisan migrasi:worklog --fresh` | Cadangan/pembanding: isi database dari `acjbuild_worklog` |
 

@@ -427,4 +427,82 @@
     /* Tabel di dalam isi */
     .isi-editor table { border-collapse: collapse; margin-bottom: 0.4rem; }
     .isi-editor td, .isi-editor th { border: 1px solid var(--color-garis); padding: 2px 6px; }
+
+    /* ===== Format tanggal seragam DD/MM/YYYY di semua input type="date" & "datetime-local" =====
+       Browser Chrome/Edge berbahasa Inggris menampilkan mm/dd/yyyy secara bawaan.
+       Wadah .tgl-wadah menampilkan teks format Indonesia (contoh: 20/12/2026) di atas input asli
+       tanpa mengubah nilai ISO (YYYY-MM-DD) yang dikirim ke server maupun binding Alpine x-model. */
+    .tgl-wadah {
+        position: relative;
+        display: inline-block;
+        max-width: 100%;
+        vertical-align: middle;
+    }
+    .tgl-wadah-penuh {
+        display: block;
+        width: 100%;
+    }
+    .tgl-wadah > input.tgl-asli {
+        width: 100%;
+        min-width: 152px;
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+        caret-color: transparent;
+    }
+    .tgl-wadah > input.tgl-asli[type='datetime-local'] {
+        min-width: 196px;
+    }
+    .tgl-wadah > input.tgl-asli:not([readonly]):not(:disabled) {
+        cursor: pointer;
+    }
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-fields-wrapper,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-text,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-month-field,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-day-field,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-year-field,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-hour-field,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-minute-field,
+    .tgl-wadah > input.tgl-asli::-webkit-datetime-edit-ampm-field {
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+    }
+    .tgl-wadah > input.tgl-asli::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        opacity: 0.72;
+    }
+    .tgl-wadah > input.tgl-asli[readonly]::-webkit-calendar-picker-indicator,
+    .tgl-wadah > input.tgl-asli:disabled::-webkit-calendar-picker-indicator {
+        display: none;
+    }
+    .tgl-teks {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        padding-left: 0.875rem;
+        padding-right: 2.25rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--color-teks);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        pointer-events: none;
+        user-select: none;
+    }
+    .tgl-teks-kosong,
+    .tgl-teks-kunci {
+        color: var(--color-teks-sekunder);
+    }
+    @media (max-width: 639px) {
+        .tgl-teks {
+            font-size: 16px;
+        }
+        label > .tgl-wadah {
+            min-width: 0;
+            flex: 1 1 0%;
+        }
+    }
 }

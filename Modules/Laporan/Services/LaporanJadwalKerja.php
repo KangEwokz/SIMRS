@@ -15,10 +15,15 @@ use Modules\JadwalKerja\Enums\JenisJadwalKerja;
 use Modules\JadwalKerja\Models\RekapitulasiJadwalKerja;
 // Periode laporan + jalan pintas awal/akhir
 use Modules\Laporan\Services\Concerns\PunyaPeriode;
+// Rentang tanggal laporan (dipakai untuk akumulasi 1 tahun penuh pada tabel Rekapitulasi per SDM)
+use Modules\Laporan\Support\Periode;
 
 // Rekap Laporan Rekapitulasi Jadwal Kerja untuk rentang tanggal awal – akhir.
 // Seluruh 4 jenis (Sakit, Cuti, Izin, Alpa) selalu ditampilkan walau nilainya 0,
 // dan seluruh SDM aktif dari Master Petugas (termasuk Agung Cipta Jaya & Bayu Kuswara) selalu muncul pada rekap per SDM.
+// Khusus tabel Rekapitulasi per SDM (perSdm & ringkasanPerSdm), perhitungan selalu akumulasi 1 tahun penuh
+// (1 Jan – 31 Des tahun periode) walau filter laporan sedang 1 bulan, karena rincian bulanannya sudah diwakili
+// oleh Rincian Catatan Jadwal Kerja.
 class LaporanJadwalKerja
 {
     // Periode (rentang tanggal awal – akhir), $awal, $akhir, namaPeriode()
@@ -32,12 +37,28 @@ class LaporanJadwalKerja
     // Potongan SQL agregasi 4 jenis sekaligus (PostgreSQL FILTER)
     private const JUMLAH_JENIS = "COUNT(*) AS total, COUNT(*) FILTER (WHERE j.jenis = 'sakit') AS sakit, COUNT(*) FILTER (WHERE j.jenis = 'cuti') AS cuti, COUNT(*) FILTER (WHERE j.jenis = 'izin') AS izin, COUNT(*) FILTER (WHERE j.jenis = 'alpa') AS alpa";
 
-    // Query dasar catatan jadwal kerja dalam periode ini (alias j)
+    // Query dasar catatan jadwal kerja dalam periode filter (alias j)
     private function queryDasar()
     {
         return DB::table('rekapitulasi_jadwal_kerja AS j')
             ->whereNull('j.deleted_at')
             ->whereBetween('j.tanggal', [$this->awal->toDateString(), $this->akhir->toDateString()]);
+    }
+
+    // Tahun kalender penuh (1 Jan – 31 Des) yang dipakai untuk akumulasi tabel Rekapitulasi per SDM
+    public function tahunPerSdm(): int
+    {
+        return (int) $this->akhir->year;
+    }
+
+    // Query dasar khusus tabel Rekapitulasi per SDM: selalu akumulasi 1 tahun penuh (1 Jan – 31 Des)
+    private function queryDasarPerSdm()
+    {
+        $tahun = Periode::tahun($this->tahunPerSdm());
+
+        return DB::table('rekapitulasi_jadwal_kerja AS j')
+            ->whereNull('j.deleted_at')
+            ->whereBetween('j.tanggal', [$tahun->awal->toDateString(), $tahun->akhir->toDateString()]);
     }
 
     // Ringkasan total + 4 jenis (Sakit, Cuti, Izin, Alpa selalu ada walau 0)
@@ -78,13 +99,14 @@ class LaporanJadwalKerja
         });
     }
 
-    // Rekap per SDM: seluruh Master Petugas aktif (+ Agung Cipta Jaya & Bayu Kuswara) + petugas lain yang punya catatan di periode ini.
+    // Rekap per SDM: SELALU akumulasi 1 tahun penuh (1 Jan – 31 Des tahun periode), walau filter laporan sedang 1 bulan.
+    // Seluruh Master Petugas aktif (+ Agung Cipta Jaya & Bayu Kuswara) + petugas lain yang punya catatan di tahun tersebut.
     // Setiap baris selalu memiliki 4 kolom jenis (sakit, cuti, izin, alpa) dan total.
     public function perSdm(): Collection
     {
         return $this->simpanPerSdm ??= (function (): Collection {
-            // 1 query GROUP BY petugas_id di database
-            $hitung = $this->queryDasar()
+            // 1 query GROUP BY petugas_id di database untuk 1 tahun penuh
+            $hitung = $this->queryDasarPerSdm()
                 ->selectRaw('j.petugas_id, '.self::JUMLAH_JENIS)
                 ->groupBy('j.petugas_id')
                 ->get()
@@ -93,7 +115,7 @@ class LaporanJadwalKerja
             // Daftar SDM utama: petugas aktif + Agung Cipta Jaya & Bayu Kuswara
             $daftarSdm = RekapitulasiJadwalKerja::daftarSdm()->keyBy('id');
 
-            // Sertakan pula petugas lama yang masih punya catatan pada rentang periode ini agar total tidak selisih
+            // Sertakan pula petugas lama yang masih punya catatan pada tahun tersebut agar total tidak selisih
             $idTambahan = $hitung->keys()->diff($daftarSdm->keys());
             if ($idTambahan->isNotEmpty()) {
                 $petugasTambahan = Petugas::withTrashed()
@@ -121,6 +143,20 @@ class LaporanJadwalKerja
                     ];
                 });
         })();
+    }
+
+    // Total baris bawah tabel Rekapitulasi per SDM (mengikuti akumulasi 1 tahun penuh dari perSdm(), tanpa query ulang)
+    public function ringkasanPerSdm(): array
+    {
+        $perSdm = $this->perSdm();
+
+        return [
+            'sakit' => (int) $perSdm->sum('sakit'),
+            'cuti' => (int) $perSdm->sum('cuti'),
+            'izin' => (int) $perSdm->sum('izin'),
+            'alpa' => (int) $perSdm->sum('alpa'),
+            'total' => (int) $perSdm->sum('total'),
+        ];
     }
 
     // Tren per hari / minggu / bulan (otomatis mengikuti panjang rentang Periode) berisi total + 4 jenis

@@ -219,7 +219,7 @@
                     @endakses
                 </div>
 
-                {{-- Hapus tiket: grup dengan izin hapus tiket. Setelah dihapus kembali ke Dashboard --}}
+                {{-- Hapus tiket: grup dengan izin hapus tiket. Setelah dihapus kembali ke Pekerjaan › Maintenance --}}
                 @akses('tiket', 'hapus')
                     <form method="POST" action="{{ route('tiket.destroy', $tiket) }}" class="mt-4 border-t border-garis-tipis pt-4" onsubmit="return confirm('Hapus tiket {{ $tiket->no_reg }}? Tiket tidak akan muncul lagi di daftar dan laporan.')">
                         {{-- Token keamanan --}}

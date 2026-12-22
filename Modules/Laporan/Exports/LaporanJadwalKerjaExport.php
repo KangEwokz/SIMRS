@@ -21,6 +21,8 @@ class LaporanJadwalKerjaExport implements WithMultipleSheets
         $l = $this->laporan;
         $r = $l->ringkasan();
         $perSdm = $l->perSdm();
+        $rSdm = $l->ringkasanPerSdm();
+        $tahunSdm = $l->tahunPerSdm();
 
         $barisSdm = $perSdm->values()->map(fn ($s, $i) => [
             $i + 1,
@@ -31,7 +33,7 @@ class LaporanJadwalKerjaExport implements WithMultipleSheets
             $s->alpa,
             $s->total,
         ])->all();
-        $barisSdm[] = ['', 'Total', $r['sakit'], $r['cuti'], $r['izin'], $r['alpa'], $r['total']];
+        $barisSdm[] = ['', 'Total Tahun '.$tahunSdm, $rSdm['sakit'], $rSdm['cuti'], $rSdm['izin'], $rSdm['alpa'], $rSdm['total']];
 
         return [
             // Sheet 1: Ringkasan (4 jenis selalu dimunculkan)
@@ -44,8 +46,8 @@ class LaporanJadwalKerjaExport implements WithMultipleSheets
                 ['Alpa', $r['alpa']],
                 ['SDM tercatat', $r['sdmTercatat']],
             ]),
-            // Sheet 2: Rekap per SDM (semua 4 jenis)
-            new TabelSheet('Per SDM', ['No', 'Nama SDM', 'Sakit', 'Cuti', 'Izin', 'Alpa', 'Total'], $barisSdm),
+            // Sheet 2: Rekap per SDM (akumulasi 1 tahun penuh, semua 4 jenis)
+            new TabelSheet('Per SDM ('.$tahunSdm.')', ['No', 'Nama SDM', 'Sakit', 'Cuti', 'Izin', 'Alpa', 'Total'], $barisSdm),
             // Sheet 3: Tren per hari / minggu / bulan
             new TabelSheet('Tren '.$l->periode->judulTren(), ['Periode', 'Dari', 'Sampai', 'Sakit', 'Cuti', 'Izin', 'Alpa', 'Total'], $l->tren()->map(fn ($k) => [
                 $k['nama'],

@@ -142,6 +142,17 @@
                             @akses('surat_keluar', 'ubah')
                                 <a href="{{ route('surat-keluar.edit', $s) }}" class="text-sm font-semibold text-aksen hover:underline">Ubah</a>
                             @endakses
+                            {{-- Hapus --}}
+                            @akses('surat_keluar', 'hapus')
+                                <form method="POST" action="{{ route('surat-keluar.destroy', $s) }}" onsubmit="return confirm(@js('Hapus surat '.$s->nomor.'? Nomornya tidak dipakai ulang.'))">
+                                    {{-- Token keamanan --}}
+                                    @csrf
+                                    {{-- Method DELETE --}}
+                                    @method('DELETE')
+                                    {{-- Tombol --}}
+                                    <button type="submit" class="text-sm font-semibold text-rusak hover:underline">Hapus</button>
+                                </form>
+                            @endakses
                         </div>
                     </td>
                 </tr>

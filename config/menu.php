@@ -87,6 +87,8 @@ return [
             ['label' => 'Monitoring', 'ikon' => 'monitoring', 'route' => 'monitoring.index', 'aktif' => 'monitoring.*', 'modul' => 'monitoring'],
             // Data perangkat yang dipantau (9.1)
             ['label' => 'Perangkat Jaringan', 'ikon' => 'server', 'route' => 'perangkat-jaringan.index', 'aktif' => 'perangkat-jaringan.*', 'modul' => 'perangkat_jaringan'],
+            // Buku tamu kunjungan ruang server (Internal & Eksternal + pendamping IT)
+            ['label' => 'Server Visitor', 'ikon' => 'pengguna', 'route' => 'server-visitor.index', 'aktif' => 'server-visitor.*', 'modul' => 'server_visitor'],
             // Kasus penyalahgunaan internet: kunci layar / blokir + form sebelum dibuka (9.3)
             ['label' => 'Penyalahgunaan Internet', 'ikon' => 'blokir', 'route' => 'penyalahgunaan.index', 'aktif' => 'penyalahgunaan.*', 'modul' => 'penyalahgunaan'],
             // Log DNS: file harian syslog MikroTik (hari ini + kemarin) dengan filter tanggal, jam, IP, domain (4 Des 2026)
@@ -105,7 +107,7 @@ return [
         // Isi kelompok
         'item' => [
             // Halaman induk Laporan (langkah 10.3). Daftar modul = semua modul laporan; menu tampil kalau salah satunya boleh dilihat
-            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan_jadwal_kerja', 'laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_peringatan_pertama', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it']],
+            ['label' => 'Laporan', 'ikon' => 'laporan', 'route' => 'laporan.index', 'aktif' => 'laporan.*', 'modul' => ['laporan_jadwal_kerja', 'laporan', 'laporan_rutin', 'laporan_mutasi', 'laporan_asset_care', 'laporan_voucher', 'laporan_backup', 'laporan_jaringan', 'laporan_server_visitor', 'laporan_peringatan_pertama', 'laporan_dns', 'laporan_aset', 'laporan_surat_keluar', 'laporan_rekap_it']],
         ],
     ],
 

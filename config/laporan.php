@@ -30,6 +30,8 @@ return [
         'backup' => ['judul' => 'Laporan Catatan Backup', 'keterangan' => 'Jumlah backup, total kapasitas, hasil test restore.', 'ikon' => 'backup', 'kelompok' => 'modul', 'route' => 'laporan.backup', 'modul' => 'laporan_backup', 'langkah' => '10.8'],
         // Jaringan & server
         'jaringan' => ['judul' => 'Laporan Jaringan & Server', 'keterangan' => 'Kasus penyalahgunaan internet per bulan / unit / platform, inventaris perangkat jaringan.', 'ikon' => 'server', 'kelompok' => 'modul', 'route' => 'laporan.jaringan', 'modul' => 'laporan_jaringan', 'langkah' => '10.9'],
+        // Server Visitor: buku tamu kunjungan ruang server
+        'server_visitor' => ['judul' => 'Laporan Server Visitor', 'keterangan' => 'Rekap kunjungan ruang server (Internal & Eksternal), pendamping petugas IT, rincian waktu masuk/keluar WIB, ekspor Excel, PDF, & Print out.', 'ikon' => 'pengguna', 'kelompok' => 'modul', 'route' => 'laporan.server-visitor', 'modul' => 'laporan_server_visitor'],
         // Peringatan pertama penyalahgunaan internet (Tahap 14.6, terpisah dari Modul Penyalahgunaan)
         'peringatan_pertama' => ['judul' => 'Laporan Peringatan Pertama Penyalahgunaan Internet', 'keterangan' => 'Daftar perangkat yang menerima Peringatan Pertama (tombol Peringatkan), tanggal & jam diperingati, serta temuan URL.', 'ikon' => 'peringatan', 'kelompok' => 'modul', 'route' => 'laporan.peringatan-pertama', 'modul' => 'laporan_peringatan_pertama'],
         // Platform internet per unit (ringkasan DNS harian)

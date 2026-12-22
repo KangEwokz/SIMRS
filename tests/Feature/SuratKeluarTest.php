@@ -124,8 +124,8 @@ class SuratKeluarTest extends TestCase
         // Isi hanya tag kosong ditolak
         $this->actingAs($this->admin())->put("/surat-keluar/{$surat->id}", $this->data('SP', ['isi' => '<p>&nbsp;</p>']))->assertSessionHasErrors('isi');
 
-        // Halaman daftar, detail, form tampil
-        $this->actingAs($this->admin())->get('/surat-keluar')->assertOk()->assertSee($surat->nomor);
+        // Halaman daftar, detail, form tampil (Admin melihat tombol Hapus di daftar utama)
+        $this->actingAs($this->admin())->get('/surat-keluar')->assertOk()->assertSee($surat->nomor)->assertSee(route('surat-keluar.destroy', $surat), false);
         $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}")->assertOk()->assertSee('penawaran.pdf');
         $this->actingAs($this->admin())->get("/surat-keluar/{$surat->id}/edit")->assertOk();
         $this->actingAs($this->admin())->get('/surat-keluar/create')->assertOk()->assertSee('template-surat', false);
@@ -166,7 +166,8 @@ class SuratKeluarTest extends TestCase
         $surat = SuratKeluar::firstOrFail();
         // Cetak boleh
         $this->actingAs($staf)->get("/surat-keluar/{$surat->id}/pdf")->assertOk();
-        // Hapus ditolak
+        // Hapus ditolak dan tombol Hapus tidak tampil di daftar utama
+        $this->actingAs($staf)->get('/surat-keluar')->assertOk()->assertDontSee(route('surat-keluar.destroy', $surat), false);
         $this->actingAs($staf)->delete("/surat-keluar/{$surat->id}")->assertForbidden();
         // Master jenis surat ditolak
         $this->actingAs($staf)->get('/master/jenis-surat')->assertForbidden();

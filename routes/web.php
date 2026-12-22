@@ -221,6 +221,8 @@ require __DIR__.'/web/sk.php';
 require __DIR__.'/web/laporan.php';
 // Monitoring jaringan, perangkat jaringan, peringatan layar (dari acj_nexus)
 require __DIR__.'/web/monitoring.php';
+// Server Visitor (buku tamu ruang server)
+require __DIR__.'/web/server-visitor.php';
 // Voucher hotspot (dari acj_nexus)
 require __DIR__.'/web/voucher.php';
 // Penyalahgunaan Internet: kasus kunci layar / blokir + form sebelum dibuka

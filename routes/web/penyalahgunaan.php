@@ -3,7 +3,7 @@
 // ===== Route modul Penyalahgunaan Internet =====
 // Dimuat dari routes/web.php. Controller-nya ada di Modules/Penyalahgunaan/Http/Controllers.
 // Hak akses per fungsi dijaga middleware "akses:penyalahgunaan,<fungsi>" (config/akses.php):
-//   tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka, cetak = PDF, ekspor = Excel
+//   tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka, hapus = hapus kasus (soft delete), cetak = PDF, ekspor = Excel
 
 // Controller rekap, form, buka, ekspor
 use Modules\Penyalahgunaan\Http\Controllers\PenyalahgunaanController;
@@ -40,6 +40,8 @@ Route::middleware('auth')->prefix('penyalahgunaan')->name('penyalahgunaan.')->gr
     Route::get('{kasus}/surat', [PenyalahgunaanController::class, 'suratPdf'])->name('surat')->whereNumber('kasus')->middleware('akses:penyalahgunaan,cetak');
     // Unggah surat yang sudah TTD basah (= ubah)
     Route::post('{kasus}/surat', [PenyalahgunaanController::class, 'unggahSurat'])->name('surat.unggah')->whereNumber('kasus')->middleware('akses:penyalahgunaan,ubah');
+    // Hapus kasus (soft delete; izin hapus)
+    Route::delete('{kasus}', [PenyalahgunaanController::class, 'destroy'])->name('destroy')->whereNumber('kasus')->middleware('akses:penyalahgunaan,hapus');
 });
 
 // ===== Log DNS (4 Des 2026): file harian syslog MikroTik, filter tanggal/jam/IP/domain. Hak akses tersendiri log_dns:lihat =====

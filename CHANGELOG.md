@@ -6,6 +6,21 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
+## 22–23 Des 2026 — Modul Server Visitor (+ Laporan & Rekap IT), Rekap Jadwal Kerja per SDM Akumulasi 1 Tahun, Aksi Hapus Surat Keluar, & Perintah Isi Data Dummy Tahunan
+
+- **Jaringan › Server Visitor (`Modules/ServerVisitor`, migration `2026_12_23_000001`) + Laporan + Integrasi Rekap IT**:
+  - Modul buku tamu kunjungan ruang server berisi 11 data wajib: **Nama Pengunjung**, **Kategori** (`Internal` / `Eksternal`), **Instansi atau Unit** (dengan saran Master Unit), **Keperluan**, **Tanggal In**, **Pukul In (WIB)**, **Tanggal Out** (opsional saat masih di ruang server), **Pukul Out (WIB)** (tervalidasi tidak lebih awal dari waktu masuk), **No. HP**, **No. KTP / NIP**, dan **Pendamping (Nama Petugas IT)**, lengkap dengan CRUD, pencarian, filter kategori/pendamping/tanggal, soft delete, dan RBAC (`server_visitor` & `laporan_server_visitor`).
+  - **Laporan Server Visitor** (`/laporan/server-visitor`): 4 kotak KPI, grafik tren Internal vs Eksternal, rekap per pendamping IT, tabel rincian 11 kolom, ekspor **Excel** (4 sheet), cetak **PDF A4 lanskap ber-kop + TTD**, dan **Print out** langsung dari browser.
+  - **Integrasi ke Laporan Rekap IT**: ditambahkan bagian **Server Visitor** tepat setelah bagian **Server** (4 kotak angka, grafik tren bulanan Internal vs Eksternal, rekap per pendamping IT, dan daftar kunjungan), otomatis ikut tampil di Web, Print out, PDF, Excel, dan PPT Rekap IT.
+- **Laporan Rekapitulasi Jadwal Kerja & Laporan Rekap IT › Tabel Rekapitulasi per SDM**:
+  - Khusus tabel **Rekapitulasi per SDM** (`LaporanJadwalKerja::perSdm()` & `ringkasanPerSdm()`), perhitungan kini selalu **akumulasi 1 tahun penuh (`1 Jan – 31 Des` sesuai tahun filter)** meskipun filter laporan sedang 1 bulan (berlaku di Web, PDF, Excel, dan seluruh keluaran Laporan Rekap IT), karena rincian bulanannya sudah diwakili oleh tabel **Rincian Catatan Jadwal Kerja** serta 4 kotak KPI.
+- **Pekerjaan › Surat Keluar**:
+  - Menambahkan tombol aksi **Hapus** (terproteksi `@akses('surat_keluar', 'hapus')` dengan dialog konfirmasi) langsung pada kolom **Aksi** tampilan daftar utama `/surat-keluar`.
+- **Perintah Artisan Pengisi Data Dummy Tahunan (tanpa mengubah logika sistem, mendukung `--dry-run` & anti-duplikat)**:
+  - `php artisan jaringan:isi-dummy-tahunan`: mengisi data historis 1 tahun `performa_harian` (MikroTik & Server) dan `log_dns_ringkasan` (Platform Internet) berbasis referensi data real saat ini pada rentang stabil/baik tanpa menimpa tanggal yang sudah ada.
+  - `php artisan backup:isi-tahunan`: mengisi data **Catatan Backup** akhir bulan (`Database`, pola `rsbh_purwakartaDDMMYY.backup`, jam `00:01–00:30`, kapasitas `1.303.573–1.340.000 KB`, hasil `Berhasil`, petugas `Agung Cipta Jaya`) periode Jan–Nov 2026.
+  - `php artisan server-visitor:isi-tahunan`: mengisi data dummy kunjungan ruang server setahun (4× Maintenance AC per triwulan pukul `09:00–11:00 WIB` + 1× Monitoring Direktur bulan Juni, pendamping `Agung Cipta Jaya` & `Bayu Kuswara`, mendukung `--perbarui-pendamping`).
+
 ## 19–20 Des 2026 — Pengembangan Uraian Tugas / Jobdesk (Multi-SDM & Berkas TTD Cap Basah), Sorotan Sidebar Prioritas, Modul Pedoman, SK, Surat Masuk, Rekapitulasi Jadwal Kerja, Rekap IT, & Dashboard
 
 - **Pekerjaan › Uraian Tugas / Jobdesk (`Modules/UraianTugas`)**:

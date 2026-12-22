@@ -133,6 +133,17 @@
                             @endif
                             {{-- Detail (dan tombol buka di dalamnya) --}}
                             <a href="{{ route('penyalahgunaan.show', $k) }}" class="text-sm font-semibold text-aksen hover:underline">{{ $k->status === 'terverifikasi' ? 'Buka…' : 'Detail' }}</a>
+                            {{-- Hapus kasus (soft delete, izin hapus) --}}
+                            @akses('penyalahgunaan', 'hapus')
+                                <form method="POST" action="{{ route('penyalahgunaan.destroy', $k) }}" onsubmit="return confirm(@js('Hapus kasus '.$k->alamat_ip.($k->nama ? ' ('.$k->nama.')' : '').'?'))">
+                                    {{-- Token keamanan form --}}
+                                    @csrf
+                                    {{-- Method DELETE --}}
+                                    @method('DELETE')
+                                    {{-- Tombol hapus --}}
+                                    <button type="submit" class="text-sm font-semibold text-rusak hover:underline">Hapus</button>
+                                </form>
+                            @endakses
                         </div>
                     </td>
                 </tr>

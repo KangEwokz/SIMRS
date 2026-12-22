@@ -115,7 +115,7 @@ Menampilkan (sesuai hak akses):
 - Timeline Dipanggil → Mulai → Selesai.
 - Tombol **Mulai kerjakan** (status jadi Dikerjakan) dan **Tandai selesai** (status jadi Selesai).
 - Unggah foto, cetak bukti pekerjaan (PDF).
-- Hapus tiket (hanya yang berizin Hapus) → kembali ke Dashboard.
+- Hapus tiket (hanya yang berizin Hapus) → kembali ke Pekerjaan › Maintenance.
 
 ### 4.2 Laporan Maintenance
 

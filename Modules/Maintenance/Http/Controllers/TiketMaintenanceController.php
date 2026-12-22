@@ -313,8 +313,8 @@ class TiketMaintenanceController extends Controller
         // Soft delete
         $tiket->delete();
 
-        // Kembali ke Dashboard dengan pesan sukses
-        return redirect()->route('dashboard')->with('sukses', "Tiket {$tiket->no_reg} dihapus.");
+        // Kembali ke daftar Pekerjaan › Maintenance dengan pesan sukses
+        return redirect()->route('tiket.index')->with('sukses', "Tiket {$tiket->no_reg} dihapus.");
     }
 
     // Pilihan-pilihan untuk form tiket (hanya data master yang aktif)

@@ -26,6 +26,8 @@ use Modules\Rutin\Providers\RutinServiceProvider;
 use Modules\JadwalKerja\Providers\JadwalKerjaServiceProvider;
 // Provider modul Monitoring jaringan (Modules/Monitoring, dari acj_nexus)
 use Modules\Monitoring\Providers\MonitoringServiceProvider;
+// Provider modul Server Visitor (Modules/ServerVisitor)
+use Modules\ServerVisitor\Providers\ServerVisitorServiceProvider;
 // Provider modul Voucher hotspot (Modules/Voucher, dari acj_nexus)
 use Modules\Voucher\Providers\VoucherServiceProvider;
 // Provider modul Penyalahgunaan Internet (Modules/Penyalahgunaan)
@@ -73,6 +75,8 @@ return [
     ProgramKerjaServiceProvider::class,
     // Modul Monitoring jaringan
     MonitoringServiceProvider::class,
+    // Modul Server Visitor
+    ServerVisitorServiceProvider::class,
     // Modul Voucher hotspot
     VoucherServiceProvider::class,
     // Modul Penyalahgunaan Internet

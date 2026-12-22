@@ -26,6 +26,8 @@ use Modules\Laporan\Http\Controllers\LaporanSuratKeluarController;
 use Modules\Laporan\Http\Controllers\LaporanAsetController;
 // Controller Laporan Jaringan & Server
 use Modules\Laporan\Http\Controllers\LaporanJaringanController;
+// Controller Laporan Server Visitor
+use Modules\Laporan\Http\Controllers\LaporanServerVisitorController;
 // Controller Laporan Peringatan Pertama Penyalahgunaan Internet (Tahap 14.6)
 use Modules\Laporan\Http\Controllers\LaporanPeringatanPertamaController;
 // Controller Laporan Platform Internet (ringkasan DNS)
@@ -100,6 +102,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/jaringan/excel', [LaporanJaringanController::class, 'excel'])->name('laporan.jaringan.excel')->middleware('akses:laporan_jaringan,ekspor');
     // Cetak PDF
     Route::get('/laporan/jaringan/pdf', [LaporanJaringanController::class, 'pdf'])->name('laporan.jaringan.pdf')->middleware('akses:laporan_jaringan,cetak');
+
+    // ===== Laporan Server Visitor (halaman, Print out, PDF, Excel) =====
+    Route::get('/laporan/server-visitor', [LaporanServerVisitorController::class, 'index'])->name('laporan.server-visitor')->middleware('akses:laporan_server_visitor,lihat');
+    Route::get('/laporan/server-visitor/cetak', [LaporanServerVisitorController::class, 'cetak'])->name('laporan.server-visitor.cetak')->middleware('akses:laporan_server_visitor,cetak');
+    Route::get('/laporan/server-visitor/pdf', [LaporanServerVisitorController::class, 'pdf'])->name('laporan.server-visitor.pdf')->middleware('akses:laporan_server_visitor,cetak');
+    Route::get('/laporan/server-visitor/excel', [LaporanServerVisitorController::class, 'excel'])->name('laporan.server-visitor.excel')->middleware('akses:laporan_server_visitor,ekspor');
 
     // ===== Laporan Peringatan Pertama Penyalahgunaan Internet (Tahap 14.6) =====
     // Halaman laporan

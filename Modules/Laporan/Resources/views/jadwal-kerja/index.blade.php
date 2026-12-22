@@ -1,5 +1,6 @@
 {{-- Halaman Laporan Rekapitulasi Jadwal Kerja. Semua 4 jenis (Sakit, Cuti, Izin, Alpa) selalu ditampilkan.
-     Variabel dari LaporanJadwalKerjaController: $laporan, $ringkasan, $perJenis, $perSdm, $tren, $daftar --}}
+     Tabel Rekapitulasi per SDM selalu akumulasi 1 tahun penuh (Jan – Des); rincian bulanan/periode diwakili Rincian Catatan Jadwal Kerja.
+     Variabel dari LaporanJadwalKerjaController: $laporan, $ringkasan, $perJenis, $perSdm, $ringkasanPerSdm, $tahunPerSdm, $tren, $daftar --}}
 @use('App\Support\Format')
 @php
     // Konfigurasi Chart.js batang berkelompok 4 jenis (Sakit, Cuti, Izin, Alpa)
@@ -48,14 +49,17 @@
             @endforeach
         </section>
 
-        {{-- Matriks Rekap per SDM (semua SDM aktif + Agung Cipta Jaya & Bayu Kuswara; semua 4 jenis selalu tampil) --}}
+        {{-- Matriks Rekap per SDM: selalu akumulasi 1 tahun penuh (Jan – Des) walau filter 1 bulan --}}
         <x-kartu :padding="false">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 pt-5 pb-3">
                 <div>
-                    <h2 class="text-base font-bold">Rekapitulasi per SDM</h2>
-                    <p class="mt-0.5 text-xs text-teks-sekunder">Menampilkan seluruh SDM aktif (termasuk Agung Cipta Jaya &amp; Bayu Kuswara) dengan seluruh jenis (Sakit, Cuti, Izin, Alpa).</p>
+                    <h2 class="text-base font-bold">
+                        Rekapitulasi per SDM
+                        <span class="ml-1 text-sm font-normal text-teks-sekunder">Akumulasi Tahun {{ $tahunPerSdm }}</span>
+                    </h2>
+                    <p class="mt-0.5 text-xs text-teks-sekunder">Akumulasi selama 1 tahun penuh (Jan – Des {{ $tahunPerSdm }}) untuk seluruh SDM aktif (termasuk Agung Cipta Jaya &amp; Bayu Kuswara). Rincian sesuai periode filter tampil pada tabel Rincian Catatan Jadwal Kerja di bawah.</p>
                 </div>
-                <x-badge warna="netral">Total: {{ $ringkasan['total'] }}</x-badge>
+                <x-badge warna="netral">Total Tahun {{ $tahunPerSdm }}: {{ $ringkasanPerSdm['total'] }}</x-badge>
             </div>
             <x-tabel>
                 <x-slot name="kepala">
@@ -84,12 +88,12 @@
 
                 @if ($perSdm->isNotEmpty())
                     <tr class="bg-latar font-bold">
-                        <td colspan="2">Total</td>
-                        <td class="text-right tabular-nums">{{ $ringkasan['sakit'] }}</td>
-                        <td class="text-right tabular-nums">{{ $ringkasan['cuti'] }}</td>
-                        <td class="text-right tabular-nums">{{ $ringkasan['izin'] }}</td>
-                        <td class="text-right tabular-nums">{{ $ringkasan['alpa'] }}</td>
-                        <td class="text-right tabular-nums">{{ $ringkasan['total'] }}</td>
+                        <td colspan="2">Total Tahun {{ $tahunPerSdm }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanPerSdm['sakit'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanPerSdm['cuti'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanPerSdm['izin'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanPerSdm['alpa'] }}</td>
+                        <td class="text-right tabular-nums">{{ $ringkasanPerSdm['total'] }}</td>
                     </tr>
                 @endif
             </x-tabel>

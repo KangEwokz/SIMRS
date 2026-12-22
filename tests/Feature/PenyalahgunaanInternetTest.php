@@ -454,4 +454,51 @@ class PenyalahgunaanInternetTest extends TestCase
         Storage::disk('public')->assertMissing($lama);
         Storage::disk('public')->assertExists($kasus->file_surat);
     }
+
+    // Hapus kasus (soft delete) di halaman utama + pengaturan hak akses hapus di Privilege
+    public function test_hapus_kasus_dan_hak_akses(): void
+    {
+        // Buat 2 kasus terkunci
+        $this->kunci('10.11.12.5')->assertOk();
+        $this->kunci('10.11.12.6')->assertOk();
+        // Ambil masing-masing kasus
+        $kasus1 = PenyalahgunaanInternet::where('alamat_ip', '10.11.12.5')->firstOrFail();
+        $kasus2 = PenyalahgunaanInternet::where('alamat_ip', '10.11.12.6')->firstOrFail();
+
+        // Admin melihat tombol Hapus di tampilan utama, Staf IT belum (bawaan tanpa izin hapus)
+        $this->actingAs($this->admin)->get('/penyalahgunaan')->assertOk()->assertSee(route('penyalahgunaan.destroy', $kasus1), false);
+        $this->actingAs($this->staf)->get('/penyalahgunaan')->assertOk()->assertDontSee(route('penyalahgunaan.destroy', $kasus1), false);
+        // Staf IT mencoba DELETE langsung → ditolak 403
+        $this->actingAs($this->staf)->delete("/penyalahgunaan/{$kasus1->id}")->assertForbidden();
+        $this->assertNotSoftDeleted($kasus1);
+
+        // Admin menghapus kasus 1 → soft delete + kunci layar aktif ikut dihentikan
+        $this->actingAs($this->admin)->delete("/penyalahgunaan/{$kasus1->id}")
+            ->assertRedirect(route('penyalahgunaan.index'))
+            ->assertSessionHas('sukses');
+        $this->assertSoftDeleted($kasus1);
+        $this->assertSame('dihentikan', PeringatanKlien::findOrFail($kasus1->peringatan_klien_id)->status);
+        $this->getJson('/api/client-alert/check?ip=10.11.12.5')->assertJsonPath('alert', null);
+        // Tidak tampil lagi di halaman utama
+        $this->actingAs($this->admin)->get('/penyalahgunaan')->assertOk()->assertDontSee('10.11.12.5');
+
+        // Halaman Privilege menampilkan opsi Hapus untuk Penyalahgunaan internet
+        $grupStaf = $this->staf->grup;
+        $this->actingAs($this->admin)->get("/privilege?grup={$grupStaf->id}")
+            ->assertOk()
+            ->assertSee('name="izin[penyalahgunaan][hapus]"', false);
+
+        // Beri izin lihat + hapus penyalahgunaan ke grup Staf IT lewat Privilege
+        $this->actingAs($this->admin)->put("/privilege/{$grupStaf->id}", [
+            'izin' => ['penyalahgunaan' => ['lihat' => '1', 'hapus' => '1']],
+        ])->assertRedirect();
+
+        // Staf IT kini melihat tombol Hapus dan bisa menghapus kasus 2
+        $stafSegar = $this->staf->fresh();
+        $this->actingAs($stafSegar)->get('/penyalahgunaan')->assertOk()->assertSee(route('penyalahgunaan.destroy', $kasus2), false);
+        $this->actingAs($stafSegar)->delete("/penyalahgunaan/{$kasus2->id}")
+            ->assertRedirect(route('penyalahgunaan.index'))
+            ->assertSessionHas('sukses');
+        $this->assertSoftDeleted($kasus2);
+    }
 }

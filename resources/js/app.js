@@ -375,8 +375,151 @@ Alpine.data('pilihanCari', () => ({
     },
 }));
 
+// ===== Penyeragaman tampilan input tanggal menjadi DD/MM/YYYY (contoh: 20/12/2026) di semua modul =====
+// Browser berbahasa Inggris menampilkan mm/dd/yyyy pada <input type="date">.
+// Fungsi ini menambahkan lapisan teks berformat Indonesia (DD/MM/YYYY atau DD/MM/YYYY HH:MM)
+// di atas input asli, sementara nilai asli YYYY-MM-DD untuk server & Alpine x-model tetap utuh.
+const deskriptorNilaiInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+// Ubah "YYYY-MM-DD" → "DD/MM/YYYY" dan "YYYY-MM-DDTHH:MM" → "DD/MM/YYYY HH:MM"
+function formatTanggalTampil(nilai, tipe) {
+    if (!nilai) return '';
+    if (tipe === 'datetime-local') {
+        const cocok = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/.exec(nilai);
+        return cocok ? `${cocok[3]}/${cocok[2]}/${cocok[1]} ${cocok[4]}` : nilai;
+    }
+    const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nilai);
+    return cocok ? `${cocok[3]}/${cocok[2]}/${cocok[1]}` : nilai;
+}
+
+// Pasang lapisan tampilan DD/MM/YYYY pada satu elemen input tanggal
+function pasangFormatTanggal(input) {
+    if (!(input instanceof HTMLInputElement)) return;
+    const tipe = input.type;
+    if (tipe !== 'date' && tipe !== 'datetime-local') return;
+    if (input.dataset.tglSiap === '1' || !input.parentNode) return;
+
+    input.dataset.tglSiap = '1';
+
+    // Buat wadah relatif tepat di posisi input asli
+    const wadah = document.createElement('span');
+    wadah.className = 'tgl-wadah';
+
+    // Pindahkan kelas posisi/lebar dari input ke wadah agar lapisan teks sejajar persis dengan kotak input
+    const kelasPindah = [];
+    for (const kelas of Array.from(input.classList)) {
+        if (/^(mt-|mb-|my-|w-full$|flex-1$|min-w-|block$|inline-block$)/.test(kelas)) {
+            kelasPindah.push(kelas);
+        }
+    }
+    if (kelasPindah.includes('w-full') || kelasPindah.includes('flex-1')) {
+        wadah.classList.add('tgl-wadah-penuh');
+    }
+    kelasPindah.forEach((k) => {
+        if (k !== 'w-full') wadah.classList.add(k);
+        input.classList.remove(k);
+    });
+
+    // Sisipkan wadah menggantikan posisi input, lalu masukkan input + lapisan teks ke dalamnya
+    input.parentNode?.insertBefore(wadah, input);
+    wadah.appendChild(input);
+    input.classList.add('tgl-asli');
+
+    const teks = document.createElement('span');
+    teks.className = 'tgl-teks';
+    teks.setAttribute('aria-hidden', 'true');
+    wadah.appendChild(teks);
+
+    // Perbarui teks tampilan mengikuti nilai & status readonly/disabled input
+    const segarkan = () => {
+        const nilaiAsli = deskriptorNilaiInput ? deskriptorNilaiInput.get.call(input) : input.value;
+        const tampil = formatTanggalTampil(nilaiAsli, tipe);
+        teks.textContent = tampil || (tipe === 'datetime-local' ? 'dd/mm/yyyy --:--' : 'dd/mm/yyyy');
+        teks.classList.toggle('tgl-teks-kosong', !tampil);
+        teks.classList.toggle('tgl-teks-kunci', input.readOnly || input.disabled);
+    };
+
+    // Tangkap perubahan nilai lewat JS / Alpine x-model secara langsung (tanpa delay)
+    if (deskriptorNilaiInput && deskriptorNilaiInput.configurable) {
+        Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() {
+                return deskriptorNilaiInput.get.call(this);
+            },
+            set(nilaiBaru) {
+                deskriptorNilaiInput.set.call(this, nilaiBaru);
+                segarkan();
+            },
+        });
+    }
+
+    // Sinkronkan saat user memilih / mengubah tanggal atau mereset form
+    input.addEventListener('input', segarkan);
+    input.addEventListener('change', segarkan);
+    input.form?.addEventListener('reset', () => setTimeout(segarkan, 0));
+
+    // Buka kalender bawaan browser saat kotak diklik atau ditekan Enter/Spasi (kecuali readonly/disabled)
+    const bukaKalender = () => {
+        if (input.readOnly || input.disabled) return;
+        if (typeof input.showPicker === 'function') {
+            try {
+                input.showPicker();
+            } catch {
+                // Abaikan jika browser menolak panggilan showPicker tanpa gestur langsung
+            }
+        }
+    };
+    input.addEventListener('click', bukaKalender);
+    input.addEventListener('keydown', (e) => {
+        if (input.readOnly || input.disabled) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            bukaKalender();
+        } else if ((e.key === 'Backspace' || e.key === 'Delete') && !input.required) {
+            e.preventDefault();
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    });
+
+    // Pantau perubahan atribut readonly / disabled dinamis
+    const pemantauAtribut = new MutationObserver(segarkan);
+    pemantauAtribut.observe(input, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
+
+    // Tampilan awal
+    segarkan();
+}
+
+// Pindai seluruh halaman dan pantau input tanggal baru yang muncul dinamis (modal / x-if Alpine)
+function siapkanSemuaInputTanggal() {
+    document.querySelectorAll('input[type="date"], input[type="datetime-local"]').forEach(pasangFormatTanggal);
+
+    const pemantauDom = new MutationObserver((mutasi) => {
+        for (const m of mutasi) {
+            for (const simpul of m.addedNodes) {
+                if (!(simpul instanceof HTMLElement)) continue;
+                if (simpul.matches('input[type="date"], input[type="datetime-local"]')) {
+                    pasangFormatTanggal(simpul);
+                } else if (simpul.querySelectorAll) {
+                    simpul.querySelectorAll('input[type="date"], input[type="datetime-local"]').forEach(pasangFormatTanggal);
+                }
+            }
+        }
+    });
+    pemantauDom.observe(document.body, { childList: true, subtree: true });
+}
+
 // Simpan Alpine di window supaya bisa diakses dari script lain atau console browser
 window.Alpine = Alpine;
 
-// Jalankan Alpine: memproses atribut x-data, x-show, @click di halaman
-Alpine.start();
+// Pasang format DD/MM/YYYY SEBELUM Alpine.start() agar binding x-model/x-bind tidak terpicu ulang saat pembungkusan DOM
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        siapkanSemuaInputTanggal();
+        Alpine.start();
+    });
+} else {
+    siapkanSemuaInputTanggal();
+    Alpine.start();
+}

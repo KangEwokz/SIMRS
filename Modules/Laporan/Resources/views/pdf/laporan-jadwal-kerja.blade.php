@@ -33,8 +33,8 @@
         </tr>
     </table>
 
-    {{-- Tabel Rekapitulasi per SDM --}}
-    <h2>Rekapitulasi per SDM</h2>
+    {{-- Tabel Rekapitulasi per SDM (akumulasi 1 tahun penuh) --}}
+    <h2>Rekapitulasi per SDM (Akumulasi Tahun {{ $tahunPerSdm }})</h2>
     <table class="data rapat">
         <tr>
             <th style="width: 7%;">No.</th>
@@ -60,12 +60,12 @@
         @endforelse
         @if ($perSdm->isNotEmpty())
             <tr style="background: #F5F7F8; font-weight: bold;">
-                <td colspan="2">Total</td>
-                <td class="kanan">{{ $ringkasan['sakit'] }}</td>
-                <td class="kanan">{{ $ringkasan['cuti'] }}</td>
-                <td class="kanan">{{ $ringkasan['izin'] }}</td>
-                <td class="kanan">{{ $ringkasan['alpa'] }}</td>
-                <td class="kanan">{{ $ringkasan['total'] }}</td>
+                <td colspan="2">Total Tahun {{ $tahunPerSdm }}</td>
+                <td class="kanan">{{ $ringkasanPerSdm['sakit'] }}</td>
+                <td class="kanan">{{ $ringkasanPerSdm['cuti'] }}</td>
+                <td class="kanan">{{ $ringkasanPerSdm['izin'] }}</td>
+                <td class="kanan">{{ $ringkasanPerSdm['alpa'] }}</td>
+                <td class="kanan">{{ $ringkasanPerSdm['total'] }}</td>
             </tr>
         @endif
     </table>

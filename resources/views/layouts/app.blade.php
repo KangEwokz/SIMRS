@@ -42,13 +42,21 @@
                 @include('layouts.header')
 
                 {{-- Konten halaman, lebar maksimal 1400px. Muncul halus (animate-muncul) setiap pindah halaman --}}
-                <main class="ruang-aman w-full max-w-[1400px] px-4 pt-5 pb-12 sm:px-6 lg:px-8 lg:pt-6 animate-muncul">
+                <main class="ruang-aman flex-1 w-full max-w-[1400px] px-4 pt-5 pb-12 sm:px-6 lg:px-8 lg:pt-6 animate-muncul">
                     {{-- Pesan sukses / gagal setelah simpan, ubah, dsb. --}}
                     <x-pesan-flash />
 
                     {{-- Isi dari halaman yang memakai layout ini --}}
                     {{ $slot }}
                 </main>
+
+                {{-- Footer hak cipta: 1 baris tipis di bagian paling bawah konten (tahun otomatis mulai 2026) --}}
+                <footer class="ruang-aman w-full max-w-[1400px] px-4 py-4 sm:px-6 lg:px-8">
+                    {{-- Garis pemisah tipis dan teks hak cipta --}}
+                    <div class="border-t border-garis pt-4 text-xs text-teks-sekunder tabular-nums">
+                        &copy; {{ now()->year > 2026 ? '2026–'.now()->year : '2026' }} Worklog-IT v2.0 &middot; RS Bhakti Husada II Purwakarta
+                    </div>
+                </footer>
             </div>
         </div>
     </body>

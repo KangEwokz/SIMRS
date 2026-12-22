@@ -156,6 +156,89 @@ class RekapitulasiJadwalKerjaTest extends TestCase
         $this->assertSoftDeleted($pertama);
     }
 
+    // Khusus tabel Rekapitulasi per SDM di Laporan Rekapitulasi Jadwal Kerja & Laporan Rekap IT:
+    // selalu akumulasi 1 tahun penuh walau difilter 1 bulan, sedangkan Rincian Catatan Jadwal Kerja & KPI tetap mengikuti bulan filter.
+    public function test_tabel_rekapitulasi_per_sdm_akumulasi_setahun_walau_filter_sebulan(): void
+    {
+        $admin = $this->admin();
+        $agung = Petugas::create(['kode' => 'PTG-ACJ', 'nama' => 'Agung Cipta Jaya', 'is_active' => true]);
+        $bayu = Petugas::create(['kode' => 'PTG-BK', 'nama' => 'Bayu Kuswara', 'is_active' => true]);
+
+        // Bulan lain di tahun 2026 (Maret & November) — ikut terakumulasi di tabel per SDM 2026, tidak di Rincian/KPI Oktober 2026
+        RekapitulasiJadwalKerja::create([
+            'no_urut' => 1,
+            'petugas_id' => $agung->id,
+            'jenis' => JenisJadwalKerja::Sakit,
+            'tanggal' => '2026-03-10',
+            'created_by' => $admin->id,
+        ]);
+        RekapitulasiJadwalKerja::create([
+            'no_urut' => 2,
+            'petugas_id' => $agung->id,
+            'jenis' => JenisJadwalKerja::Izin,
+            'tanggal' => '2026-11-15',
+            'created_by' => $admin->id,
+        ]);
+
+        // Bulan filter (Oktober 2026) — ikut di KPI, Rincian Catatan, dan tabel per SDM
+        RekapitulasiJadwalKerja::create([
+            'no_urut' => 3,
+            'petugas_id' => $agung->id,
+            'jenis' => JenisJadwalKerja::Cuti,
+            'tanggal' => '2026-10-05',
+            'created_by' => $admin->id,
+        ]);
+        RekapitulasiJadwalKerja::create([
+            'no_urut' => 4,
+            'petugas_id' => $bayu->id,
+            'jenis' => JenisJadwalKerja::Alpa,
+            'tanggal' => '2026-10-12',
+            'created_by' => $admin->id,
+        ]);
+
+        // Tahun berbeda (2025) — TIDAK boleh ikut akumulasi tabel per SDM 2026
+        RekapitulasiJadwalKerja::create([
+            'no_urut' => 5,
+            'petugas_id' => $agung->id,
+            'jenis' => JenisJadwalKerja::Alpa,
+            'tanggal' => '2025-12-20',
+            'created_by' => $admin->id,
+        ]);
+
+        // Filter 1 bulan: Oktober 2026
+        $periodeOktober = Periode::bulan(2026, 10);
+        $lap = new LaporanJadwalKerja($periodeOktober);
+
+        // Ringkasan KPI & Rincian Catatan tetap khusus bulan Oktober 2026 (2 catatan)
+        $this->assertSame(['total' => 2, 'sakit' => 0, 'cuti' => 1, 'izin' => 0, 'alpa' => 1, 'sdmTercatat' => 2], $lap->ringkasan());
+        $this->assertSame(2, $lap->queryDaftar()->count());
+
+        // Tabel Rekapitulasi per SDM akumulasi 1 tahun penuh 2026 (4 catatan; 2025 tidak ikut)
+        $this->assertSame(2026, $lap->tahunPerSdm());
+        $this->assertSame(['sakit' => 1, 'cuti' => 1, 'izin' => 1, 'alpa' => 1, 'total' => 4], $lap->ringkasanPerSdm());
+        $sdmAgung = $lap->perSdm()->firstWhere('nama', 'Agung Cipta Jaya');
+        $this->assertSame([1, 1, 1, 0, 3], [$sdmAgung->sakit, $sdmAgung->cuti, $sdmAgung->izin, $sdmAgung->alpa, $sdmAgung->total]);
+
+        // Halaman web Laporan Rekapitulasi Jadwal Kerja menampilkan label Akumulasi Tahun 2026
+        $res = $this->actingAs($admin)->get(route('laporan.jadwal-kerja', $periodeOktober->parameter()));
+        $res->assertOk()
+            ->assertSee('Akumulasi Tahun 2026')
+            ->assertSee('Total Tahun 2026: 4')
+            ->assertSee('Rincian Catatan Jadwal Kerja');
+        $this->assertSame(2, $res->viewData('daftar')->total());
+        $this->assertSame(4, $res->viewData('ringkasanPerSdm')['total']);
+
+        // Laporan Rekap IT (filter Oktober 2026): KPI tetap Oktober (2), tabel per SDM akumulasi 2026 (Agung = 1,1,1,0; Bayu = 0,0,0,1)
+        $rekapIt = new LaporanRekapIt($periodeOktober);
+        $bagian = $rekapIt->bagian()[0];
+        $this->assertSame(2, $bagian['utama']['nilai']);
+        $this->assertSame('Rekapitulasi jadwal kerja per SDM (Akumulasi Tahun 2026)', $bagian['tabel'][0]['judul']);
+        $barisAgung = collect($bagian['tabel'][0]['baris'])->firstWhere(0, 'Agung Cipta Jaya');
+        $barisBayu = collect($bagian['tabel'][0]['baris'])->firstWhere(0, 'Bayu Kuswara');
+        $this->assertSame(['Agung Cipta Jaya', 1, 1, 1, 0], $barisAgung);
+        $this->assertSame(['Bayu Kuswara', 0, 0, 0, 1], $barisBayu);
+    }
+
     // Tamu tanpa login ditolak
     public function test_tanpa_login_dialihkan_ke_login(): void
     {

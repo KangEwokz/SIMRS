@@ -76,8 +76,10 @@ return [
         'monitoring' => ['label' => 'Monitoring jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'kirim peringatan pertama (Peringatkan)']],
         // Data perangkat yang dipantau (IP, user & password SSH)
         'perangkat_jaringan' => ['label' => 'Perangkat jaringan', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk uji koneksi SSH', 'hapus' => 'nonaktifkan & hapus']],
-        // Penyalahgunaan Internet: tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka kunci/blokir
-        'penyalahgunaan' => ['label' => 'Penyalahgunaan internet', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'cetak', 'ekspor'], 'catatan' => ['tambah' => 'kunci layar & blokir IP/MAC', 'ubah' => 'isi form & buka', 'cetak' => 'rekap PDF']],
+        // Server Visitor: buku tamu kunjungan ruang server (Internal/Eksternal, waktu masuk/keluar WIB, pendamping IT)
+        'server_visitor' => ['label' => 'Server visitor', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus']],
+        // Penyalahgunaan Internet: tambah = kunci layar / blokir dari Monitoring, ubah = isi form & buka kunci/blokir, hapus = hapus kasus (soft delete)
+        'penyalahgunaan' => ['label' => 'Penyalahgunaan internet', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['tambah' => 'kunci layar & blokir IP/MAC', 'ubah' => 'isi form & buka', 'hapus' => 'hapus kasus (soft delete)', 'cetak' => 'rekap PDF']],
         // Log DNS (4 Des 2026): lihat file log DNS harian dari syslog MikroTik dengan filter tanggal/jam/IP/domain.
         // Hak TERSENDIRI karena isinya kebiasaan internet seluruh pegawai; awalnya hanya Administrator (atur di Privilege)
         'log_dns' => ['label' => 'Log DNS', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['lihat' => 'riwayat situs semua PC (data pribadi)', 'ubah' => 'unduh & cara pasang SIMRS-LogDNS (penerima log)']],
@@ -102,6 +104,8 @@ return [
         'laporan_backup' => ['label' => 'Laporan catatan backup', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan jaringan & server (langkah 10.9): berisi NIK/nama pelaku penyalahgunaan internet
         'laporan_jaringan' => ['label' => 'Laporan jaringan & server', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+        // Laporan Server Visitor: kunjungan ruang server, Print out, PDF, dan Excel
+        'laporan_server_visitor' => ['label' => 'Laporan server visitor', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'Print out & PDF']],
         // Laporan peringatan pertama penyalahgunaan internet (Tahap 14.6): riwayat tombol Peringatkan (terpisah dari Modul Penyalahgunaan)
         'laporan_peringatan_pertama' => ['label' => 'Laporan peringatan pertama', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan platform internet (langkah 10.10): ringkasan log DNS per unit / per IP
