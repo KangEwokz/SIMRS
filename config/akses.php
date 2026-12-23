@@ -146,7 +146,7 @@ return [
         'master_kelompok_spo' => ['label' => 'Kelompok SPO', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
 
         // ===== Pengaturan =====
-        'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan']],
+        'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan & hapus']],
         'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan']],
         // Identitas Aplikasi: nama aplikasi, nama RS singkat, logo (langkah 13.1)
         'identitas_aplikasi' => ['label' => 'Identitas Aplikasi', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'ganti nama & logo']],

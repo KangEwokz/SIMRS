@@ -19,13 +19,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 // Trait untuk mengirim notifikasi (mis. email reset password)
 use Illuminate\Notifications\Notifiable;
+// Trait soft delete agar akun bisa dihapus tanpa merusak riwayat transaksi lama
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 // Model akun pengguna aplikasi (tabel users). Hanya tim IT yang punya akun.
 // Hak akses diatur lewat grup (RBAC): satu akun = satu grup, izin per modul ada di grup_privilege.
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use BisaDicari, HasFactory, Notifiable, PunyaStatusAktif;
+    use BisaDicari, HasFactory, Notifiable, PunyaStatusAktif, SoftDeletes;
 
     // Nama tabel di database
     protected $table = 'users';

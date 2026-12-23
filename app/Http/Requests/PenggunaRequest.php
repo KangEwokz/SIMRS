@@ -32,10 +32,10 @@ class PenggunaRequest extends FormRequest
 
         // Daftar aturan per kolom
         return [
-            // Nama wajib, maksimal 255 karakter, tidak boleh sama dengan akun lain (dipakai untuk login)
-            'name' => ['required', 'string', 'max:255', Rule::unique('users', 'name')->ignore($pengguna?->id)],
-            // Email wajib, format email, tidak boleh sama dengan akun lain
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($pengguna?->id)],
+            // Nama wajib, maksimal 255 karakter, tidak boleh sama dengan akun aktif lain (dipakai untuk login)
+            'name' => ['required', 'string', 'max:255', Rule::unique('users', 'name')->whereNull('deleted_at')->ignore($pengguna?->id)],
+            // Email wajib, format email, tidak boleh sama dengan akun aktif lain
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')->ignore($pengguna?->id)],
             // Grup wajib, harus grup aktif. Akun sendiri: grup tidak bisa diganti (supaya tidak mengunci diri sendiri)
             'grup_id' => array_filter([
                 // Wajib

@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 
 // Model grup hak akses (pilihan grup akun)
 use App\Models\Grup;
+// Model petugas (putus tautan user_id saat akun dihapus)
+use App\Models\Petugas;
+// Model sesi login satu perangkat (hapus saat akun dihapus)
+use App\Models\SesiLogin;
 // Validasi form buat / ubah akun
 use App\Http\Requests\PenggunaRequest;
 // Validasi form reset password
@@ -22,9 +26,9 @@ use Illuminate\Support\Str;
 // Tipe response halaman view
 use Illuminate\View\View;
 
-// Controller kelola akun pengguna: daftar, buat, ubah, reset password, nonaktifkan / aktifkan.
+// Controller kelola akun pengguna: daftar, buat, ubah, reset password, nonaktifkan / aktifkan, hapus (soft delete).
 // Hak akses akun diatur lewat grup (menu Grup & Privilege); di sini akun cukup memilih satu grup.
-// Akun tidak dihapus (cukup dinonaktifkan) karena dipakai sebagai pencatat data (created_by).
+// Penghapusan memakai soft delete (deleted_at) agar riwayat pencatat data lama (created_by) tetap utuh.
 class PenggunaController extends Controller
 {
     // Halaman daftar akun (pencarian, filter grup dan status, 25 per halaman)
@@ -134,6 +138,47 @@ class PenggunaController extends Controller
 
         // Kembali ke halaman sebelumnya dengan pesan sukses
         return back()->with('sukses', "Akun {$pengguna->name} {$hasil}.");
+    }
+
+    // Hapus akun (soft delete) supaya riwayat transaksi lama tetap utuh namun akun hilang dari daftar & tidak bisa login
+    public function destroy(Request $request, User $pengguna): RedirectResponse
+    {
+        // Tidak boleh menghapus akun sendiri (supaya admin tidak mengunci diri sendiri)
+        abort_if($pengguna->is($request->user()), 403, 'Anda tidak bisa menghapus akun Anda sendiri.');
+        // Administrator aktif terakhir tidak boleh dihapus (supaya selalu ada yang bisa mengatur aplikasi)
+        if ($pengguna->is_active && $pengguna->isAdmin() && Grup::jumlahAdminAktif() <= 1) {
+            // Tolak dengan pesan
+            return back()->with('gagal', 'Akun ini satu-satunya Administrator aktif dan tidak bisa dihapus.');
+        }
+
+        // Jalankan pembersihan sesi + tautan petugas + soft delete dalam satu transaksi database
+        DB::transaction(function () use ($pengguna) {
+            // Nonaktifkan akun & ganti token "ingat saya" supaya cookie lama langsung mati
+            $pengguna->forceFill([
+                // Tandai nonaktif
+                'is_active' => false,
+                // Ganti token "ingat saya"
+                'remember_token' => Str::random(60),
+            ])->saveQuietly();
+
+            // Putuskan tautan dari master petugas (jika terhubung) agar petugas bisa dihubungkan ke akun baru
+            Petugas::where('user_id', $pengguna->id)->update(['user_id' => null]);
+
+            // Hapus catatan perangkat aktif login satu perangkat
+            SesiLogin::where('user_id', $pengguna->id)->delete();
+
+            // Keluarkan akun ini dari semua perangkat jika driver sesi memakai database
+            if (config('session.driver') === 'database') {
+                // Hapus baris sesi milik akun ini
+                DB::table('sessions')->where('user_id', $pengguna->id)->delete();
+            }
+
+            // Soft delete akun (mengisi deleted_at dan otomatis tercatat di Log Audit)
+            $pengguna->delete();
+        });
+
+        // Kembali ke daftar pengguna dengan pesan sukses
+        return redirect()->route('pengguna.index')->with('sukses', "Akun {$pengguna->name} berhasil dihapus.");
     }
 
     // Pilihan grup di form: grup aktif, ditambah grup akun ini sendiri walaupun sudah nonaktif

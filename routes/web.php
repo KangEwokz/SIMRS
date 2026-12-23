@@ -150,14 +150,16 @@ Route::middleware('auth')->group(function () {
     Route::get('log-audit/{logAudit}', [\App\Http\Controllers\LogAuditController::class, 'show'])->name('log-audit.show')->middleware('akses:log_audit,lihat')->whereNumber('logAudit');
 
     // ===== Pengaturan: pengguna, grup, privilege =====
-    // Kelola akun pengguna: /pengguna (daftar, buat, ubah; tanpa hapus)
-    Route::resource('pengguna', PenggunaController::class)->except(['show', 'destroy'])->parameters(['pengguna' => 'pengguna'])
+    // Kelola akun pengguna: /pengguna (daftar, buat, ubah, hapus soft delete)
+    Route::resource('pengguna', PenggunaController::class)->except(['show'])->parameters(['pengguna' => 'pengguna'])
         // Daftar
         ->middlewareFor('index', 'akses:pengguna,lihat')
         // Tambah
         ->middlewareFor(['create', 'store'], 'akses:pengguna,tambah')
         // Ubah
-        ->middlewareFor(['edit', 'update'], 'akses:pengguna,ubah');
+        ->middlewareFor(['edit', 'update'], 'akses:pengguna,ubah')
+        // Hapus (soft delete)
+        ->middlewareFor('destroy', 'akses:pengguna,hapus');
     // Nonaktifkan / aktifkan kembali akun (= hapus)
     Route::patch('pengguna/{pengguna}/status', [PenggunaController::class, 'status'])->name('pengguna.status')->middleware('akses:pengguna,hapus');
     // Form reset password (= ubah)

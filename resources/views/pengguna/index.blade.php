@@ -74,14 +74,29 @@
                     <td class="text-teks-sekunder">{{ $pengguna->petugas ? $pengguna->petugas->kode.' · '.$pengguna->petugas->nama : '—' }}</td>
                     {{-- Badge aktif / nonaktif --}}
                     <td><x-badge-status :aktif="$pengguna->is_active" /></td>
-                    {{-- Tombol aksi; akun sendiri tidak punya tombol nonaktifkan --}}
+                    {{-- Tombol aksi; akun sendiri tidak punya tombol nonaktifkan maupun hapus --}}
                     <td class="text-right">
-                        <x-master.aksi modul="pengguna" :ubah="route('pengguna.edit', $pengguna)" :status="$akunSendiri ? null : route('pengguna.status', $pengguna)" :aktif="$pengguna->is_active" :nama="'akun '.$pengguna->name">
-                            {{-- Aksi tambahan: ke form reset password (= ubah pengguna) --}}
-                            @akses('pengguna', 'ubah')
-                                <a href="{{ route('pengguna.reset-password', $pengguna) }}" class="text-sm font-semibold text-aksen hover:underline whitespace-nowrap">Reset password</a>
-                            @endakses
-                        </x-master.aksi>
+                        <div class="inline-flex items-center gap-4">
+                            <x-master.aksi modul="pengguna" :ubah="route('pengguna.edit', $pengguna)" :status="$akunSendiri ? null : route('pengguna.status', $pengguna)" :aktif="$pengguna->is_active" :nama="'akun '.$pengguna->name">
+                                {{-- Aksi tambahan: ke form reset password (= ubah pengguna) --}}
+                                @akses('pengguna', 'ubah')
+                                    <a href="{{ route('pengguna.reset-password', $pengguna) }}" class="text-sm font-semibold text-aksen hover:underline whitespace-nowrap">Reset password</a>
+                                @endakses
+                            </x-master.aksi>
+                            {{-- Tombol hapus akun (soft delete), disembunyikan untuk akun sendiri --}}
+                            @if (! $akunSendiri)
+                                @akses('pengguna', 'hapus')
+                                    <form method="POST" action="{{ route('pengguna.destroy', $pengguna) }}" onsubmit="return confirm(@js('Hapus akun '.$pengguna->name.'? Akun akan dihapus dari daftar dan tidak bisa login lagi.'))">
+                                        {{-- Token keamanan form --}}
+                                        @csrf
+                                        {{-- Method DELETE dikirim lewat field tersembunyi --}}
+                                        @method('DELETE')
+                                        {{-- Tombol hapus warna merah --}}
+                                        <button type="submit" class="text-sm font-semibold text-rusak hover:underline whitespace-nowrap">Hapus</button>
+                                    </form>
+                                @endakses
+                            @endif
+                        </div>
                     </td>
                 </tr>
             @empty

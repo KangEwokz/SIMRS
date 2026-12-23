@@ -229,4 +229,47 @@ class PenggunaTest extends TestCase
             'password_confirmation' => 'rahasia123',
         ])->assertSessionHasErrors(['name' => 'Nama sudah dipakai akun lain. Nama dipakai untuk login, jadi harus berbeda.']);
     }
+
+    // Hapus akun (soft delete): akun hilang dari daftar, tidak bisa login, petugas terlepas, email/nama bisa dipakai ulang;
+    // akun sendiri & admin aktif terakhir tidak bisa dihapus
+    public function test_hapus_akun(): void
+    {
+        // Staf IT tanpa izin ditolak 403
+        $this->actingAs($this->staf)->delete("/pengguna/{$this->admin->id}")->assertForbidden();
+
+        // Admin tidak boleh menghapus akunnya sendiri (403)
+        $this->actingAs($this->admin)->delete("/pengguna/{$this->admin->id}")->assertForbidden();
+        // Admin masih ada
+        $this->assertNotSoftDeleted('users', ['id' => $this->admin->id]);
+
+        // Simpan ID petugas yang terhubung ke Dedi sebelum dihapus
+        $petugasId = $this->staf->petugas?->id;
+
+        // Admin menghapus akun Dedi
+        $this->actingAs($this->admin)->delete("/pengguna/{$this->staf->id}")
+            ->assertRedirect('/pengguna')
+            ->assertSessionHas('sukses');
+
+        // Dedi ter-soft delete (deleted_at terisi)
+        $this->assertSoftDeleted('users', ['id' => $this->staf->id]);
+        // Tautan petugas ke akun Dedi sudah dilepas
+        if ($petugasId) {
+            // user_id pada petugas menjadi null
+            $this->assertDatabaseHas('petugas', ['id' => $petugasId, 'user_id' => null]);
+        }
+
+        // Nama & email akun yang sudah dihapus bisa dipakai ulang saat membuat akun baru
+        $this->actingAs($this->admin)->post('/pengguna', [
+            // Nama yang sama dengan akun yang sudah dihapus
+            'name' => 'Dedi Kurnia',
+            // Email yang sama dengan akun yang sudah dihapus
+            'email' => 'dedi@rsbh.test',
+            // Grup Staf IT
+            'grup_id' => Grup::where('nama', 'Staf IT')->value('id'),
+            // Password baru
+            'password' => 'rahasia123',
+            // Konfirmasi password
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect('/pengguna')->assertSessionHasNoErrors();
+    }
 }
