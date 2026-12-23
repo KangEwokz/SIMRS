@@ -28,8 +28,8 @@ class PetugasRequest extends FormRequest
 
         // Daftar aturan per kolom
         return [
-            // Kode wajib, maksimal 20 karakter, tidak boleh sama dengan petugas lain
-            'kode' => ['required', 'string', 'max:20', Rule::unique('petugas', 'kode')->ignore($petugas?->id)],
+            // Kode wajib, maksimal 20 karakter, tidak boleh sama dengan petugas aktif lain
+            'kode' => ['required', 'string', 'max:20', Rule::unique('petugas', 'kode')->whereNull('deleted_at')->ignore($petugas?->id)],
             // Nama wajib, maksimal 100 karakter
             'nama' => ['required', 'string', 'max:100'],
             // NIK boleh kosong, maksimal 30 karakter
@@ -42,16 +42,16 @@ class PetugasRequest extends FormRequest
             'tgl_masuk' => ['nullable', 'date'],
             // Wajib pekerjaan rutin (true / false)
             'wajib_rutin' => ['boolean'],
-            // Akun login boleh kosong; kalau diisi harus ada dan belum dipakai petugas lain
+            // Akun login boleh kosong; kalau diisi harus ada (belum dihapus) dan belum dipakai petugas lain
             'user_id' => [
                 // Boleh kosong
                 'nullable',
                 // Berupa angka id
                 'integer',
-                // Akun harus ada
-                Rule::exists('users', 'id'),
-                // Satu akun hanya untuk satu petugas
-                Rule::unique('petugas', 'user_id')->ignore($petugas?->id),
+                // Akun harus ada dan belum dihapus
+                Rule::exists('users', 'id')->whereNull('deleted_at'),
+                // Satu akun hanya untuk satu petugas aktif
+                Rule::unique('petugas', 'user_id')->whereNull('deleted_at')->ignore($petugas?->id),
             ],
         ];
     }

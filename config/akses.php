@@ -120,7 +120,7 @@ return [
         // ===== Master data (8 tabel terpisah) =====
         'master_unit' => ['label' => 'Unit', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_titik_lokasi' => ['label' => 'Titik lokasi', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
-        'master_petugas' => ['label' => 'Petugas', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
+        'master_petugas' => ['label' => 'Petugas', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan & hapus']],
         'master_perangkat' => ['label' => 'Perangkat', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_kategori' => ['label' => 'Kategori perbaikan', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],
         'master_checklist' => ['label' => 'Item checklist', 'kelompok' => 'Master data', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['hapus' => 'nonaktifkan']],

@@ -15,11 +15,13 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 // Objek request dari browser
 use Illuminate\Http\Request;
+// Facade database untuk transaksi hapus petugas
+use Illuminate\Support\Facades\DB;
 // Tipe response halaman view
 use Illuminate\View\View;
 
-// Controller master petugas: daftar, tambah, ubah, nonaktifkan / aktifkan.
-// Baris khusus "Belum diisi" tidak bisa diubah atau diaktifkan.
+// Controller master petugas: daftar, tambah, ubah, nonaktifkan / aktifkan, hapus (soft delete).
+// Baris khusus "Belum diisi" tidak bisa diubah, diaktifkan, atau dihapus.
 class PetugasController extends Controller
 {
     // Halaman daftar petugas (pencarian, filter status, 25 per halaman)
@@ -108,6 +110,30 @@ class PetugasController extends Controller
 
         // Kembali ke halaman sebelumnya dengan pesan sukses
         return back()->with('sukses', "Petugas {$petugas->nama} {$hasil}.");
+    }
+
+    // Hapus petugas (soft delete) agar riwayat tiket/pekerjaan lama tetap utuh namun hilang dari daftar
+    public function destroy(Petugas $petugas): RedirectResponse
+    {
+        // Tolak kalau ini baris sistem "Belum diisi"
+        $this->tolakBelumDiisi($petugas);
+
+        // Lepas tautan akun login & soft delete dalam satu transaksi database
+        DB::transaction(function () use ($petugas) {
+            // Nonaktifkan dan lepas user_id (agar akun login bisa dihubungkan ke petugas lain bila perlu)
+            $petugas->forceFill([
+                // Tandai nonaktif
+                'is_active' => false,
+                // Putus tautan akun login
+                'user_id' => null,
+            ])->saveQuietly();
+
+            // Soft delete petugas (mengisi deleted_at dan otomatis tercatat di Log Audit)
+            $petugas->delete();
+        });
+
+        // Kembali ke daftar petugas dengan pesan sukses
+        return redirect()->route('master.petugas.index')->with('sukses', "Petugas {$petugas->nama} berhasil dihapus.");
     }
 
     // Hentikan proses dengan halaman 403 kalau petugas adalah baris "Belum diisi"

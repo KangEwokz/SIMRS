@@ -6,12 +6,15 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
-## 24 Des 2026 — Tombol Hapus di Pengaturan › Pengguna (Soft Delete)
+## 24 Des 2026 — Tombol Hapus di Pengaturan › Pengguna & Master Data › Petugas (Soft Delete)
 
 - **Pengaturan › Pengguna (`PenggunaController::destroy`, migration `2026_12_24_000001`)**:
   - Menambahkan tombol **Hapus** pada kolom **Aksi** daftar `/pengguna` (terproteksi `@akses('pengguna', 'hapus')` + konfirmasi; tidak tampil untuk akun sendiri).
   - Menambahkan `softDeletes()` (`deleted_at`) pada tabel `users` dan mengganti constraint unik `users_email_unique` di PostgreSQL menjadi *partial unique index* (`WHERE deleted_at IS NULL`) agar riwayat transaksi lama (`created_by`, Log Audit, dll.) tetap utuh tanpa error relasi, sementara nama/email akun yang sudah dihapus dapat digunakan kembali bila perlu.
   - Pengaman penuh: tidak bisa menghapus akun sendiri (`403`), tidak bisa menghapus Administrator aktif terakhir, serta otomatis memutus tautan `petugas.user_id`, menghapus sesi login aktif (`sessions` & `sesi_login`), dan mengganti `remember_token`.
+- **Pengaturan › Master Data › Petugas (`PetugasController::destroy`, migration `2026_12_24_000002`)**:
+  - Menambahkan tombol **Hapus** pada kolom **Aksi** daftar `/master/petugas` (terproteksi `@akses('master_petugas', 'hapus')` + konfirmasi; tidak tampil & ditolak `403` untuk baris sistem `"Belum diisi"`).
+  - Menggunakan *soft delete* (`deleted_at`), otomatis melepas tautan `user_id` agar akun login bebas dihubungkan kembali, dan mengganti constraint `petugas_kode_unique` di PostgreSQL menjadi *partial unique index* (`WHERE deleted_at IS NULL`) agar kode petugas yang sudah dihapus dapat dipakai ulang bila diperlukan.
 
 ## 22–23 Des 2026 — Modul Server Visitor (+ Laporan & Rekap IT), Rekap Jadwal Kerja per SDM Akumulasi 1 Tahun, Aksi Hapus Surat Keluar, & Perintah Isi Data Dummy Tahunan
 

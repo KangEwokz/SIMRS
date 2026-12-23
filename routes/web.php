@@ -119,6 +119,11 @@ Route::middleware('auth')->group(function () {
         Route::patch('pengingat/{master_pengingat}/default', [\App\Http\Controllers\Master\MasterPengingatController::class, 'jadikanDefault'])
             ->name('pengingat.default')
             ->middleware('akses:master_pengingat,ubah');
+
+        // DELETE /master/petugas/{petugas}: hapus petugas (soft delete, baris sistem "Belum diisi" ditolak)
+        Route::delete('petugas/{petugas}', [PetugasController::class, 'destroy'])
+            ->name('petugas.destroy')
+            ->middleware('akses:master_petugas,hapus');
     });
 
     // ===== Setting Parameter (R10 6 Des 2026): parameter rujukan kode → value, mis. direktur_rsbh2pwk =====

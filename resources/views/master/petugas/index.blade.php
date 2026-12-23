@@ -56,9 +56,24 @@
                     <td class="{{ $petugas->wajib_rutin ? 'font-semibold text-aksen' : 'text-teks-sekunder' }}">{{ $petugas->wajib_rutin ? 'Wajib' : '—' }}</td>
                     {{-- Badge aktif / nonaktif --}}
                     <td><x-badge-status :aktif="$petugas->is_active" /></td>
-                    {{-- Tombol ubah dan nonaktifkan (terkunci untuk baris "Belum diisi") --}}
+                    {{-- Tombol ubah, nonaktifkan, dan hapus (terkunci untuk baris "Belum diisi") --}}
                     <td class="text-right">
-                        <x-master.aksi modul="master_petugas" :ubah="route('master.petugas.edit', $petugas)" :status="route('master.petugas.status', $petugas)" :aktif="$petugas->is_active" :nama="'petugas '.$petugas->nama" :terkunci="$petugas->isBelumDiisi()" />
+                        <div class="inline-flex items-center gap-4">
+                            <x-master.aksi modul="master_petugas" :ubah="route('master.petugas.edit', $petugas)" :status="route('master.petugas.status', $petugas)" :aktif="$petugas->is_active" :nama="'petugas '.$petugas->nama" :terkunci="$petugas->isBelumDiisi()" />
+                            {{-- Tombol hapus petugas (soft delete), disembunyikan untuk baris sistem "Belum diisi" --}}
+                            @if (! $petugas->isBelumDiisi())
+                                @akses('master_petugas', 'hapus')
+                                    <form method="POST" action="{{ route('master.petugas.destroy', $petugas) }}" onsubmit="return confirm(@js('Hapus petugas '.$petugas->nama.'? Data petugas akan dihapus dari daftar.'))">
+                                        {{-- Token keamanan form --}}
+                                        @csrf
+                                        {{-- Method DELETE dikirim lewat field tersembunyi --}}
+                                        @method('DELETE')
+                                        {{-- Tombol hapus warna merah --}}
+                                        <button type="submit" class="text-sm font-semibold text-rusak hover:underline whitespace-nowrap">Hapus</button>
+                                    </form>
+                                @endakses
+                            @endif
+                        </div>
                     </td>
                 </tr>
             @empty

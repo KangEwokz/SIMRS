@@ -287,4 +287,44 @@ class MasterDataTest extends TestCase
         // Titik FO-LKT-01 sekarang menampilkan nama unit baru
         $this->assertSame('Front Office Utama', TitikLokasi::where('kode', 'FO-LKT-01')->first()->unit->nama);
     }
+
+    // Hapus petugas (soft delete): baris "Belum diisi" ditolak 403, petugas biasa ter-soft delete,
+    // tautan akun login dilepas, dan kode serta akun login bisa dipakai ulang
+    public function test_hapus_petugas(): void
+    {
+        // Staf IT tanpa izin ditolak 403
+        $staf = User::whereRelation('grup', 'nama', 'Staf IT')->firstOrFail();
+        // Ambil petugas biasa (PTG-02 milik Dedi)
+        $petugas = Petugas::where('kode', 'PTG-02')->firstOrFail();
+        // Staf IT coba hapus: 403
+        $this->actingAs($staf)->delete("/master/petugas/{$petugas->id}")->assertForbidden();
+
+        // Petugas sistem "Belum diisi" tidak boleh dihapus (403)
+        $belumDiisi = Petugas::where('kode', Petugas::KODE_BELUM_DIISI)->firstOrFail();
+        // Ditolak 403
+        $this->actingAs($this->admin)->delete("/master/petugas/{$belumDiisi->id}")->assertForbidden();
+
+        // Simpan user_id yang sebelumnya terhubung ke PTG-02
+        $userId = $petugas->user_id;
+
+        // Admin menghapus PTG-02
+        $this->actingAs($this->admin)->delete("/master/petugas/{$petugas->id}")
+            ->assertRedirect('/master/petugas')
+            ->assertSessionHas('sukses');
+
+        // PTG-02 ter-soft delete dan user_id dilepas
+        $this->assertSoftDeleted('petugas', ['id' => $petugas->id]);
+        // Pastikan user_id di database sudah null
+        $this->assertDatabaseHas('petugas', ['id' => $petugas->id, 'user_id' => null]);
+
+        // Kode PTG-02 dan akun login yang dilepas bisa dipakai ulang untuk petugas baru
+        $this->actingAs($this->admin)->post('/master/petugas', [
+            // Kode sama dengan petugas yang sudah dihapus
+            'kode' => 'PTG-02',
+            // Nama baru
+            'nama' => 'Petugas Pengganti',
+            // Akun login yang baru dilepas
+            'user_id' => $userId,
+        ])->assertRedirect('/master/petugas')->assertSessionHasNoErrors();
+    }
 }
