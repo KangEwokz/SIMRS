@@ -6,6 +6,19 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
+## 24 Des 2026 — Aksi Hapus di Laporan › Peringatan Pertama Penyalahgunaan Internet
+
+- **Laporan › Peringatan Pertama Penyalahgunaan Internet (`LaporanPeringatanPertamaController::destroy`, `laporan.peringatan-pertama.destroy`)**:
+  - Menambahkan kolom **Aksi › Hapus** (soft delete pada tabel `pengingat_klien` + dialog konfirmasi) khusus pada tampilan halaman web `/laporan/peringatan-pertama`, terproteksi izin RBAC `laporan_peringatan_pertama,hapus` (`config/akses.php` — otomatis aktif untuk Administrator dan dapat diatur per grup di **Pengaturan › Privilege**).
+  - Ekspor **Excel** (`LaporanPeringatanPertamaExport`) dan cetak **PDF** (`laporan-peringatan-pertama.blade.php`) tetap murni 5 kolom wajib tanpa kolom **Aksi / Hapus**.
+
+## 24 Des 2026 — Print Out Langsung Kartu Voucher Thermal 80 × 210 mm
+
+- **Jaringan › Voucher Hotspot (`VoucherController::cetak`, `Modules/Voucher/Resources/views/pdf/kartu.blade.php`)**:
+  - Mengubah aksi cetak kartu voucher (`/voucher/cetak/{batch}`) dari unduh/tampil **PDF A4 2 kolom (dompdf)** menjadi **Print out HTML langsung dari browser (`window.print()`)** yang otomatis membuka dialog cetak saat halaman selesai dimuat (dilengkapi pratinjau ukuran kertas dan tombol **Cetak** di layar).
+  - Menyesuaikan tata letak dan ukuran kertas dengan **kertas roll printer thermal `80 × 210 mm`** (`@page { size: 80mm 210mm; margin: 0; }`, susunan 1 kolom vertikal, area cetak aman `72 mm`, kontras hitam pekat `#000`, serta `break-inside: avoid` supaya tiap kartu tidak terpotong di batas halaman `210 mm`).
+  - Memperbarui desain kartu voucher menjadi 2 langkah panduan yang jelas: header nama RS + lencana profil & catatan/kamar (`VIP 2`), baris pasien & MR + masa berlaku bahasa Indonesia (`Berlaku: 3 Hari`), **Kotak 1 (`1. SAMBUNGKAN KE WIFI (Pengaturan HP)`)** berisi data statis **Nama WiFi (`RS BHAKTI HUSADA`)** dan **Sandi (`rsbh2pwk`)** (dapat ditimpa lewat Setting Parameter `voucher_wifi_nama` & `voucher_wifi_sandi`), **Kotak 2 (`2. LOGIN AKUN (Di Halaman Browser)`)** berisi **Username** & **Password** dipisah garis vertikal, serta catatan peringatan di bagian bawah.
+
 ## 24 Des 2026 — Tombol Hapus di Pengaturan › Pengguna & Master Data › Petugas (Soft Delete)
 
 - **Pengaturan › Pengguna (`PenggunaController::destroy`, migration `2026_12_24_000001`)**:

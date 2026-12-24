@@ -9,6 +9,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 // Facade waktu Carbon
 use Illuminate\Support\Carbon;
+// Class ekspor Excel Laporan Peringatan Pertama
+use Modules\Laporan\Exports\LaporanPeringatanPertamaExport;
+// Layanan rekap Laporan Peringatan Pertama
+use Modules\Laporan\Services\LaporanPeringatanPertama;
+// Pembantu rentang periode laporan
+use Modules\Laporan\Support\Periode;
 // Model riwayat Peringatan Pertama
 use Modules\Monitoring\Models\PengingatKlien;
 // Class dasar test Laravel
@@ -106,5 +112,75 @@ class LaporanPeringatanPertamaTest extends TestCase
             ->get(route('laporan.peringatan-pertama.pdf', ['awal' => '2026-12-01', 'akhir' => '2026-12-31']))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+    }
+
+    // Aksi Hapus hanya tampil di tampilan web bagi pengguna berizin, soft delete bekerja, dan tidak ikut ke Excel maupun PDF
+    public function test_hapus_riwayat_hanya_di_web_dan_tidak_masuk_excel_atau_pdf(): void
+    {
+        // Buat akun Admin (punya izin hapus) & Staf IT (tanpa izin hapus)
+        $admin = User::factory()->admin()->create();
+        $staf = User::factory()->create();
+
+        // Satu catatan Peringatan Pertama
+        $catatan = PengingatKlien::create([
+            'alamat_ip' => '10.10.10.71',
+            'nama_perangkat' => 'PC Kasir 2',
+            'judul' => 'PERINGATAN PERTAMA',
+            'pesan' => 'Hentikan akses hiburan.',
+            'temuan' => 'instagram.com',
+            'durasi_detik' => 60,
+            'sisa_detik' => 0,
+            'status' => PengingatKlien::STATUS_SELESAI,
+            'dibuat_oleh' => $admin->id,
+            'diperingati_at' => Carbon::create(2026, 12, 24, 10, 0, 0, 'Asia/Jakarta'),
+            'selesai_at' => Carbon::create(2026, 12, 24, 10, 1, 0, 'Asia/Jakarta'),
+        ]);
+
+        // Di halaman web, Admin melihat kolom Aksi dan tombol Hapus
+        $this->actingAs($admin)
+            ->get(route('laporan.peringatan-pertama', ['awal' => '2026-12-24', 'akhir' => '2026-12-24']))
+            ->assertOk()
+            ->assertSee('Aksi')
+            ->assertSee('Hapus')
+            ->assertSee('PC Kasir 2');
+
+        // Staf IT tanpa izin hapus ditolak 403
+        $this->actingAs($staf)
+            ->delete(route('laporan.peringatan-pertama.destroy', $catatan))
+            ->assertForbidden();
+
+        // Ekspor Excel tetap hanya berisi 5 kolom wajib (tanpa kolom Aksi / Hapus)
+        $laporan = new LaporanPeringatanPertama(Periode::rentang('2026-12-24', '2026-12-24'));
+        $sheetDaftar = (new LaporanPeringatanPertamaExport($laporan))->sheets()[1];
+        $this->assertSame(
+            ['No. Urut', 'Nama Perangkat', 'IP Address', 'Tanggal & Jam Diperingati', 'Temuan (URL)'],
+            $sheetDaftar->headings()
+        );
+
+        // Template PDF tetap hanya 5 kolom wajib (tanpa kolom Aksi / tombol Hapus)
+        $htmlPdf = view('laporan::pdf.laporan-peringatan-pertama', [
+            'laporan' => $laporan,
+            'ringkasan' => $laporan->ringkasan(),
+            'daftar' => $laporan->queryDaftar()->get(),
+            'pembuat' => $admin,
+        ])->render();
+        $this->assertStringNotContainsString('>Aksi<', $htmlPdf);
+        $this->assertStringNotContainsString('Hapus', $htmlPdf);
+
+        // Admin menghapus catatan → soft delete + pesan sukses
+        $this->actingAs($admin)
+            ->from(route('laporan.peringatan-pertama', ['awal' => '2026-12-24', 'akhir' => '2026-12-24']))
+            ->delete(route('laporan.peringatan-pertama.destroy', $catatan))
+            ->assertRedirect(route('laporan.peringatan-pertama', ['awal' => '2026-12-24', 'akhir' => '2026-12-24']))
+            ->assertSessionHas('sukses');
+
+        // Catatan terhapus secara soft delete di database
+        $this->assertSoftDeleted($catatan);
+
+        // Setelah dihapus, catatan tidak lagi tampil di laporan
+        $this->actingAs($admin)
+            ->get(route('laporan.peringatan-pertama', ['awal' => '2026-12-24', 'akhir' => '2026-12-24']))
+            ->assertOk()
+            ->assertDontSee('PC Kasir 2');
     }
 }

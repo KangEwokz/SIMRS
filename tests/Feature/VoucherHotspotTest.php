@@ -124,23 +124,38 @@ class VoucherHotspotTest extends TestCase
         $this->assertNull(VoucherHotspot::where('username', 'pnd-BBBBB')->value('pertama_dipakai_at'));
     }
 
-    // Cetak kartu (PDF) dan hapus voucher (dari MikroTik + soft delete)
+    // Cetak kartu (Print out langsung thermal 80×210 mm) dan hapus voucher (dari MikroTik + soft delete)
     public function test_cetak_dan_hapus(): void
     {
-        // Satu voucher
-        $v = VoucherHotspot::create(['perangkat_jaringan_id' => $this->mikrotik->id, 'username' => 'umm-CCCCC', 'password' => 'abcdefgh', 'profil' => 'HALAYAK UMUM', 'label_profil' => 'HALAYAK_UMUM', 'batas_waktu' => '4h', 'no_mr' => '9', 'nama_pasien' => 'Budi', 'kode_batch' => 'VCR-20261129-101500-AB12', 'created_by' => $this->admin->id]);
-        // Cetak PDF
-        $this->actingAs($this->admin)->get('/voucher/cetak/VCR-20261129-101500-AB12')->assertOk()->assertHeader('content-type', 'application/pdf');
+        // Satu voucher dengan catatan kamar
+        $v = VoucherHotspot::create(['perangkat_jaringan_id' => $this->mikrotik->id, 'username' => 'umm-CCCCC', 'password' => 'abcdefgh', 'profil' => 'HALAYAK UMUM', 'label_profil' => 'HALAYAK_UMUM', 'batas_waktu' => '4h', 'no_mr' => '9', 'nama_pasien' => 'Budi', 'catatan' => 'VIP 2', 'kode_batch' => 'VCR-20261129-101500-AB12', 'created_by' => $this->admin->id]);
+        // Print out langsung HTML (bukan PDF), ukuran kertas roll 80×210 mm, memanggil window.print() otomatis
+        $this->actingAs($this->admin)->get('/voucher/cetak/VCR-20261129-101500-AB12')
+            // Halaman berhasil dibuka
+            ->assertOk()
+            // Ukuran kertas roll thermal 80×210 mm terpasang
+            ->assertSee('size: 80mm 210mm', false)
+            // Dialog cetak browser dipanggil otomatis
+            ->assertSee('window.print()', false)
+            // Langkah 1 (WiFi statis) & langkah 2 (login akun) tampil
+            ->assertSee('1. SAMBUNGKAN KE WIFI')
+            ->assertSee('RS BHAKTI HUSADA')
+            ->assertSee('rsbh2pwk')
+            ->assertSee('2. LOGIN AKUN')
+            // Masa berlaku & lencana catatan tampil
+            ->assertSee('4 Jam')
+            ->assertSee('VIP 2')
+            // Username dan password voucher tampil
+            ->assertSee('umm-CCCCC')
+            ->assertSee('abcdefgh');
         // Nama RS di kartu mengikuti Identitas Aplikasi (bukan tulisan tetap di kode)
         \App\Models\SettingParameter::updateOrCreate(['kode' => 'nama_rs_singkat'], ['value' => 'RS Uji Sehat', 'tipe' => 'string', 'kelompok' => 'identitas', 'is_sistem' => true]);
-        // Isi HTML kartu (sebelum jadi PDF)
+        // Isi HTML halaman print out kartu
         $html = view('voucher::pdf.kartu', ['batch' => 'VCR-20261129-101500-AB12', 'daftar' => VoucherHotspot::where('kode_batch', 'VCR-20261129-101500-AB12')->get()])->render();
         // Nama RS baru tampil huruf besar, nama lama tidak ada
         $this->assertStringContainsString('RS UJI SEHAT', $html);
         // Tulisan lama yang dulu tertulis di kode sudah tidak ada
         $this->assertStringNotContainsString('RSBH II PURWAKARTA', $html);
-        // Kaki kartu tanpa catatan memakai nama RS yang sama
-        $this->assertStringContainsString('Wi-Fi Hotspot RS Uji Sehat', $html);
         // Batch tidak ada → 404
         $this->actingAs($this->admin)->get('/voucher/cetak/VCR-TIDAK-ADA')->assertNotFound();
         // Staf IT tidak boleh hapus

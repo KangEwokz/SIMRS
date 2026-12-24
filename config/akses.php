@@ -86,7 +86,7 @@ return [
         // Pengaturan agent PC user: alamat server yang dicek agent + jeda cek, unduh agent
         'pengaturan_agent' => ['label' => 'Pengaturan agent', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['lihat' => 'termasuk unduh agent', 'ubah' => 'ganti alamat server agent']],
         // Voucher hotspot pasien / tamu
-        'voucher' => ['label' => 'Voucher hotspot', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'hapus', 'cetak'], 'catatan' => ['tambah' => 'buat di MikroTik', 'hapus' => 'hapus dari MikroTik', 'cetak' => 'kartu voucher PDF']],
+        'voucher' => ['label' => 'Voucher hotspot', 'kelompok' => 'Jaringan', 'aksi' => ['lihat', 'tambah', 'hapus', 'cetak'], 'catatan' => ['tambah' => 'buat di MikroTik', 'hapus' => 'hapus dari MikroTik', 'cetak' => 'Print out kartu voucher']],
 
         // ===== Laporan =====
         // Laporan rekapitulasi jadwal kerja (Sakit, Cuti, Izin, Alpa per SDM)
@@ -107,7 +107,7 @@ return [
         // Laporan Server Visitor: kunjungan ruang server, Print out, PDF, dan Excel
         'laporan_server_visitor' => ['label' => 'Laporan server visitor', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'Print out & PDF']],
         // Laporan peringatan pertama penyalahgunaan internet (Tahap 14.6): riwayat tombol Peringatkan (terpisah dari Modul Penyalahgunaan)
-        'laporan_peringatan_pertama' => ['label' => 'Laporan peringatan pertama', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
+        'laporan_peringatan_pertama' => ['label' => 'Laporan peringatan pertama', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'hapus', 'cetak', 'ekspor'], 'catatan' => ['hapus' => 'hapus riwayat (soft delete)', 'cetak' => 'PDF']],
         // Laporan platform internet (langkah 10.10): ringkasan log DNS per unit / per IP
         'laporan_dns' => ['label' => 'Laporan platform internet', 'kelompok' => 'Laporan', 'aksi' => ['lihat', 'cetak', 'ekspor'], 'catatan' => ['cetak' => 'PDF']],
         // Laporan aset (8 Des 2026): per item + perangkat aktif per unit kerja, sama persis dengan bagian Aset di Rekap IT

@@ -116,6 +116,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/peringatan-pertama/excel', [LaporanPeringatanPertamaController::class, 'excel'])->name('laporan.peringatan-pertama.excel')->middleware('akses:laporan_peringatan_pertama,ekspor');
     // Cetak PDF ber-kop
     Route::get('/laporan/peringatan-pertama/pdf', [LaporanPeringatanPertamaController::class, 'pdf'])->name('laporan.peringatan-pertama.pdf')->middleware('akses:laporan_peringatan_pertama,cetak');
+    // Hapus satu riwayat Peringatan Pertama (soft delete; tombol Aksi hanya di tampilan web, tidak ikut Excel/PDF)
+    Route::delete('/laporan/peringatan-pertama/{pengingatKlien}', [LaporanPeringatanPertamaController::class, 'destroy'])->whereNumber('pengingatKlien')->name('laporan.peringatan-pertama.destroy')->middleware('akses:laporan_peringatan_pertama,hapus');
 
     // ===== Laporan Platform Internet / ringkasan DNS (langkah 10.10) =====
     // Halaman laporan

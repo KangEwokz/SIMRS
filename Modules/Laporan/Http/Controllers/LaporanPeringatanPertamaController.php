@@ -7,6 +7,8 @@ namespace Modules\Laporan\Http\Controllers;
 use App\Http\Controllers\Controller;
 // Pembuat PDF (dompdf)
 use Barryvdh\DomPDF\Facade\Pdf;
+// Tipe response "pindah halaman"
+use Illuminate\Http\RedirectResponse;
 // Objek request dari browser
 use Illuminate\Http\Request;
 // Tipe response umum (PDF)
@@ -21,6 +23,8 @@ use Modules\Laporan\Exports\LaporanPeringatanPertamaExport;
 use Modules\Laporan\Http\Controllers\Concerns\AmbilPeriode;
 // Layanan rekap Laporan Peringatan Pertama
 use Modules\Laporan\Services\LaporanPeringatanPertama;
+// Model riwayat Peringatan Pertama (tabel pengingat_klien)
+use Modules\Monitoring\Models\PengingatKlien;
 // Tipe response file unduhan Excel
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -78,6 +82,18 @@ class LaporanPeringatanPertamaController extends Controller
             // Akun pencetak (untuk tanda tangan)
             'pembuat' => $request->user(),
         ])->setPaper('a4')->stream('laporan-peringatan-pertama-'.$laporan->periode->slug().'.pdf');
+    }
+
+    // Hapus satu riwayat Peringatan Pertama (soft delete, izin laporan_peringatan_pertama,hapus)
+    public function destroy(PengingatKlien $pengingatKlien): RedirectResponse
+    {
+        // Nama perangkat atau alamat IP untuk pesan konfirmasi penghapusan
+        $label = $pengingatKlien->nama_perangkat ?: $pengingatKlien->alamat_ip;
+        // Soft delete catatan (otomatis hilang dari daftar web, ringkasan, Excel, PDF, serta antrean agent)
+        $pengingatKlien->delete();
+
+        // Kembali ke halaman laporan sebelumnya agar filter tanggal, pencarian, dan halaman tetap terjaga
+        return back()->with('sukses', "Catatan peringatan pertama untuk {$label} berhasil dihapus.");
     }
 
     // Buat objek layanan laporan dari parameter ?awal=&akhir=&cari=

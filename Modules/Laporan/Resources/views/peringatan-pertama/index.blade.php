@@ -50,9 +50,13 @@
                 </form>
             </div>
 
-            {{-- Tabel responsif 5 kolom wajib --}}
+            {{-- Tabel responsif 5 kolom wajib + kolom Aksi Hapus khusus tampilan web (tidak ikut Excel/PDF) --}}
+            @php
+                // Cek sekali apakah akun aktif punya izin hapus riwayat Peringatan Pertama
+                $bolehHapus = (bool) auth()->user()?->boleh('laporan_peringatan_pertama', 'hapus');
+            @endphp
             <x-tabel>
-                {{-- Judul kolom persis sesuai kesepakatan --}}
+                {{-- Judul kolom persis sesuai kesepakatan (+ Aksi hanya di tampilan web bagi yang punya izin hapus) --}}
                 <x-slot name="kepala">
                     {{-- 1. No. Urut --}}
                     <th class="w-16">No. Urut</th>
@@ -64,6 +68,10 @@
                     <th>Tanggal &amp; Jam Diperingati</th>
                     {{-- 5. Temuan (berisikan temuan URL) --}}
                     <th>Temuan</th>
+                    {{-- 6. Aksi Hapus (khusus halaman web, tidak ikut ekspor Excel & cetak PDF) --}}
+                    @if ($bolehHapus)
+                        <th class="text-right">Aksi</th>
+                    @endif
                 </x-slot>
 
                 {{-- Satu baris per catatan Peringatan Pertama --}}
@@ -79,10 +87,23 @@
                         <td class="whitespace-nowrap tabular-nums text-teks-sekunder">{{ Format::tanggalJam($item->diperingati_at) }} WIB</td>
                         {{-- Temuan (berisikan temuan URL) --}}
                         <td class="text-sm text-teks">{{ $item->temuan ?: '—' }}</td>
+                        {{-- Tombol Hapus (soft delete) khusus tampilan web --}}
+                        @if ($bolehHapus)
+                            <td class="whitespace-nowrap text-right">
+                                <form method="POST" action="{{ route('laporan.peringatan-pertama.destroy', $item) }}" onsubmit="return confirm(@js('Hapus catatan peringatan pertama untuk '.($item->nama_perangkat ?: $item->alamat_ip).'?'))">
+                                    {{-- Token keamanan CSRF --}}
+                                    @csrf
+                                    {{-- Metode HTTP DELETE --}}
+                                    @method('DELETE')
+                                    {{-- Tombol hapus merah --}}
+                                    <button type="submit" class="text-sm font-semibold text-rusak hover:underline">Hapus</button>
+                                </form>
+                            </td>
+                        @endif
                     </tr>
                 @empty
                     {{-- Pesan kosong --}}
-                    <tr><td colspan="5" class="py-10 text-center text-teks-sekunder">Belum ada data peringatan pertama pada periode ini.</td></tr>
+                    <tr><td colspan="{{ $bolehHapus ? 6 : 5 }}" class="py-10 text-center text-teks-sekunder">Belum ada data peringatan pertama pada periode ini.</td></tr>
                 @endforelse
             </x-tabel>
 

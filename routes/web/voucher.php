@@ -17,7 +17,7 @@ Route::middleware('auth')->prefix('voucher')->name('voucher.')->group(function (
     Route::post('/', [VoucherController::class, 'store'])->name('store')->middleware('akses:voucher,tambah');
     // Cek pemakaian voucher ke MikroTik (= lihat)
     Route::post('cek-pemakaian', [VoucherController::class, 'cekPemakaian'])->name('cek-pemakaian')->middleware('akses:voucher,lihat');
-    // Cetak kartu voucher satu batch (PDF)
+    // Cetak kartu voucher satu batch (Print out langsung kertas roll thermal 80×210 mm)
     Route::get('cetak/{batch}', [VoucherController::class, 'cetak'])->name('cetak')->where('batch', '[A-Za-z0-9\-]+')->middleware('akses:voucher,cetak');
     // Hapus voucher (dari MikroTik + riwayat)
     Route::delete('{voucher}', [VoucherController::class, 'destroy'])->name('destroy')->whereNumber('voucher')->middleware('akses:voucher,hapus');

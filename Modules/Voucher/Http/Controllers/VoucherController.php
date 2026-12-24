@@ -15,14 +15,10 @@ use Modules\Voucher\Http\Requests\VoucherRequest;
 use Modules\Voucher\Models\VoucherHotspot;
 // Service voucher (SSH MikroTik)
 use Modules\Voucher\Services\VoucherHotspotService;
-// Pembuat PDF
-use Barryvdh\DomPDF\Facade\Pdf;
 // Tipe response "pindah halaman"
 use Illuminate\Http\RedirectResponse;
 // Objek request dari browser
 use Illuminate\Http\Request;
-// Tipe response umum (PDF)
-use Illuminate\Http\Response;
 // Facade database (transaksi)
 use Illuminate\Support\Facades\DB;
 // Helper teks (kode acak)
@@ -117,18 +113,16 @@ class VoucherController extends Controller
             ->with('batch_baru', $batch);
     }
 
-    // Cetak kartu voucher satu batch (PDF, izin voucher,cetak)
-    public function cetak(string $batch): Response
+    // Cetak kartu voucher satu batch (Print out langsung lewat browser untuk kertas roll thermal 80×210 mm, izin voucher,cetak)
+    public function cetak(string $batch): View
     {
         // Voucher di batch ini
         $daftar = VoucherHotspot::where('kode_batch', $batch)->orderBy('id')->get();
         // Batch tidak ada
         abort_if($daftar->isEmpty(), 404, 'Batch voucher tidak ditemukan.');
 
-        // PDF A4 tegak
-        return Pdf::loadView('voucher::pdf.kartu', ['batch' => $batch, 'daftar' => $daftar])->setPaper('a4')
-            // Tampil di browser
-            ->stream("voucher-{$batch}.pdf");
+        // Tampilkan halaman cetak langsung (dialog window.print() dibuka otomatis tanpa konversi PDF dulu)
+        return view('voucher::pdf.kartu', ['batch' => $batch, 'daftar' => $daftar]);
     }
 
     // Cek pemakaian voucher yang belum tercatat dipakai (maks. 200 terbaru per MikroTik), izin voucher,lihat
