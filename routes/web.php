@@ -172,14 +172,16 @@ Route::middleware('auth')->group(function () {
     // Simpan password baru (= ubah)
     Route::put('pengguna/{pengguna}/reset-password', [PenggunaController::class, 'resetPassword'])->name('pengguna.reset-password.update')->middleware('akses:pengguna,ubah');
 
-    // Grup hak akses: daftar, buat, ubah nama/keterangan (tanpa hapus permanen, cukup dinonaktifkan)
-    Route::resource('grup', GrupController::class)->except(['show', 'destroy'])->parameters(['grup' => 'grup'])
+    // Grup hak akses: daftar, buat, ubah nama/keterangan, hapus (soft delete; grup sistem & yang masih dipakai akun ditolak)
+    Route::resource('grup', GrupController::class)->except(['show'])->parameters(['grup' => 'grup'])
         // Daftar
         ->middlewareFor('index', 'akses:grup,lihat')
         // Tambah
         ->middlewareFor(['create', 'store'], 'akses:grup,tambah')
         // Ubah
-        ->middlewareFor(['edit', 'update'], 'akses:grup,ubah');
+        ->middlewareFor(['edit', 'update'], 'akses:grup,ubah')
+        // Hapus (soft delete)
+        ->middlewareFor('destroy', 'akses:grup,hapus');
     // Nonaktifkan / aktifkan kembali grup (= hapus)
     Route::patch('grup/{grup}/status', [GrupController::class, 'status'])->name('grup.status')->middleware('akses:grup,hapus');
 

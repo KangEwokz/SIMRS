@@ -214,6 +214,8 @@ class AksesTest extends TestCase
         $this->actingAs($this->admin)->get("/grup/{$grupAdmin->id}/edit")->assertForbidden();
         // Tidak bisa dinonaktifkan
         $this->actingAs($this->admin)->patch("/grup/{$grupAdmin->id}/status")->assertForbidden();
+        // Tidak bisa dihapus
+        $this->actingAs($this->admin)->delete("/grup/{$grupAdmin->id}")->assertForbidden();
     }
 
     // Grup: nama unik, grup yang masih dipakai akun aktif tidak bisa dinonaktifkan, grup nonaktif tidak bisa dipilih
@@ -239,6 +241,36 @@ class AksesTest extends TestCase
 
         // Daftar grup menampilkan jumlah akun dan grup sistem terkunci
         $this->actingAs($this->admin)->get('/grup')->assertOk()->assertSee('Administrator')->assertSee('Akses penuh')->assertSee('Data sistem, tidak bisa diubah');
+    }
+
+    // Hapus grup (soft delete): grup sistem & yang masih dipakai akun ditolak, grup kosong bisa dihapus & namanya bisa dipakai ulang
+    public function test_hapus_grup(): void
+    {
+        // Buat grup kosong tanpa akun
+        $grupKosong = $this->buatGrup('Magang', ['tiket' => ['lihat' => 1]]);
+        // Staf IT tanpa izin hapus grup ditolak 403
+        $this->actingAs($this->staf)->delete("/grup/{$grupKosong->id}")->assertForbidden();
+
+        // Grup yang masih dipakai akun (Staf IT) tidak bisa dihapus
+        $grupStaf = Grup::where('nama', 'Staf IT')->firstOrFail();
+        $this->actingAs($this->admin)->delete("/grup/{$grupStaf->id}")->assertSessionHas('gagal');
+        // Tetap belum dihapus
+        $this->assertNotSoftDeleted($grupStaf);
+
+        // Grup kosong bisa dihapus (soft delete) oleh Administrator
+        $this->actingAs($this->admin)->delete("/grup/{$grupKosong->id}")
+            ->assertRedirect(route('grup.index'))
+            ->assertSessionHas('sukses');
+        // Tercatat soft delete & is_active = false
+        $this->assertSoftDeleted($grupKosong);
+        $this->assertFalse(Grup::withTrashed()->findOrFail($grupKosong->id)->is_active);
+        // Hilang dari halaman daftar grup
+        $this->actingAs($this->admin)->get('/grup')->assertOk()->assertDontSee('Magang');
+
+        // Nama grup yang sudah dihapus boleh dipakai lagi untuk grup baru
+        $this->actingAs($this->admin)->post('/grup', ['nama' => 'Magang', 'keterangan' => 'Batch baru'])
+            ->assertSessionHas('sukses');
+        $this->assertSame(1, Grup::where('nama', 'Magang')->count());
     }
 
     // Pengaman: Administrator aktif terakhir tidak bisa dinonaktifkan atau dipindah ke grup biasa

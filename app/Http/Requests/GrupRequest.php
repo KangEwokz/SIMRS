@@ -26,8 +26,8 @@ class GrupRequest extends FormRequest
 
         // Daftar aturan per kolom
         return [
-            // Nama wajib, maksimal 50 karakter, tidak boleh sama dengan grup lain (termasuk yang terhapus)
-            'nama' => ['required', 'string', 'max:50', Rule::unique('grup', 'nama')->ignore($grup?->id)],
+            // Nama wajib, maksimal 50 karakter, tidak boleh sama dengan grup aktif (belum dihapus) lain
+            'nama' => ['required', 'string', 'max:50', Rule::unique('grup', 'nama')->whereNull('deleted_at')->ignore($grup?->id)],
             // Keterangan boleh kosong
             'keterangan' => ['nullable', 'string', 'max:255'],
         ];

@@ -51,12 +51,27 @@
                     <td class="text-right tabular-nums">{{ $grup->pengguna_count }}</td>
                     {{-- Badge aktif / nonaktif --}}
                     <td><x-badge-status :aktif="$grup->is_active" /></td>
-                    {{-- Aksi: grup sistem terkunci --}}
+                    {{-- Aksi: grup sistem terkunci; grup biasa punya Ubah, Privilege, Nonaktifkan/Aktifkan, dan Hapus --}}
                     <td class="text-right">
-                        <x-master.aksi modul="grup" :ubah="route('grup.edit', $grup)" :status="route('grup.status', $grup)" :aktif="$grup->is_active" :nama="'grup '.$grup->nama" :terkunci="$grup->is_sistem">
-                            {{-- Ke matriks privilege grup ini --}}
-                            <a href="{{ route('privilege.edit', ['grup' => $grup->id]) }}" class="whitespace-nowrap text-sm font-semibold text-aksen hover:underline">Privilege</a>
-                        </x-master.aksi>
+                        <div class="inline-flex items-center gap-4">
+                            <x-master.aksi modul="grup" :ubah="route('grup.edit', $grup)" :status="route('grup.status', $grup)" :aktif="$grup->is_active" :nama="'grup '.$grup->nama" :terkunci="$grup->is_sistem">
+                                {{-- Ke matriks privilege grup ini --}}
+                                <a href="{{ route('privilege.edit', ['grup' => $grup->id]) }}" class="whitespace-nowrap text-sm font-semibold text-aksen hover:underline">Privilege</a>
+                            </x-master.aksi>
+                            {{-- Tombol hapus grup (soft delete), disembunyikan untuk grup sistem (Administrator) --}}
+                            @if (! $grup->is_sistem)
+                                @akses('grup', 'hapus')
+                                    <form method="POST" action="{{ route('grup.destroy', $grup) }}" onsubmit="return confirm(@js('Hapus grup '.$grup->nama.'? Grup akan dihapus dari daftar.'))">
+                                        {{-- Token keamanan form --}}
+                                        @csrf
+                                        {{-- Method DELETE dikirim lewat field tersembunyi --}}
+                                        @method('DELETE')
+                                        {{-- Tombol hapus warna merah --}}
+                                        <button type="submit" class="whitespace-nowrap text-sm font-semibold text-rusak hover:underline">Hapus</button>
+                                    </form>
+                                @endakses
+                            @endif
+                        </div>
                     </td>
                 </tr>
             @empty

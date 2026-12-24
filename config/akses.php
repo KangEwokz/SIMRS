@@ -147,7 +147,7 @@ return [
 
         // ===== Pengaturan =====
         'pengguna' => ['label' => 'Pengguna', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk reset password', 'hapus' => 'nonaktifkan & hapus']],
-        'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan']],
+        'grup' => ['label' => 'Grup & Privilege', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'tambah', 'ubah', 'hapus'], 'catatan' => ['ubah' => 'termasuk atur privilege', 'hapus' => 'nonaktifkan & hapus']],
         // Identitas Aplikasi: nama aplikasi, nama RS singkat, logo (langkah 13.1)
         'identitas_aplikasi' => ['label' => 'Identitas Aplikasi', 'kelompok' => 'Pengaturan', 'aksi' => ['lihat', 'ubah'], 'catatan' => ['ubah' => 'ganti nama & logo']],
         // Setting Parameter: parameter rujukan kode → value, mis. TTD Direktur, kop surat (R10 6 Des 2026)

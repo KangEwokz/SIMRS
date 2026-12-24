@@ -11,11 +11,13 @@ use App\Models\Grup;
 use Illuminate\Http\RedirectResponse;
 // Objek request dari browser
 use Illuminate\Http\Request;
+// Facade database untuk transaksi hapus grup
+use Illuminate\Support\Facades\DB;
 // Tipe response halaman view
 use Illuminate\View\View;
 
-// Controller grup hak akses (RBAC): daftar, tambah, ubah nama/keterangan, nonaktifkan / aktifkan.
-// Grup sistem (Administrator) tidak bisa diubah / dinonaktifkan. Privilege per grup diatur di PrivilegeController.
+// Controller grup hak akses (RBAC): daftar, tambah, ubah nama/keterangan, nonaktifkan / aktifkan, hapus (soft delete).
+// Grup sistem (Administrator) tidak bisa diubah, dinonaktifkan, atau dihapus. Privilege per grup diatur di PrivilegeController.
 class GrupController extends Controller
 {
     // Halaman daftar grup (pencarian, filter status, 25 per halaman)
@@ -100,6 +102,31 @@ class GrupController extends Controller
 
         // Kembali dengan pesan sukses
         return back()->with('sukses', "Grup {$grup->nama} {$hasil}.");
+    }
+
+    // Hapus grup (soft delete) agar riwayat lama tetap utuh namun hilang dari daftar & tidak bisa dipilih lagi
+    public function destroy(Grup $grup): RedirectResponse
+    {
+        // Grup sistem (Administrator) tidak bisa dihapus
+        $this->tolakSistem($grup);
+
+        // Grup yang masih dipakai akun pengguna (aktif maupun nonaktif yang belum dihapus) tidak boleh dihapus
+        if ($grup->pengguna()->exists()) {
+            // Tolak dengan pesan yang jelas
+            return back()->with('gagal', "Grup {$grup->nama} masih dipakai oleh akun pengguna. Pindahkan atau hapus akunnya terlebih dahulu.");
+        }
+
+        // Nonaktifkan & soft delete dalam satu transaksi database
+        DB::transaction(function () use ($grup) {
+            // Tandai nonaktif sebelum soft delete
+            $grup->forceFill(['is_active' => false])->saveQuietly();
+
+            // Soft delete grup (mengisi deleted_at dan otomatis tercatat di Log Audit)
+            $grup->delete();
+        });
+
+        // Kembali ke daftar grup dengan pesan sukses
+        return redirect()->route('grup.index')->with('sukses', "Grup {$grup->nama} berhasil dihapus.");
     }
 
     // Tolak perubahan pada grup sistem (Administrator)

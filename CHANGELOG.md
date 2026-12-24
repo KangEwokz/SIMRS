@@ -6,6 +6,12 @@ Setiap catatan menyebut: apa yang berubah, alasannya, dan (kalau ada) angka kece
 
 ---
 
+## 25 Des 2026 — Aksi Hapus di Pengaturan › Grup (Soft Delete)
+
+- **Pengaturan › Grup (`GrupController::destroy`, migration `2026_12_25_000001_update_grup_nama_unique_index`)**:
+  - Menambahkan tombol **Hapus** (soft delete + dialog konfirmasi) pada kolom **Aksi** daftar `/grup`, terproteksi izin RBAC `grup,hapus` (`DELETE /grup/{grup}`), disembunyikan & ditolak `403` untuk grup sistem (**Administrator**), serta ditolak bila grup masih dipakai oleh akun pengguna aktif/nonaktif (harus dipindahkan/dihapus akunnya dulu).
+  - Mengubah constraint unik `grup_nama_unique` di PostgreSQL menjadi *partial unique index* (`WHERE deleted_at IS NULL`) dan menyesuaikan validasi `GrupRequest` agar nama grup yang sudah dihapus dapat dipakai ulang bila diperlukan tanpa merusak riwayat data lama.
+
 ## 24 Des 2026 — Aksi Hapus di Laporan › Peringatan Pertama Penyalahgunaan Internet
 
 - **Laporan › Peringatan Pertama Penyalahgunaan Internet (`LaporanPeringatanPertamaController::destroy`, `laporan.peringatan-pertama.destroy`)**:
